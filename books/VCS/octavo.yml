@@ -451,6 +451,8 @@ book:
       - content/07-gitops/04-gpu-inference-autoscaling-and-progressive-delivery.md
       - content/07-gitops/05-supply-chain-helm-library-and-detection-as-code.md
       - content/07-gitops/06-airgapped-byoc-offline-installer-and-flux-monorepo.md
+      - content/07-gitops/07-multi-cloud-gitops-idp-mcp-ops.md
+      - content/07-gitops/08-multi-cluster-k8s-keda-falco-victoriametrics.md
   - part: Argo CD
     contents:
     - part: Concepts and Architecture
