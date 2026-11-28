@@ -237,6 +237,7 @@ book:
     - content/21-webassembly/06-handling-events-and-async.md
     - content/21-webassembly/07-wasm-performance.md
     - content/21-webassembly/08-server-side-webassembly.md
+    - content/21-webassembly/08b-project-wasm-scheduler-tokio-cgroups.md
     - content/21-webassembly/09-publishing-and-distribution.md
     - content/21-webassembly/10-summary.md
   - part: Embedded Rust and no_std Development
@@ -328,6 +329,7 @@ book:
     - content/28-databases-and-storage/01-sqlx-postgres-and-connection-pooling.md
     - content/28-databases-and-storage/02-redis-caching-and-embedded-storage.md
     - content/28-databases-and-storage/03-building-a-log-structured-kv-store.md
+    - content/28-databases-and-storage/04-project-lsm-mvcc-storage-engine.md
   - part: gRPC, Protobuf, and Event-Driven Systems
     contents:
     - content/29-grpc-and-event-driven/01-tonic-grpc-and-protobuf.md
