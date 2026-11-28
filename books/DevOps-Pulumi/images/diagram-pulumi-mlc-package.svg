@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 285" role="img" aria-label="Multi-Language Component Package architecture showing consumer SDKs in TypeScript, Go, or Python invoking Construct over gRPC on the component plugin, which registers child provider resources" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="820" height="285" fill="#ffffff" rx="8"/>
+  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Multi-Language Component Package (Construct RPC)</text>
+  <rect x="25" y="60" width="215" height="134" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="132.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Consumer Stack</text>
+  <text x="132.5" y="112" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">TypeScript / Go / Python / .NET</text>
+  <text x="132.5" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi package add &lt;src&gt;</text>
+  <text x="132.5" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">new HardenedBucket(...)</text>
+  <text x="132.5" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Native types &amp; IDE completion</text>
+  <rect x="302" y="60" width="215" height="134" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
+  <text x="409.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Component Plugin</text>
+  <text x="409.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">PulumiPlugin.yaml</text>
+  <text x="409.5" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Schema + ComponentResource</text>
+  <text x="409.5" y="152" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Single canonical codebase</text>
+  <text x="409.5" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Handles Construct() RPC</text>
+  <rect x="580" y="60" width="215" height="134" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="687.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Resource Providers</text>
+  <text x="687.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">aws / gcp / k8s / random</text>
+  <text x="687.5" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Creates child resources</text>
+  <text x="687.5" y="152" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Parents under component URN</text>
+  <text x="687.5" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Returns resolved Outputs</text>
+  <line x1="240" y1="127" x2="300" y2="127" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+  <text x="270" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">gRPC</text>
+  <line x1="517" y1="127" x2="578" y2="127" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="547" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">CRUD</text>
+  <rect x="25" y="214" width="770" height="46" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.2"/>
+  <text x="410" y="242" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Author a component once in Python or Go and generate strongly typed SDKs for every language via pulumi package</text>
+</svg>

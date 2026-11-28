@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 290" role="img" aria-label="CrossGuard Policy as Code flow showing a Pulumi program evaluated by the CrossGuard Policy Engine into advisory warnings, mandatory deployment blocks, or automatic remediations" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="820" height="290" fill="#ffffff" rx="8"/>
+  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">CrossGuard Policy Evaluation Pipeline</text>
+  <rect x="30" y="92" width="205" height="110" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="132.5" y="118" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Pulumi Program</text>
+  <text x="132.5" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi preview / up</text>
+  <text x="132.5" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">--policy-pack ./pack</text>
+  <text x="132.5" y="174" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Emits resource &amp; stack graph</text>
+  <rect x="290" y="80" width="235" height="134" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
+  <text x="407.5" y="106" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Policy Analyzer (gRPC)</text>
+  <text x="407.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">ResourceValidationPolicy</text>
+  <text x="407.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">StackValidationPolicy</text>
+  <text x="407.5" y="164" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Remediation callbacks</text>
+  <text x="407.5" y="184" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Python, TypeScript, or OPA/Rego</text>
+  <rect x="585" y="48" width="205" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.6"/>
+  <text x="687.5" y="72" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#1f2a36">advisory</text>
+  <text x="687.5" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Prints warning; allows update</text>
+  <rect x="585" y="118" width="205" height="58" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
+  <text x="687.5" y="142" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#c0392b">mandatory</text>
+  <text x="687.5" y="160" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Fails preview/up; blocks CI</text>
+  <rect x="585" y="188" width="205" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.6"/>
+  <text x="687.5" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#1f2a36">remediate</text>
+  <text x="687.5" y="230" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Patches props pre-create</text>
+  <line x1="235" y1="147" x2="288" y2="147" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="525" y1="115" x2="583" y2="77" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="525" y1="147" x2="583" y2="147" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+  <line x1="525" y1="179" x2="583" y2="217" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="410" y="272" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Policies inspect desired properties and stack topology before cloud provider mutations execute</text>
+</svg>

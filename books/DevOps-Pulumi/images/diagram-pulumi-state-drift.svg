@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 290" role="img" aria-label="Pulumi state reconciliation and surgery showing Desired Program, State Checkpoint with state commands, and Live Cloud APIs synchronized by refresh and import" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="820" height="290" fill="#ffffff" rx="8"/>
+  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">State Reconciliation, Import, and URN Surgery</text>
+  <rect x="25" y="65" width="210" height="122" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="130" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Desired Program</text>
+  <text x="130" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">__main__.py / Pulumi.yaml</text>
+  <text x="130" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi convert --from</text>
+  <text x="130" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">terraform (HCL migration)</text>
+  <text x="130" y="168" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Target URNs &amp; inputs</text>
+  <rect x="305" y="65" width="210" height="122" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
+  <text x="410" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">State Checkpoint</text>
+  <text x="410" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi state rename</text>
+  <text x="410" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi state move</text>
+  <text x="410" y="150" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi state unprotect</text>
+  <text x="410" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumi state delete</text>
+  <rect x="585" y="65" width="210" height="122" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="690" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Live Cloud APIs</text>
+  <text x="690" y="114" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Existing cloud resources</text>
+  <text x="690" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Out-of-band console edits</text>
+  <text x="690" y="150" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Manual deletions</text>
+  <text x="690" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Provider Read() truth</text>
+  <line x1="235" y1="126" x2="303" y2="126" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="269" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">up/diff</text>
+  <line x1="585" y1="108" x2="517" y2="108" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+  <text x="551" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">refresh</text>
+  <line x1="585" y1="146" x2="517" y2="146" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="551" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">import</text>
+  <rect x="25" y="212" width="770" height="52" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.2"/>
+  <text x="410" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">Operational Safety Rule</text>
+  <text x="410" y="252" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">refresh updates state to match reality; up updates reality to match code; state subcommands surgically rewrite URNs without cloud deletes</text>
+</svg>

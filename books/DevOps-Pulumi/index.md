@@ -30,6 +30,12 @@ Infrastructure as code stops feeling like a separate, brittle scripting world th
 | **Foundations** | [Component Resources](content/01-foundations/06-component-resources.md) | `ComponentResource`, URN hierarchy, `parent=self`, `transforms`, `Alias` migrations |
 | **Workflows** | [Automation API: drive pulumi up from Python](content/02-workflows/01-automation-api.md) | Embedding `LocalWorkspace` and `Stack` inside CLIs, APIs, and internal developer platforms |
 | **Workflows** | [Pulumi ESC: environments, secrets, and dynamic credentials](content/02-workflows/02-pulumi-esc.md) | Hierarchical environment composition, OIDC dynamic logins, `esc run`, and stack bindings |
+| **Workflows** | [CrossGuard: Policy as Code in Python and OPA](content/02-workflows/03-crossguard-policy-as-code.md) | `advisory`, `mandatory`, and `remediate` rules in Python & Rego, CI policy gates, and unit tests |
+| **Workflows** | [State Surgery, Import, Drift, and Terraform Conversion](content/02-workflows/04-state-surgery-import-and-drift.md) | `pulumi refresh`, `pulumi import`, `pulumi state` surgery (`rename`, `move`, `unprotect`, `delete`), and `pulumi convert` |
+| **Workflows** | [CI/CD Pipelines, OIDC, and Pulumi Deployments](content/02-workflows/05-cicd-and-pulumi-deployments.md) | GitHub Actions & GitLab CI PR previews, OIDC workload identity, drift schedules, and Pulumi Deployments |
+| **Providers & Platforms** | [Kubernetes and Helm with Pulumi](content/03-providers-and-platforms/01-kubernetes-and-helm-with-pulumi.md) | `pulumi-kubernetes`, Server-Side Apply, Helm `Release`/`Chart`, `ConfigGroup` transforms, and YAML rendering |
+| **Providers & Platforms** | [Cloud Composition Patterns across AWS, GCP, and Azure](content/03-providers-and-platforms/02-cloud-patterns-aws-gcp-azure.md) | Layered Foundation/Platform/Workload stacks, cross-cloud mapping, IRSA/Workload Identity, and multi-region providers |
+| **Providers & Platforms** | [Multi-Language Component Packages](content/03-providers-and-platforms/03-multi-language-component-packages.md) | Building `PulumiPlugin.yaml` packages, schema inference, `pulumi package add` / `gen-sdk`, and cross-language APIs |
 
 ## Prerequisites
 

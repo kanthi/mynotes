@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 285" role="img" aria-label="pulumi-kubernetes architecture showing Python typed resources, Helm charts, and ConfigGroup processed via Server-Side Apply and readiness await logic against the Kubernetes API server" style="color-scheme:dark">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
+  </defs>
+  <rect width="820" height="285" fill="#11161d" rx="8"/>
+  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">pulumi-kubernetes: Server-Side Apply, Helm &amp; Await Logic</text>
+  <rect x="25" y="60" width="220" height="136" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="135" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Pulumi Python Program</text>
+  <text x="135" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">k8s.apps.v1.Deployment</text>
+  <text x="135" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">k8s.helm.v3.Release / Chart</text>
+  <text x="135" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">k8s.yaml.v2.ConfigGroup</text>
+  <text x="135" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Cloud Outputs -&gt; K8s Secrets</text>
+  <rect x="300" y="60" width="220" height="136" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
+  <text x="410" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">pulumi-kubernetes</text>
+  <text x="410" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">enable_server_side_apply</text>
+  <text x="410" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Field-manager ownership</text>
+  <text x="410" y="152" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Await rollout &amp; Ready</text>
+  <text x="410" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">or render_yaml_to_directory</text>
+  <rect x="575" y="60" width="220" height="136" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="685" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Kubernetes API Server</text>
+  <text x="685" y="112" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Server-Side Apply patch</text>
+  <text x="685" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Condition &amp; Pod watch</text>
+  <text x="685" y="152" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Ingress IP / LB DNS output</text>
+  <text x="685" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Downstream deps unblock</text>
+  <line x1="245" y1="128" x2="298" y2="128" stroke="#7fa7d9" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="520" y1="128" x2="573" y2="128" stroke="#ff7b6b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+  <rect x="25" y="216" width="770" height="46" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.2"/>
+  <text x="410" y="244" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Unlike kubectl apply, Pulumi awaits real resource readiness before marking updates complete or resolving dependent outputs</text>
+</svg>

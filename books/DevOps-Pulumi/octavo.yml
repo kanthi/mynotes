@@ -20,6 +20,14 @@ book:
     contents:
     - content/02-workflows/01-automation-api.md
     - content/02-workflows/02-pulumi-esc.md
+    - content/02-workflows/03-crossguard-policy-as-code.md
+    - content/02-workflows/04-state-surgery-import-and-drift.md
+    - content/02-workflows/05-cicd-and-pulumi-deployments.md
+  - part: Providers & Platforms
+    contents:
+    - content/03-providers-and-platforms/01-kubernetes-and-helm-with-pulumi.md
+    - content/03-providers-and-platforms/02-cloud-patterns-aws-gcp-azure.md
+    - content/03-providers-and-platforms/03-multi-language-component-packages.md
 format:
   html:
     theme: auto
