@@ -19,3 +19,5 @@ Read `01` for cloud VPC mental models, `02` for hands-on Linux container network
 | [Kubernetes Services, kube-proxy, and Cilium eBPF](03-kubernetes-services-and-dataplanes.md) | `03-kubernetes-services-and-dataplanes.md` |
 | [Ingress, Gateway API, and NetworkPolicy](04-ingress-gateway-api-and-network-policy.md) | `04-ingress-gateway-api-and-network-policy.md` |
 | [Kubernetes BGP, Egress Gateways and Multi-Cluster Networking](05-kubernetes-bgp-egress-and-multicluster.md) | `05-kubernetes-bgp-egress-and-multicluster.md` |
+| [Cloud Transit, Hybrid BGP/IPSec, and PrivateLink](06-cloud-transit-vpn-and-privatelink.md) | `06-cloud-transit-vpn-and-privatelink.md` |
+| [Cilium eBPF CNI Internals and Kubernetes Gateway API](07-cilium-ebpf-cni-and-gateway-api.md) | `07-cilium-ebpf-cni-and-gateway-api.md` |

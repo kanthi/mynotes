@@ -4,7 +4,7 @@ title: Intro
 
 # Intro
 
-**Layer 2** — Understand switching domains, VLANs, trunks, QinQ, spanning tree loop prevention, LACP link aggregation, failure drills, and modern enterprise Wi-Fi.
+**Layer 2** — Understand switching domains, VLANs, trunks, QinQ, spanning tree loop prevention, LACP link aggregation, failure drills, modern enterprise Wi-Fi, Private 5G packet core paths, and low-power IoT meshes (Thread, Matter, LoRaWAN).
 
 ## How to use this part
 
@@ -23,6 +23,8 @@ Pair the concepts here with the Layer 2 exercises in the [Lab Workbook](../09-la
 | [L2 Failure Drills](05-l2-failure-drills.md) | `05-l2-failure-drills.md` |
 | [Wireless LANs: Radio, Access, and Troubleshooting](06-wireless-lan-fundamentals.md) | `06-wireless-lan-fundamentals.md` |
 | [Wi-Fi 6, 6E, 7 and Enterprise Roaming](07-wifi-6-7-enterprise-roaming.md) | `07-wifi-6-7-enterprise-roaming.md` |
+| [4G/5G Packet Core, GTP-U, Network Slicing, and Private 5G](08-cellular-5g-core-and-private-lte.md) | `08-cellular-5g-core-and-private-lte.md` |
+| [IoT & Low-Power Networking: 802.15.4, 6LoWPAN, Thread, Matter, and LoRaWAN](09-iot-mesh-thread-matter-lorawan.md) | `09-iot-mesh-thread-matter-lorawan.md` |
 ## Layer 2 Switching & VLAN Tagging Diagram + Lab
 
 ![Layer 2 switch MAC learning table, 802.1Q VLAN trunk tagging, and broadcast domain isolation](../../images/diagram-net-layer2-switch-vlan.svg)

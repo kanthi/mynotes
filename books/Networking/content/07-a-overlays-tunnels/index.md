@@ -40,3 +40,4 @@ For a worked VM move, follow [virtual interfaces and SDN](11-virtual-interfaces-
 | [BGP/MPLS IP VPNs: VRFs, Route Distinguishers and Route Targets](10b-bgp-mpls-l3vpn.md) | `10b-bgp-mpls-l3vpn.md` |
 | [Virtual Interfaces and Software-Defined Networks](11-virtual-interfaces-and-sdn.md) | `11-virtual-interfaces-and-sdn.md` |
 | [Onion Routing and Observer Visibility](12-onion-routing-and-observer-visibility.md) | `12-onion-routing-and-observer-visibility.md` |
+| [SD-WAN, Multi-Path Steering, and Forward Error Correction](13-sdwan-multipath-steering-and-fec.md) | `13-sdwan-multipath-steering-and-fec.md` |

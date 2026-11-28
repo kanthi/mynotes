@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" role="img" aria-label="5G Standalone packet core architecture showing UE, gNodeB RAN, AMF and SMF control plane, UPF GTP-U tunnel user plane, and Data Network slicing" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="860" height="300" fill="#ffffff" rx="8"/>
+  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">5G Standalone (SA) Control Plane and GTP-U User-Plane Path</text>
+
+  <!-- Control Plane Row -->
+  <rect x="260" y="48" width="160" height="68" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="340" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">AMF</text>
+  <text x="340" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Mobility &amp; NAS auth</text>
+  <text x="340" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">N1 / N2 (SCTP)</text>
+
+  <rect x="470" y="48" width="170" height="68" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="555" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">SMF</text>
+  <text x="555" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">PDU Session + IPAM</text>
+  <text x="555" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">N4 (PFCP UDP/8805)</text>
+
+  <rect x="680" y="48" width="150" height="68" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="755" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">AUSF / UDM</text>
+  <text x="755" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SIM / eSIM (SUPI)</text>
+  <text x="755" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Slice policy (S-NSSAI)</text>
+
+  <line x1="420" y1="82" x2="468" y2="82" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+  <line x1="640" y1="82" x2="678" y2="82" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+
+  <!-- User Plane Row -->
+  <rect x="30" y="170" width="140" height="96" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="100" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">UE (Device)</text>
+  <text x="100" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">5G NR Radio</text>
+  <text x="100" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SDAP / PDCP / RLC</text>
+  <text x="100" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">PDU IP: 10.45.0.12</text>
+
+  <rect x="230" y="170" width="180" height="96" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="320" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">gNodeB (RAN)</text>
+  <text x="320" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">RU / DU / CU split</text>
+  <text x="320" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Encapsulates GTP-U</text>
+  <text x="320" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">TEID + QFI (5QI)</text>
+
+  <rect x="470" y="170" width="175" height="96" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="557" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">UPF (User Plane)</text>
+  <text x="557" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Terminates GTP-U</text>
+  <text x="557" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Enforces QoS + NAT</text>
+  <text x="557" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Local breakout (MEC)</text>
+
+  <rect x="700" y="170" width="130" height="96" rx="8" fill="#f4f7fb" stroke="#1a7f37" stroke-width="2"/>
+  <text x="765" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Data Network</text>
+  <text x="765" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Enterprise LAN /</text>
+  <text x="765" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Internet / VRF</text>
+  <text x="765" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Slice A / Slice B</text>
+
+  <!-- Data Plane Arrows -->
+  <line x1="170" y1="218" x2="228" y2="218" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="199" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">Uu</text>
+
+  <line x1="410" y1="218" x2="468" y2="218" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="439" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">N3</text>
+  <text x="439" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#5a6b7d">UDP/2152</text>
+
+  <line x1="645" y1="218" x2="698" y2="218" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="671" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">N6</text>
+
+  <!-- Control-to-User Plane Arrows -->
+  <line x1="340" y1="116" x2="320" y2="168" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-accent)"/>
+  <text x="308" y="146" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">N2</text>
+
+  <line x1="555" y1="116" x2="555" y2="168" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-accent)"/>
+  <text x="572" y="146" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">N4 (PFCP)</text>
+</svg>

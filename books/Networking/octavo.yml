@@ -59,6 +59,8 @@ book:
     - content/03-layer-2/05-l2-failure-drills.md
     - content/03-layer-2/06-wireless-lan-fundamentals.md
     - content/03-layer-2/07-wifi-6-7-enterprise-roaming.md
+    - content/03-layer-2/08-cellular-5g-core-and-private-lte.md
+    - content/03-layer-2/09-iot-mesh-thread-matter-lorawan.md
   - part: IP Routing and Services
     contents:
     - content/04-ip-routing-services/index.md
@@ -114,7 +116,7 @@ book:
     - content/05-dynamic-routing/07-bgp-route-reflectors.md
     - content/05-dynamic-routing/08-bgp-ipv4-routes-ipv6-next-hops-rfc8950.md
     - content/05-dynamic-routing/09-isis-basics.md
-    - content/05-dynamic-routing/09-netlab-bgp-lab.md
+    - content/05-dynamic-routing/10-netlab-bgp-lab.md
     - content/05-dynamic-routing/11-ipv6-igp-notes.md
     - content/05-dynamic-routing/12-bgp-path-exploration-and-mrai.md
     - content/05-dynamic-routing/13-bgp-graceful-restart-llgr-gshut.md
@@ -297,30 +299,32 @@ book:
     - content/08-transport-and-applications/09o-tcp-rfc5961-challenge-acks.md
   - part: TLS, PKI, and Cryptographic Protocols
     contents:
-    - content/08-transport-and-applications/10-tls13-key-schedule.md
-    - content/08-transport-and-applications/11-root-ksk-rollover-rfc5011.md
-    - content/08-transport-and-applications/12-tls13-0rtt-replay.md
-    - content/08-transport-and-applications/12b-tls-session-resumption-and-ticket-keys.md
-    - content/08-transport-and-applications/13-ipcrypt-log-privacy.md
-    - content/08-transport-and-applications/14-encrypted-client-hello.md
-    - content/08-transport-and-applications/15-dnssec-failure-modes.md
-    - content/08-transport-and-applications/15b-dane-tlsa-smtp.md
-    - content/08-transport-and-applications/15c-mta-sts-and-tlsrpt.md
-    - content/08-transport-and-applications/20-merkle-tree-certificates.md
-    - content/08-transport-and-applications/20b-caa-acme-and-revocation.md
-    - content/08-transport-and-applications/20c-x509-path-building-name-constraints.md
-    - content/08-transport-and-applications/23-dns-nist-sp-800-81r3-audit.md
+    - content/08-tls-pki/index.md
+    - content/08-tls-pki/10-tls13-key-schedule.md
+    - content/08-tls-pki/11-root-ksk-rollover-rfc5011.md
+    - content/08-tls-pki/12-tls13-0rtt-replay.md
+    - content/08-tls-pki/12b-tls-session-resumption-and-ticket-keys.md
+    - content/08-tls-pki/13-ipcrypt-log-privacy.md
+    - content/08-tls-pki/14-encrypted-client-hello.md
+    - content/08-tls-pki/15-dnssec-failure-modes.md
+    - content/08-tls-pki/15b-dane-tlsa-smtp.md
+    - content/08-tls-pki/15c-mta-sts-and-tlsrpt.md
+    - content/08-tls-pki/20-merkle-tree-certificates.md
+    - content/08-tls-pki/20b-caa-acme-and-revocation.md
+    - content/08-tls-pki/20c-x509-path-building-name-constraints.md
+    - content/08-tls-pki/23-dns-nist-sp-800-81r3-audit.md
   - part: HTTP, Proxies, and Traffic Delivery
     contents:
-    - content/08-transport-and-applications/08-quic-load-balancing-with-nftables.md
-    - content/08-transport-and-applications/09-http3-stream-cancellation.md
-    - content/08-transport-and-applications/09b-hpack-qpack-header-compression.md
-    - content/08-transport-and-applications/09c-http-request-smuggling.md
-    - content/08-transport-and-applications/09p-grpc-websockets-sse-and-webrtc.md
-    - content/08-transport-and-applications/10-caddy-slowloris-idle-timeouts.md
-    - content/08-transport-and-applications/16-load-balancer-hashing-maglev.md
-    - content/08-transport-and-applications/25-proxy-protocol.md
-    - content/08-transport-and-applications/26-forward-proxies-connect-socks.md
+    - content/08-http-proxies/index.md
+    - content/08-http-proxies/08-quic-load-balancing-with-nftables.md
+    - content/08-http-proxies/09-http3-stream-cancellation.md
+    - content/08-http-proxies/09b-hpack-qpack-header-compression.md
+    - content/08-http-proxies/09c-http-request-smuggling.md
+    - content/08-http-proxies/09p-grpc-websockets-sse-and-webrtc.md
+    - content/08-http-proxies/10-caddy-slowloris-idle-timeouts.md
+    - content/08-http-proxies/16-load-balancer-hashing-maglev.md
+    - content/08-http-proxies/25-proxy-protocol.md
+    - content/08-http-proxies/26-forward-proxies-connect-socks.md
   - part: Lab Workbook
     contents:
     - content/09-lab-workbook/index.md

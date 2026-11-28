@@ -90,7 +90,7 @@ tshark -r "$PCAP" -Y "dns.flags.response == 0" \
 
 ### Inspecting TLS SNI and JA4 / JA3 fingerprints
 
-Even when traffic is encrypted with TLS 1.3, the ClientHello exposes the Server Name Indication (SNI) (unless ECH is enabled; see [Encrypted Client Hello](../08-transport-and-applications/14-encrypted-client-hello.md)) and client TLS stack fingerprint:
+Even when traffic is encrypted with TLS 1.3, the ClientHello exposes the Server Name Indication (SNI) (unless ECH is enabled; see [Encrypted Client Hello](../08-tls-pki/14-encrypted-client-hello.md)) and client TLS stack fingerprint:
 
 ```bash
 tshark -r "$PCAP" -Y "tls.handshake.type == 1" \

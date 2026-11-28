@@ -28,7 +28,7 @@ Start with `00`–`03` for core OSPF/BGP/policy mechanics, then explore BFD (`04
 | [BGP Route Reflectors: Escaping the iBGP Full Mesh](07-bgp-route-reflectors.md) | `07-bgp-route-reflectors.md` |
 | [IPv4 Routes over IPv6 Next Hops: BGP Extended Next Hop (RFC 8950)](08-bgp-ipv4-routes-ipv6-next-hops-rfc8950.md) | `08-bgp-ipv4-routes-ipv6-next-hops-rfc8950.md` |
 | [IS-IS Basics](09-isis-basics.md) | `09-isis-basics.md` |
-| [A First BGP Lab with netlab](09-netlab-bgp-lab.md) | `09-netlab-bgp-lab.md` |
+| [A First BGP Lab with netlab](10-netlab-bgp-lab.md) | `10-netlab-bgp-lab.md` |
 | [IPv6 Interior Gateway Protocols: OSPFv3 and IS-IS](11-ipv6-igp-notes.md) | `11-ipv6-igp-notes.md` |
 | [BGP Path Exploration and MRAI: Why Withdrawals Converge Slowly](12-bgp-path-exploration-and-mrai.md) | `12-bgp-path-exploration-and-mrai.md` |
 | [BGP Graceful Restart, Long-Lived Graceful Restart and Graceful Shutdown](13-bgp-graceful-restart-llgr-gshut.md) | `13-bgp-graceful-restart-llgr-gshut.md` |

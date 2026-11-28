@@ -30,3 +30,4 @@ Start with `01` and `05` for live troubleshooting, then build automated pipeline
 | [Source of Truth, Config Templating, and Drift Detection](08-source-of-truth-templating-and-drift.md) | `08-source-of-truth-templating-and-drift.md` |
 | [Runbooks and Incident Notes](09-runbooks-and-incident-notes.md) | `09-runbooks-and-incident-notes.md` |
 | [Pre-Change Verification and Streaming Telemetry](10-prechange-verification-and-streaming-telemetry.md) | `10-prechange-verification-and-streaming-telemetry.md` |
+| [NetOps CI Pipeline: Containerlab, Batfish, Nornir, and Suzieq](11-netops-ci-batfish-nornir-suzieq.md) | `11-netops-ci-batfish-nornir-suzieq.md` |

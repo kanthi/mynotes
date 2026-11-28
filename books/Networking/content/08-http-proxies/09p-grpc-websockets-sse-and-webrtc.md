@@ -35,7 +35,7 @@ gRPC is not a separate transport protocol; it is a strict profile of **HTTP/2** 
 
 ### Flow control and head-of-line blocking
 
-HTTP/2 enforces credit-based **flow control** at two levels: per-stream (`WINDOW_UPDATE` on a stream ID) and per-connection (`WINDOW_UPDATE` on stream 0). A slow consumer on one RPC stops sending `WINDOW_UPDATE` for its stream, exerting backpressure without stalling other streams—*unless* the connection-level window exhausts or a single TCP packet drops. Because all streams share one TCP socket, one lost TCP segment stalls delivery of every multiplexed stream until TCP retransmits it (transport-level head-of-line blocking, which QUIC solves; see [QUIC v2 and Version Negotiation](06-quic-v2-and-version-negotiation.md)).
+HTTP/2 enforces credit-based **flow control** at two levels: per-stream (`WINDOW_UPDATE` on a stream ID) and per-connection (`WINDOW_UPDATE` on stream 0). A slow consumer on one RPC stops sending `WINDOW_UPDATE` for its stream, exerting backpressure without stalling other streams—*unless* the connection-level window exhausts or a single TCP packet drops. Because all streams share one TCP socket, one lost TCP segment stalls delivery of every multiplexed stream until TCP retransmits it (transport-level head-of-line blocking, which QUIC solves; see [QUIC v2 and Version Negotiation](../08-transport-and-applications/06-quic-v2-and-version-negotiation.md)).
 
 ### The L4 load-balancing trap
 
@@ -163,7 +163,7 @@ Direct peer-to-peer WebRTC works well for 1:1 calls, but full-mesh P2P collapses
 
 ## Related chapters
 
-- [QUIC v2 and Version Negotiation](06-quic-v2-and-version-negotiation.md)
+- [QUIC v2 and Version Negotiation](../08-transport-and-applications/06-quic-v2-and-version-negotiation.md)
 - [HTTP/3 Stream Cancellation](09-http3-stream-cancellation.md)
 - [Caddy Slowloris and Idle Timeouts](10-caddy-slowloris-idle-timeouts.md)
 - [Load Balancer Hashing and Maglev](16-load-balancer-hashing-maglev.md)

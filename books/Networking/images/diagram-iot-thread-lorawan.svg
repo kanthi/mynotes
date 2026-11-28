@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" role="img" aria-label="Comparison of short-range IPv6 Thread/Matter mesh over IEEE 802.15.4 and 6LoWPAN versus long-range LoRaWAN star-of-stars architecture" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a7f37"/></marker>
+  </defs>
+  <rect width="860" height="310" fill="#ffffff" rx="8"/>
+  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">IoT Architectures: Thread/Matter IPv6 Mesh vs. LoRaWAN LPWAN</text>
+
+  <!-- Top Band: Thread / 6LoWPAN / Matter -->
+  <rect x="24" y="46" width="812" height="118" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="40" y="66" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#3b5b85">Thread + Matter (2.4 GHz IEEE 802.15.4 + 6LoWPAN IPv6 Mesh, 10-100 m)</text>
+
+  <rect x="40" y="80" width="155" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="117" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Sleepy End Device</text>
+  <text x="117" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">127B PHY frame</text>
+  <text x="117" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">IPv6 + CoAP / Matter</text>
+
+  <rect x="245" y="80" width="175" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="332" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Thread Router Mesh</text>
+  <text x="332" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Self-healing MLE</text>
+  <text x="332" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">6LoWPAN compression</text>
+
+  <rect x="470" y="80" width="165" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
+  <text x="552" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Border Router</text>
+  <text x="552" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">mDNS + SRP proxy</text>
+  <text x="552" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">L3 IPv6 <-> Wi-Fi/Eth</text>
+
+  <rect x="685" y="80" width="130" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="750" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Matter Controller</text>
+  <text x="750" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">End-to-end IPv6</text>
+  <text x="750" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">CASE/PASE TLS</text>
+
+  <line x1="195" y1="115" x2="243" y2="115" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="420" y1="115" x2="468" y2="115" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="635" y1="115" x2="683" y2="115" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Bottom Band: LoRaWAN -->
+  <rect x="24" y="178" width="812" height="118" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="40" y="198" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1a7f37">LoRaWAN (Sub-GHz 868/915 MHz Chirp Spread Spectrum Star, 2-15 km)</text>
+
+  <rect x="40" y="212" width="155" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
+  <text x="117" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">End Node (Class A)</text>
+  <text x="117" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SF7..SF12 CSS radio</text>
+  <text x="117" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">No IP stack (11-242B)</text>
+
+  <rect x="245" y="212" width="175" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
+  <text x="332" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">LoRaWAN Gateway</text>
+  <text x="332" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Dumb RF-to-IP bridge</text>
+  <text x="332" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Multi-GW reception</text>
+
+  <rect x="470" y="212" width="165" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="552" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Network Server</text>
+  <text x="552" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Deduplicate + ADR</text>
+  <text x="552" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">NwkSKey MIC check</text>
+
+  <rect x="685" y="212" width="130" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="750" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">App Server</text>
+  <text x="750" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">AppSKey decrypt</text>
+  <text x="750" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">MQTT / HTTP hook</text>
+
+  <line x1="195" y1="247" x2="243" y2="247" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <line x1="420" y1="247" x2="468" y2="247" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="635" y1="247" x2="683" y2="247" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>

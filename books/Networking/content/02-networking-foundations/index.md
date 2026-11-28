@@ -39,3 +39,6 @@ Compare a single web origin with [peer-assisted delivery](16-peer-discovery-and-
 | [From Signals to Ethernet Frames](14-from-signals-to-frames.md) | `14-from-signals-to-frames.md` |
 | [From a URL to a Web Response](15-from-a-url-to-a-web-response.md) | `15-from-a-url-to-a-web-response.md` |
 | [Peer Discovery and Piece Verification](16-peer-discovery-and-piece-verification.md) | `16-peer-discovery-and-piece-verification.md` |
+| [CIDR, Subnetting, and VLSM Step-by-Step](17-cidr-subnetting-vlsm-worked.md) | `17-cidr-subnetting-vlsm-worked.md` |
+| [Sockets, Ports, NAT, and Linux conntrack](18-sockets-ports-nat-and-conntrack.md) | `18-sockets-ports-nat-and-conntrack.md` |
+| [End-to-End Walkthrough: How a Host Gets Online](19-how-a-host-gets-online-end-to-end.md) | `19-how-a-host-gets-online-end-to-end.md` |

@@ -285,7 +285,7 @@ A healthy TFO server has `Passive` much larger than `PassiveFail`. A client flee
 | Requests that are naturally idempotent (GET, lookups) | Anything with side effects in the first bytes (non-idempotent RPC, POST) |
 | Servers behind one VIP with shared keys | Backends with independent keys behind consistent-hash LBs |
 
-On the public web, TLS already needs its own round trip, and TLS 1.3 0-RTT and QUIC 0-RTT give the same "data in the first flight" benefit with replay rules designed at the application layer (see [TLS 1.3 0-RTT and replay](12-tls13-0rtt-replay.md)). Middlebox interference is also why browsers ship with TFO off. TFO remains a sound tool inside a data centre, between your own services, and for DNS-over-TCP to resolvers you run.
+On the public web, TLS already needs its own round trip, and TLS 1.3 0-RTT and QUIC 0-RTT give the same "data in the first flight" benefit with replay rules designed at the application layer (see [TLS 1.3 0-RTT and replay](../08-tls-pki/12-tls13-0rtt-replay.md)). Middlebox interference is also why browsers ship with TFO off. TFO remains a sound tool inside a data centre, between your own services, and for DNS-over-TCP to resolvers you run.
 
 ## Gotchas
 

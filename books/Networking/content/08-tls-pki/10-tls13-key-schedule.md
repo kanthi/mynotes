@@ -605,8 +605,8 @@ Don't implement the key schedule in production code; use a maintained TLS librar
 
 ## Next
 
-- [QUIC v2 and version negotiation](06-quic-v2-and-version-negotiation.md): QUIC's own HKDF labels and salts, built on the same Expand-Label.
-- [HTTP/3 stream cancellation](09-http3-stream-cancellation.md): what runs over those application keys.
+- [QUIC v2 and version negotiation](../08-transport-and-applications/06-quic-v2-and-version-negotiation.md): QUIC's own HKDF labels and salts, built on the same Expand-Label.
+- [HTTP/3 stream cancellation](../08-http-proxies/09-http3-stream-cancellation.md): what runs over those application keys.
 
 ## Verification
 

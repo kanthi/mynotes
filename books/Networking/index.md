@@ -22,12 +22,12 @@ Learn networking from first principles to NetOps by designing, building, breakin
 
 1. [Lab platform](content/01-lab-platform/index.md) and a first topology on macOS or Linux.
 2. [Networking foundations](content/02-networking-foundations/index.md) and packet capture.
-3. [Layer 2](content/03-layer-2/index.md): switching, VLANs, loops, aggregation, and enterprise Wi-Fi.
+3. [Layer 2](content/03-layer-2/index.md): switching, VLANs, loops, aggregation, enterprise Wi-Fi, Private 5G, and IoT mesh.
 4. [IP routing](content/04-ip-routing-services/index.md) and [network services](content/04-network-services/index.md): static routes, DNS, DHCP, NAT, redundancy, and MTU.
 5. [Dynamic routing](content/05-dynamic-routing/index.md): OSPF, IS-IS, BGP, policy, Segment Routing, and convergence.
 6. [Policy, QoS, and hardening](content/06-policy-qos-hardening/index.md) and [security operations / NetOps](content/06-security-operations/index.md): automation, Source of Truth, Batfish/Suzieq, and streaming telemetry.
 7. [Overlays and tunnels](content/07-a-overlays-tunnels/index.md), [fabrics and multi-area](content/07-b-fabrics-multi-area/index.md), [cloud and Kubernetes networking](content/07-c-cloud-kubernetes-networking/index.md), and [programmable dataplanes and traffic delivery](content/07-d-dataplanes-and-traffic-delivery/index.md).
-8. Optional advanced tracks: [BGP security](content/08-bgp-security/index.md), [network forensics](content/08-network-forensics/index.md), and [transport, TLS/PKI, and HTTP/proxies](content/08-transport-and-applications/index.md).
+8. Optional advanced tracks: [BGP security](content/08-bgp-security/index.md), [network forensics](content/08-network-forensics/index.md), [transport internals](content/08-transport-and-applications/index.md), [TLS and PKI](content/08-tls-pki/index.md), and [HTTP and proxies](content/08-http-proxies/index.md).
 9. [Lab workbook](content/09-lab-workbook/index.md) (55+ multi-NOS exercises) and worked [capstone projects](content/09-projects/index.md) (C1–C4).
 10. [Command reference](content/10-command-reference/index.md): side-by-side NOS translation matrix and cheat sheets for FRR, Arista EOS/cEOS/vEOS, Nokia SR Linux, Containerlab/netlab/Linux, and Cisco/Junos.
 11. [Network automation with Ansible](content/11-network-automation-with-ansible/index.md): 34-chapter production track plus appendices covering Ansible core mechanics, connection plugins, Cisco/Junos/FortiOS resource modules, Jinja2, Source of Truth, compliance, testing, CI/CD, and AWX/AAP.
