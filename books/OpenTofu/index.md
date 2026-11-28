@@ -15,21 +15,21 @@ The command is `tofu`. Examples target **OpenTofu 1.13.2** (the 1.13 series, sup
 ## What you will be able to do
 
 - Explain why OpenTofu exists, and when a Terraform 1.6+ feature will not load
-- Write HCL that plans the same way twice: variables, locals, outputs, and modules
-- Configure providers, remote state, locking, and client-side state encryption
-- Import an existing resource and test a module with `tofu test`
-- Keep credentials out of state reviews, and run plan/apply from a pipeline with a human gate
+- Write HCL that plans the same way twice: variables, locals, outputs, structural types, `dynamic` blocks, and continuous `check` assertions
+- Configure providers, OCI module registries, air-gapped mirrors, remote state, locking, and client-side state encryption
+- Import an existing resource, split and recover state safely, orchestrate multi-root DAGs, and test a module with `tofu test`
+- Keep credentials out of state reviews, write a custom Go provider, run plan/apply from a pipeline with a human gate, and execute enterprise capstone drills
 
 ## How the parts are organized
 
-| Part | Chapters | You leave able to |
+| Part | Coverage | You leave able to |
 |------|----------|-------------------|
-| **01 First principles** | 1–3 | Install 1.13.2 and explain plan, apply, state, and providers |
-| **02 Language** | 4–5 | Read and write HCL, variables, locals, and outputs |
-| **03 Providers and state** | 6–7 | Pin providers and store state somewhere other than a laptop |
-| **04 Composition** | 8–10 | Build modules, choose workspaces honestly, and import what already exists |
-| **05 Confidence** | 11–12 | Format, test, scan, and stop secrets landing in git |
-| **06 Enterprise** | 13–14 and the close | Run a pipeline and a multi-environment layout |
+| **01 First principles** | Architecture & setup | Install 1.13.2 and explain plan, apply, state, and providers |
+| **02 Language** | HCL, types, `convert`, `check` | Read and write strict HCL, `for_each`, `dynamic` blocks, and assertions |
+| **03 Providers and state** | Providers, backends, OCI & mirrors | Pin providers, store encrypted remote state, and run offline mirrors |
+| **04 Composition** | Modules, import, state surgery, DAGs | Build modules, refactor/split state safely, and coordinate multi-root pipelines |
+| **05 Confidence** | Testing, OPA, secrets, ephemeral values | Format, test with mocks, scan, and keep secrets out of state and git |
+| **06 Enterprise** | CI/CD, custom Go providers, capstones & close | Run GitOps pipelines, build custom providers, and deliver production DR/BYOC/policy projects |
 
 ## The running example
 

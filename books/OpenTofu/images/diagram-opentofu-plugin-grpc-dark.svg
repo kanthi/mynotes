@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 280" role="img" aria-label="Custom OpenTofu provider communication over go-plugin gRPC protocol v6 using terraform-plugin-framework to execute CRUD against an external REST API" style="color-scheme:dark">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
+  </defs>
+  <rect width="860" height="280" fill="#11161d" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">Custom Provider Plugin Architecture (gRPC v6)</text>
+
+  <rect x="26" y="64" width="210" height="126" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="131" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">OpenTofu Core</text>
+  <text x="131" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Spawns plugin subprocess</text>
+  <text x="131" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">PlanResourceChange</text>
+  <text x="131" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">ApplyResourceChange</text>
+  <text x="131" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">ReadResource / Import</text>
+
+  <rect x="314" y="64" width="256" height="126" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
+  <text x="442" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Go Provider (Plugin Framework)</text>
+  <text x="442" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">providerserver.Serve (v6)</text>
+  <text x="442" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Schema + PlanModifiers</text>
+  <text x="442" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Create / Read / Update / Delete</text>
+  <text x="442" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">ImportState + Diagnostics</text>
+
+  <rect x="646" y="64" width="188" height="126" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="740" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Target Platform API</text>
+  <text x="740" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Internal REST / gRPC</text>
+  <text x="740" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Bearer / mTLS auth</text>
+  <text x="740" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Idempotent CRUD</text>
+  <text x="740" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">404 -> RemoveFromState</text>
+
+  <line x1="236" y1="127" x2="312" y2="127" stroke="#ff7b6b" stroke-width="1.8" marker-end="url(#arrow-accent)" marker-start="url(#arrow-accent)"/>
+  <text x="274" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">gRPC</text>
+  <line x1="570" y1="127" x2="644" y2="127" stroke="#7fa7d9" stroke-width="1.8" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text x="607" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">HTTPS</text>
+
+  <rect x="26" y="216" width="808" height="42" rx="6" fill="#1a2330" stroke="#7fa7d9" stroke-width="1"/>
+  <text x="430" y="241" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">dev_overrides in ~/.tofurc lets tofu run your local Go build; TF_ACC=1 verifies real CRUD and drift plans</text>
+</svg>

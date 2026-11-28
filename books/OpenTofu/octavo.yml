@@ -15,10 +15,12 @@ book:
     - content/02-language/04-hcl-syntax.md
     - content/02-language/05-variables-locals-outputs.md
     - content/02-language/05a-convert-and-assume-functions.md
+    - content/02-language/05b-type-system-dynamic-and-check-blocks.md
   - part: Providers and State
     contents:
     - content/03-providers-and-state/06-providers-resources-data-sources.md
     - content/03-providers-and-state/07-state-and-backends.md
+    - content/03-providers-and-state/08-oci-registries-and-airgapped-mirrors.md
   - part: Composition
     contents:
     - content/04-composition/08-modules.md
@@ -26,6 +28,7 @@ book:
     - content/04-composition/09-workspaces-lifecycle-dependencies.md
     - content/04-composition/09a-provider-instances-and-enabled.md
     - content/04-composition/10-provisioners-and-import.md
+    - content/04-composition/11-state-recovery-and-orchestration.md
   - part: Confidence
     contents:
     - content/05-confidence/11-testing-validation-policy.md
@@ -36,6 +39,11 @@ book:
     contents:
     - content/06-enterprise/13-cicd-gitops.md
     - content/06-enterprise/14-enterprise-patterns.md
+    - content/06-enterprise/14b-custom-providers-in-go.md
+    - content/06-enterprise/16-project-eks-karpenter-migration-and-byoc-portal.md
+    - content/06-enterprise/17-project-drift-detection-and-policy-as-code.md
+    - content/06-enterprise/18-project-chaos-dr-gameday-harness.md
+    - content/06-enterprise/19-project-azure-landing-zone-and-drift-pipeline.md
     - content/06-enterprise/15-conclusion.md
 format:
   html:

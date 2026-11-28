@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" role="img" aria-label="Splitting a monolithic OpenTofu state using backup and tofu state mv into isolated network, database, and app roots coordinated by a DAG orchestrator" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="860" height="310" fill="#ffffff" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">State Splitting, Recovery, and Multi-Root DAG Orchestration</text>
+
+  <rect x="26" y="76" width="196" height="148" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="124" y="102" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Monolith State</text>
+  <text x="124" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">legacy.tfstate (serial 412)</text>
+  <text x="124" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">1. tofu state pull &gt; bak</text>
+  <text x="124" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">2. state mv -state-out=...</text>
+  <text x="124" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">3. verify empty plan</text>
+
+  <rect x="296" y="54" width="214" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="403" y="79" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Root: network</text>
+  <text x="403" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">network.tfstate (VPC, DNS)</text>
+
+  <rect x="296" y="124" width="214" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="403" y="149" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Root: database</text>
+  <text x="403" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">db.tfstate (RDS, KMS)</text>
+
+  <rect x="296" y="194" width="214" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="403" y="219" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Root: app</text>
+  <text x="403" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">app.tfstate (EKS, ingress)</text>
+
+  <rect x="584" y="76" width="250" height="148" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="709" y="102" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">DAG Orchestrator</text>
+  <text x="709" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Terragrunt / Atlantis / TACOS</text>
+  <text x="709" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">1. Apply network outputs</text>
+  <text x="709" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">2. Apply database outputs</text>
+  <text x="709" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">3. Fan out app plans + locks</text>
+
+  <line x1="222" y1="130" x2="294" y2="83" stroke="#c0392b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
+  <line x1="222" y1="150" x2="294" y2="153" stroke="#c0392b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
+  <line x1="222" y1="170" x2="294" y2="223" stroke="#c0392b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
+
+  <line x1="510" y1="83" x2="582" y2="128" stroke="#3b5b85" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <line x1="510" y1="153" x2="582" y2="153" stroke="#3b5b85" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <line x1="510" y1="223" x2="582" y2="178" stroke="#3b5b85" stroke-width="1.7" marker-end="url(#arrow)"/>
+
+  <text x="430" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">Small states keep blast radius low; orchestrators enforce dependency order and per-root locking</text>
+</svg>
