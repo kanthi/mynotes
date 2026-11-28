@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" role="img" aria-label="Immutable Linux update pipelines comparing OSTree and bootc OCI image deployment with systemd-sysupdate A/B partitions protected by dm-verity and signed Unified Kernel Images" color-scheme="dark">
+<rect width="820" height="340" fill="#11161d"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#7fa7d9"/></marker></defs>
+<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Immutable &amp; Atomic OS Models: OSTree/bootc vs. systemd-sysupdate A/B</text>
+<rect x="24" y="54" width="772" height="120" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
+<text x="42" y="76" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#7fa7d9">Model 1: Object-Tree Image (OSTree + bootc)</text>
+<rect x="42" y="90" width="166" height="68" rx="6" fill="#11161d" stroke="#7fa7d9" stroke-width="1.5"/>
+<text x="125" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">OCI OS Image</text>
+<text x="125" y="132" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">kernel + systemd</text>
+<text x="125" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">+ signed digest</text>
+<rect x="244" y="90" width="210" height="68" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="2"/>
+<text x="349" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/ostree/repo (CAS)</text>
+<text x="349" y="132" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Hardlinked RO /usr</text>
+<text x="349" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Shared deduplicated objects</text>
+<rect x="490" y="90" width="286" height="68" rx="6" fill="#11161d" stroke="#7fa7d9" stroke-width="1.5"/>
+<text x="633" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Atomic Deployment + 3-Way /etc</text>
+<text x="633" y="132" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">New BLS entry -> reboot to switch</text>
+<text x="633" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Mutable /var &amp; merged /etc preserved</text>
+<line x1="208" y1="124" x2="242" y2="124" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="454" y1="124" x2="488" y2="124" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="24" y="190" width="772" height="122" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="1.8"/>
+<text x="42" y="212" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#ff7b6b">Model 2: Block A/B Partitions (systemd-sysupdate + dm-verity + UKI)</text>
+<rect x="42" y="226" width="186" height="68" rx="6" fill="#11161d" stroke="#7fa7d9" stroke-width="1.5"/>
+<text x="135" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">ESP (/efi/EFI/Linux)</text>
+<text x="135" y="268" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Signed UKI v1 + v2</text>
+<text x="135" y="284" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Boot counting fallback</text>
+<rect x="264" y="226" width="234" height="68" rx="6" fill="#11161d" stroke="#7fa7d9" stroke-width="1.5"/>
+<text x="381" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Slot A / Slot B Root</text>
+<text x="381" y="268" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Inactive slot streamed raw</text>
+<text x="381" y="284" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">dm-verity Merkle hash tree</text>
+<rect x="534" y="226" width="242" height="68" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="2"/>
+<text x="655" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#ff7b6b">Verified Root Mount</text>
+<text x="655" y="268" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">Tampered blocks return EIO</text>
+<text x="655" y="284" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">+ encrypted /var state</text>
+<line x1="228" y1="260" x2="262" y2="260" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="498" y1="260" x2="532" y2="260" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="410" y="330" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">both models keep /usr read-only and turn OS upgrades into atomic, rollback-safe transitions</text>
+</svg>

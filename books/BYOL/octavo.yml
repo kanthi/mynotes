@@ -122,6 +122,13 @@ book:
     - content/14-declarative-nixos-distribution/02-flakes-modules-and-custom-os-profiles.md
     - content/14-declarative-nixos-distribution/03-building-custom-nixos-isos-and-appliances.md
     - content/14-declarative-nixos-distribution/04-declarative-testing-and-fleet-deployment.md
+  - part: 'Chapter 15: Modern Immutable, Multi-Architecture, and Supply-Chain Systems'
+    contents:
+    - content/15-modern-immutable-and-multiarch/index.md
+    - content/15-modern-immutable-and-multiarch/01-immutable-atomic-ostree-bootc.md
+    - content/15-modern-immutable-and-multiarch/02-arm64-and-riscv-cross-bootstrapping.md
+    - content/15-modern-immutable-and-multiarch/03-distro-sboms-and-slsa-provenance.md
+    - content/15-modern-immutable-and-multiarch/04-wayland-pipewire-xdg-portals.md
   - part: Conclusion & References
     contents:
     - content/99-afterword/01-conclusion-the-road-ahead.md

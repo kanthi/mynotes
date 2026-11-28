@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="Distribution supply-chain pipeline combining SOURCE_DATE_EPOCH deterministic builds, SPDX and CycloneDX SBOM generation, SLSA v1.0 provenance attestations, and overlapping key rotation verification" color-scheme="light">
+<rect width="820" height="330" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#3b5b85"/></marker></defs>
+<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Distribution Supply Chain: Reproducibility, SBOMs &amp; SLSA Provenance</text>
+<rect x="24" y="60" width="176" height="114" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
+<text x="112" y="86" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Isolated Builder</text>
+<text x="112" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">SOURCE_DATE_EPOCH</text>
+<text x="112" y="128" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Pinned inputs + chroot</text>
+<text x="112" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Zero ambient network</text>
+<rect x="234" y="54" width="186" height="58" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+<text x="327" y="78" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#c0392b">Distro Artifacts</text>
+<text x="327" y="98" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">.deb / .apk / OCI + SHA256</text>
+<rect x="234" y="124" width="186" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
+<text x="327" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">SBOM + SLSA v1.0</text>
+<text x="327" y="168" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">SPDX/CycloneDX + in-toto</text>
+<rect x="454" y="60" width="170" height="114" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
+<text x="539" y="86" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Signing &amp; Rotation</text>
+<text x="539" y="108" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Dual-signed metadata</text>
+<text x="539" y="128" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Key K1 (old) + K2 (new)</text>
+<text x="539" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">byol-keyring transition</text>
+<rect x="658" y="60" width="138" height="114" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
+<text x="727" y="86" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#c0392b">Policy Gate</text>
+<text x="727" y="110" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Verify digest</text>
+<text x="727" y="130" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Check SLSA builder</text>
+<text x="727" y="150" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Scan SBOM CVEs</text>
+<rect x="76" y="216" width="668" height="66" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
+<text x="410" y="240" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Independent Rebuilder Cross-Check</text>
+<text x="410" y="262" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Re-running the recipe with identical SOURCE_DATE_EPOCH reproduces the exact SHA256 digest (verified via diffoscope)</text>
+<line x1="200" y1="92" x2="232" y2="84" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="200" y1="138" x2="232" y2="148" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="420" y1="84" x2="452" y2="96" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="420" y1="150" x2="452" y2="138" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="624" y1="117" x2="656" y2="117" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="410" y="310" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">trust answers three questions: what is inside (SBOM), how it was built (SLSA), and who signed it</text>
+</svg>

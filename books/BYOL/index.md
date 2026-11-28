@@ -34,7 +34,7 @@ Building an operating system distribution is one of the most intellectually rewa
 
 ## The Trajectory of This Book
 
-This curriculum spans 14 rigorous chapters, combining a from-scratch Capstone Project with a declarative NixOS distribution track:
+This curriculum spans 15 rigorous chapters, combining a from-scratch Capstone Project, a declarative NixOS distribution track, and modern immutable, multi-architecture, and supply-chain engineering:
 
 1. **Foundations & Architecture (Chapters 1–2):** Explore what truly defines a distribution, deconstruct the Filesystem Hierarchy Standard (FHS) and its modern variants (e.g., usr-merge, immutable root filesystems), dissect the monolithic Linux kernel architecture, and master the `.config` workflow.
 2. **The Toolchain & Boot Stack (Chapters 3–4):** Build a cross-compilation compiler stack from scratch (binutils, GCC/Clang, glibc vs. musl) using a two-pass bootstrap, trace the boot sequence from reset vector to login prompt, configure bootloaders (GRUB, systemd-boot), and construct custom early-userspace initramfs archives.
@@ -43,6 +43,7 @@ This curriculum spans 14 rigorous chapters, combining a from-scratch Capstone Pr
 5. **Infrastructure & Release Engineering (Chapters 11–12):** Deploy automated containerized build environments (`systemd-nspawn`, Docker), examine carrier-grade build networks (Debian `buildd`, Fedora `Koji`), establish rolling vs. LTS release policies, and manage CVE backporting workflows.
 6. **The Capstone Project (Chapter 13):** Integrate every component into an end-to-end production distribution: build the toolchain, cross-compile the kernel, assemble the rootfs, package essential utilities, configure the bootloader, generate a bootable ISO, and verify execution inside QEMU/KVM virtualized test harnesses.
 7. **Declarative Distributions with NixOS (Chapter 14):** Contrast imperative assembly with functional, content-addressed OS engineering—building custom NixOS profiles with Flakes and the Module System, compiling live ISOs and `disko`-partitioned appliances, running multi-VM `runNixOSTest` suites, and rolling out atomic generations across fleets.
+8. **Modern Immutable, Multi-Arch & Wayland Stack (Chapter 15):** Engineer immutable and atomic OS updates (`ostree`, `bootc`, `systemd-sysupdate` A/B + `dm-verity` UKIs), cross-bootstrap ARM64 (`aarch64`) and RISC-V (`riscv64`) with Device Tree/UEFI and QEMU, automate distro-wide SBOMs (SPDX/CycloneDX) and SLSA v1.0 provenance, and integrate a modern Wayland-native desktop with `seatd`/`logind`, PipeWire, WirePlumber, and `xdg-desktop-portal`.
 
 ---
 
@@ -61,7 +62,7 @@ To follow the hands-on labs and capstone project, you will need:
 
 - A host Linux environment (Debian/Ubuntu, Arch Linux, or Fedora on `x86_64` or `aarch64`).
 - Standard development utilities: `gcc`, `g++`, `make`, `bison`, `flex`, `texinfo`, `patch`, `git`, `python3`, `meson`, `ninja`, and `xorriso`.
-- Virtualization tools: `qemu-system-x86_64` (or `qemu-system-aarch64`) with KVM acceleration enabled.
+- Virtualization tools: `qemu-system-x86_64` (with KVM acceleration enabled), plus `qemu-system-aarch64`, `qemu-system-riscv64`, and `qemu-user-static` for multi-architecture verification.
 - Disk space: At least 40 GB of free storage for toolchain compilation passes, kernel builds, package caches, and SquashFS ISO generation.
 
 ---
