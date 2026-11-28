@@ -6,7 +6,7 @@ unnumbered: true
 
 Personal **journey notes** for learning **Nix** and **NixOS** the way practitioners who already live in this ecosystem would sequence the work: early feedback loops, modern defaults, depth when you have something real to debug.
 
-**Baseline:** Nix **2.35** (upstream tag **2.35.6**, 10 November 2026; NixOS 26.05 packages 2.35.3 on the tip checked 13 November 2026) · NixOS / nixpkgs **26.05 “Yarara”**. 26.11 “Zokor” is scheduled for 30 November 2026 and is not the pin until it is released.
+**Baseline:** NixOS / nixpkgs **26.05 “Yarara”** · Nix **2.35 / 2.36** (26.05 packages `nixVersions.nix_2_35` at **2.35.3** on the tip checked 13 November 2026 while stock `nixVersions.stable` is **2.34.9**; upstream 2.35 reached **2.35.6** on 10 November 2026, and **Nix 2.36.0** was announced on 19 November 2026 adopting the Rust `nix-installer` — see [Nix 2.36 and the official installer](content/16-misc/13-nix-2-36-release-and-installer.md)). 26.11 “Zokor” is scheduled for 30 November 2026 and is not the pin until it is released.
 
 This is a **normal topic-oriented book** (parts and chapters), not a day-calendar or certification track. Chapter contract: **[Syllabus](content/00-front-matter/00-syllabus.md)**.
 
@@ -27,12 +27,12 @@ This is a **normal topic-oriented book** (parts and chapters), not a day-calenda
 | Front matter | `00-front-matter/` | Syllabus, Reproducibility Crisis + **Lab 0** |
 | Concepts | `01-concepts/` | Why Nix, store, language, CLI, flakes |
 | **Nix on Linux** | `02-nix-on-linux/` | **Fedora 44+** official Nix; dual-stack bridge to NixOS |
-| NixOS host | `03-nixos-host/` | Install, rebuild, users, net, modules, boot |
+| NixOS host | `03-nixos-host/` | Install, rebuild, users, net, modules, boot, Wayland & GPU workstations |
 | Home & layout | `04-home-and-flake-layout/` | Flake layout, locks, Home Manager, shells/editors, polyglot devShells, Docker migration |
 | Services & security | `05-services-and-security/` | Secrets (SOPS/Agenix/Vault), hardening, TLS front door, containers |
 | Packaging | `06-packaging/` | stdenv, overlays, caches, language ecosystems, cross-compilation, **ROS 2**, downstream distributions, automated packaging pipelines & AI review, security backporting, complex build systems |
-| Ops & fleet | `07-ops-and-fleet/` | Disko, deploy, tests, CI, images, backups |
-| Internals | `08-internals/` | Evaluator, module system, upgrades, troubleshooting |
+| Ops & fleet | `07-ops-and-fleet/` | Disko, deploy, Clan & nix-darwin hybrid fleets, tests, CI, images, backups |
+| Internals | `08-internals/` | Evaluator, Lix/Tvix/Snix/Determinate Nix, module system, upgrades, troubleshooting |
 | Capstone | `09-capstone/` | Rebuildability proof and recovery notes |
 | **CI/CD** | `10-cicd/` | Binary caches, GitHub Actions, GitLab CI, remote builders, caching |
 | **Containers & K8s** | `11-containers-and-kubernetes/` | Nix-built container images, K8s modules, Helm charts, Argo/Flux GitOps, Talos Linux |
@@ -40,8 +40,8 @@ This is a **normal topic-oriented book** (parts and chapters), not a day-calenda
 | **Platform Engineering** | `13-platform-engineering/` | Internal developer platform, monorepos, Colmena fleet deploys, MicroVMs |
 | **Production Labs** | `14-production-labs/` | Infrastructure audits, operator keys, builder factories, Home Labs (H1–H4) & Production Labs (P1–P4) |
 | **Production Capstones**| `15-production-capstones/` | Multi-region production infrastructure, deployable edge cloud stack & Conclusion |
-| **Misc** | `16-misc/` | Current pin (Nix 2.35 / NixOS 26.05), how a release is built, minimal ISO to a desktop, a builder that sleeps |
-| **Projects** | `99-projects/` | Derivations + branded distro (ISO, themes, editions) |
+| **Misc** | `16-misc/` | Current pin (Nix 2.35/2.36 & NixOS 26.05), how a release is built, minimal ISO to a desktop, a builder that sleeps |
+| **Projects** | `99-projects/` | Derivations, branded distro (ISO, themes, editions), bare-metal fleet provisioner |
 | **Appendices** | `100-appendices/` | Master glossary, CLI cheatsheets, Nix language syntax reference |
 
 Chapters are **topics**, not “Day 1…Day 90”. Read in order when learning; use the sidebar as a reference index when you already know where to jump.

@@ -50,6 +50,7 @@ By the end of this part you should be able to:
 11. Inventory filesystems and classify **store vs state** (impermanence *idea*)
 12. Declare every locale the host loads, and diagnose a missing-locale crash
 13. Explain what `system.stateVersion` changes on a host, and move it only after diffing and pinning
+14. Configure declarative Wayland compositors, GPU drivers (NVIDIA/CUDA, AMD/ROCm), `xdg-desktop-portal`, and Flatpak on workstations
 
 ---
 
@@ -87,12 +88,14 @@ If you skipped Concepts, at least complete: store/closures, functions, flakes + 
 | [systemd in Stage 1](16-systemd-stage-1.md) | 26.05 initrd default; porting `*Commands` hooks; `/dev/root` and LUKS traps |
 | [Locales and the locale archive](17-locales-and-locale-archive.md) | `i18n.extraLocales`/`extraLocaleSettings`, `LOCALE_ARCHIVE`, missing-locale crash, site-local locales without an overlay |
 | [system.stateVersion](18-state-version.md) | what it selects (defaults only), diffing a bump, pin-then-bump, the empty-PostgreSQL trap, per-module `stateVersion` |
+| [`/boot` Is Full](19-boot-partition-full.md) | ESP kernel/initrd copies, `configurationLimit`, why GC skips `/boot`, recovery |
+| [Declarative Wayland and GPU workstations](20-declarative-wayland-and-gpu-workstations.md) | Hyprland/Niri/GNOME/Plasma, NVIDIA/ROCm/CUDA `nixpkgs` config, `xdg-desktop-portal`, `nix-flatpak` |
 
 ### Suggested learning paths
 
 | Path | Order | Notes |
 |------|-------|-------|
-| **Linear (recommended)** | 01 → 18 | Each chapter assumes the flake host exists |
+| **Linear (recommended)** | 01 → 20 | Each chapter assumes the flake host exists |
 | **Already installed** | Start at 02; skim 01 for inventory | Still document hardware |
 | **Ops recovery focus** | 03, 04, 05, 10, 11 | After a minimal flake host works |
 | **Module author track** | 08 → 09 after 02–07 | Needs a living host config |

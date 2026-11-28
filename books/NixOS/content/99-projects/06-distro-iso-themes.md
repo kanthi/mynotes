@@ -173,7 +173,7 @@ my-distro/
 }
 ```
 
-Read book notes: [`branding/plymouth-theme-notes.md`](branding/plymouth-theme-notes.md).
+Read book notes: [`branding/01-plymouth-theme-notes.md`](branding/01-plymouth-theme-notes.md).
 
 > [!TIP]
 > If greeter logo options moved on your pin, **do not block** the project. Ship console + os-release + volume label + logo under `/etc/<id>/`, and document greeter as stretch.

@@ -67,6 +67,7 @@ You need **at least one disposable machine or VM**. Disko and impermanence are u
 | Diffing configurations between revisions | `15c-nix-diff-between-revisions` | `nix-diff` of system derivations between Git/jj revisions and against the live host |
 | Deployment lifeline & rapid patching | `15b-deployment-lifeline-tmux-et-btop` | Spare SSH tunnels, Eternal Terminal (`et`), `tmux`, `btop` telemetry, direct `switch-to-configuration` rollback |
 | Is my flake.lock stale? | `16-is-my-flake-lock-stale` | Pin age, distance to branch tip, end-of-life branches, a second nixpkgs without `follows` |
+| [Clan & `nix-darwin` hybrid fleets](17-clan-and-nix-darwin-hybrid-fleets.md) | `17-clan-and-nix-darwin-hybrid-fleets` | Peer-to-peer mesh, Clan `inventory`/`vars`, and `aarch64-darwin` workstation integration |
 
 Suggested path: **Disko → Impermanence → deploy-rs → Colmena → shared modules**, then **images ↔ terraform**, then **tests → CI**, finish with **GC / SB-TPM / backups**.
 

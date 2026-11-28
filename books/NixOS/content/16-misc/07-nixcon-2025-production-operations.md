@@ -30,7 +30,7 @@ Two talks address the EU CRA, which does not bind open source itself but binds *
 | Is NixOS ready for the CRA? | Reproducibility positions Nix well; open gaps are the **update mechanism, SBOM tooling matched to CVEs, and support durations** |
 | CRA without re-certification (Ctrl-OS) | Offer long-term support for specific releases and a minimal, test-gated backport stream, so OS upgrades do not trigger re-certification. Ctrl-OS: five-year support, CVE tracking with continuous patch delivery, SLAs |
 
-Operator takeaways: pick one release per product line, track CVEs per profile ([Vulnerability inventory](../05-services-and-security/12-vuln-inventory-across-profiles.md)), generate an SBOM at build time, and document a support end date.
+Operator takeaways: pick one release per product line, track CVEs per profile ([Vulnerability inventory](../05-services-and-security/13-vuln-inventory-across-profiles.md)), generate an SBOM at build time, and document a support end date.
 
 ## Kubernetes, and life without it
 

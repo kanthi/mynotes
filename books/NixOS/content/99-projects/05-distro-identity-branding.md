@@ -151,7 +151,7 @@ Book kit:
 |------|---------|
 | `logo.svg` | Sample mark (CC0) |
 | `os-release.fragment.example` | Field checklist |
-| `plymouth-theme-notes.md` | Splash strategy (Projects 6–7) |
+| `01-plymouth-theme-notes.md` | Splash strategy (Projects 6–7) |
 | `README.md` | License + trademark notes |
 
 ---

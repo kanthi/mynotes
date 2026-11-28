@@ -61,6 +61,7 @@ book:
     - content/03-nixos-host/17-locales-and-locale-archive.md
     - content/03-nixos-host/18-state-version.md
     - content/03-nixos-host/19-boot-partition-full.md
+    - content/03-nixos-host/20-declarative-wayland-and-gpu-workstations.md
   - part: Home and Flake Layout
     contents:
     - content/04-home-and-flake-layout/00-index.md
@@ -97,7 +98,7 @@ book:
     - content/05-services-and-security/10-observability.md
     - content/05-services-and-security/11-k3s-optional.md
     - content/05-services-and-security/12-nixos-vex.md
-    - content/05-services-and-security/12-vuln-inventory-across-profiles.md
+    - content/05-services-and-security/13-vuln-inventory-across-profiles.md
   - part: Packaging
     contents:
     - content/06-packaging/00-index.md
@@ -142,6 +143,7 @@ book:
     - content/07-ops-and-fleet/15b-deployment-lifeline-tmux-et-btop.md
     - content/07-ops-and-fleet/15c-nix-diff-between-revisions.md
     - content/07-ops-and-fleet/16-is-my-flake-lock-stale.md
+    - content/07-ops-and-fleet/17-clan-and-nix-darwin-hybrid-fleets.md
   - part: Internals
     contents:
     - content/08-internals/00-index.md
@@ -162,6 +164,7 @@ book:
     - content/08-internals/11-troubleshooting.md
     - content/08-internals/12-architecture-review.md
     - content/08-internals/13-metadata-normalization.md
+    - content/08-internals/14-alternative-evaluators-lix-tvix-snix.md
   - part: Capstone
     contents:
     - content/09-capstone/00-index.md
@@ -238,10 +241,6 @@ book:
     - content/15-production-capstones/05-automated-fleet-rollout-and-disaster-recovery.md
     - content/15-production-capstones/05b-deployable-edge-cloud-stack.md
     - content/15-production-capstones/06-conclusion-the-path-forward.md
-    - part: Enterprise Architecture and Threat Model_files
-      contents:
-      - part: Mediabag
-        contents: []
   - part: Misc
     contents:
     - content/16-misc/00-index.md
@@ -271,10 +270,13 @@ book:
     - content/99-projects/05-distro-identity-branding.md
     - content/99-projects/06-distro-iso-themes.md
     - content/99-projects/07-distro-complete-product.md
+    - content/99-projects/08-declarative-baremetal-fleet-provisioner.md
+    - content/99-projects/09-nixos-linuxboot-tpm-attestation-provisioner.md
+    - content/99-projects/10-nixos-monorepo-build-farm-binary-cache.md
     - part: Branding
       contents:
       - content/99-projects/branding/README.md
-      - content/99-projects/branding/plymouth-theme-notes.md
+      - content/99-projects/branding/01-plymouth-theme-notes.md
   - part: Appendices
     contents:
     - content/100-appendices/01-glossary.md
@@ -283,6 +285,9 @@ book:
 format:
   html:
     theme: auto
+    redirects:
+      content/05-services-and-security/12-vuln-inventory-across-profiles.html: content/05-services-and-security/13-vuln-inventory-across-profiles.md
+      content/99-projects/branding/plymouth-theme-notes.html: content/99-projects/branding/01-plymouth-theme-notes.md
   epub: {}
   pdf:
     paper: A4

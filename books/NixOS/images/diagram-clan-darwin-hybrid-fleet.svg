@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 325" role="img" aria-label="Unified Flake with Clan inventory, vars secret generation, peer-to-peer mesh VPN, and nix-darwin managing NixOS servers and macOS workstations" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="860" height="325" fill="#ffffff" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Hybrid Fleet: Clan Mesh &amp; Services + nix-darwin Workstations</text>
+  <text x="430" y="48" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#5a6b7d">One flake coordinates Linux servers, encrypted peer-to-peer tunnels, generated vars, and aarch64-darwin laptops</text>
+
+  <rect x="25" y="70" width="225" height="220" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="137.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Unified Fleet Flake</text>
+  <text x="137.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">flake.nix + flake.lock</text>
+  <text x="137.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">clan.inventory (roles/tags)</text>
+  <text x="137.5" y="170" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">clan.vars (secret generators)</text>
+  <text x="137.5" y="194" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Shared users &amp; SSH CA/keys</text>
+  <text x="137.5" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Shared binary cache trust</text>
+  <text x="137.5" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#3b5b85">Single source of truth</text>
+
+  <rect x="315" y="70" width="230" height="100" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="430" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">P2P Mesh &amp; Secret Vars</text>
+  <text x="430" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">WireGuard / Mycelium / ZeroTier</text>
+  <text x="430" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Age/SOPS per-host secrets in git</text>
+  <text x="430" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Public facts shared across roles</text>
+
+  <rect x="315" y="190" width="230" height="100" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="430" y="214" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Activation &amp; Provisioning</text>
+  <text x="430" y="236" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">clan machines install (Disko)</text>
+  <text x="430" y="255" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">clan machines update (SSH/mesh)</text>
+  <text x="430" y="274" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">darwin-rebuild switch --flake</text>
+
+  <rect x="610" y="70" width="225" height="100" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="722.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">NixOS Servers &amp; Edge</text>
+  <text x="722.5" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">nixosConfigurations.* (26.05)</text>
+  <text x="722.5" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">systemd · Disko · nixos-facter</text>
+  <text x="722.5" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">BorgBackup · monitoring · sshd</text>
+
+  <rect x="610" y="190" width="225" height="100" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="722.5" y="214" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">macOS Workstations</text>
+  <text x="722.5" y="236" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">darwinConfigurations.* (aarch64)</text>
+  <text x="722.5" y="255" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">nix-darwin · launchd · Homebrew</text>
+  <text x="722.5" y="274" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Home Manager · Nix 2.36 --stdio</text>
+
+  <line x1="250" y1="120" x2="315" y2="120" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <text x="282.5" y="110" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">vars</text>
+  <line x1="250" y1="240" x2="315" y2="240" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="282.5" y="230" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#3b5b85">eval</text>
+  <line x1="545" y1="115" x2="610" y2="115" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <line x1="545" y1="245" x2="610" y2="245" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="545" y1="215" x2="610" y2="145" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="722.5" y1="170" x2="722.5" y2="190" stroke="#c0392b" stroke-width="2" marker-start="url(#arrow-accent)" marker-end="url(#arrow-accent)"/>
+</svg>

@@ -48,6 +48,8 @@ When you leave this part you should be able to:
 | [Upgrade planning](10-upgrade-planning.md) | 26.05→next runbook, gates, rollback | Dry-run upgrade document with abort criteria |
 | [Troubleshooting drills](11-troubleshooting.md) | Inject/recover on disposable VM | ≥2 playbook entries with diagnose/fix/prevent |
 | [Architecture review](12-architecture-review.md) | Map repo → Capstone A gaps | `ARCHITECTURE.md` + prioritized `GAPS.md` |
+| [Metadata normalization](13-metadata-normalization.md) | Reproducible derivation metadata | Strip host-dependent noise from derivations |
+| [Alternative Nix implementations](14-alternative-evaluators-lix-tvix-snix.md) | Lix, Tvix/Snix, Determinate Nix | Architecture, daemon/store protocols, and NixOS 26.05 migration |
 
 ---
 

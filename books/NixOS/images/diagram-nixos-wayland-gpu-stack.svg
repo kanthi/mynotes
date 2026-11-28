@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="NixOS 26.05 Wayland desktop and GPU workstation architecture from kernel DRM drivers through compositor, xdg-desktop-portal, and sandboxed apps" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="860" height="330" fill="#ffffff" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">NixOS Wayland &amp; GPU Workstation Stack</text>
+  <text x="430" y="48" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#5a6b7d">System modules own drivers, display manager, and portals; Home Manager and nix-flatpak own user apps</text>
+
+  <rect x="20" y="70" width="185" height="225" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="112.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">1. Kernel &amp; GPU</text>
+  <text x="112.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">hardware.graphics.enable</text>
+  <text x="112.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">enable32Bit = true</text>
+  <text x="112.5" y="170" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">AMD: amdgpu + Mesa/ROCm</text>
+  <text x="112.5" y="194" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">NVIDIA: open=true + modeset</text>
+  <text x="112.5" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">cudaSupport / rocmSupport</text>
+  <text x="112.5" y="260" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#c0392b">Pair CUDA with binary cache</text>
+
+  <rect x="235" y="70" width="185" height="225" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="327.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">2. DM &amp; Compositor</text>
+  <text x="327.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">GDM / SDDM / greetd</text>
+  <text x="327.5" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">GNOME 50 / KDE Plasma 6</text>
+  <text x="327.5" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Hyprland / Niri</text>
+  <text x="327.5" y="200" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">programs.&lt;comp&gt;.enable</text>
+  <text x="327.5" y="224" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">PAM · polkit · XWayland</text>
+  <text x="327.5" y="260" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#3b5b85">System-registered session</text>
+
+  <rect x="450" y="70" width="185" height="225" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="542.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">3. Portals &amp; Media</text>
+  <text x="542.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">xdg.portal.enable = true</text>
+  <text x="542.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">hyprland / gnome / kde / gtk</text>
+  <text x="542.5" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">PipeWire + WirePlumber</text>
+  <text x="542.5" y="196" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">security.rtkit.enable</text>
+  <text x="542.5" y="220" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">NIXOS_OZONE_WL = "1"</text>
+  <text x="542.5" y="260" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#c0392b">Screen share &amp; file pickers</text>
+
+  <rect x="665" y="70" width="175" height="225" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="752.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">4. Apps &amp; Runtimes</text>
+  <text x="752.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Home Manager dotfiles</text>
+  <text x="752.5" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Native Nix GUI &amp; CLI apps</text>
+  <text x="752.5" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Steam + Gamescope</text>
+  <text x="752.5" y="200" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">nix-flatpak (declarative)</text>
+  <text x="752.5" y="226" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">GPU containers (CDI)</text>
+  <text x="752.5" y="260" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#3b5b85">Isolated user &amp; sandbox tier</text>
+
+  <line x1="205" y1="182" x2="235" y2="182" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="420" y1="182" x2="450" y2="182" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <line x1="635" y1="182" x2="665" y2="182" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>

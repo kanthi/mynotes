@@ -6,7 +6,7 @@ These files are **teaching placeholders** for Projects 5–7 (custom NixOS-based
 |------|-----|
 | `logo.svg` | System `environment.etc`, greeter/docs mockups, ISO branding notes |
 | `os-release.fragment.example` | Fields to merge into identity module experiments |
-| `plymouth-theme-notes.md` | How to think about splash themes without vendoring huge assets |
+| `01-plymouth-theme-notes.md` | How to think about splash themes without vendoring huge assets |
 
 ## License
 

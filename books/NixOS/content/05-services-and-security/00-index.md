@@ -30,6 +30,7 @@ Layout and Home Manager made the repo operable. This part makes a **service slic
 | OCI industry path | Podman and Docker patterns |
 | See what is running | Observability patterns |
 | Optional k8s awareness | k3s (optional) |
+| Supply-chain triage | NixOS VEX; Vulnerability inventory across profiles and images |
 
 After this part you should be able to run a small app path—proxy → backend → database—with encrypted secrets, documented ports, and a monitoring or logs pattern—without secrets in the Nix store.
 
@@ -62,6 +63,8 @@ After this part you should be able to run a small app path—proxy → backend �
 | Podman/Docker | Declarative OCI | Localhost publish + comparison |
 | Observability | Metrics and/or logs | Runbook or Prometheus path |
 | k3s optional | Skip or lite install | Explicit decision artifact |
+| [NixOS VEX](12-nixos-vex.md) | Advisories & triage | Filter false-positive CVEs in closures |
+| [Vulnerability inventory](13-vuln-inventory-across-profiles.md) | Roots, profiles, SBOMs | Audit every live generation and image root |
 
 ---
 

@@ -164,7 +164,7 @@ It handles SSH keys, a virtual switch and `/etc/hosts` so VMs reach each other b
 
 - Cyberus Technology's LTS project (first called Ctrl-OS, later reported renamed **Cyberus Linux**) offers **five years** of support on selected NixOS releases, with CVE tracking, SBOM generation and SLAs.
 - The design principle is a **small, test-gated backport stream** on a fixed release so that certified products avoid frequent re-certification.
-- DIY version of the same idea: pin one release branch, backport only security fixes, gate them with NixOS tests, and publish an SBOM per release. See [Vulnerability inventory](../05-services-and-security/12-vuln-inventory-across-profiles.md).
+- DIY version of the same idea: pin one release branch, backport only security fixes, gate them with NixOS tests, and publish an SBOM per release. See [Vulnerability inventory](../05-services-and-security/13-vuln-inventory-across-profiles.md).
 
 ## Sources
 

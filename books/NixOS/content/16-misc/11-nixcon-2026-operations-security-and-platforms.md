@@ -13,7 +13,7 @@
 | **When the Honeymoon Ends** (Martin Messer) | Supporting a NixOS product for **five years**: pinning to a release is not enough after community support ends, and CVE tracking is required |
 | **Implementing the NixOS STIG** (Alexander Foremny) | A DISA-style Security Technical Implementation Guide for NixOS exists since 2025: **103 controls** over auditing, cryptography, SSH and kernel hardening. It ships declarative configuration with each requirement, so it can be packaged into reusable modules instead of checklists and bash scripts |
 
-Combine these with [Host hardening](../05-services-and-security/04-hardening.md) and the [Vulnerability inventory](../05-services-and-security/12-vuln-inventory-across-profiles.md). Earlier talks: [Production operations](07-nixcon-2025-production-operations.md).
+Combine these with [Host hardening](../05-services-and-security/04-hardening.md) and the [Vulnerability inventory](../05-services-and-security/13-vuln-inventory-across-profiles.md). Earlier talks: [Production operations](07-nixcon-2025-production-operations.md).
 
 ## Networking
 
