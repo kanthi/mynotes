@@ -406,6 +406,8 @@ book:
     - content/09-projects/06-incident-week-capstone.md
     - content/09-projects/07-zero-trust-tailscale-mesh-automation.md
     - content/09-projects/08-multi-cluster-cilium-clustermesh-lab.md
+    - content/09-projects/09-ebpf-post-quantum-tls-proxy.md
+    - content/09-projects/10-xdp-af-xdp-l4-packet-filter-lb.md
   - part: Command Reference
     contents:
     - content/10-command-reference/index.md

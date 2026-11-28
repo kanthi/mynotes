@@ -20,3 +20,7 @@ Read [Capstone Outline](03-capstone-outline.md) for the shared Definition of Don
 | [Edge Dual-Home Lab](04-edge-dual-home-lab.md) | `04-edge-dual-home-lab.md` |
 | [Capstone C3: 2×2 Clos Leaf-Spine Fabric](05-clos-fabric-capstone.md) | `05-clos-fabric-capstone.md` |
 | [Capstone C4: Five-Day Incident Week](06-incident-week-capstone.md) | `06-incident-week-capstone.md` |
+| [Zero-Trust Tailscale Mesh Automation](07-zero-trust-tailscale-mesh-automation.md) | `07-zero-trust-tailscale-mesh-automation.md` |
+| [Multi-Cluster Cilium ClusterMesh Lab](08-multi-cluster-cilium-clustermesh-lab.md) | `08-multi-cluster-cilium-clustermesh-lab.md` |
+| [eBPF Post-Quantum TLS Tunnel & Socket Redirect Proxy](09-ebpf-post-quantum-tls-proxy.md) | `09-ebpf-post-quantum-tls-proxy.md` |
+| [XDP / AF_XDP L4 Packet Filter & Load Balancer](10-xdp-af-xdp-l4-packet-filter-lb.md) | `10-xdp-af-xdp-l4-packet-filter-lb.md` |
