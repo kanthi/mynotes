@@ -31,6 +31,8 @@ By the end of this module you should be able to:
 | 6 | [Memory-Safe C in Practice](06-memory-safe-c.md) | Fil-C vs ASan vs `_FORTIFY_SOURCE=3`, `counted_by` + `-fsanitize=bounds`, `-fbounds-safety` status, costs and blind spots |
 | 7 | [GCC Diagnostics: JSON and SARIF](07-gcc-diagnostics-json-sarif.md) | `-fdiagnostics-format=` json/sarif file sinks, CI gates, analyzer pairing |
 | 8 | [Testing the Error Paths: Deterministic Failure Injection](08-failure-injection-error-paths.md) | Named `TW_FAIL` points, fork-per-injection sweeps under ASan/LSan, zero-cost release builds, one-exit cleanup |
+| 9 | [setjmp/longjmp for Error Unwinding: The Rules That Bite](09-setjmp-longjmp-error-unwinding.md) | Non-local jumps, `volatile` clobber rules, tracked allocations, `sigsetjmp` |
+| 10 | [Fuzzing and Static Analysis](10-fuzzing-and-static-analysis.md) | GCC `-fanalyzer`, `clang-tidy`, `libFuzzer`, AFL++ persistent mode, crash minimization |
 
 ## Suggested order
 
@@ -42,6 +44,8 @@ By the end of this module you should be able to:
 6. **Memory-Safe C in Practice** — move from finding memory bugs in tests to stopping them in production.
 7. **GCC Diagnostics (JSON/SARIF)** — turn `-Wall` into CI-consumable artifacts without scraping carets.
 8. **Testing the Error Paths** — inject failures at every `malloc`/`open`/`read` so cleanup code is exercised, not just reviewed.
+9. **setjmp/longjmp for Error Unwinding** — follow the `volatile` and allocation-tracking rules when unwinding non-locally.
+10. **Fuzzing and Static Analysis** — run GCC `-fanalyzer`, `clang-tidy`, `libFuzzer`, and AFL++ before bugs reach production.
 
 ## Tooling cheat sheet
 

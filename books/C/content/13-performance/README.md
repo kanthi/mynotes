@@ -24,6 +24,9 @@ By the end of this module, you should be able to:
 4. **Advanced Optimization** - Compiler optimizations, vectorization, and parallel processing
 5. **ISPC 1.32: AVX10.2, APX, and Zen 6 Targets** - SPMD vectorization with Intel's ISPC on current x86 targets
 6. **Arena Allocators** - Bump-pointer allocation, alignment padding, scratch lifetimes, and the use-after-reset trap
+7. **`restrict` and Aliasing** - Compiler optimization around non-overlapping pointers
+8. **RDTSC and RDTSCP Timing** - Cycle-accurate microbenchmarking
+9. **Portable SIMD Intrinsics: SSE, AVX2, and ARM NEON** - `<immintrin.h>`, `<arm_neon.h>`, alignment, and scalar tail loops
 
 ## Prerequisites
 

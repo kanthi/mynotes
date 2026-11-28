@@ -8,6 +8,8 @@ Low-level programming in embedded systems involves direct interaction with hardw
 
 Memory-mapped I/O allows software to interact with hardware peripherals by reading from and writing to specific memory addresses that correspond to hardware registers.
 
+![Embedded C memory-mapped I/O volatile register access and linker memory map](../../images/diagram-c-mmio-volatile-registers.svg)
+
 ### Direct Register Access
 
 ```c

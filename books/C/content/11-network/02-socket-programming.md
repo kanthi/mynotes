@@ -82,6 +82,8 @@ struct sockaddr {
 
 Creating a server involves several steps: socket creation, binding, listening, and accepting connections.
 
+![POSIX C TCP server socket lifecycle from socket() through bind, listen, accept, and epoll](../../images/diagram-c-posix-socket-lifecycle.svg)
+
 ### Binding a Socket
 
 The `bind()` function associates a socket with a specific address and port:

@@ -92,12 +92,12 @@ Appendices under `content/100-appendices/` hold resources, quick reference mater
 6. **Pointers and Memory** — addresses, dynamic allocation, pitfalls
 7. **Structures and Types** — `struct`, `union`, `enum`, simple ADTs
 8. **File I/O and System Programming** — streams and system-facing I/O
-9. **Modern C Standards** — C99 through C23 and modern practice
+9. **Modern C Standards** — C99 through C23, modern practice, build systems (CMake/Meson), and ABI versioning
 10. **Data Structures and Algorithms** — lists, trees, tables, graphs, sorting
-11. **Network Programming** — sockets and protocols
+11. **Network Programming** — sockets, protocols, `epoll`, `io_uring`, and zero-copy I/O
 12. **Embedded Systems** — constrained and hardware-oriented C
-13. **Performance Optimization** — measure, then improve
-14. **Testing and Debugging** — quality, debug, error handling
+13. **Performance Optimization** — measure, cache layout, allocators, and SIMD intrinsics
+14. **Testing and Debugging** — quality, debug, error handling, fuzzing, and static analysis
 15. **Advanced Topics and Capstone** — concurrency, systems topics, capstone
 
 Plus **99-workbook** (examples, exercises, projects) and **appendices**.

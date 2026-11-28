@@ -86,6 +86,7 @@ book:
     - content/09-modern-c/12-xor-swap-trap-and-safe-swap.md
     - content/09-modern-c/13-c23-typeof.md
     - content/09-modern-c/14-c23-bitint.md
+    - content/09-modern-c/15-cmake-meson-and-abi-versioning.md
     - content/09-modern-c/README.md
   - part: Data Structures
     contents:
@@ -103,6 +104,7 @@ book:
     - content/11-network/03-advanced-networking.md
     - content/11-network/04-network-protocols.md
     - content/11-network/05-network-security.md
+    - content/11-network/06-async-io-epoll-and-io-uring.md
     - content/11-network/README.md
   - part: Embedded
     contents:
@@ -124,6 +126,7 @@ book:
     - content/13-performance/06c-zmalloc-accounting-and-fragmentation.md
     - content/13-performance/07-restrict-and-aliasing.md
     - content/13-performance/08-rdtsc-rdtscp-timing.md
+    - content/13-performance/09-simd-intrinsics-sse-avx-neon.md
     - content/13-performance/README.md
   - part: Testing
     contents:
@@ -136,6 +139,7 @@ book:
     - content/14-testing/07-gcc-diagnostics-json-sarif.md
     - content/14-testing/08-failure-injection-error-paths.md
     - content/14-testing/09-setjmp-longjmp-error-unwinding.md
+    - content/14-testing/10-fuzzing-and-static-analysis.md
     - content/14-testing/README.md
   - part: Advanced
     contents:
@@ -158,41 +162,9 @@ book:
     - content/15-advanced/13-flexible-array-members.md
     - content/15-advanced/14-ld-preload-interposition.md
     - content/15-advanced/15-gcc-attribute-cleanup.md
-    - content/15-advanced/15-memfd-create-and-seals.md
+    - content/15-advanced/16-memfd-create-and-seals.md
   - part: Workbook
     contents:
-    - part: Examples
-      contents:
-      - part: Foundations
-        contents: []
-      - part: Data Types
-        contents: []
-      - part: Control Flow
-        contents: []
-      - part: Functions
-        contents: []
-      - part: Arrays and Strings
-        contents: []
-      - part: Pointers
-        contents: []
-      - part: Structures
-        contents: []
-      - part: File I/O
-        contents: []
-      - part: Modern C
-        contents: []
-      - part: Data Structures
-        contents: []
-      - part: Network
-        contents: []
-      - part: Embedded
-        contents: []
-      - part: Performance
-        contents: []
-      - part: Testing
-        contents: []
-      - part: Advanced
-        contents: []
     - part: Exercises
       contents:
       - part: Foundations
@@ -262,6 +234,8 @@ book:
 format:
   html:
     theme: auto
+    redirects:
+      content/15-advanced/15-memfd-create-and-seals.html: content/15-advanced/16-memfd-create-and-seals.md
   epub: {}
   pdf:
     paper: A4

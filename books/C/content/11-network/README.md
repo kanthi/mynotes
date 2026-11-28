@@ -21,6 +21,7 @@ By the end of this module, you should be able to:
 3. **Advanced Networking** - Non-blocking I/O, select/poll, multiplexing, and advanced socket options
 4. **Network Protocols** - HTTP, FTP, DNS, and other common protocols implementation
 5. **Network Security** - Secure communication, encryption, and network security best practices
+6. **High-Concurrency I/O: `epoll`, `io_uring`, and Zero-Copy** - `EPOLLET` state machines, `liburing` rings, `sendfile`, and `splice`
 
 ## Prerequisites
 

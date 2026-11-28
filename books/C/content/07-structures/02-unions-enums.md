@@ -689,16 +689,25 @@ Expression* create_expression() {
     return expr;
 }
 
+static int ensure_token_capacity(Expression *expr) {
+    if (expr->count < expr->capacity) {
+        return 1;
+    }
+
+    Token *new_tokens = realloc(expr->tokens,
+                               (size_t)(expr->capacity + 10) * sizeof(Token));
+    if (new_tokens == NULL) {
+        return 0;
+    }
+
+    expr->tokens = new_tokens;
+    expr->capacity += 10;
+    return 1;
+}
+
 void add_number_token(Expression *expr, double value) {
-    if (expr->count >= expr->capacity) {
-        Token *new_tokens = realloc(expr->tokens,
-                                   (expr->capacity + 10) * sizeof(Token));
-        if (new_tokens != NULL) {
-            expr->tokens = new_tokens;
-            expr->capacity += 10;
-        } else {
-            return;
-        }
+    if (!ensure_token_capacity(expr)) {
+        return;
     }
 
     Token *token = &expr->tokens[expr->count];
@@ -708,20 +717,24 @@ void add_number_token(Expression *expr, double value) {
 }
 
 void add_operator_token(Expression *expr, Operator op) {
-    if (expr->count >= expr->capacity) {
-        Token *new_tokens = realloc(expr->tokens,
-                                   (expr->capacity + 10) * sizeof(Token));
-        if (new_tokens != NULL) {
-            expr->tokens = new_tokens;
-            expr->capacity += 10;
-        } else {
-            return;
-        }
+    if (!ensure_token_capacity(expr)) {
+        return;
     }
 
     Token *token = &expr->tokens[expr->count];
     token->type = TOKEN_OPERATOR;
     token->data.operator_value = op;
+    expr->count++;
+}
+
+void add_variable_token(Expression *expr, const char *name) {
+    if (!ensure_token_capacity(expr)) {
+        return;
+    }
+
+    Token *token = &expr->tokens[expr->count];
+    token->type = TOKEN_VARIABLE;
+    snprintf(token->data.variable_name, sizeof(token->data.variable_name), "%s", name);
     expr->count++;
 }
 
@@ -756,8 +769,7 @@ int main() {
     add_operator_token(expr, OP_ADD);
     add_number_token(expr, 2.5);
     add_operator_token(expr, OP_MULTIPLY);
-    // For simplicity, we'll represent variable as a number
-    add_number_token(expr, 0);  // Placeholder for variable x
+    add_variable_token(expr, "x");
 
     printf("Expression: ");
     print_expression(expr);

@@ -24,6 +24,12 @@ By the end of this module, you will be able to:
 7. **Checked Integer Arithmetic** - C23 `<stdckdint.h>` (`ckd_add`/`ckd_sub`/`ckd_mul`), overflow-safe allocation sizing, `reallocarray`, portable fallback
 8. **C23 `<stdbit.h>`** - Bit and byte utilities, defined zero handling, power-of-two ring buffers, endianness
 9. **`defer` (TS 25755)** - Scope-based cleanup, Clang `-fdefer-ts`, the return-value trap, `cleanup`-attribute fallback
+10. **Trivial Auto-Variable Initialization** - `-ftrivial-auto-var-init`, stack zeroing vs pattern fill
+11. **GCC 16 C Changes** - Recent compiler diagnostics and standard updates
+12. **XOR Swap Trap and Safe Swap** - Aliasing bugs and type-generic swaps
+13. **C23 `typeof` and `typeof_unqual`** - Type deduction and generic macros
+14. **C23 `_BitInt`** - Bit-precise integer widths
+15. **CMake, Meson, `pkg-config`, and ABI Versioning** - Target builds, `compile_commands.json`, `-fvisibility=hidden`, `SONAME`, and linker version scripts
 
 ## Key Concepts Covered
 - Variable-length arrays (VLAs)

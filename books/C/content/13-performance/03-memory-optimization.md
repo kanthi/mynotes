@@ -287,6 +287,8 @@ Choosing the right data structures and organizing them for cache efficiency can 
 
 The way data is organized in memory can significantly impact cache performance:
 
+![CPU cache line layout comparing Array of Structs versus Struct of Arrays](../../images/diagram-c-cpu-cache-aos-vs-soa.svg)
+
 ```c
 #include <stdio.h>
 #include <stdlib.h>

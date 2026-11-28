@@ -174,6 +174,8 @@ for (int i = 0; i < 3; i++) {
 ### Array Decay to Pointers
 When arrays are passed to functions, they decay to pointers:
 
+![C array memory layout and array-to-pointer decay across function boundaries](../../images/diagram-c-array-decay-pointers.svg)
+
 ```c
 // These function declarations are equivalent:
 void process_array1(int arr[]);

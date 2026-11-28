@@ -2,6 +2,8 @@
 title: 'How Redis wraps malloc: zmalloc accounting, used_memory vs RSS, and fragmentation'
 ---
 
+# How Redis wraps malloc: zmalloc accounting, used_memory vs RSS, and fragmentation
+
 A server that enforces a memory limit needs a number it can trust for "how much am I using?", and plain `malloc` doesn't provide one. Redis solves this with a thin wrapper layer, [`zmalloc.c`](https://github.com/redis/redis/blob/unstable/src/zmalloc.c): every allocation goes through `zmalloc`/`zfree`, which keep a `used_memory` counter. This chapter rebuilds that layer in about 50 lines, uses it to show the gap between `used_memory` and what the kernel reports (RSS), and explains why freeing memory often doesn't lower RSS.
 
 ![Two accounting strategies, then fragmentation after freeing 7 of every 8 objects](../../images/diagram-c-zmalloc-frag.svg)
