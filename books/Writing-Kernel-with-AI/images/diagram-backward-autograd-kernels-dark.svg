@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="Backward-pass kernel architecture showing FlashAttention O(N) log-sum-exp saving and SRAM recomputation alongside PyTorch torch.library autograd and finite-difference verification" style="color-scheme:dark">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
+  </defs>
+  <rect width="860" height="330" fill="#11161d" rx="8"/>
+  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Backward-Pass Kernels: Recomputation in SRAM and PyTorch Autograd Contract</text>
+
+  <!-- Left: FlashAttention Forward/Backward Recomputation -->
+  <rect x="24" y="48" width="490" height="262" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="269" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">FlashAttention Backward: Trade Compute to Save O(N^2) HBM</text>
+
+  <rect x="42" y="88" width="180" height="106" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="132" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="#e6edf5">Forward Saves Only</text>
+  <text x="132" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Q, K, V, O : [B, H, N, d]</text>
+  <text x="132" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">LSE = m + log(l) : O(N)</text>
+  <text x="132" y="170" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#ff7b6b">Never saves S or P: O(N^2)</text>
+
+  <line x1="222" y1="141" x2="254" y2="141" stroke="#ff7b6b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+
+  <rect x="256" y="88" width="240" height="202" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="1.8"/>
+  <text x="376" y="108" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="#ff7b6b">Backward Tile Loop (SRAM)</text>
+  <text x="272" y="130" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">1. Precompute D_i = rowsum(dO_i * O_i)</text>
+  <text x="272" y="150" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">2. Recompute S_ij = scale * Q_i K_j^T</text>
+  <text x="272" y="170" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">3. P_ij = exp(S_ij - LSE_i)</text>
+  <text x="272" y="190" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">4. dV_j += P_ij^T dO_i</text>
+  <text x="272" y="210" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">5. dP_ij = dO_i V_j^T</text>
+  <text x="272" y="230" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">6. dS_ij = P_ij * (dP_ij - D_i)</text>
+  <text x="272" y="250" font-family="ui-monospace,monospace" font-size="10.5" fill="#e6edf5">7. dQ_i += dS_ij K_j ; dK_j += dS_ij^T Q_i</text>
+  <text x="376" y="276" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Outer K,V loop owns dK,dV; atomic/split for dQ</text>
+
+  <rect x="42" y="210" width="180" height="80" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="132" y="230" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#e6edf5">Pointwise / Norm Bwd</text>
+  <text x="132" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">RMSNorm saves rstd [M, 1]</text>
+  <text x="132" y="264" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">SwiGLU recomputes silu(a)</text>
+  <text x="132" y="280" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">dW accumulated in fp32</text>
+
+  <!-- Right: torch.library + verification -->
+  <rect x="534" y="48" width="302" height="262" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="685" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">torch.library + Verification Gate</text>
+
+  <rect x="554" y="88" width="262" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="685" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">@torch.library.custom_op</text>
+  <text x="685" y="124" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">+ register_fake (shape/dtype/device)</text>
+
+  <line x1="685" y1="132" x2="685" y2="152" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="554" y="154" width="262" height="54" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="685" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">register_autograd(bwd, setup_ctx)</text>
+  <text x="685" y="192" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">save_for_backward(x, w, rstd / lse)</text>
+
+  <line x1="685" y1="208" x2="685" y2="228" stroke="#ff7b6b" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+  <rect x="554" y="230" width="262" height="60" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="1.8"/>
+  <text x="685" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">opcheck + gradcheck (fp64)</text>
+  <text x="685" y="268" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Finite differences (eps=1e-6) +</text>
+  <text x="685" y="282" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">torch.compile(fullgraph=True)</text>
+</svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Comparison of NVIDIA CUDA SM architecture, AMD CDNA3 MI300X wavefront64 CU and LDS architecture, and Google TPU MXU systolic array with explicit DMA to VMEM in Pallas" style="color-scheme:light">
+  <rect width="860" height="320" fill="#ffffff" rx="8"/>
+  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Three Accelerator Mental Models: NVIDIA SM vs. AMD CDNA3 vs. Google TPU</text>
+
+  <!-- Col 1: NVIDIA -->
+  <rect x="20" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="150" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">NVIDIA (Hopper / Blackwell)</text>
+  <rect x="36" y="86" width="228" height="44" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="150" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">32-lane Warp (SIMT)</text>
+  <text x="150" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">WGMMA (4 warps) / tcgen05</text>
+
+  <rect x="36" y="140" width="228" height="50" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="150" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">228 KB SMEM + TMEM</text>
+  <text x="150" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Hardware TMA + L1/L2 cache</text>
+
+  <rect x="36" y="200" width="228" height="84" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="150" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#3b5b85">Kernel Stack</text>
+  <text x="150" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">CUDA C++ / CuTe / Triton</text>
+  <text x="150" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Latency hiding: high warp</text>
+  <text x="150" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">occupancy + async TMA stages</text>
+
+  <!-- Col 2: AMD CDNA3 -->
+  <rect x="300" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="430" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#c0392b">AMD CDNA3 (MI300X / gfx942)</text>
+  <rect x="316" y="86" width="228" height="44" rx="6" fill="#ffffff" stroke="#c0392b"/>
+  <text x="430" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">64-lane Wavefront (wave64)</text>
+  <text x="430" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">MFMA (v_mfma_f32_16x16x16)</text>
+
+  <rect x="316" y="140" width="228" height="50" rx="6" fill="#ffffff" stroke="#c0392b"/>
+  <text x="430" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">64 KB LDS + VGPR / AGPR</text>
+  <text x="430" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">8 XCDs, 256 MB Infinity Cache</text>
+
+  <rect x="316" y="200" width="228" height="84" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="430" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#c0392b">Kernel Stack &amp; Gotchas</text>
+  <text x="430" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">HIP C++ / Composable Kernel / Triton</text>
+  <text x="430" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Keep num_stages &lt;= 2 (64KB LDS)</text>
+  <text x="430" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">XCD-aware L2 swizzle for GEMM</text>
+
+  <!-- Col 3: Google TPU -->
+  <rect x="580" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="710" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Google TPU (v5p / v6e)</text>
+  <rect x="596" y="86" width="228" height="44" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="710" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">128x128 (or 256x256) MXU</text>
+  <text x="710" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Systolic array + 8x128 VPU</text>
+
+  <rect x="596" y="140" width="228" height="50" rx="6" fill="#ffffff" stroke="#c0392b"/>
+  <text x="710" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#c0392b">16–32 MB VMEM Scratchpad</text>
+  <text x="710" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">No hardware cache: explicit DMA!</text>
+
+  <rect x="596" y="200" width="228" height="84" rx="6" fill="#ffffff" stroke="#3b5b85"/>
+  <text x="710" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#3b5b85">Kernel Stack</text>
+  <text x="710" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">JAX Pallas + Mosaic compiler</text>
+  <text x="710" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">BlockSpec DMA HBM ↔ VMEM</text>
+  <text x="710" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Single-thread SIMD; double-buffer</text>
+</svg>

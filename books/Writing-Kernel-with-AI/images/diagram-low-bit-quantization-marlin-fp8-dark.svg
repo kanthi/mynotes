@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Low-bit quantization kernel designs comparing Marlin in-register W4A16 dequantization against block-wise FP8 scaling and OCP MXFP8" style="color-scheme:dark">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
+  </defs>
+  <rect width="860" height="320" fill="#11161d" rx="8"/>
+  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Low-Bit Quantization Kernels: Marlin In-Register W4A16 vs. Block FP8 &amp; MXFP8</text>
+
+  <!-- Left: Marlin W4A16 -->
+  <rect x="20" y="48" width="420" height="252" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
+  <text x="230" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Marlin-Style W4A16 / W4A8 (Zero SMEM Dequant)</text>
+
+  <rect x="38" y="88" width="170" height="72" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="123" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">HBM: Packed uint32</text>
+  <text x="123" y="126" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">8 x INT4 per 32-bit word</text>
+  <text x="123" y="144" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#7fa7d9">Preshuffled to MMA order</text>
+
+  <line x1="208" y1="124" x2="236" y2="124" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="238" y="88" width="184" height="72" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="1.6"/>
+  <text x="330" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">Registers: lop3 + sub</text>
+  <text x="330" y="126" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">Bit-unpack + FP16 magic</text>
+  <text x="330" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">bias trick (no I2F stalls)</text>
+
+  <line x1="330" y1="160" x2="330" y2="192" stroke="#ff7b6b" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+  <rect x="38" y="194" width="384" height="88" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="230" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">Tensor Core MMA (mma.sync / wgmma) + Group Scale</text>
+  <text x="230" y="236" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#9fb0c3">1. Async cp.async/TMA overlaps HBM load of next K-tile</text>
+  <text x="230" y="254" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#9fb0c3">2. Group scale (g=128) applied in registers before/after MMA</text>
+  <text x="230" y="272" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#ff7b6b">4x smaller HBM traffic for decode (M &lt;= 64)</text>
+
+  <!-- Right: Block FP8 vs MXFP8 -->
+  <rect x="460" y="48" width="380" height="252" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="1.8"/>
+  <text x="650" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#ff7b6b">FP8 Scaling Granularities</text>
+
+  <rect x="478" y="88" width="344" height="58" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="492" y="108" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">Per-Tensor FP8 (1 scalar / matrix)</text>
+  <text x="492" y="126" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">One large outlier forces tiny values to underflow to 0</text>
+
+  <rect x="478" y="156" width="344" height="66" rx="6" fill="#11161d" stroke="#ff7b6b" stroke-width="1.6"/>
+  <text x="492" y="176" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">Block-Wise FP8 (DeepSeek-V3 / DeepGEMM)</text>
+  <text x="492" y="194" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">Act: 1x128 tile | Weight: 128x128 tile (FP32 scale)</text>
+  <text x="492" y="210" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">CUDA-core FMA promotes WGMMA partials every K-tile</text>
+
+  <rect x="478" y="232" width="344" height="54" rx="6" fill="#11161d" stroke="#7fa7d9"/>
+  <text x="492" y="252" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">OCP MXFP8 (Hardware SM100)</text>
+  <text x="492" y="270" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">32-element block + E8M0 (2^exp) scale fused in tcgen05</text>
+</svg>
