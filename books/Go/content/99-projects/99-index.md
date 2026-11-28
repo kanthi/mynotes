@@ -90,6 +90,21 @@ toolchain/blink -> button/IRQ -> timed sensor UART -> cooperative tasks -> I2C m
 
 The [System Design in Go track](101-system-design/index.md) maps 28 design topics plus 4 end-to-end production capstones to this book. It extends the shortener, KV store, and chat builds with durability and multi-instance exercises, then provides 21 deep design-and-build labs covering feeds, crawling, autocomplete, notifications, object storage, media, file sync, geospatial queries, routing, event aggregation, reservations, email, leaderboards, payments, wallets, matching engines, and full production platforms ([Food Delivery](101-system-design/18-food-delivery-platform.md), [Enterprise Workplace Social](101-system-design/19-enterprise-workplace-social.md), [Enterprise Collaboration Hub](101-system-design/20-enterprise-realtime-collaboration-hub.md), and [Multi-Tenant SaaS Control Plane](101-system-design/21-multi-tenant-saas-control-plane.md)). Shared queue and monitoring labs live in Distributed Infrastructure and Observability.
 
+## Platform, AI & Systems Capstones (`102a`–`102j`)
+
+These ten advanced platform projects combine Kubernetes operators, OpenTelemetry pipelines, distributed storage, microVM sandboxing, MCP/LLM gateways, hardware telemetry, Envoy `ext_authz`, and eBPF/XDP:
+
+1. [102a. Kubernetes Operator: Ephemeral Previews, Stateful Failover & BYOC](102a-k8s-operator-stateful-preview-byoc.md)
+2. [102b. High-Throughput OTel Ingestor & ClickHouse Benchmark Suite](102b-otel-clickhouse-ingestor-benchmark.md)
+3. [102c. Distributed Object Storage Control Plane & Multi-Arch CLI](102c-distributed-storage-control-plane-cli.md)
+4. [102d. MicroVM / Linux AI Agent Execution Sandbox Daemon](102d-microvm-ai-agent-sandbox-daemon.md)
+5. [102e. Guardrailed MCP Incident-Triage & Drift-Analysis Agent](102e-guarded-mcp-sre-triage-agent.md)
+6. [102f. AI Runtime Gateway & Adaptive Load-Shedding Reverse Proxy](102f-ai-runtime-gateway-failover-eval.md)
+7. [102g. Cross-Platform Telemetry Agent & HIL Fleet Health Exporter](102g-cross-platform-telemetry-agent-hil-exporter.md)
+8. [102h. Durable Worker Autoscaler & Envoy `ext_authz` Identity Gateway](102h-durable-worker-autoscaler-and-ext-authz.md)
+9. [102i. eBPF/XDP L4 Packet Filter & Container Syscall Tracer](102i-ebpf-xdp-l4-filter-and-syscall-tracer.md)
+10. [102j. Kubernetes GPU Scheduling Operator (`InferenceJob` CRD & Quotas)](102j-k8s-gpu-scheduling-operator.md)
+
 ## What You Will Practice
 
 - CLI flags and argument parsing
