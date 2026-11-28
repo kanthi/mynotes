@@ -91,6 +91,9 @@ Name a product, brand it, build an ISO, ship a multi-edition flake.
 | 5 | [Distro identity & branding](05-distro-identity-branding.md) | `PRODUCT.md` + identity module + assets |
 | 6 | [ISO + themes](06-distro-iso-themes.md) | Bootable installer/live image with visible brand |
 | 7 | [Complete product flake](07-distro-complete-product.md) | Editions, defaults, install story, DEMO.md |
+| 8 | [Declarative bare-metal fleet provisioner](08-declarative-baremetal-fleet-provisioner.md) | Multi-node `nixos-anywhere`/iPXE lab, SSH CA certs, hardened systemd, Prometheus validation |
+| 9 | [NixOS server provisioner with LinuxBoot & TPM attestation](09-nixos-linuxboot-tpm-attestation-provisioner.md) | Immutable QEMU/KVM image, signed UKI, `swtpm` PCR quotes |
+| 10 | [NixOS monorepo build farm & binary cache](10-nixos-monorepo-build-farm-binary-cache.md) | Rust/C++/Python flake monorepo, GitHub Actions, Attic/Harmonia cache |
 
 **Sample assets** (lab-ready): [`branding/`](branding/) — `logo.svg` (CC0), `os-release` fragment example, Plymouth notes. Copy into your distro flake; **do not** reuse official NixOS marks as your product logo.
 
