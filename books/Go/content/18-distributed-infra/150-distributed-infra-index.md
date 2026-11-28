@@ -48,6 +48,7 @@ Before selecting a distributed pattern, work through [requirements, capacity est
 | 157 Transactional outbox | Same-TX events + relay | Reliable side effects |
 | 158 Project: resilient worker | Retry, DLQ, shutdown | End-to-end worker lab |
 | 159 Raft, wire protocols, & RPC | `BinaryAppender`, `Buffer.Peek`, `DialTCP`, `h2c`, `synctest` | [Raft consensus, wire framing, and high-throughput RPC](159-raft-consensus-wire-protocols-rpc.md) |
+| 160 Deterministic simulation testing | Virtual clocks, seeded RNG, fault-injected I/O, `synctest` | [Deterministic simulation testing](160-deterministic-simulation-testing.md) |
 
 ## Core Mental Models
 
@@ -299,7 +300,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 attempts: 2 err: <nil>
 ```
 
@@ -409,7 +410,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 healthy: [10.0.0.2:8080]
 call 1: dep down open=false
 call 2: dep down open=false

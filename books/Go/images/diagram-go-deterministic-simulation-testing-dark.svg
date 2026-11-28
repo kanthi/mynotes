@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" role="img" aria-label="Deterministic Simulation Testing loop in Go: a single PRNG seed drives virtual clock or testing/synctest, fault-injected network, and crashable disk around cluster nodes until invariant assertions pass or replay identically" style="color-scheme:dark">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
+  </defs>
+  <rect width="860" height="270" fill="#11161d" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">Deterministic Simulation Testing (DST) Harness in Go</text>
+
+  <rect x="26" y="75" width="165" height="115" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
+  <text x="108.5" y="99" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Seeded PRNG</text>
+  <text x="108.5" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">rand.NewPCG(s1, s2)</text>
+  <text x="108.5" y="139" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">100% replayable</text>
+  <text x="108.5" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">fuzz &amp; shrink seed</text>
+
+  <rect x="242" y="56" width="210" height="72" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
+  <text x="347" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf5">Virtual Clock / synctest</text>
+  <text x="347" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">fake Now(), Sleep(), timers</text>
+  <text x="347" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#7fa7d9">hours simulated in ms</text>
+
+  <rect x="242" y="144" width="210" height="72" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
+  <text x="347" y="166" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf5">Faulty Net &amp; Crash Disk</text>
+  <text x="347" y="186" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">drops, partitions, jitter</text>
+  <text x="347" y="202" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#7fa7d9">un-fsynced page loss</text>
+
+  <rect x="504" y="75" width="160" height="115" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
+  <text x="584" y="99" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Cluster Under Test</text>
+  <text x="584" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Node 1, Node 2, Node 3</text>
+  <text x="584" y="139" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">sorted map keys</text>
+  <text x="584" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">restart &amp; heal loops</text>
+
+  <rect x="706" y="75" width="130" height="115" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
+  <text x="771" y="99" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Invariants</text>
+  <text x="771" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">&lt;=1 leader/term</text>
+  <text x="771" y="139" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">no lost acks</text>
+  <text x="771" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">log seed on fail</text>
+
+  <line x1="191" y1="115" x2="242" y2="92" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <line x1="191" y1="145" x2="242" y2="178" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <line x1="452" y1="92" x2="504" y2="115" stroke="#7fa7d9" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="452" y1="178" x2="504" y2="145" stroke="#7fa7d9" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="664" y1="132" x2="706" y2="132" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+
+  <text x="430" y="248" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Same seed + same binary = exact deterministic schedule and failure reproduction</text>
+</svg>

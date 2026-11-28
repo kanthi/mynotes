@@ -371,4 +371,4 @@ According to Go team evaluations across representative production services, PGO 
 - [PGO and Production Build Flags](186-pgo-and-build-flags.md) — Practical deployment flags (`-trimpath`, `-ldflags`, version stamping).
 - [SIMD Without Assembly: simd/archsimd](186b-simd-with-archsimd.md) — Hardware vectorization for extreme compute hotspots.
 - [Compiler, SSA, Inlining, and PGO](../25-go-deep-dives/209-compiler-ssa-pgo.md) — Mid-end SSA pipeline and escape analysis.
-- [Article Radar: Internals for Interns](../25-go-deep-dives/246-internals-for-interns-radar.md) — Monorepo mapping of Go compiler and runtime deep dives.
+- [Go Deep Dives Overview](../25-go-deep-dives/200-deep-dives-index.md) — Monorepo mapping of Go compiler and runtime deep dives.

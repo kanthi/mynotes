@@ -35,6 +35,30 @@ This part is a complete, production-oriented Go curriculum for **Protocol Buffer
 | 08 | **Containerising & Deploying to Kubernetes** | 6 | Docker, Kubernetes, Let's Encrypt TLS, LoadBalancer, Ingress, Cloudflare Tunnel | [08. Containerising & Deploying to Kubernetes](08-containerising-deploying-k8s.md) |
 | 09 | **Using Buf to Manage Protobuf** | 7 | Buf at scale, BSR, ConnectRPC (Go & Web), Protovalidate | [09. Using Buf to Manage Protobuf](09-buf-and-connectrpc.md) |
 
+## Protocol & Transport Decision Matrix
+
+| Need | Best Fit | Why |
+|------|----------|-----|
+| Internal Go-to-Go or polyglot microservice RPC | **gRPC (HTTP/2 + Protobuf)** | Low-overhead binary framing, bidirectional streaming, strict `.proto` contracts |
+| Browser + mobile + backend clients without an Envoy proxy | **ConnectRPC** | Speaks Connect JSON/Protobuf, gRPC, and gRPC-Web on standard `net/http` |
+| Public third-party developer REST API | **OpenAPI 3.1 (Huma)** | Human-readable JSON, universal HTTP tooling, effortless browser debugging |
+
+## Core Go Module Baseline
+
+```bash
+mkdir -p todogrpc && cd todogrpc
+go mod init example.com/todogrpc
+go get google.golang.org/grpc@latest google.golang.org/protobuf@latest
+```
+
+## Production Readiness Checklist
+
+- [ ] Every RPC receives a caller `context.Context` deadline (`context.WithTimeout`).
+- [ ] Every server embeds `Unimplemented*Server`, sets `grpc_health_v1`, and drains via `GracefulStop()`.
+- [ ] Retries are restricted to idempotent methods and transient status codes (`UNAVAILABLE`).
+- [ ] Kubernetes deployments pair headless Services or L7 Ingresses with `round_robin` client balancing.
+- [ ] Breaking `.proto` changes are gated in CI with `buf breaking`.
+
 ## Related Parts in This Book
 
 - [gRPC Microservices Overview](../16-web/62-grpc-microservices.md)

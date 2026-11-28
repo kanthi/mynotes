@@ -47,35 +47,143 @@ plugins:
 
 Run `buf lint`, `buf breaking --against '.git#branch=main'`, and `buf generate` in CI so breaking `.proto` changes are caught before merge.
 
-## ConnectRPC Server on Standard `net/http`
+## ConnectRPC Server, Protovalidate & Client in Go
 
 ConnectRPC speaks **gRPC**, **gRPC-Web**, and **Connect (JSON/Protobuf over HTTP/1.1 or HTTP/2)** simultaneously on a standard Go `http.ServeMux`—eliminating the need for an Envoy gRPC-Web proxy for browser clients.
 
 ```go
-package main
+package connectdemo
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"strings"
+	"sync"
 
 	"connectrpc.com/connect"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 )
 
-// Connect handlers use typed connect.Request[T] and connect.Response[T] over standard net/http.
-type TodoConnectServer struct{}
-
-func serveConnect(mux *http.ServeMux) error {
-	// h2c enables HTTP/2 without TLS for local dev or behind a TLS-terminating Ingress.
-	return http.ListenAndServe(":8080", h2c.NewHandler(mux, &http2.Server{}))
+type CreateTodoRequest struct {
+	Title string `json:"title"`
 }
 
-// Protovalidate enforces schema constraints declared directly in .proto files,
-// such as: string title = 1 [(buf.validate.field).string.min_len = 1];
-var _ = context.Background
-var _ = connect.CodeInvalidArgument
+type CreateTodoResponse struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// TodoServiceHandler models a ConnectRPC unary handler using typed Request/Response wrappers.
+type TodoServiceHandler struct {
+	mu    sync.Mutex
+	items map[string]string
+}
+
+func NewTodoServiceHandler() *TodoServiceHandler {
+	return &TodoServiceHandler{items: make(map[string]string)}
+}
+
+func (h *TodoServiceHandler) CreateTodo(
+	ctx context.Context,
+	req *connect.Request[CreateTodoRequest],
+) (*connect.Response[CreateTodoResponse], error) {
+	if err := ctx.Err(); err != nil {
+		return nil, connect.NewError(connect.CodeCanceled, err)
+	}
+	title := strings.TrimSpace(req.Msg.Title)
+	if title == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("title must not be empty"))
+	}
+
+	h.mu.Lock()
+	id := "todo-1"
+	h.items[id] = title
+	h.mu.Unlock()
+
+	res := connect.NewResponse(&CreateTodoResponse{ID: id, Title: title})
+	res.Header().Set("X-Todo-Version", "v1")
+	return res, nil
+}
+
+// NewMux mounts the Connect handler (in generated code, use todov1connect.NewTodoServiceHandler).
+func NewMux(h *TodoServiceHandler) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/todo.v1.TodoService/CreateTodo", connect.NewUnaryHandler(
+		"/todo.v1.TodoService/CreateTodo",
+		h.CreateTodo,
+	))
+	// h2c enables HTTP/2 without TLS for local dev or behind a TLS-terminating Ingress.
+	return h2c.NewHandler(mux, &http2.Server{})
+}
 ```
+
+In generated projects using `bufbuild/protovalidate`, wire `validate.NewInterceptor()` (from `connectrpc.com/validate`) into `connect.WithInterceptors(...)` so constraints declared in `.proto` (`[(buf.validate.field).string.min_len = 1]`) are enforced automatically before your handler executes.
+
+## Testing ConnectRPC Over `httptest.NewServer`
+
+Because ConnectRPC runs on standard `net/http`, you can test both Connect JSON and gRPC wire protocols against `httptest.NewServer`:
+
+```go
+package connectdemo
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"connectrpc.com/connect"
+)
+
+func TestConnectTodo_JSONAndGRPC(t *testing.T) {
+	srv := httptest.NewServer(NewMux(NewTodoServiceHandler()))
+	defer srv.Close()
+
+	endpoint := srv.URL + "/todo.v1.TodoService/CreateTodo"
+
+	for _, tc := range []struct {
+		name string
+		opts []connect.ClientOption
+	}{
+		{name: "connect-json", opts: []connect.ClientOption{connect.WithProtoJSON()}},
+		{name: "grpc-protocol", opts: []connect.ClientOption{connect.WithGRPC()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := connect.NewClient[CreateTodoRequest, CreateTodoResponse](
+				srv.Client(),
+				endpoint,
+				tc.opts...,
+			)
+
+			// Validation error maps to connect.CodeInvalidArgument.
+			_, err := client.CallUnary(t.Context(), connect.NewRequest(&CreateTodoRequest{Title: "   "}))
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("got code %v, want CodeInvalidArgument", connect.CodeOf(err))
+			}
+
+			// Valid request succeeds and preserves response headers.
+			resp, err := client.CallUnary(t.Context(), connect.NewRequest(&CreateTodoRequest{Title: "Ship Buf"}))
+			if err != nil {
+				t.Fatalf("CallUnary: %v", err)
+			}
+			if resp.Msg.Title != "Ship Buf" || resp.Header().Get("X-Todo-Version") != "v1" {
+				t.Fatalf("unexpected response: %+v", resp.Msg)
+			}
+		})
+	}
+}
+```
+
+> [!TIP]
+> When serving browser Connect-Web clients on a different origin, wrap the `http.ServeMux` with CORS middleware exposing `Connect-Protocol-Version`, `Connect-Timeout-Ms`, `Grpc-Status`, and `Grpc-Message`.
+
+## Checklist
+
+- [ ] `buf lint` and `buf breaking --against '.git#branch=main'` run on every pull request.
+- [ ] `buf.yaml` pins BSR dependencies (`buf.lock`) rather than vendoring `.proto` files by hand.
+- [ ] Validation rules live in `.proto` via Protovalidate and are enforced by an interceptor.
+- [ ] ConnectRPC handlers return canonical `connect.NewError(connect.Code..., err)` errors.
 
 ## Related Chapters
 

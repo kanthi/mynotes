@@ -41,6 +41,7 @@ Part 21 covered tooling and application hardening baselines. This part deepens *
 | 175c CSRF without tokens | `http.CrossOriginProtection`, Sec-Fetch-Site | Cookie sessions safe from cross-origin forms |
 | 176 Supply chain | govulncheck, modules, builds | Dependency hygiene |
 | 177 Project: secure checklist | Harden a real service | Evidence-based security pass |
+| 180 Workload identity | SPIFFE/SPIRE (`go-spiffe`), OIDC/PKCE | [Zero-trust workload identity](180-workload-identity-spiffe-oidc.md) |
 
 ## Core Principles
 
@@ -272,7 +273,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 no token: 401
 with token: 200
 tls status: 200
@@ -350,7 +351,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 verify new only: true
 dual-read old+new: true
 authz reader write: false

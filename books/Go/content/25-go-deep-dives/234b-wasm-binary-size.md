@@ -2,6 +2,8 @@
 title: 'Where Go''s WebAssembly bytes go: measuring and shrinking a wasip1 binary'
 ---
 
+# Where Go's WebAssembly bytes go: measuring and shrinking a wasip1 binary
+
 A Go "hello world" compiled to WebAssembly comes out at about 1.9 MB. People usually react by reaching for `-ldflags='-s -w'`, the flag that strips a native binary, and find that it barely changes the size. This chapter measures where the bytes actually go, which of the usual tricks matter on wasm, and what you trade if you leave the standard `gc` toolchain for TinyGo.
 
 ![Size of four Go programs built for wasip1, their code/data split, and what stripping and compression buy](../../images/diagram-go-wasm-size.svg)

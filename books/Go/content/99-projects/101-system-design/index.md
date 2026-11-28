@@ -55,6 +55,15 @@ The source photos include 28 substantive chapter topics. Existing chapters carry
 | Enterprise team messaging & collaboration hub | [Sharded WebSockets, monotonic channel seq, presence & DLP](20-enterprise-realtime-collaboration-hub.md) |
 | Multi-tenant SaaS & metered billing control plane | [PostgreSQL RLS, RBAC entitlements, usage rating & HMAC webhooks](21-multi-tenant-saas-control-plane.md) |
 
+## End-to-End Production Capstones (`18`–`21`)
+
+| # | Capstone | Primary Go & Architecture Focus | Lab |
+|---|----------|---------------------------------|-----|
+| 18 | **Food Delivery Platform** | Three-sided marketplace state machine, optimistic concurrency, transactional outbox, Redis geo dispatch, SSE/WS tracking | [18. Food Delivery Platform](18-food-delivery-platform.md) |
+| 19 | **Enterprise Workplace Social** | Multi-tenant org graph, SCIM 2.0 instant revocation, PostgreSQL RLS, hybrid ACL fan-out | [19. Enterprise Workplace Social](19-enterprise-workplace-social.md) |
+| 20 | **Enterprise Collaboration Hub** | Sharded WebSockets, gap-free per-channel sequence numbers, Redis Pub/Sub presence, DLP attachment quarantine | [20. Enterprise Collaboration Hub](20-enterprise-realtime-collaboration-hub.md) |
+| 21 | **Multi-Tenant SaaS Control Plane** | Pool/Bridge/Silo isolation with RLS, RBAC entitlements, idempotent metered usage rating, circuit-broken HMAC webhooks | [21. Multi-Tenant SaaS Control Plane](21-multi-tenant-saas-control-plane.md) |
+
 ## Suggested progression
 
 Start with the existing shortener, KV store, and chat builds. Then complete hashing, IDs, and the queue lab. For fan-out, work through notifications, feeds, and autocomplete. For large bytes, build object storage before video and file sync. For geospatial work, proceed from proximity to nearby friends to routes. Finish with reservations, payments, the wallet, the matching engine, and the four production capstones—[Food Delivery Platform](18-food-delivery-platform.md), [Enterprise Workplace Social](19-enterprise-workplace-social.md), [Enterprise Collaboration Hub](20-enterprise-realtime-collaboration-hub.md), and [Multi-Tenant SaaS Control Plane](21-multi-tenant-saas-control-plane.md)—which synthesize multi-tenancy, optimistic concurrency, transactional outbox, geospatial dispatch, real-time streaming, and PCI/compliance boundaries.

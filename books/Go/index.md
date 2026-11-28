@@ -61,13 +61,24 @@ The book is organized into structured phases of engineering depth:
 7. **Distributed Systems & Cloud Infrastructure (Parts 18–20):** Resilient distributed patterns, full observability (slog, Prometheus, OpenTelemetry), and container/Kubernetes deployment.
 8. **Security Engineering & Hardening (Parts 21–22):** Security tooling audit, defense-in-depth, TLS/mTLS, authentication, SSRF/CSRF defense, and secret zeroization.
 9. **Performance Engineering & Tooling (Parts 23–24):** Profiling workflows, allocations/GC tuning, contention optimization, PGO, and SIMD vectorization.
-10. **Runtime Internals & Compiler Architecture (Part 25):** 71 deep dives into the GMP scheduler, memory allocator, GC pacer, compiler IR/SSA, and netpoller.
+10. **Runtime Internals & Compiler Architecture (Part 25):** Deep dives into the GMP scheduler, memory allocator, GC pacer, compiler IR/SSA, netpoller, and WebAssembly (`wasip1` / Component Model `wasip2`).
 11. **Long-Term Engineering & Synthesis (Parts 26–28):** Reflection, unsafe code, cgo/FFI, modern Go literature synthesis, and specialized frontiers (AI agents, desktop apps).
 12. **Event-Driven Architecture (Part 29 — EventDrivenDev):** 20-module Go Event-Driven curriculum covering brokers, Watermill, CQRS, Outbox, read models, data lakes, observability, fault tolerance, and sagas.
 13. **Production AI in Go (Part 30 — Ai-in-Go):** 5-module hands-on curriculum from first LLM calls and streaming to function calling, vector databases, AI agents, and Model Context Protocol (MCP).
 14. **gRPC & Protobuf (Part 31):** 9-module curriculum covering Protobuf, `protoc`, unary & streaming RPCs, TLS/mTLS, interceptors, load balancing, testing, Kubernetes deployment, and Buf/ConnectRPC.
 15. **Databases, Architecture & Edge Protocols (Part 32):** `pgx/v5`, `sqlc`, migrations, `SKIP LOCKED` SQL queues, SQLite WAL, Clean Architecture/DDD, Temporal durable workflows, and SSE/QUIC/WebRTC.
-16. **Capstones & Reference (Parts 99–100):** Hands-on builds, system-design labs, and master reference appendices.
+16. **Capstones & Reference (Parts 99–100):** Hands-on builds, system-design labs, platform/AI/eBPF capstones (`102a`–`102i`), and master reference appendices.
+
+## Part Map & Overlap Guide
+
+Several domains span multiple parts by level of abstraction—start with the foundation part and step up as needed:
+
+| Domain | Parts | How They Complement Each Other |
+|--------|-------|-------------------------------|
+| **Concurrency** | **10** vs **11** | **Part 10** (*Concurrency Ground Up*) builds diagram-first intuition for goroutines, channels, `select`, context, mutexes, atomics, and `testing/synctest`. **Part 11** (*Advanced Concurrency Patterns*) applies those primitives to production coordination: worker pools, `goroutineleak` profiling, lock-free queues/ring buffers, weighted semaphores, and `singleflight`. |
+| **Networking** | **12** vs **13** vs **14** | **Part 12** (*Socket Programming*) teaches transport-layer `net` primitives (TCP, UDP, UDS, framing, TLS, WebSockets). **Part 13** (*Network Systems*) covers service resilience (timeouts, circuit breakers, `ReverseProxy`, mTLS, DNS, transport tuning). **Part 14** (*Network Performance*) goes into kernel/runtime scaling (`epoll`/`kqueue` netpoller, C10K, socket options, load shedding, HTTP/1.1 reuse). |
+| **Web** | **15** vs **16** | **Part 15** (*Web Development in Go*) is the end-to-end `net/http` spine (Bookstore track: routing, templates, PostgreSQL, sessions/RBAC, middleware, shutdown). **Part 16** (*Modern Web & API Architectures*) layers modern stacks on top: GOTH (Templ + HTMX + Tailwind), gRPC microservices, Huma OpenAPI 3.1, and `pgx` + Redis caching. |
+| **Security** | **21** vs **22** | **Part 21** (*Security Tools and Design*) focuses on automated CI auditing (`govulncheck`, `gosec`, `capslock`, `nilaway`), host hardening, and SOLID boundaries. **Part 22** (*Security Hardening & Cryptography*) covers runtime trust models: TLS/mTLS, authn/authz, secret rotation & `runtime/secret` zeroization, JWTs, SSRF/`os.Root`, CSRF (`CrossOriginProtection`), supply-chain verification, and SPIFFE/OIDC workload identity. |
 
 ---
 
@@ -230,6 +241,7 @@ The book is organized into structured phases of engineering depth:
 - **Distributed Caching:** Cache invalidation strategies, stampede protection, and two-tier caching.
 - **Data Consistency:** Idempotency keys, deduplication, and the Transactional Outbox pattern.
 - **Coordination:** Distributed leader election and lease management.
+- **Deterministic Simulation Testing:** Virtual clocks, seeded RNG, fault-injected network/disk interfaces, and `testing/synctest` bridges.
 - **Project Lab:** High-reliability distributed worker system.
 
 ## 19. Observability and SRE
@@ -264,6 +276,7 @@ The book is organized into structured phases of engineering depth:
 - **Boundary Defense:** Error boundary translations that prevent internal data leakage.
 - **Supply Chain Security:** Software Bill of Materials (SBOM), dependency auditing, and GoLeash runtime policy.
 - **Memory Defense:** `runtime/secret` zeroization for sensitive cryptographic material.
+- **Workload Identity:** Zero-trust service identity with SPIFFE/SPIRE (`go-spiffe`) and OIDC/PKCE.
 
 ## 23. Performance and Tooling
 - **Debugging Workflows:** Debugging by eye, panic stack traces, Delve (`dlv`), VSCode/GoLand setup, and Docker remote debugging.
@@ -292,7 +305,7 @@ The book is organized into structured phases of engineering depth:
 - **Language Mechanisms:** Defer and panic runtime stacks, dynamic stack growth, and finalizer mechanics.
 - **Compiler & Linker:** Frontend parsing, AST generation, SSA intermediate representation, backend code generation, and binary size optimization.
 - **Toolchain & Interop:** Modules and Minimal Version Selection (MVS), ABI internal calling conventions, assembly (`nosplit`), and `cgo` thread transitions.
-- **Emerging Runtime Features:** Testing with synctest bubbles, `weak` and `unique` pointers, and WebAssembly (`wasip1`).
+- **Emerging Runtime Features:** Testing with synctest bubbles, `weak` and `unique` pointers, and WebAssembly (`wasip1`, binary sizing, and Component Model `wasip2` / `go:wasmexport`).
 
 ## 26. Long-Term Maintenance & Reliability
 - **Dynamic Inspection:** Reflection in practice, performance implications, and alternatives.
@@ -350,7 +363,8 @@ The book is organized into structured phases of engineering depth:
   - Embedded Go: TinyGo hardware projects (LED blink, button interrupts, UART sensors, I2C monitors).
   - 200 Workout Exercises: Targeted drills across all core topics.
 
-- **System Design in Go:** [28-topic capstone track](content/99-projects/101-system-design/index.md), including 17 new design-and-build labs and extensions to the existing URL shortener, KV store, and chat projects.
+- **System Design in Go:** [28-topic capstone track](content/99-projects/101-system-design/index.md), including 17 design-and-build labs, 4 end-to-end production capstones (`18`–`21`), and extensions to the existing URL shortener, KV store, and chat projects.
+- **Platform, AI & Systems Capstones (`102a`–`102i`):** Kubernetes operators, OTel/ClickHouse ingestion, distributed object storage, microVM sandboxing, guardrailed MCP agents, AI failover gateways, cross-platform telemetry, Envoy `ext_authz`, and eBPF/XDP filtering.
 
 ## 100. Master Appendices & Reference
 - **Master Go Glossary:** Authoritative terminology and concepts across the entire language.

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 280" role="img" aria-label="Zero-trust identity architecture in Go showing SPIFFE Workload API issuing rotating X.509 SVIDs for service-to-service mTLS and OIDC with PKCE authenticating users and CLIs" style="color-scheme:light">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect width="860" height="280" fill="#ffffff" rx="8"/>
+  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Zero-Trust Identity in Go: SPIFFE mTLS and OIDC/PKCE</text>
+
+  <rect x="28" y="60" width="210" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="133" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">SPIRE Agent (Host UDS)</text>
+  <text x="133" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SPIFFE_ENDPOINT_SOCKET</text>
+  <text x="133" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#3b5b85">rotates X.509/JWT-SVIDs</text>
+
+  <rect x="308" y="60" width="235" height="82" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="425.5" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Go Service A (go-spiffe)</text>
+  <text x="425.5" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">spiffe://prod/ns/pay/api</text>
+  <text x="425.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#c0392b">mTLS AuthorizeID(peer)</text>
+
+  <rect x="615" y="60" width="215" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="722.5" y="84" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Go Service B (Ledger)</text>
+  <text x="722.5" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">spiffe://prod/ns/pay/db</text>
+  <text x="722.5" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#3b5b85">verifies SAN URI + bundle</text>
+
+  <rect x="28" y="172" width="210" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="133" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">CLI / Browser Client</text>
+  <text x="133" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">PKCE verifier -&gt; S256</text>
+  <text x="133" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#3b5b85">no static client secret</text>
+
+  <rect x="308" y="172" width="235" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
+  <text x="425.5" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">OIDC Provider (IdP)</text>
+  <text x="425.5" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">verifies code_verifier</text>
+  <text x="425.5" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#3b5b85">issues short-lived JWT</text>
+
+  <rect x="615" y="172" width="215" height="82" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
+  <text x="722.5" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Go API Verifier</text>
+  <text x="722.5" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">checks iss, aud, exp, sig</text>
+  <text x="722.5" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#c0392b">JWKS cache + ABAC policy</text>
+
+  <line x1="238" y1="101" x2="308" y2="101" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="543" y1="101" x2="615" y2="101" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+  <line x1="238" y1="213" x2="308" y2="213" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="543" y1="213" x2="615" y2="213" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+</svg>

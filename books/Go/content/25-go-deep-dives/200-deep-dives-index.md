@@ -50,7 +50,7 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 210 link/race → 228 cgo → 230 ABI → 231 coverage/fuzz → 232 build cache → 233 experiments → 234 Wasm → 244 plugins
 
 ### F — Production craft
-225 HTTP transport → 241 TLS → 242 slog handlers → 237 mistakes → 238 debugging → 240 reading source → 245 topic radar
+225 HTTP transport → 241 TLS → 242 slog handlers → 237 mistakes → 238 debugging → 240 reading source
 
 ### G — Go Internals: Source Code to Assembly & Runtime (8-Module Track)
 
@@ -103,6 +103,8 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 | 232 | Build cache / reproducibility |
 | 233 | GOEXPERIMENT catalog |
 | 234 | Wasm / wasip1 |
+| 234b | [Wasm binary size](234b-wasm-binary-size.md) |
+| 234c | [Wasm Component Model, WIT & `wasip2`](234c-wasm-components-wasip2.md) |
 | 235 | String / []byte internals |
 | 236 | Error interface cost |
 | 237 | Production mistakes map |
@@ -113,8 +115,6 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 | 242 | slog handler design |
 | 243 | GOMAXPROCS & cgroups |
 | 244 | Plugin buildmode pitfalls |
-| 245 | X/ecosystem topic radar |
-| 246 | Internals-for-Interns article radar |
 | 247 | Memory allocator (mcache/mcentral/mheap) |
 | 248 | Runtime bootstrap |
 | 249 | select + selectgo |
