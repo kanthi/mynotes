@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Tri-color mark-and-sweep progression and write barrier protection in Go's garbage collector. Left side shows the three color states: White objects are unvisited candidates for sweep, Grey objects are discovered with unscanned children, and Black objects are fully scanned live objects. Right side shows the lost-object bug during concurrent marking: a Black object A receives a pointer to a White object B while a Grey object C drops its pointer to B. The compiler-inserted write barrier intercepts A.field = B and shades B Grey so B is not mistakenly swept." color-scheme="dark">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+    </pattern>
+    <style>
+      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
+      .section { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11.5px; font-weight: 700; fill: #e8eef5; }
+      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #e8eef5; }
+      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #9aa8b8; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #c5d0dc; }
+      .canvas { fill: #1c2129; }
+      .frame { fill: none; stroke: #3a4452; stroke-width: 1; }
+      .panel { fill: #252c38; stroke: #4b5a6e; stroke-width: 1.2; }
+      .warn { fill: #3d2a26; stroke: #c27a62; stroke-width: 1.4; }
+      .ok { fill: #24352a; stroke: #5f9a6e; stroke-width: 1.4; }
+      .link { fill: none; stroke: #60a5fa; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .danger { fill: none; stroke: #f87171; stroke-width: 1.6; stroke-dasharray: 4 3; stroke-linecap: round; }
+      .safe { fill: none; stroke: #4ade80; stroke-width: 1.8; stroke-linecap: round; }
+      .c-white { fill: #f1f5f9; stroke: #94a3b8; stroke-width: 1.8; }
+      .c-grey { fill: #64748b; stroke: #cbd5e1; stroke-width: 1.8; }
+      .c-black { fill: #0f172a; stroke: #38bdf8; stroke-width: 1.8; }
+      .text-dark { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #0f172a; }
+      .text-light { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #f8fafc; }
+    </style>
+  </defs>
+
+  <rect class="canvas" x="0" y="0" width="760" height="440" rx="16"/>
+  <rect x="0" y="0" width="760" height="440" rx="16" fill="url(#grid)"/>
+  <rect class="frame" x="8" y="8" width="744" height="424" rx="12"/>
+
+  <text x="380" y="34" text-anchor="middle" class="title">Tri-Color Concurrent Marking &amp; Why Go Needs a Write Barrier</text>
+  <text x="380" y="50" text-anchor="middle" class="muted">Left: object lifecycle through mark and sweep · Right: preventing the lost-object bug during concurrent mutation</text>
+
+  <!-- Left Panel: Tri-Color State Machine -->
+  <rect class="panel" x="24" y="66" width="320" height="350" rx="10"/>
+  <text x="184" y="88" text-anchor="middle" class="section">1. Tri-Color Marking Progression</text>
+
+  <!-- White state -->
+  <circle class="c-white" cx="74" cy="134" r="22"/>
+  <text x="74" y="138" text-anchor="middle" class="text-dark">W</text>
+  <text x="110" y="124" class="label">White (Unvisited)</text>
+  <text x="110" y="139" class="muted">All heap objects start white.</text>
+  <text x="110" y="152" class="muted">Still white at end = garbage (swept).</text>
+
+  <!-- Arrow White -> Grey -->
+  <path class="link" d="M74 156 L74 196"/>
+  <path class="link" d="M68 188 L74 196 L80 188"/>
+  <text x="86" y="180" class="mono">reached from root or grey parent</text>
+
+  <!-- Grey state -->
+  <circle class="c-grey" cx="74" cy="222" r="22"/>
+  <text x="74" y="226" text-anchor="middle" class="text-light">G</text>
+  <text x="110" y="212" class="label">Grey (Queued Worklist)</text>
+  <text x="110" y="227" class="muted">Known live, but its outgoing</text>
+  <text x="110" y="240" class="muted">pointers are not yet scanned.</text>
+
+  <!-- Arrow Grey -> Black -->
+  <path class="link" d="M74 244 L74 284"/>
+  <path class="link" d="M68 276 L74 284 L80 276"/>
+  <text x="86" y="268" class="mono">all child pointers shaded grey</text>
+
+  <!-- Black state -->
+  <circle class="c-black" cx="74" cy="310" r="22"/>
+  <text x="74" y="314" text-anchor="middle" class="text-light">B</text>
+  <text x="110" y="300" class="label">Black (Scanned &amp; Live)</text>
+  <text x="110" y="315" class="muted">Object and its immediate pointers</text>
+  <text x="110" y="328" class="muted">are done. Survives sweep.</text>
+
+  <!-- Invariant callout box -->
+  <rect class="ok" x="40" y="352" width="288" height="48" rx="8"/>
+  <text x="184" y="370" text-anchor="middle" class="label">Tri-Color Invariant</text>
+  <text x="184" y="386" text-anchor="middle" class="muted">No Black object may point directly to a White object</text>
+
+  <!-- Right Panel: Lost-Object Bug vs Write Barrier -->
+  <rect class="panel" x="364" y="66" width="372" height="350" rx="10"/>
+  <text x="550" y="88" text-anchor="middle" class="section">2. Concurrent Mutation &amp; Write Barrier Fix</text>
+
+  <!-- Top box: Without Write Barrier -->
+  <rect class="warn" x="380" y="102" width="340" height="136" rx="8"/>
+  <text x="394" y="121" class="label">Without Write Barrier: Lost-Object Bug</text>
+
+  <!-- Nodes A (Black), C (Grey), B (White) -->
+  <circle class="c-black" cx="430" cy="172" r="20"/>
+  <text x="430" y="176" text-anchor="middle" class="text-light">A</text>
+  <text x="430" y="206" text-anchor="middle" class="muted">Black (done)</text>
+
+  <circle class="c-grey" cx="550" cy="172" r="20"/>
+  <text x="550" y="176" text-anchor="middle" class="text-light">C</text>
+  <text x="550" y="206" text-anchor="middle" class="muted">Grey</text>
+
+  <circle class="c-white" cx="670" cy="172" r="20"/>
+  <text x="670" y="176" text-anchor="middle" class="text-dark">B</text>
+  <text x="670" y="206" text-anchor="middle" class="muted">White (swept!)</text>
+
+  <!-- Severed C -> B -->
+  <path class="danger" d="M570 172 L646 172"/>
+  <text x="608" y="165" text-anchor="middle" class="mono">C.f = nil</text>
+  <line x1="603" y1="167" x2="613" y2="177" stroke="#f87171" stroke-width="2"/>
+  <line x1="613" y1="167" x2="603" y2="177" stroke="#f87171" stroke-width="2"/>
+
+  <!-- New A -> B arc -->
+  <path class="danger" d="M446 156 Q550 116 654 156"/>
+  <path class="danger" d="M645 148 L654 156 L643 159"/>
+  <text x="550" y="138" text-anchor="middle" class="mono">A.f = B (black -&gt; white)</text>
+
+  <text x="550" y="227" text-anchor="middle" class="muted">GC never rescans A; B is live but reclaimed (use-after-free)</text>
+
+  <!-- Bottom box: With Write Barrier -->
+  <rect class="ok" x="380" y="254" width="340" height="146" rx="8"/>
+  <text x="394" y="273" class="label">With Go's Write Barrier (Active During Mark)</text>
+
+  <!-- Nodes A (Black), Barrier Box, B (shaded Grey) -->
+  <circle class="c-black" cx="430" cy="326" r="20"/>
+  <text x="430" y="330" text-anchor="middle" class="text-light">A</text>
+  <text x="430" y="360" text-anchor="middle" class="muted">Black</text>
+
+  <rect class="panel" x="484" y="302" width="132" height="48" rx="6"/>
+  <text x="550" y="321" text-anchor="middle" class="mono">writePointer(&amp;A.f, B)</text>
+  <text x="550" y="337" text-anchor="middle" class="label">shade(B) -&gt; Grey</text>
+
+  <circle class="c-grey" cx="670" cy="326" r="20"/>
+  <text x="670" y="330" text-anchor="middle" class="text-light">B</text>
+  <text x="670" y="360" text-anchor="middle" class="muted">Shaded Grey</text>
+
+  <path class="safe" d="M450 326 L482 326"/>
+  <path class="safe" d="M475 321 L482 326 L475 331"/>
+
+  <path class="safe" d="M616 326 L648 326"/>
+  <path class="safe" d="M641 321 L648 326 L641 331"/>
+
+  <text x="550" y="384" text-anchor="middle" class="muted">B is queued for scanning, preserving memory safety while mutators run</text>
+</svg>

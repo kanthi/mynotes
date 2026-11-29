@@ -44,7 +44,7 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 206 defer/panic → 215 stacks → 226 context → 220 leaks → 223 synctest
 
 ### D — Performance & GC
-208 GC → 219 pool/zero-alloc → 222 pprof/trace → 224 zero-copy → 209 compiler/PGO → 243 GOMAXPROCS/cgroup
+208 GC → 273 Inside Go's GC → 219 pool/zero-alloc → 222 pprof/trace → 224 zero-copy → 209 compiler/PGO → 243 GOMAXPROCS/cgroup
 
 ### E — Toolchain & platforms
 210 link/race → 228 cgo → 230 ABI → 231 coverage/fuzz → 232 build cache → 233 experiments → 234 Wasm → 244 plugins
@@ -62,7 +62,7 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 | **04. Structs, Generics & Interfaces** | Struct layout/alignment, `eface`/`iface` runtime mechanics, generic stencils & dictionaries | [25c Alignment](../03-memory/25c-escape-analysis-alignment.md), [204 Interface Representation](204-interface-representation.md), [207 Generics Implementation](207-generics-implementation.md) |
 | **05. How Does Go Code Turn into Assembly?** | Stages 1–7: AST, type checking, IR, optimizations, walk, SSA, arch assembly | [272 Compilation Pipeline Hands-On](272-go-compilation-pipeline-hands-on.md), [252 Compiler Frontend](252-compiler-frontend.md), [253 IR/SSA Backend](253-compiler-ir-ssa-backend.md), [230 ABI & Assembly](230-abi-assembly-nosplit.md) |
 | **06. Functionality** | `defer`, `panic`/`recover`, dead code elimination, inlining, devirtualization | [206 Defer, Panic & Stack](206-defer-panic-stack.md), [271 Walk, DCE & Devirtualization](271-compiler-walk-dce-devirtualization.md) |
-| **07. Memory** | Stack growth/shrinking, escape analysis, heap allocator, GC | [215 Stack Growth](215-stack-growth-copying.md), [25c Escape Analysis](../03-memory/25c-escape-analysis-alignment.md), [247 Memory Allocator](247-memory-allocator-deep-dive.md), [208 GC Internals](208-gc-internals-pacer.md) |
+| **07. Memory** | Stack growth/shrinking, escape analysis, heap allocator, GC | [215 Stack Growth](215-stack-growth-copying.md), [25c Escape Analysis](../03-memory/25c-escape-analysis-alignment.md), [247 Memory Allocator](247-memory-allocator-deep-dive.md), [208 GC Internals](208-gc-internals-pacer.md), [273 Inside Go's GC](273-inside-go-garbage-collector.md) |
 | **08. Concurrency** | Channels, `select`, timers, startup, goroutine lifecycle, scheduler, I/O, netpoller, `sysmon` | [203 Channels & Select](203-channels-select-internals.md), [249 `selectgo`](249-selectgo-compiler-runtime.md), [214 Timers](214-timers-time-after-pitfalls.md), [201 GMP Scheduler](201-scheduler-gmp-deep-dive.md), [263 Goroutine Switch](263-goroutine-switch-mechanics.md), [213 Netpoller](213-netpoller-network-io.md), [239 Sysmon](239-sysmon-scavenger-runtime.md) |
 
 ## Full Chapter Map
@@ -141,6 +141,7 @@ If you are still learning syntax, finish Core, Memory, and Concurrency first.
 | 270 | [Open-source architecture teardown: Kubernetes, `etcd`, and Prometheus in Go 1.27](270-oss-architecture-k8s-etcd-prometheus.md) |
 | 271 | [Compiler walk pass, dead code elimination, and devirtualization](271-compiler-walk-dce-devirtualization.md) |
 | 272 | [Inspecting the Go compilation pipeline: source to assembly](272-go-compilation-pipeline-hands-on.md) |
+| 273 | [Inside Go's garbage collector: pauses, costs, and low-GC code](273-inside-go-garbage-collector.md) |
 
 ## Stack Diagram
 

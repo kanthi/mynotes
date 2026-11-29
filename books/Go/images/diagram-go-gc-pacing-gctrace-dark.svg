@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" role="img" aria-label="Go GC pacing and CPU budget diagram. Top section shows heap growth from live heapMarked toward the GOGC target (heapMarked times 1 plus GOGC/100) bounded by a GOMEMLIMIT soft cap, triggering a cycle with brief STW mark setup, concurrent mark, brief STW mark termination, and concurrent sweep. Bottom section shows how CPU is split during concurrent mark: roughly 25% of GOMAXPROCS cores run background mark workers, while fast-allocating goroutines pay mark assist debt on the request path." color-scheme="dark">
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+    </pattern>
+    <style>
+      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
+      .section { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11.5px; font-weight: 700; fill: #e8eef5; }
+      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #e8eef5; }
+      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #9aa8b8; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #c5d0dc; }
+      .canvas { fill: #1c2129; }
+      .frame { fill: none; stroke: #3a4452; stroke-width: 1; }
+      .panel { fill: #252c38; stroke: #4b5a6e; stroke-width: 1.2; }
+      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.4; }
+      .warn { fill: #3d2a26; stroke: #c27a62; stroke-width: 1.4; }
+      .ok { fill: #24352a; stroke: #5f9a6e; stroke-width: 1.4; }
+      .accent { fill: #1e324a; stroke: #60a5fa; stroke-width: 1.4; }
+      .link { fill: none; stroke: #60a5fa; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .limit-line { fill: none; stroke: #f87171; stroke-width: 1.6; stroke-dasharray: 5 3; }
+      .target-line { fill: none; stroke: #60a5fa; stroke-width: 1.5; stroke-dasharray: 4 3; }
+      .heap-curve { fill: none; stroke: #e8eef5; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <rect class="canvas" x="0" y="0" width="760" height="410" rx="16"/>
+  <rect x="0" y="0" width="760" height="410" rx="16" fill="url(#grid)"/>
+  <rect class="frame" x="8" y="8" width="744" height="394" rx="12"/>
+
+  <text x="380" y="34" text-anchor="middle" class="title">GC Pacing: Heap Targets (GOGC / GOMEMLIMIT) &amp; CPU Budget</text>
+  <text x="380" y="50" text-anchor="middle" class="muted">The pacer balances heap headroom against CPU spend so marking finishes before the target is breached</text>
+
+  <!-- Top Panel: Heap Growth & Cycle Timeline -->
+  <rect class="panel" x="24" y="64" width="712" height="176" rx="10"/>
+  <text x="40" y="85" class="section">1. Heap Growth vs. Target &amp; Soft Limit</text>
+
+  <!-- Axes -->
+  <line x1="68" y1="208" x2="704" y2="208" stroke="#6b7c90" stroke-width="1.2"/>
+  <line x1="68" y1="98" x2="68" y2="208" stroke="#6b7c90" stroke-width="1.2"/>
+  <text x="58" y="106" text-anchor="end" class="muted">Mem</text>
+  <text x="704" y="224" text-anchor="end" class="muted">Time -&gt;</text>
+
+  <!-- GOMEMLIMIT line -->
+  <line class="limit-line" x1="68" y1="112" x2="704" y2="112"/>
+  <text x="700" y="106" text-anchor="end" class="mono">GOMEMLIMIT (soft ceiling — triggers early GC before OOM)</text>
+
+  <!-- GOGC target line -->
+  <line class="target-line" x1="68" y1="138" x2="704" y2="138"/>
+  <text x="700" y="132" text-anchor="end" class="mono">GOGC target = heapMarked * (1 + GOGC/100)</text>
+
+  <!-- Live heap line -->
+  <line x1="68" y1="180" x2="704" y2="180" stroke="#4ade80" stroke-width="1.2" stroke-dasharray="2 3"/>
+  <text x="74" y="194" class="mono">heapMarked (live set)</text>
+
+  <!-- Sawtooth heap usage curve -->
+  <path class="heap-curve" d="M74 180 L230 144 L310 136 L345 178 L500 142 L580 134 L615 178 L690 156"/>
+
+  <!-- Highlight concurrent mark window -->
+  <rect class="accent" x="230" y="152" width="84" height="22" rx="4"/>
+  <text x="272" y="167" text-anchor="middle" class="mono">Conc. Mark</text>
+
+  <rect class="warn" x="218" y="128" width="12" height="16" rx="2"/>
+  <rect class="warn" x="314" y="128" width="12" height="16" rx="2"/>
+  <text x="272" y="224" text-anchor="middle" class="muted">STW (&lt;1ms) + Concurrent Mark + STW (&lt;1ms) + Sweep</text>
+
+  <!-- Bottom Panel: CPU Split During Concurrent Mark -->
+  <rect class="panel" x="24" y="256" width="712" height="132" rx="10"/>
+  <text x="40" y="277" class="section">2. Where Latency Comes From During Concurrent Mark (Example: GOMAXPROCS = 8)</text>
+
+  <!-- 6 App Cores -->
+  <rect class="ok" x="40" y="292" width="384" height="44" rx="8"/>
+  <text x="232" y="311" text-anchor="middle" class="label">~75% CPU: Application Goroutines (6 of 8 P's)</text>
+  <text x="232" y="326" text-anchor="middle" class="muted">Serving requests, running business logic, allocating</text>
+
+  <!-- 2 Background GC Cores -->
+  <rect class="accent" x="434" y="292" width="144" height="44" rx="8"/>
+  <text x="506" y="311" text-anchor="middle" class="label">~25% CPU Target</text>
+  <text x="506" y="326" text-anchor="middle" class="muted">BG Mark Workers (2 P's)</text>
+
+  <!-- Mark Assist Spillover -->
+  <rect class="warn" x="588" y="292" width="132" height="44" rx="8"/>
+  <text x="654" y="311" text-anchor="middle" class="label">Mark Assist</text>
+  <text x="654" y="326" text-anchor="middle" class="muted">Mutator pays debt</text>
+
+  <!-- Arrow from App to Mark Assist -->
+  <path class="link" d="M232 336 L232 356 L654 356 L654 339"/>
+  <path class="link" d="M648 346 L654 339 L660 346"/>
+  <text x="443" y="374" text-anchor="middle" class="mono">If allocation rate outruns BG workers -&gt; allocating goroutine pauses to mark before malloc completes</text>
+</svg>
