@@ -49,6 +49,8 @@ content/03-layer-2/04-link-aggregation.html	Link Aggregation
 content/03-layer-2/05-l2-failure-drills.html	L2 Failure Drills
 content/03-layer-2/06-wireless-lan-fundamentals.html	Wireless LANs: Radio, Access, and Troubleshooting
 content/03-layer-2/07-wifi-6-7-enterprise-roaming.html	Wi-Fi 6, 6E, 7 and Enterprise Roaming
+content/03-layer-2/08-cellular-5g-core-and-private-lte.html	08. 4G/5G Packet Core, GTP-U, Network Slicing, and Private 5G
+content/03-layer-2/09-iot-mesh-thread-matter-lorawan.html	09. IoT & Low-Power Networking: 802.15.4, 6LoWPAN, Thread, Matter, and LoRaWAN
 content/03-layer-2/index.html	Intro
 content/04-ip-routing-services/01-ip-addressing.html	IP Addressing
 content/04-ip-routing-services/02-routing-fundamentals.html	Routing Fundamentals
@@ -98,7 +100,8 @@ content/05-dynamic-routing/06c-igp-flexible-algorithm.html	IGP Flexible Algorith
 content/05-dynamic-routing/07-bgp-route-reflectors.html	BGP Route Reflectors: Escaping the iBGP Full Mesh
 content/05-dynamic-routing/08-bgp-ipv4-routes-ipv6-next-hops-rfc8950.html	IPv4 Routes over IPv6 Next Hops: BGP Extended Next Hop (RFC 8950)
 content/05-dynamic-routing/09-isis-basics.html	IS-IS Basics
-content/05-dynamic-routing/09-netlab-bgp-lab.html	A First BGP Lab with netlab
+content/05-dynamic-routing/09-netlab-bgp-lab.html	-> content/05-dynamic-routing/10-netlab-bgp-lab.html
+content/05-dynamic-routing/10-netlab-bgp-lab.html	A First BGP Lab with netlab
 content/05-dynamic-routing/11-ipv6-igp-notes.html	IPv6 Interior Gateway Protocols: OSPFv3 and IS-IS
 content/05-dynamic-routing/12-bgp-path-exploration-and-mrai.html	BGP Path Exploration and MRAI: Why Withdrawals Converge Slowly
 content/05-dynamic-routing/13-bgp-graceful-restart-llgr-gshut.html	BGP Graceful Restart, Long-Lived Graceful Restart and Graceful Shutdown
@@ -179,6 +182,7 @@ content/07-b-fabrics-multi-area/06-evpn-vxlan-fabric-design.html	EVPN-VXLAN Fabr
 content/07-b-fabrics-multi-area/07-bgp-unnumbered-clos.html	BGP Unnumbered in Clos Fabrics (RFC 5549 / RFC 8950)
 content/07-b-fabrics-multi-area/08-optics-hardware-and-ai-fabrics.html	Optics, Switch ASICs, and Lossless AI/ML Fabrics
 content/07-b-fabrics-multi-area/09-rocev2-lossless-ethernet-and-ai-fabrics.html	09. RoCEv2, Lossless Ethernet, and AI/GPU Fabrics
+content/07-b-fabrics-multi-area/10-optical-dwdm-coherent-and-uet.html	10. Optical DWDM, Coherent Optics, and Ultra Ethernet Transport (UET)
 content/07-b-fabrics-multi-area/index.html	Intro
 content/07-c-cloud-kubernetes-networking/01-cloud-vpc-networking-patterns.html	Cloud VPC Networking Patterns
 content/07-c-cloud-kubernetes-networking/02-container-and-cni-primitives.html	Container Networking and CNI Primitives
@@ -227,6 +231,16 @@ content/08-bgp-security/30-05-bgp-no-export-community.html	BGP no_export and Wel
 content/08-bgp-security/30-06-rpki-roa-maxlength.html	RPKI ROAs and the maxLength Trap
 content/08-bgp-security/31-rpki-rov-containerlab-lab.html	Hands-On Lab: RPKI Route Origin Validation with Containerlab
 content/08-bgp-security/index.html	Intro
+content/08-http-proxies/08-quic-load-balancing-with-nftables.html	QUIC Load Balancing with nftables: Routing on Connection IDs
+content/08-http-proxies/09-http3-stream-cancellation.html	HTTP/3 Stream Cancellation: STOP_SENDING, RESET_STREAM, and 499
+content/08-http-proxies/09b-hpack-qpack-header-compression.html	Header Compression in HTTP/2 and HTTP/3: HPACK and QPACK from the Wire Up
+content/08-http-proxies/09c-http-request-smuggling.html	HTTP Request Smuggling: CL.TE, TE.CL and Obfuscated Transfer-Encoding
+content/08-http-proxies/09p-grpc-websockets-sse-and-webrtc.html	gRPC, WebSockets, SSE, and WebRTC Media Paths
+content/08-http-proxies/10-caddy-slowloris-idle-timeouts.html	Caddy 2.11.6: Slowloris idle timeouts and url_pattern matchers
+content/08-http-proxies/16-load-balancer-hashing-maglev.html	Load Balancer Hashing: Modulo, Rings, Rendezvous and Maglev
+content/08-http-proxies/25-proxy-protocol.html	The PROXY Protocol: Keeping the Client Address Through an L4 Proxy
+content/08-http-proxies/26-forward-proxies-connect-socks.html	Forward Proxies: HTTP CONNECT, SOCKS5 and the Proxy Environment Variables
+content/08-http-proxies/index.html	Intro
 content/08-network-forensics/00-advanced-behavior-based-network-forensics.html	Advanced Behavior-Based Network Forensics: Descriptive Outline
 content/08-network-forensics/01-introduction-to-advanced-network-forensics.html	Introduction to Advanced Network Forensics
 content/08-network-forensics/02-fundamentals-of-network-forensics-and-log-analysis.html	Fundamentals of Network Forensics and Log Analysis
@@ -243,15 +257,29 @@ content/08-network-forensics/12-case-studies-in-advanced-behavior-based-network-
 content/08-network-forensics/13-the-future-of-network-forensics-and-cyberpsychology.html	The Future of Network Forensics and Cyberpsychology
 content/08-network-forensics/14-pcap-triage-zeek-suricata-lab.html	Hands-On Lab: PCAP Triage with tcpdump, tshark, Zeek, and Suricata
 content/08-network-forensics/index.html	Intro
+content/08-tls-pki/10-tls13-key-schedule.html	Inside the TLS 1.3 Key Schedule: HKDF, Three Secrets, and Every Key in a Handshake
+content/08-tls-pki/11-root-ksk-rollover-rfc5011.html	The 2026 Root KSK Rollover: Trust Anchors, RFC 5011, and What Breaks When Keys Are Hard-Coded
+content/08-tls-pki/12-tls13-0rtt-replay.html	TLS 1.3 0-RTT: Replaying Early Data, and What Actually Stops It
+content/08-tls-pki/12b-tls-session-resumption-and-ticket-keys.html	TLS Session Resumption in Practice: Tickets, Ticket Keys and Fleets
+content/08-tls-pki/13-ipcrypt-log-privacy.html	Encrypting IP Addresses in Logs with IPCrypt
+content/08-tls-pki/14-encrypted-client-hello.html	Encrypted Client Hello: Hiding the Server Name
+content/08-tls-pki/15-dnssec-failure-modes.html	DNSSEC Failure Modes: SERVFAIL, Extended DNS Errors, Serve-Stale and NTAs
+content/08-tls-pki/15b-dane-tlsa-smtp.html	DANE and TLSA: Pinning TLS Keys in DNSSEC
+content/08-tls-pki/15c-mta-sts-and-tlsrpt.html	MTA-STS and TLSRPT: Enforcing TLS for Mail Without DNSSEC
+content/08-tls-pki/20-merkle-tree-certificates.html	Merkle Tree Certificates: Keeping Post-Quantum TLS Handshakes Small
+content/08-tls-pki/20b-caa-acme-and-revocation.html	Who May Issue Your Certificate: CAA, ACME Challenges and Revocation After OCSP
+content/08-tls-pki/20c-x509-path-building-name-constraints.html	X.509 Path Building Traps: Intermediates, nameConstraints and pathlen
+content/08-tls-pki/23-dns-nist-sp-800-81r3-audit.html	Auditing DNS Against NIST SP 800-81r3
+content/08-tls-pki/index.html	Intro
 content/08-transport-and-applications/06-quic-v2-and-version-negotiation.html	QUIC Version 2 and Compatible Version Negotiation
 content/08-transport-and-applications/06b-quic-loss-recovery.html	QUIC Loss Recovery: Packet Threshold, Time Threshold and PTO (RFC 9002)
 content/08-transport-and-applications/07-happy-eyeballs-v2-v3.html	Happy Eyeballs: Racing IPv6 and IPv4 (RFC 8305 and the v3 Draft)
-content/08-transport-and-applications/08-quic-load-balancing-with-nftables.html	QUIC Load Balancing with nftables: Routing on Connection IDs
-content/08-transport-and-applications/09-http3-stream-cancellation.html	HTTP/3 Stream Cancellation: STOP_SENDING, RESET_STREAM, and 499
+content/08-transport-and-applications/08-quic-load-balancing-with-nftables.html	-> content/08-http-proxies/08-quic-load-balancing-with-nftables.html
+content/08-transport-and-applications/09-http3-stream-cancellation.html	-> content/08-http-proxies/09-http3-stream-cancellation.html
 content/08-transport-and-applications/09a-tcp-states-lab.html	TCP States, Reproduced: A Two-Namespace Lab
-content/08-transport-and-applications/09b-hpack-qpack-header-compression.html	Header Compression in HTTP/2 and HTTP/3: HPACK and QPACK from the Wire Up
+content/08-transport-and-applications/09b-hpack-qpack-header-compression.html	-> content/08-http-proxies/09b-hpack-qpack-header-compression.html
 content/08-transport-and-applications/09b-tcp-nagle-and-delayed-ack.html	Small Writes in TCP: Nagle's Algorithm, Delayed ACKs, and the 40 ms Stall
-content/08-transport-and-applications/09c-http-request-smuggling.html	HTTP Request Smuggling: CL.TE, TE.CL and Obfuscated Transfer-Encoding
+content/08-transport-and-applications/09c-http-request-smuggling.html	-> content/08-http-proxies/09c-http-request-smuggling.html
 content/08-transport-and-applications/09c-tcp-fast-open.html	TCP Fast Open
 content/08-transport-and-applications/09d-tcp-time-wait.html	TIME-WAIT on Linux: What the Timers Really Do
 content/08-transport-and-applications/09e-msg-zerocopy-sends.html	Zero-Copy Sends with MSG_ZEROCOPY: Completions, Deferred Copies, and When It Loses
@@ -265,24 +293,24 @@ content/08-transport-and-applications/09l-tcp-windows-buffers-bdp.html	TCP Windo
 content/08-transport-and-applications/09m-udp-batching-mmsg-gso-gro.html	Batching UDP on Linux: sendmmsg, recvmmsg, UDP GSO and GRO
 content/08-transport-and-applications/09n-source-port-selection-ephemeral-range.html	Choosing a Source Port: connect(), bind() and the Ephemeral Range
 content/08-transport-and-applications/09o-tcp-rfc5961-challenge-acks.html	Blind Resets and Challenge ACKs: RFC 5961 on Linux
-content/08-transport-and-applications/09p-grpc-websockets-sse-and-webrtc.html	gRPC, WebSockets, SSE, and WebRTC Media Paths
-content/08-transport-and-applications/10-caddy-slowloris-idle-timeouts.html	Caddy 2.11.6: Slowloris idle timeouts and url_pattern matchers
-content/08-transport-and-applications/10-tls13-key-schedule.html	Inside the TLS 1.3 Key Schedule: HKDF, Three Secrets, and Every Key in a Handshake
-content/08-transport-and-applications/11-root-ksk-rollover-rfc5011.html	The 2026 Root KSK Rollover: Trust Anchors, RFC 5011, and What Breaks When Keys Are Hard-Coded
-content/08-transport-and-applications/12-tls13-0rtt-replay.html	TLS 1.3 0-RTT: Replaying Early Data, and What Actually Stops It
-content/08-transport-and-applications/12b-tls-session-resumption-and-ticket-keys.html	TLS Session Resumption in Practice: Tickets, Ticket Keys and Fleets
-content/08-transport-and-applications/13-ipcrypt-log-privacy.html	Encrypting IP Addresses in Logs with IPCrypt
-content/08-transport-and-applications/14-encrypted-client-hello.html	Encrypted Client Hello: Hiding the Server Name
-content/08-transport-and-applications/15-dnssec-failure-modes.html	DNSSEC Failure Modes: SERVFAIL, Extended DNS Errors, Serve-Stale and NTAs
-content/08-transport-and-applications/15b-dane-tlsa-smtp.html	DANE and TLSA: Pinning TLS Keys in DNSSEC
-content/08-transport-and-applications/15c-mta-sts-and-tlsrpt.html	MTA-STS and TLSRPT: Enforcing TLS for Mail Without DNSSEC
-content/08-transport-and-applications/16-load-balancer-hashing-maglev.html	Load Balancer Hashing: Modulo, Rings, Rendezvous and Maglev
-content/08-transport-and-applications/20-merkle-tree-certificates.html	Merkle Tree Certificates: Keeping Post-Quantum TLS Handshakes Small
-content/08-transport-and-applications/20b-caa-acme-and-revocation.html	Who May Issue Your Certificate: CAA, ACME Challenges and Revocation After OCSP
-content/08-transport-and-applications/20c-x509-path-building-name-constraints.html	X.509 Path Building Traps: Intermediates, nameConstraints and pathlen
-content/08-transport-and-applications/23-dns-nist-sp-800-81r3-audit.html	Auditing DNS Against NIST SP 800-81r3
-content/08-transport-and-applications/25-proxy-protocol.html	The PROXY Protocol: Keeping the Client Address Through an L4 Proxy
-content/08-transport-and-applications/26-forward-proxies-connect-socks.html	Forward Proxies: HTTP CONNECT, SOCKS5 and the Proxy Environment Variables
+content/08-transport-and-applications/09p-grpc-websockets-sse-and-webrtc.html	-> content/08-http-proxies/09p-grpc-websockets-sse-and-webrtc.html
+content/08-transport-and-applications/10-caddy-slowloris-idle-timeouts.html	-> content/08-http-proxies/10-caddy-slowloris-idle-timeouts.html
+content/08-transport-and-applications/10-tls13-key-schedule.html	-> content/08-tls-pki/10-tls13-key-schedule.html
+content/08-transport-and-applications/11-root-ksk-rollover-rfc5011.html	-> content/08-tls-pki/11-root-ksk-rollover-rfc5011.html
+content/08-transport-and-applications/12-tls13-0rtt-replay.html	-> content/08-tls-pki/12-tls13-0rtt-replay.html
+content/08-transport-and-applications/12b-tls-session-resumption-and-ticket-keys.html	-> content/08-tls-pki/12b-tls-session-resumption-and-ticket-keys.html
+content/08-transport-and-applications/13-ipcrypt-log-privacy.html	-> content/08-tls-pki/13-ipcrypt-log-privacy.html
+content/08-transport-and-applications/14-encrypted-client-hello.html	-> content/08-tls-pki/14-encrypted-client-hello.html
+content/08-transport-and-applications/15-dnssec-failure-modes.html	-> content/08-tls-pki/15-dnssec-failure-modes.html
+content/08-transport-and-applications/15b-dane-tlsa-smtp.html	-> content/08-tls-pki/15b-dane-tlsa-smtp.html
+content/08-transport-and-applications/15c-mta-sts-and-tlsrpt.html	-> content/08-tls-pki/15c-mta-sts-and-tlsrpt.html
+content/08-transport-and-applications/16-load-balancer-hashing-maglev.html	-> content/08-http-proxies/16-load-balancer-hashing-maglev.html
+content/08-transport-and-applications/20-merkle-tree-certificates.html	-> content/08-tls-pki/20-merkle-tree-certificates.html
+content/08-transport-and-applications/20b-caa-acme-and-revocation.html	-> content/08-tls-pki/20b-caa-acme-and-revocation.html
+content/08-transport-and-applications/20c-x509-path-building-name-constraints.html	-> content/08-tls-pki/20c-x509-path-building-name-constraints.html
+content/08-transport-and-applications/23-dns-nist-sp-800-81r3-audit.html	-> content/08-tls-pki/23-dns-nist-sp-800-81r3-audit.html
+content/08-transport-and-applications/25-proxy-protocol.html	-> content/08-http-proxies/25-proxy-protocol.html
+content/08-transport-and-applications/26-forward-proxies-connect-socks.html	-> content/08-http-proxies/26-forward-proxies-connect-socks.html
 content/08-transport-and-applications/index.html	Intro
 content/09-lab-workbook/00-workbook-guide.html	Workbook Guide and Learning Paths
 content/09-lab-workbook/01-lab-host-and-images.html	Lab Host and the Image Set
@@ -364,6 +392,8 @@ content/09-projects/05-clos-fabric-capstone.html	Capstone C3: 2×2 Clos Leaf-Spi
 content/09-projects/06-incident-week-capstone.html	Capstone C4: Five-Day Incident Week
 content/09-projects/07-zero-trust-tailscale-mesh-automation.html	07. Project: Zero-Trust Tailscale Mesh Onboarding & Policy Automation
 content/09-projects/08-multi-cluster-cilium-clustermesh-lab.html	08. Project: Multi-Cluster Kubernetes Fleet Simulator with Cilium ClusterMesh
+content/09-projects/09-ebpf-post-quantum-tls-proxy.html	09. Project: eBPF Post-Quantum TLS Tunnel & Socket Redirect Proxy
+content/09-projects/10-xdp-af-xdp-l4-packet-filter-lb.html	10. Project: XDP / AF_XDP L4 Packet Filter & Load Balancer
 content/09-projects/index.html	Intro
 content/10-command-reference/01-commands.html	Lab and Network OS Command Reference
 content/10-command-reference/02-frr.html	FRRouting Cheat Sheet
@@ -372,4 +402,45 @@ content/10-command-reference/04-sr-linux.html	Nokia SR Linux Cheat Sheet
 content/10-command-reference/05-lab-tools.html	Containerlab, netlab, and Linux Cheat Sheet
 content/10-command-reference/06-cisco-junos-quickref.html	Cisco IOS-XE, NX-OS, and Juniper Junos Quick Reference
 content/10-command-reference/index.html	Intro
+content/11-network-automation-with-ansible/01-the-case-for-network-automation.html	Chapter 1 — The Case for Network Automation
+content/11-network-automation-with-ansible/02-ansible-in-the-network-landscape.html	Chapter 2 — Ansible in the Network Landscape
+content/11-network-automation-with-ansible/03-the-prerequisites-you-actually-need.html	Chapter 3 — The Prerequisites You Actually Need
+content/11-network-automation-with-ansible/04-building-your-lab.html	Chapter 4 — Building Your Lab
+content/11-network-automation-with-ansible/05-installation-versions-and-collections.html	Chapter 5 — Installation, Versions and Collections
+content/11-network-automation-with-ansible/06-inventory.html	Chapter 6 — Inventory
+content/11-network-automation-with-ansible/07-your-first-playbook.html	Chapter 7 — Your First Playbook
+content/11-network-automation-with-ansible/08-variables-facts-and-precedence.html	Chapter 8 — Variables, Facts and Precedence
+content/11-network-automation-with-ansible/09-loops-conditionals-and-handlers.html	Chapter 9 — Loops, Conditionals and Handlers
+content/11-network-automation-with-ansible/10-roles-and-reusability.html	Chapter 10 — Roles and Reusability
+content/11-network-automation-with-ansible/11-error-handling-and-execution-control.html	Chapter 11 — Error Handling and Execution Control
+content/11-network-automation-with-ansible/12-connection-plugins-demystified.html	Chapter 12 — Connection Plugins Demystified
+content/11-network-automation-with-ansible/13-authentication-and-privilege.html	Chapter 13 — Authentication and Privilege
+content/11-network-automation-with-ansible/14-the-cisco-collections.html	Chapter 14 — The Cisco Collections
+content/11-network-automation-with-ansible/15-resource-modules-in-depth.html	Chapter 15 — Resource Modules in Depth
+content/11-network-automation-with-ansible/16-beyond-cisco-juniper-and-fortinet.html	Chapter 16 — Beyond Cisco: Juniper and Fortinet
+content/11-network-automation-with-ansible/17-parsing-device-output.html	Chapter 17 — Parsing Device Output
+content/11-network-automation-with-ansible/18-jinja2-for-network-engineers.html	Chapter 18 — Jinja2 for Network Engineers
+content/11-network-automation-with-ansible/19-source-of-truth.html	Chapter 19 — Source of Truth
+content/11-network-automation-with-ansible/20-template-driven-config-generation.html	Chapter 20 — Template-Driven Config Generation
+content/11-network-automation-with-ansible/21-golden-configurations-and-compliance.html	Chapter 21 — Golden Configurations and Compliance
+content/11-network-automation-with-ansible/22-configuration-backup-and-restore.html	Chapter 22 — Configuration Backup and Restore
+content/11-network-automation-with-ansible/23-facts-reports-and-documentation.html	Chapter 23 — Facts, Reports and Documentation
+content/11-network-automation-with-ansible/24-software-upgrades-and-device-onboarding.html	Chapter 24 — Software Upgrades and Device Onboarding
+content/11-network-automation-with-ansible/25-troubleshooting-and-validation-playbooks.html	Chapter 25 — Troubleshooting and Validation Playbooks
+content/11-network-automation-with-ansible/26-campus-8021x-vlans-and-access-switching.html	Chapter 26 — Campus: 802.1X, VLANs and Access Switching
+content/11-network-automation-with-ansible/27-wan-and-data-centre-bgp-mpls-and-fabric.html	Chapter 27 — WAN and Data Centre: BGP, MPLS and Fabric
+content/11-network-automation-with-ansible/28-security-automation-across-four-platforms.html	Chapter 28 — Security Automation Across Four Platforms
+content/11-network-automation-with-ansible/29-version-control-and-workflow.html	Chapter 29 — Version Control and Workflow
+content/11-network-automation-with-ansible/30-testing-your-automation.html	Chapter 30 — Testing Your Automation
+content/11-network-automation-with-ansible/31-cicd-for-network-configuration.html	Chapter 31 — CI/CD for Network Configuration
+content/11-network-automation-with-ansible/32-awx-and-ansible-automation-platform.html	Chapter 32 — AWX and Ansible Automation Platform
+content/11-network-automation-with-ansible/33-secrets-security-and-governance.html	Chapter 33 — Secrets, Security and Governance
+content/11-network-automation-with-ansible/34-building-an-automation-practice.html	Chapter 34 — Building an Automation Practice
+content/11-network-automation-with-ansible/35-afterword-what-this-was-really-about.html	Afterword — What This Was Really About
+content/11-network-automation-with-ansible/36-appendix-a-ansible-and-jinja2-quick-reference.html	Appendix A — Ansible and Jinja2 Quick Reference
+content/11-network-automation-with-ansible/37-appendix-b-module-cross-reference.html	Appendix B — Module Cross-Reference
+content/11-network-automation-with-ansible/38-appendix-c-lab-build-guide.html	Appendix C — Lab Build Guide
+content/11-network-automation-with-ansible/39-appendix-d-glossary.html	Appendix D — Glossary
+content/11-network-automation-with-ansible/40-appendix-e-repository-structure.html	Appendix E — Repository Structure
+content/11-network-automation-with-ansible/index.html	Intro
 index.html	Networking

@@ -23,7 +23,7 @@
   <rect x="470" y="80" width="165" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
   <text x="552" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Border Router</text>
   <text x="552" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">mDNS + SRP proxy</text>
-  <text x="552" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">L3 IPv6 <-> Wi-Fi/Eth</text>
+  <text x="552" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">L3 IPv6 &lt;-&gt; Wi-Fi/Eth</text>
 
   <rect x="685" y="80" width="130" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
   <text x="750" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Matter Controller</text>
