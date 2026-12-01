@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 400" role="img" aria-label="RFC 9293 TCP state machine showing LISTEN, SYN_RCVD, SYN_SENT, ESTABLISHED, active close FIN_WAIT_1, FIN_WAIT_2, TIME_WAIT, passive close CLOSE_WAIT, LAST_ACK, and CLOSED." color-scheme="light">
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker><marker id="ah-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<style>
+.title{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:#1f2933}
+.sub{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#52606d}
+.sec{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:700;fill:#1f2933}
+.lbl{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:600;fill:#1f2933}
+.note{font-family:ui-sans-serif,system-ui,sans-serif;font-size:10px;fill:#52606d}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.8px;fill:#1f2933}
+.mono-m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;fill:#52606d}
+</style></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+<text class="title" x="20" y="28">TCP Connection State Machine (RFC 9293)</text>
+<text class="sub" x="20" y="45">Three-way handshake (left), steady-state ESTABLISHED (center), and independent half-close teardown paths (right)</text>
+<rect x="20" y="154" width="110" height="44" rx="18" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
+<text class="mono" x="75.0" y="180.0" text-anchor="middle">CLOSED</text>
+<rect x="170" y="82" width="115" height="44" rx="18" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
+<text class="mono" x="227.5" y="108.0" text-anchor="middle">LISTEN</text>
+<rect x="325" y="82" width="125" height="44" rx="18" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+<text class="mono" x="387.5" y="108.0" text-anchor="middle">SYN_RCVD</text>
+<rect x="235" y="224" width="125" height="44" rx="18" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+<text class="mono" x="297.5" y="250.0" text-anchor="middle">SYN_SENT</text>
+<rect x="485" y="154" width="140" height="50" rx="20" fill="#e3f6e8" stroke="#15803d" stroke-width="2.0"/>
+<text class="mono" x="555.0" y="183.0" text-anchor="middle">ESTABLISHED</text>
+<rect x="670" y="76" width="125" height="44" rx="18" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+<text class="mono" x="732.5" y="102.0" text-anchor="middle">FIN_WAIT_1</text>
+<rect x="840" y="76" width="145" height="44" rx="18" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+<text class="mono" x="912.5" y="102.0" text-anchor="middle">FIN_WAIT_2</text>
+<rect x="840" y="174" width="145" height="48" rx="18" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text class="mono" x="912.5" y="195.0" text-anchor="middle">TIME_WAIT</text>
+<text class="note" x="912.5" y="209.0" text-anchor="middle">2 × MSL timer</text>
+<rect x="670" y="244" width="130" height="44" rx="18" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
+<text class="mono" x="735.0" y="270.0" text-anchor="middle">CLOSE_WAIT</text>
+<rect x="840" y="244" width="145" height="44" rx="18" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
+<text class="mono" x="912.5" y="270.0" text-anchor="middle">LAST_ACK</text>
+<line x1="105" y1="154" x2="170" y2="108" stroke="#2563eb" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<text class="note" x="120.0" y="122.0" text-anchor="middle">passive</text>
+<line x1="285" y1="104" x2="325" y2="104" stroke="#b45309" stroke-width="1.55" marker-end="url(#ah-amber)"/>
+<text class="note" x="305.0" y="96.0" text-anchor="middle">SYN/SA</text>
+<line x1="450" y1="112" x2="495" y2="154" stroke="#15803d" stroke-width="1.55" marker-end="url(#ah-green)"/>
+<text class="note" x="482.0" y="126.0" text-anchor="middle">ACK</text>
+<line x1="115" y1="198" x2="235" y2="244" stroke="#b45309" stroke-width="1.55" marker-end="url(#ah-amber)"/>
+<text class="note" x="165.0" y="236.0" text-anchor="middle">active SYN</text>
+<line x1="360" y1="244" x2="495" y2="194" stroke="#15803d" stroke-width="1.55" marker-end="url(#ah-green)"/>
+<text class="note" x="442.0" y="234.0" text-anchor="middle">SYN-ACK/ACK</text>
+<line x1="605" y1="154" x2="670" y2="104" stroke="#7c3aed" stroke-width="1.55" marker-end="url(#ah-purple)"/>
+<text class="note" x="628.0" y="116.0" text-anchor="middle">close()/FIN</text>
+<line x1="795" y1="98" x2="840" y2="98" stroke="#7c3aed" stroke-width="1.55" marker-end="url(#ah-purple)"/>
+<text class="note" x="817.0" y="90.0" text-anchor="middle">ACK</text>
+<line x1="912" y1="120" x2="912" y2="174" stroke="#dc2626" stroke-width="1.55" marker-end="url(#ah-red)"/>
+<text class="note" x="944.0" y="150.0" text-anchor="middle">FIN/ACK</text>
+<line x1="605" y1="204" x2="670" y2="256" stroke="#2563eb" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<text class="note" x="630.0" y="244.0" text-anchor="middle">FIN/ACK</text>
+<line x1="800" y1="266" x2="840" y2="266" stroke="#2563eb" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<text class="note" x="820.0" y="258.0" text-anchor="middle">FIN</text>
+<rect x="20" y="316" width="980" height="66" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
+<text class="lbl" x="510.0" y="339.0" text-anchor="middle">Key Teardown Invariants</text>
+<text class="note" x="510.0" y="353.0" text-anchor="middle">1. FIN consumes 1 sequence number (just like SYN).  2. TIME_WAIT (2×MSL) absorbs delayed duplicates and lets the final ACK be retransmitted.</text>
+<text class="note" x="510.0" y="367.0" text-anchor="middle">3. Half-close (CLOSE_WAIT / FIN_WAIT_2) allows one side to finish sending data after the peer calls shutdown(SHUT_WR).</text>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 310" role="img" aria-label="Wire encapsulation showing 14-byte Ethernet header, 20-byte IPv4 header, 20-byte TCP header with options, and application payload inside a 1500-byte MTU frame." color-scheme="dark">
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4ade80"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker><marker id="ah-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+<style>
+.title{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:#e2e8f0}
+.sub{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#94a3b8}
+.sec{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:700;fill:#e2e8f0}
+.lbl{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:600;fill:#e2e8f0}
+.note{font-family:ui-sans-serif,system-ui,sans-serif;font-size:10px;fill:#94a3b8}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.8px;fill:#e2e8f0}
+.mono-m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;fill:#94a3b8}
+</style></defs>
+<rect width="100%" height="100%" fill="#0f172a"/>
+
+<text class="title" x="20" y="28">Wire Encapsulation: Ethernet, IPv4, TCP, and Payload</text>
+<text class="sub" x="20" y="45">All multi-byte fields use big-endian (network byte order); parse safely from &amp;[u8] slices without unaligned struct casts</text>
+<rect x="20" y="74" width="175" height="92" rx="7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.4"/>
+<text class="lbl" x="107.5" y="103.0" text-anchor="middle">Ethernet II (14 B)</text>
+<text class="mono-m" x="107.5" y="117.0" text-anchor="middle">Dst MAC (6B) · Src (6B)</text>
+<text class="mono-m" x="107.5" y="131.0" text-anchor="middle">EtherType (2B)</text>
+<text class="note" x="107.5" y="145.0" text-anchor="middle">0x0800 IPv4 / 0x0806 ARP</text>
+<rect x="205" y="74" width="235" height="92" rx="7" fill="#422006" stroke="#fbbf24" stroke-width="1.4"/>
+<text class="lbl" x="322.5" y="103.0" text-anchor="middle">IPv4 Header (20 B min)</text>
+<text class="mono-m" x="322.5" y="117.0" text-anchor="middle">Ver/IHL · TotalLen · ID/Flags</text>
+<text class="mono-m" x="322.5" y="131.0" text-anchor="middle">TTL · Proto (6=TCP, 17=UDP)</text>
+<text class="note" x="322.5" y="145.0" text-anchor="middle">Hdr Checksum · Src/Dst IP</text>
+<rect x="450" y="74" width="280" height="92" rx="7" fill="#143524" stroke="#4ade80" stroke-width="1.4"/>
+<text class="lbl" x="590.0" y="103.0" text-anchor="middle">TCP Header (20 B + Options)</text>
+<text class="mono-m" x="590.0" y="117.0" text-anchor="middle">SrcPort · DstPort · Seq · Ack</text>
+<text class="mono-m" x="590.0" y="131.0" text-anchor="middle">DataOff · Flags · Window · Cksum</text>
+<text class="note" x="590.0" y="145.0" text-anchor="middle">Opts: MSS · WScale · SACK · TS</text>
+<rect x="740" y="74" width="220" height="92" rx="7" fill="#2e1065" stroke="#a78bfa" stroke-width="1.4"/>
+<text class="lbl" x="850.0" y="103.0" text-anchor="middle">Application Payload</text>
+<text class="mono-m" x="850.0" y="117.0" text-anchor="middle">Up to MSS (1460 B on 1500 MTU)</text>
+<text class="note" x="850.0" y="131.0" text-anchor="middle">HTTP/1.1 bytes (rginx)</text>
+<text class="note" x="850.0" y="145.0" text-anchor="middle">Zero-copy slice view</text>
+<rect x="20" y="198" width="455" height="88" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+<text class="lbl" x="247.5" y="232.0" text-anchor="middle">RFC 1071 Ones'-Complement Checksum</text>
+<text class="note" x="247.5" y="246.0" text-anchor="middle">IPv4 covers only IPv4 header (20B). TCP &amp;amp; UDP include a 12-byte pseudo-header:</text>
+<text class="mono-m" x="247.5" y="260.0" text-anchor="middle">[SrcIP(4) | DstIP(4) | 0(1) | Proto(1) | SegmentLen(2)] + TCP/UDP hdr + data</text>
+<rect x="500" y="198" width="460" height="88" rx="7" fill="#450a0a" stroke="#f87171" stroke-width="1.4"/>
+<text class="lbl" x="730.0" y="232.0" text-anchor="middle">Why Slice Parsing Beats #[repr(C, packed)] Casts</text>
+<text class="note" x="730.0" y="246.0" text-anchor="middle">Untrusted wire bytes may be truncated, misaligned, or have IHL &amp;lt; 5.</text>
+<text class="mono-m" x="730.0" y="260.0" text-anchor="middle">Parse with u16::from_be_bytes / split_at_checked -&gt; zero UB, fuzz-safe.</text>
+<line x1="195" y1="120" x2="205" y2="120" stroke="#60a5fa" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<line x1="440" y1="120" x2="450" y2="120" stroke="#fbbf24" stroke-width="1.55" marker-end="url(#ah-amber)"/>
+<line x1="730" y1="120" x2="740" y2="120" stroke="#4ade80" stroke-width="1.55" marker-end="url(#ah-green)"/>
+</svg>

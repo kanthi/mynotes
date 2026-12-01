@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" role="img" aria-label="TCP send sequence space showing SND.UNA, SND.NXT, usable window, SACK blocks, RTT/RTO estimation, and AIMD slow start plus congestion avoidance." color-scheme="light">
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker><marker id="ah-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<style>
+.title{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:#1f2933}
+.sub{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#52606d}
+.sec{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:700;fill:#1f2933}
+.lbl{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:600;fill:#1f2933}
+.note{font-family:ui-sans-serif,system-ui,sans-serif;font-size:10px;fill:#52606d}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.8px;fill:#1f2933}
+.mono-m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;fill:#52606d}
+</style></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+<text class="title" x="20" y="28">Sequence Space, Sliding Window, SACK, and Congestion Control</text>
+<text class="sub" x="20" y="45">Effective send window = min(peer rwnd, cwnd) · Wrapping u32 modular arithmetic (RFC 793/9293)</text>
+<rect x="20" y="74" width="210" height="66" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
+<text class="lbl" x="125.0" y="104.0" text-anchor="middle">Acked &amp;amp; Freed</text>
+<text class="mono-m" x="125.0" y="118.0" text-anchor="middle">seq &amp;lt; SND.UNA</text>
+<rect x="234" y="74" width="235" height="66" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+<text class="lbl" x="351.5" y="97.0" text-anchor="middle">Sent, Unacked (In Flight)</text>
+<text class="mono-m" x="351.5" y="111.0" text-anchor="middle">SND.UNA .. SND.NXT</text>
+<text class="note" x="351.5" y="125.0" text-anchor="middle">SACK marks holes here</text>
+<rect x="473" y="74" width="235" height="66" rx="7" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
+<text class="lbl" x="590.5" y="97.0" text-anchor="middle">Usable Send Window</text>
+<text class="mono-m" x="590.5" y="111.0" text-anchor="middle">SND.NXT .. SND.UNA + win</text>
+<text class="note" x="590.5" y="125.0" text-anchor="middle">win = min(rwnd, cwnd)</text>
+<rect x="712" y="74" width="268" height="66" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text class="lbl" x="846.0" y="97.0" text-anchor="middle">Cannot Send Yet</text>
+<text class="mono-m" x="846.0" y="111.0" text-anchor="middle">seq &amp;gt;= SND.UNA + min(rwnd, cwnd)</text>
+<text class="note" x="846.0" y="125.0" text-anchor="middle">Blocked by flow or congestion</text>
+<rect x="20" y="174" width="300" height="158" rx="7" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
+<text class="lbl" x="170.0" y="222.0" text-anchor="middle">Jacobson / Karels RTO (RFC 6298)</text>
+<text class="mono-m" x="170.0" y="236.0" text-anchor="middle">SRTT = (1 - α)·SRTT + α·R  (α = 1/8)</text>
+<text class="mono-m" x="170.0" y="250.0" text-anchor="middle">RTTVAR = (1 - β)·RTTVAR + β·|SRTT - R|</text>
+<text class="mono-m" x="170.0" y="264.0" text-anchor="middle">RTO = max(min_rto, SRTT + 4·RTTVAR)</text>
+<text class="note" x="170.0" y="278.0" text-anchor="middle">Karn's rule: never sample retransmits</text>
+<text class="note" x="170.0" y="292.0" text-anchor="middle">Timestamps (RFC 7323) solve Karn's</text>
+<rect x="350" y="174" width="305" height="158" rx="7" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
+<text class="lbl" x="502.5" y="222.0" text-anchor="middle">Congestion Control (RFC 5681)</text>
+<text class="mono-m" x="502.5" y="236.0" text-anchor="middle">Slow Start: cwnd += MSS per ACK</text>
+<text class="note" x="502.5" y="250.0" text-anchor="middle">  until cwnd &amp;gt;= ssthresh</text>
+<text class="mono-m" x="502.5" y="264.0" text-anchor="middle">Congestion Avoidance: +MSS/RTT</text>
+<text class="note" x="502.5" y="278.0" text-anchor="middle">3 Dup ACKs (Fast Recovery):</text>
+<text class="mono-m" x="502.5" y="292.0" text-anchor="middle">  ssthresh = cwnd/2; cwnd = ssthresh</text>
+<rect x="685" y="174" width="295" height="158" rx="7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+<text class="lbl" x="832.5" y="222.0" text-anchor="middle">SACK &amp;amp; Window Scaling</text>
+<text class="mono-m" x="832.5" y="236.0" text-anchor="middle">SACK (RFC 2018): up to 3-4 blocks</text>
+<text class="note" x="832.5" y="250.0" text-anchor="middle">  retransmit ONLY missing holes</text>
+<text class="mono-m" x="832.5" y="264.0" text-anchor="middle">WScale (RFC 7323): shift 0..14</text>
+<text class="note" x="832.5" y="278.0" text-anchor="middle">  expands 64 KiB window to 1 GiB</text>
+<text class="note" x="832.5" y="292.0" text-anchor="middle">PAWS protects wrapped u32 seqs</text>
+</svg>

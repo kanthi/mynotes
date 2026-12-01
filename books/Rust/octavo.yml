@@ -345,6 +345,28 @@ book:
   - part: AI and Machine Learning in Rust
     contents:
     - content/32-ai-in-rust/01-tensors-inference-and-ai-agents.md
+  - part: Building a Userspace TCP/IP Stack in Rust
+    contents:
+    - content/33-tcp-ip-stack-in-rust/index.md
+    - content/33-tcp-ip-stack-in-rust/01-why-write-a-tcp-ip-stack.md
+    - content/33-tcp-ip-stack-in-rust/02-the-lab.md
+    - content/33-tcp-ip-stack-in-rust/03-ethernet-and-arp.md
+    - content/33-tcp-ip-stack-in-rust/04-ipv4-and-icmp.md
+    - content/33-tcp-ip-stack-in-rust/05-udp-and-a-socket-api.md
+    - content/33-tcp-ip-stack-in-rust/06-opening-a-connection.md
+    - content/33-tcp-ip-stack-in-rust/07-sequence-numbers.md
+    - content/33-tcp-ip-stack-in-rust/08-reliable-delivery.md
+    - content/33-tcp-ip-stack-in-rust/09-flow-control.md
+    - content/33-tcp-ip-stack-in-rust/10-closing.md
+    - content/33-tcp-ip-stack-in-rust/11-congestion-control.md
+    - content/33-tcp-ip-stack-in-rust/12-sack-and-timestamps.md
+    - content/33-tcp-ip-stack-in-rust/13-an-executor-and-real-applications.md
+    - content/33-tcp-ip-stack-in-rust/14-af-xdp.md
+    - content/33-tcp-ip-stack-in-rust/15-many-cores.md
+    - content/33-tcp-ip-stack-in-rust/16-rginx.md
+    - content/33-tcp-ip-stack-in-rust/17-defence.md
+    - content/33-tcp-ip-stack-in-rust/18-testing-a-network-stack.md
+    - content/33-tcp-ip-stack-in-rust/19-what-it-cost-and-what-it-is-good-for.md
 format:
   html:
     theme: auto
