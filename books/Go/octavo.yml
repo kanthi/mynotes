@@ -259,34 +259,28 @@ book:
     - content/16-web/64-db-postgres-redis.md
     - content/16-web/65-http-networking.md
     - content/16-web/66-encoding.md
-  - part: Systems Programming
+  - part: Databases, Architecture and Protocols
     contents:
-    - content/17-systems-programming/140-systems-programming-index.md
-    - content/17-systems-programming/140a-go-as-systems-language.md
-    - content/17-systems-programming/141-processes-signals-supervisors.md
-    - content/17-systems-programming/142-filesystem-automation-safe-io.md
-    - content/17-systems-programming/142b-write-ahead-log.md
-    - content/17-systems-programming/143-unix-pipeline-cli-tools.md
-    - content/17-systems-programming/144-env-user-cwd-umask.md
-    - content/17-systems-programming/145-file-descriptors-redirection.md
-    - content/17-systems-programming/146-memory-mapped-files.md
-    - content/17-systems-programming/147-unix-domain-sockets.md
-    - content/17-systems-programming/148-locking-pidfiles-single-instance.md
-    - content/17-systems-programming/149-project-systems-mini-tools.md
-    - content/17-systems-programming/150-time-clocks-timers.md
-    - content/17-systems-programming/151-filesystem-watching.md
-    - content/17-systems-programming/152-pty-terminals.md
-    - content/17-systems-programming/153-resource-limits-rlimit.md
-    - content/17-systems-programming/154-privileges-capabilities-overview.md
-    - content/17-systems-programming/154b-rootless-namespaces.md
-    - content/17-systems-programming/155-syslog-and-ops-logging.md
-    - content/17-systems-programming/156-project-systems-ops-toolkit.md
-    - content/17-systems-programming/157-systemd-socket-activation.md
-    - content/17-systems-programming/158-linux-procfs-introspection.md
-    - content/17-systems-programming/159-project-mini-supervisor.md
-    - content/17-systems-programming/160-linux-syscalls-vdso-io-uring.md
-    - content/17-systems-programming/161-ebpf-cilium-ringbuf-uprobes.md
-    - content/17-systems-programming/162-linux-namespaces-cgroups-v2-containers.md
+    - content/32-databases-and-architecture/index.md
+    - content/32-databases-and-architecture/01-pgx-and-sqlc.md
+    - content/32-databases-and-architecture/02-migrations-and-sql-queues.md
+    - content/32-databases-and-architecture/03-clean-architecture-and-ddd.md
+    - content/32-databases-and-architecture/04-durable-workflows-temporal.md
+    - content/32-databases-and-architecture/05-realtime-sse-quic-webrtc.md
+    - content/32-databases-and-architecture/06-zero-downtime-schema-migrations.md
+    - content/32-databases-and-architecture/07-multi-tenant-isolation-and-rls.md
+  - part: gRPC and Protobuf
+    contents:
+    - content/31-grpc-and-protobuf/index.md
+    - content/31-grpc-and-protobuf/01-protobuf-grpc-protoc.md
+    - content/31-grpc-and-protobuf/02-simple-grpc-service.md
+    - content/31-grpc-and-protobuf/03-grpc-streaming.md
+    - content/31-grpc-and-protobuf/04-authentication-ssl-tls.md
+    - content/31-grpc-and-protobuf/05-interceptors-metadata-authz.md
+    - content/31-grpc-and-protobuf/06-client-service-config-lb.md
+    - content/31-grpc-and-protobuf/07-testing-grpc-services.md
+    - content/31-grpc-and-protobuf/08-containerising-deploying-k8s.md
+    - content/31-grpc-and-protobuf/09-buf-and-connectrpc.md
   - part: Distributed Infrastructure
     contents:
     - content/18-distributed-infra/150-distributed-infra-index.md
@@ -304,6 +298,29 @@ book:
     - content/18-distributed-infra/158-project-resilient-worker.md
     - content/18-distributed-infra/159-raft-consensus-wire-protocols-rpc.md
     - content/18-distributed-infra/160-deterministic-simulation-testing.md
+  - part: Event-Driven Development
+    contents:
+    - content/29-event-driven-dev/index.md
+    - content/29-event-driven-dev/01-basic-async.md
+    - content/29-event-driven-dev/02-message-broker.md
+    - content/29-event-driven-dev/03-events.md
+    - content/29-event-driven-dev/04-watermill-basics.md
+    - content/29-event-driven-dev/05-middlewares.md
+    - content/29-event-driven-dev/06-errors.md
+    - content/29-event-driven-dev/07-component-testing.md
+    - content/29-event-driven-dev/08-events-with-cqrs.md
+    - content/29-event-driven-dev/09-at-least-once-delivery.md
+    - content/29-event-driven-dev/10-outbox.md
+    - content/29-event-driven-dev/11-commands-in-cqrs.md
+    - content/29-event-driven-dev/12-read-models.md
+    - content/29-event-driven-dev/13-message-ordering.md
+    - content/29-event-driven-dev/14-data-lake.md
+    - content/29-event-driven-dev/15-internal-and-versioned-events.md
+    - content/29-event-driven-dev/16-migrating-read-models.md
+    - content/29-event-driven-dev/17-metrics-and-alerting.md
+    - content/29-event-driven-dev/18-tracing.md
+    - content/29-event-driven-dev/19-fault-tolerance.md
+    - content/29-event-driven-dev/20-sagas-and-process-managers.md
   - part: Observability and SRE
     contents:
     - content/19-observability-sre/160-observability-sre-index.md
@@ -349,6 +366,34 @@ book:
     - content/22-security-hardening/179-runtime-secret-zeroization.md
     - content/22-security-hardening/179b-ca-distrust-rebuild-your-binaries.md
     - content/22-security-hardening/180-workload-identity-spiffe-oidc.md
+  - part: Systems Programming
+    contents:
+    - content/17-systems-programming/140-systems-programming-index.md
+    - content/17-systems-programming/140a-go-as-systems-language.md
+    - content/17-systems-programming/141-processes-signals-supervisors.md
+    - content/17-systems-programming/142-filesystem-automation-safe-io.md
+    - content/17-systems-programming/142b-write-ahead-log.md
+    - content/17-systems-programming/143-unix-pipeline-cli-tools.md
+    - content/17-systems-programming/144-env-user-cwd-umask.md
+    - content/17-systems-programming/145-file-descriptors-redirection.md
+    - content/17-systems-programming/146-memory-mapped-files.md
+    - content/17-systems-programming/147-unix-domain-sockets.md
+    - content/17-systems-programming/148-locking-pidfiles-single-instance.md
+    - content/17-systems-programming/149-project-systems-mini-tools.md
+    - content/17-systems-programming/150-time-clocks-timers.md
+    - content/17-systems-programming/151-filesystem-watching.md
+    - content/17-systems-programming/152-pty-terminals.md
+    - content/17-systems-programming/153-resource-limits-rlimit.md
+    - content/17-systems-programming/154-privileges-capabilities-overview.md
+    - content/17-systems-programming/154b-rootless-namespaces.md
+    - content/17-systems-programming/155-syslog-and-ops-logging.md
+    - content/17-systems-programming/156-project-systems-ops-toolkit.md
+    - content/17-systems-programming/157-systemd-socket-activation.md
+    - content/17-systems-programming/158-linux-procfs-introspection.md
+    - content/17-systems-programming/159-project-mini-supervisor.md
+    - content/17-systems-programming/160-linux-syscalls-vdso-io-uring.md
+    - content/17-systems-programming/161-ebpf-cilium-ringbuf-uprobes.md
+    - content/17-systems-programming/162-linux-namespaces-cgroups-v2-containers.md
   - part: Performance and Tooling
     contents:
     - content/23-performance-tooling/01-pprof-trace.md
@@ -463,6 +508,22 @@ book:
     - content/26-long-term-maintenance/04-performance-tuning.md
     - content/26-long-term-maintenance/05-designing-for-the-long-term.md
     - content/26-long-term-maintenance/06-deprecating-apis-with-go-fix-inline.md
+  - part: AI in Go
+    contents:
+    - content/30-ai-in-go/index.md
+    - content/30-ai-in-go/01-first-production-ai-app.md
+    - content/30-ai-in-go/02-function-calling.md
+    - content/30-ai-in-go/03-vector-databases.md
+    - content/30-ai-in-go/04-building-ai-agents.md
+    - content/30-ai-in-go/05-model-context-protocol.md
+  - part: Specialized Applications
+    contents:
+    - content/28-specialized/90-desktop-apps.md
+    - content/28-specialized/91-llm-apps.md
+    - content/28-specialized/92-systems-programming.md
+    - content/28-specialized/93-io-streaming.md
+    - content/28-specialized/94-logging-observability.md
+    - content/28-specialized/95-adk-go-agents.md
   - part: Modern Go Synthesis
     contents:
     - content/27-modern-go-book-synthesis/190-modern-go-books-index.md
@@ -472,67 +533,6 @@ book:
     - content/27-modern-go-book-synthesis/194-patterns-from-mastering-go-4e-2024.md
     - content/27-modern-go-book-synthesis/195-patterns-from-let-us-go-2025.md
     - content/27-modern-go-book-synthesis/196-patterns-from-home-automation-go-2024.md
-  - part: Specialized Applications
-    contents:
-    - content/28-specialized/90-desktop-apps.md
-    - content/28-specialized/91-llm-apps.md
-    - content/28-specialized/92-systems-programming.md
-    - content/28-specialized/93-io-streaming.md
-    - content/28-specialized/94-logging-observability.md
-    - content/28-specialized/95-adk-go-agents.md
-  - part: EventDrivenDev
-    contents:
-    - content/29-event-driven-dev/index.md
-    - content/29-event-driven-dev/01-basic-async.md
-    - content/29-event-driven-dev/02-message-broker.md
-    - content/29-event-driven-dev/03-events.md
-    - content/29-event-driven-dev/04-watermill-basics.md
-    - content/29-event-driven-dev/05-middlewares.md
-    - content/29-event-driven-dev/06-errors.md
-    - content/29-event-driven-dev/07-component-testing.md
-    - content/29-event-driven-dev/08-events-with-cqrs.md
-    - content/29-event-driven-dev/09-at-least-once-delivery.md
-    - content/29-event-driven-dev/10-outbox.md
-    - content/29-event-driven-dev/11-commands-in-cqrs.md
-    - content/29-event-driven-dev/12-read-models.md
-    - content/29-event-driven-dev/13-message-ordering.md
-    - content/29-event-driven-dev/14-data-lake.md
-    - content/29-event-driven-dev/15-internal-and-versioned-events.md
-    - content/29-event-driven-dev/16-migrating-read-models.md
-    - content/29-event-driven-dev/17-metrics-and-alerting.md
-    - content/29-event-driven-dev/18-tracing.md
-    - content/29-event-driven-dev/19-fault-tolerance.md
-    - content/29-event-driven-dev/20-sagas-and-process-managers.md
-  - part: Ai-in-Go
-    contents:
-    - content/30-ai-in-go/index.md
-    - content/30-ai-in-go/01-first-production-ai-app.md
-    - content/30-ai-in-go/02-function-calling.md
-    - content/30-ai-in-go/03-vector-databases.md
-    - content/30-ai-in-go/04-building-ai-agents.md
-    - content/30-ai-in-go/05-model-context-protocol.md
-  - part: gRPC and Protobuf
-    contents:
-    - content/31-grpc-and-protobuf/index.md
-    - content/31-grpc-and-protobuf/01-protobuf-grpc-protoc.md
-    - content/31-grpc-and-protobuf/02-simple-grpc-service.md
-    - content/31-grpc-and-protobuf/03-grpc-streaming.md
-    - content/31-grpc-and-protobuf/04-authentication-ssl-tls.md
-    - content/31-grpc-and-protobuf/05-interceptors-metadata-authz.md
-    - content/31-grpc-and-protobuf/06-client-service-config-lb.md
-    - content/31-grpc-and-protobuf/07-testing-grpc-services.md
-    - content/31-grpc-and-protobuf/08-containerising-deploying-k8s.md
-    - content/31-grpc-and-protobuf/09-buf-and-connectrpc.md
-  - part: Databases, Architecture and Protocols
-    contents:
-    - content/32-databases-and-architecture/index.md
-    - content/32-databases-and-architecture/01-pgx-and-sqlc.md
-    - content/32-databases-and-architecture/02-migrations-and-sql-queues.md
-    - content/32-databases-and-architecture/03-clean-architecture-and-ddd.md
-    - content/32-databases-and-architecture/04-durable-workflows-temporal.md
-    - content/32-databases-and-architecture/05-realtime-sse-quic-webrtc.md
-    - content/32-databases-and-architecture/06-zero-downtime-schema-migrations.md
-    - content/32-databases-and-architecture/07-multi-tenant-isolation-and-rls.md
   - part: Projects
     contents:
     - content/99-projects/99-index.md

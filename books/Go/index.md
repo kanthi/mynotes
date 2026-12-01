@@ -50,24 +50,15 @@ Path H — System Design Implemented in Go
 
 ## Curriculum Architecture & Progression
 
-The book is organized into structured phases of engineering depth:
+The book is organized into **7 cohesive phases** of engineering depth (matching the sidebar order in `octavo.yml`):
 
-1. **Language Mastery (Parts 01–06):** Foundations, types, memory mechanics, pointers, interfaces, generics, errors, and testing.
-2. **Applied Language, Algorithms & CLI (Parts 07–09):** The standard library surface, data structures & algorithms, and production CLI automation.
-3. **Concurrency & Parallelism (Parts 10–11):** Diagram-first ground-up concurrency fundamentals, followed by advanced production coordination patterns.
-4. **Networking & Sockets (Parts 12–14):** Low-level socket programming, resilient network systems, and high-connection netpoller performance.
-5. **Web Services & Modern APIs (Parts 15–16):** Full-stack web development (Bookstore track) followed by modern architectures (GOTH stack, gRPC, Huma OpenAPI).
-6. **Systems Programming & OS Integration (Part 17):** Userspace Linux systems programming, processes, signals, safe I/O, WAL, and sandboxing without libc.
-7. **Distributed Systems & Cloud Infrastructure (Parts 18–20):** Resilient distributed patterns, full observability (slog, Prometheus, OpenTelemetry), and container/Kubernetes deployment.
-8. **Security Engineering & Hardening (Parts 21–22):** Security tooling audit, defense-in-depth, TLS/mTLS, authentication, SSRF/CSRF defense, and secret zeroization.
-9. **Performance Engineering & Tooling (Parts 23–24):** Profiling workflows, allocations/GC tuning, contention optimization, PGO, and SIMD vectorization.
-10. **Runtime Internals & Compiler Architecture (Part 25):** Deep dives into the GMP scheduler, memory allocator, GC pacer, compiler IR/SSA, netpoller, and WebAssembly (`wasip1` / Component Model `wasip2`).
-11. **Long-Term Engineering & Synthesis (Parts 26–28):** Reflection, unsafe code, cgo/FFI, modern Go literature synthesis, and specialized frontiers (AI agents, desktop apps).
-12. **Event-Driven Architecture (Part 29 — EventDrivenDev):** 20-module Go Event-Driven curriculum covering brokers, Watermill, CQRS, Outbox, read models, data lakes, observability, fault tolerance, and sagas.
-13. **Production AI in Go (Part 30 — Ai-in-Go):** 5-module hands-on curriculum from first LLM calls and streaming to function calling, vector databases, AI agents, and Model Context Protocol (MCP).
-14. **gRPC & Protobuf (Part 31):** 9-module curriculum covering Protobuf, `protoc`, unary & streaming RPCs, TLS/mTLS, interceptors, load balancing, testing, Kubernetes deployment, and Buf/ConnectRPC.
-15. **Databases, Architecture & Edge Protocols (Part 32):** `pgx/v5`, `sqlc`, migrations, `SKIP LOCKED` SQL queues, SQLite WAL, Clean Architecture/DDD, Temporal durable workflows, and SSE/QUIC/WebRTC.
-16. **Capstones & Reference (Parts 99–100):** Hands-on builds, system-design labs, platform/AI/eBPF capstones (`102a`–`102i`), and master reference appendices.
+1. **Phase I — Core Language & Foundations:** Foundations (`01`), Core (`02`), Memory (`03`), Generics (`04`), Errors (`05`), and Testing (`06`).
+2. **Phase II — Applied Go, Algorithms & CLI:** Standard Library Tour (`07`), Data Structures & Algorithms (`08`), and CLI Tools in Go (`09`).
+3. **Phase III — Concurrency & Networking:** Concurrency Ground Up (`10`), Advanced Concurrency Patterns (`11`), Socket Programming (`12`), Network Systems (`13`, including the L4/L7 Maglev & XDP lab), and Network Performance (`14`).
+4. **Phase IV — Backend, APIs, Data & Distributed Systems:** Web Development (`15`), Modern Web Architectures (`16`), Databases, Architecture & Protocols (`32`, including zero-downtime migrations & PostgreSQL RLS), gRPC & Protobuf (`31`), Distributed Infrastructure (`18`), and Event-Driven Development (`29`).
+5. **Phase V — Production Operations, Cloud & Security:** Observability & SRE (`19`), Cloud & Infrastructure (`20`), Security Tools & Design (`21`), and Security Hardening (`22`).
+6. **Phase VI — Systems, Performance & Runtime Internals:** Systems Programming (`17`), Performance & Tooling (`23`), Performance Engineering (`24`), Go Deep Dives (`25`), and Long-Term Maintenance (`26`).
+7. **Phase VII — Frontiers, Synthesis, Capstones & Reference:** AI in Go (`30`), Specialized Applications (`28`), Modern Go Synthesis (`27`), Projects & System Design (`99`, with 24 system-design labs including 7 end-to-end production capstones `18`–`24`), and Master Appendices (`100`).
 
 ## Part Map & Overlap Guide
 
