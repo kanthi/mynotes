@@ -47,6 +47,7 @@ upstream dependency  ---- its own budgets and failures
 | 135 DNS patterns | Resolver, timeouts, dual-stack | Debug name→dial failures |
 | 136 HTTP Transport | Pools, limits, keep-alives | Tune high fan-out clients |
 | 137 Project: netcheck | dial/dns/tls/http toolkit | Ship a multi-check ops binary |
+| [138 L4/L7 Load Balancer & Packet Lab](138-l4-l7-load-balancer-and-packet-lab.md) | Maglev consistent hashing, XDP steering, L7 reverse proxy | Build a zero-churn Maglev balancer and health-checked Go proxy |
 
 ## Core Concepts Map
 

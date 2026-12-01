@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 360" role="img" aria-label="Multi-tenant Go application and PostgreSQL Row-Level Security pooling diagram showing request tenant extraction, transaction-scoped SET LOCAL app.tenant_id preventing pgxpool session leaks, and FORCE ROW LEVEL SECURITY." color-scheme="dark">
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4ade80"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker><marker id="ah-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+<style>
+.title{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:#e2e8f0}
+.sub{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#94a3b8}
+.sec{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:700;fill:#e2e8f0}
+.lbl{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:600;fill:#e2e8f0}
+.note{font-family:ui-sans-serif,system-ui,sans-serif;font-size:10px;fill:#94a3b8}
+.mono-m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;fill:#94a3b8}
+</style></defs>
+<rect width="100%" height="100%" fill="#0f172a"/>
+
+<text class="title" x="20" y="28">Multi-Tenant Isolation &amp; PostgreSQL Row-Level Security (RLS) in Go</text>
+<text class="sub" x="20" y="45">Transaction-scoped SET LOCAL app.tenant_id prevents cross-tenant leaks across reused pgxpool / database/sql connections</text>
+<rect x="20" y="74" width="175" height="84" rx="7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.4"/>
+<text class="lbl" x="107.5" y="106.0" text-anchor="middle">Tenant Request</text>
+<text class="note" x="107.5" y="120.0" text-anchor="middle">Verified OIDC JWT</text>
+<text class="mono-m" x="107.5" y="134.0" text-anchor="middle">tenant_id = T_A</text>
+<rect x="235" y="74" width="205" height="84" rx="7" fill="#143524" stroke="#4ade80" stroke-width="1.8"/>
+<text class="lbl" x="337.5" y="106.0" text-anchor="middle">Go WithTenantTx()</text>
+<text class="mono-m" x="337.5" y="120.0" text-anchor="middle">BEGIN; SET LOCAL</text>
+<text class="mono-m" x="337.5" y="134.0" text-anchor="middle">app.tenant_id = T_A</text>
+<rect x="480" y="74" width="215" height="84" rx="7" fill="#422006" stroke="#fbbf24" stroke-width="1.4"/>
+<text class="lbl" x="587.5" y="106.0" text-anchor="middle">Connection Pool (pgx)</text>
+<text class="note" x="587.5" y="120.0" text-anchor="middle">Shared across tenants</text>
+<text class="mono-m" x="587.5" y="134.0" text-anchor="middle">Auto-reset on COMMIT</text>
+<rect x="735" y="74" width="265" height="84" rx="7" fill="#2e1065" stroke="#a78bfa" stroke-width="1.4"/>
+<text class="lbl" x="867.5" y="106.0" text-anchor="middle">PostgreSQL (Non-Superuser)</text>
+<text class="mono-m" x="867.5" y="120.0" text-anchor="middle">FORCE ROW LEVEL SECURITY</text>
+<text class="mono-m" x="867.5" y="134.0" text-anchor="middle">USING (tenant_id = current_setting)</text>
+<rect x="20" y="206" width="475" height="124" rx="7" fill="#450a0a" stroke="#f87171" stroke-width="1.4"/>
+<text class="lbl" x="257.5" y="251.0" text-anchor="middle">Dangerous Anti-Pattern: Session-Level SET on Pooled Conn</text>
+<text class="mono-m" x="257.5" y="265.0" text-anchor="middle">Request 1 (Tenant A) runs SET app.tenant_id = 'A' -&gt; returns conn to pool.</text>
+<text class="note" x="257.5" y="279.0" text-anchor="middle">Request 2 (Tenant B) reuses conn without setting -&gt; reads Tenant A rows!</text>
+<text class="mono-m" x="257.5" y="293.0" text-anchor="middle">Always use set_config('app.tenant_id', $1, true) inside a transaction!</text>
+<rect x="525" y="206" width="475" height="124" rx="7" fill="#143524" stroke="#4ade80" stroke-width="1.4"/>
+<text class="lbl" x="762.5" y="251.0" text-anchor="middle">Production Checklist: Role, Indexes &amp;amp; Noisy Neighbors</text>
+<text class="note" x="762.5" y="265.0" text-anchor="middle">1. App role MUST NOT have SUPERUSER or BYPASSRLS.</text>
+<text class="mono-m" x="762.5" y="279.0" text-anchor="middle">2. Lead every B-tree index with (tenant_id, ...) to avoid cross-tenant scans.</text>
+<text class="note" x="762.5" y="293.0" text-anchor="middle">3. Pair with SET LOCAL statement_timeout = '5s' + per-tenant rate limiter.</text>
+<line x1="195" y1="116" x2="235" y2="116" stroke="#60a5fa" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<line x1="440" y1="116" x2="480" y2="116" stroke="#4ade80" stroke-width="1.55" marker-end="url(#ah-green)"/>
+<line x1="695" y1="116" x2="735" y2="116" stroke="#a78bfa" stroke-width="1.55" marker-end="url(#ah-purple)"/>
+<line x1="587" y1="158" x2="300" y2="206" stroke="#f87171" stroke-width="1.55" stroke-dasharray="5 3" marker-end="url(#ah-red)"/>
+<line x1="867" y1="158" x2="760" y2="206" stroke="#4ade80" stroke-width="1.55" stroke-dasharray="5 3" marker-end="url(#ah-green)"/>
+</svg>

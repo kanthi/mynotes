@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 350" role="img" aria-label="Four-phase zero-downtime Expand-and-Contract PostgreSQL schema migration lifecycle: Expand with nullable column and lock_timeout, Dual-Write and throttled backfill, Verify and cutover reads, and Contract old column." color-scheme="light">
+<defs><marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker><marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b45309"/></marker><marker id="ah-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker><marker id="ah-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+<style>
+.title{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15.5px;font-weight:700;fill:#1f2933}
+.sub{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#52606d}
+.sec{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:700;fill:#1f2933}
+.lbl{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;font-weight:600;fill:#1f2933}
+.note{font-family:ui-sans-serif,system-ui,sans-serif;font-size:10px;fill:#52606d}
+.mono-m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;fill:#52606d}
+</style></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+<text class="title" x="20" y="28">Zero-Downtime Schema Migrations: Expand-and-Contract Lifecycle</text>
+<text class="sub" x="20" y="45">Eliminate ACCESS EXCLUSIVE lock queues so rolling Go deployments never break old or new pods</text>
+<rect x="20" y="74" width="215" height="92" rx="7" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
+<text class="lbl" x="127.5" y="103.0" text-anchor="middle">Phase 1: EXPAND</text>
+<text class="mono-m" x="127.5" y="117.0" text-anchor="middle">ADD COLUMN nullable</text>
+<text class="mono-m" x="127.5" y="131.0" text-anchor="middle">CREATE INDEX CONCURRENTLY</text>
+<text class="note" x="127.5" y="145.0" text-anchor="middle">SET lock_timeout = '2s'</text>
+<rect x="275" y="74" width="225" height="92" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+<text class="lbl" x="387.5" y="103.0" text-anchor="middle">Phase 2: DUAL-WRITE + BACKFILL</text>
+<text class="note" x="387.5" y="117.0" text-anchor="middle">Go writes old + new cols</text>
+<text class="mono-m" x="387.5" y="131.0" text-anchor="middle">Keyset-batched backfill</text>
+<text class="note" x="387.5" y="145.0" text-anchor="middle">Sleep between batches</text>
+<rect x="540" y="74" width="215" height="92" rx="7" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
+<text class="lbl" x="647.5" y="103.0" text-anchor="middle">Phase 3: VERIFY &amp;amp; CUTOVER</text>
+<text class="note" x="647.5" y="117.0" text-anchor="middle">Assert 0 NULLs / drift</text>
+<text class="mono-m" x="647.5" y="131.0" text-anchor="middle">ADD CHECK ... NOT VALID</text>
+<text class="mono-m" x="647.5" y="145.0" text-anchor="middle">VALIDATE CONSTRAINT</text>
+<rect x="795" y="74" width="205" height="92" rx="7" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.4"/>
+<text class="lbl" x="897.5" y="103.0" text-anchor="middle">Phase 4: CONTRACT</text>
+<text class="note" x="897.5" y="117.0" text-anchor="middle">Stop reading old col</text>
+<text class="mono-m" x="897.5" y="131.0" text-anchor="middle">Deploy -&gt; DROP old col</text>
+<text class="note" x="897.5" y="145.0" text-anchor="middle">Zero downtime achieved</text>
+<rect x="20" y="206" width="980" height="114" rx="7" fill="#fee2e2" stroke="#dc2626" stroke-width="1.4"/>
+<text class="lbl" x="510.0" y="246.0" text-anchor="middle">The PostgreSQL Lock-Queue Trap (Why Naive ALTER TABLE Causes Outages)</text>
+<text class="mono-m" x="510.0" y="260.0" text-anchor="middle">1. Long analytics SELECT holds ACCESS SHARE -&gt; 2. ALTER TABLE requests ACCESS EXCLUSIVE and WAITS -&gt;</text>
+<text class="note" x="510.0" y="274.0" text-anchor="middle">3. Every new production SELECT/INSERT queues BEHIND the waiting ALTER TABLE -&gt; complete site outage in seconds!</text>
+<text class="note" x="510.0" y="288.0" text-anchor="middle">Fix: ALWAYS set SET LOCAL lock_timeout = '2s' + retry loop, use CONCURRENTLY for indexes, and NOT VALID + VALIDATE for constraints.</text>
+<line x1="235" y1="120" x2="275" y2="120" stroke="#2563eb" stroke-width="1.55" marker-end="url(#ah-blue)"/>
+<line x1="500" y1="120" x2="540" y2="120" stroke="#b45309" stroke-width="1.55" marker-end="url(#ah-amber)"/>
+<line x1="755" y1="120" x2="795" y2="120" stroke="#15803d" stroke-width="1.55" marker-end="url(#ah-green)"/>
+</svg>

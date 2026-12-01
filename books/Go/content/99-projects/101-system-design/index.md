@@ -54,6 +54,9 @@ The source photos include 28 substantive chapter topics. Existing chapters carry
 | Enterprise workplace social ("Facebook for Office") | [Multi-tenant org graph, SCIM offboarding, RLS & hybrid ACL feed](19-enterprise-workplace-social.md) |
 | Enterprise team messaging & collaboration hub | [Sharded WebSockets, monotonic channel seq, presence & DLP](20-enterprise-realtime-collaboration-hub.md) |
 | Multi-tenant SaaS & metered billing control plane | [PostgreSQL RLS, RBAC entitlements, usage rating & HMAC webhooks](21-multi-tenant-saas-control-plane.md) |
+| Distributed workflow & job scheduler | [DAG scheduling, worker leases, fencing tokens & DLQ](22-distributed-workflow-scheduler.md) |
+| Time-series metrics engine (TSDB) | [WAL, Gorilla delta-of-delta/XOR compression & inverted index](23-timeseries-metrics-engine.md) |
+| Real-time collaborative document editor | [RGA sequence CRDTs, Lamport clocks & snapshot compaction](24-realtime-collaborative-editor.md) |
 
 ## End-to-End Production Capstones (`18`–`21`)
 
@@ -66,6 +69,6 @@ The source photos include 28 substantive chapter topics. Existing chapters carry
 
 ## Suggested progression
 
-Start with the existing shortener, KV store, and chat builds. Then complete hashing, IDs, and the queue lab. For fan-out, work through notifications, feeds, and autocomplete. For large bytes, build object storage before video and file sync. For geospatial work, proceed from proximity to nearby friends to routes. Finish with reservations, payments, the wallet, the matching engine, and the four production capstones—[Food Delivery Platform](18-food-delivery-platform.md), [Enterprise Workplace Social](19-enterprise-workplace-social.md), [Enterprise Collaboration Hub](20-enterprise-realtime-collaboration-hub.md), and [Multi-Tenant SaaS Control Plane](21-multi-tenant-saas-control-plane.md)—which synthesize multi-tenancy, optimistic concurrency, transactional outbox, geospatial dispatch, real-time streaming, and PCI/compliance boundaries.
+Start with the existing shortener, KV store, and chat builds. Then complete hashing, IDs, and the queue lab. For fan-out, work through notifications, feeds, and autocomplete. For large bytes, build object storage before video and file sync. For geospatial work, proceed from proximity to nearby friends to routes. Finish with reservations, payments, the wallet, the matching engine, and the seven production capstones—[Food Delivery Platform](18-food-delivery-platform.md), [Enterprise Workplace Social](19-enterprise-workplace-social.md), [Enterprise Collaboration Hub](20-enterprise-realtime-collaboration-hub.md), [Multi-Tenant SaaS Control Plane](21-multi-tenant-saas-control-plane.md), [Distributed Workflow Scheduler](22-distributed-workflow-scheduler.md), [Time-Series Metrics Engine](23-timeseries-metrics-engine.md), and [Real-Time Collaborative Editor](24-realtime-collaborative-editor.md)—which synthesize multi-tenancy, optimistic concurrency, transactional outbox, geospatial dispatch, real-time streaming, and PCI/compliance boundaries.
 
 Metrics and alerting apply throughout. Record throughput, p99 latency, oldest pending age, and memory under failure rather than treating a diagram as proof that a system scales. When a prototype loses data or duplicates an external effect, describe the precise boundary and the next mechanism needed to change that guarantee.

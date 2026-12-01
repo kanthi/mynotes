@@ -30,6 +30,8 @@ Application & Domain Core (consumer-defined ports, invariants, Value Objects)
 | 03 | **Clean Architecture & Pragmatic DDD** | Hexagonal ports/adapters, package-by-feature, aggregates, `Transactor` | [03. Clean Architecture & Pragmatic DDD](03-clean-architecture-and-ddd.md) |
 | 04 | **Durable Workflows with Temporal** | Workflows, activities, deterministic replay, compensations, `testsuite` | [04. Durable Workflows with Temporal](04-durable-workflows-temporal.md) |
 | 05 | **Real-Time & Edge Protocols** | Server-Sent Events (SSE), HTTP/3 QUIC (`quic-go`), WebRTC (`pion`) | [05. Real-Time & Edge Protocols](05-realtime-sse-quic-webrtc.md) |
+| 06 | **Zero-Downtime Schema Migrations** | Expand-and-Contract, `lock_timeout`, `CREATE INDEX CONCURRENTLY`, keyset backfills | [06. Zero-Downtime Schema Migrations](06-zero-downtime-schema-migrations.md) |
+| 07 | **Multi-Tenant Isolation & PostgreSQL RLS** | Pool/Bridge/Silo, `FORCE ROW LEVEL SECURITY`, `SET LOCAL` pooling hygiene | [07. Multi-Tenant Isolation & PostgreSQL RLS](07-multi-tenant-isolation-and-rls.md) |
 
 ## Decision Guide: Picking the Right Tool
 

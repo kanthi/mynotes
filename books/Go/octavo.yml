@@ -221,6 +221,7 @@ book:
     - content/13-network-systems/135-dns-resolution-patterns.md
     - content/13-network-systems/136-http-transport-tuning.md
     - content/13-network-systems/137-project-netcheck.md
+    - content/13-network-systems/138-l4-l7-load-balancer-and-packet-lab.md
   - part: Network Performance
     contents:
     - content/14-network-performance/01-netpoller-and-goroutine-scaling.md
@@ -530,6 +531,8 @@ book:
     - content/32-databases-and-architecture/03-clean-architecture-and-ddd.md
     - content/32-databases-and-architecture/04-durable-workflows-temporal.md
     - content/32-databases-and-architecture/05-realtime-sse-quic-webrtc.md
+    - content/32-databases-and-architecture/06-zero-downtime-schema-migrations.md
+    - content/32-databases-and-architecture/07-multi-tenant-isolation-and-rls.md
   - part: Projects
     contents:
     - content/99-projects/99-index.md
@@ -598,6 +601,13 @@ book:
       - content/99-projects/101-system-design/15-payment-system.md
       - content/99-projects/101-system-design/16-digital-wallet.md
       - content/99-projects/101-system-design/17-stock-exchange.md
+      - content/99-projects/101-system-design/18-food-delivery-platform.md
+      - content/99-projects/101-system-design/19-enterprise-workplace-social.md
+      - content/99-projects/101-system-design/20-enterprise-realtime-collaboration-hub.md
+      - content/99-projects/101-system-design/21-multi-tenant-saas-control-plane.md
+      - content/99-projects/101-system-design/22-distributed-workflow-scheduler.md
+      - content/99-projects/101-system-design/23-timeseries-metrics-engine.md
+      - content/99-projects/101-system-design/24-realtime-collaborative-editor.md
       - content/99-projects/101-system-design/18-food-delivery-platform.md
       - content/99-projects/101-system-design/19-enterprise-workplace-social.md
       - content/99-projects/101-system-design/20-enterprise-realtime-collaboration-hub.md
