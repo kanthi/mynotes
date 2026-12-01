@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="2x2 matrix classifying Rust standard library types by Send and Sync traits: Send+Sync, Send+!Sync, !Send+Sync, and !Send+!Sync">
+  <rect width="960" height="440" fill="#0f172a"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">The Send &amp; Sync Quadrant: Thread-Safety Classification</text>
+  <text x="480" y="54" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" fill="#94a3b8">T: Send means ownership can cross threads   |   T: Sync means &amp;T is Send (safe to share references across threads)</text>
+
+  <!-- Top-Left: Send + Sync -->
+  <rect x="24" y="72" width="444" height="162" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.8"/>
+  <text x="42" y="98" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" font-weight="700" fill="#4ade80">Send + Sync  (Most Rust Types)</text>
+  <text x="42" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#e2e8f0">Safe to move AND share &amp;T across threads:</text>
+  <text x="42" y="144" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• i32, String, Vec&lt;T&gt;, Box&lt;T&gt; (where T: Send+Sync)</text>
+  <text x="42" y="166" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• AtomicUsize, AtomicBool, Mutex&lt;T&gt; (T: Send)</text>
+  <text x="42" y="188" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• Arc&lt;T&gt; (where T: Send + Sync), RwLock&lt;T&gt;</text>
+  <text x="42" y="216" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">Mutex&lt;T&gt; upgrades a Send-only T into a Sync type via locking.</text>
+
+  <!-- Top-Right: Send + !Sync -->
+  <rect x="492" y="72" width="444" height="162" rx="10" fill="#422006" stroke="#fbbf24" stroke-width="1.8"/>
+  <text x="510" y="98" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" font-weight="700" fill="#fbbf24">Send + !Sync  (Single-Thread Interior Mutability)</text>
+  <text x="510" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#e2e8f0">Can move to another thread, CANNOT share &amp;T:</text>
+  <text x="510" y="144" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• Cell&lt;T&gt;, RefCell&lt;T&gt; (unsynchronized mutation)</text>
+  <text x="510" y="166" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• mpsc::Sender&lt;T&gt;, mpsc::Receiver&lt;T&gt;</text>
+  <text x="510" y="188" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• UnsafeCell&lt;T&gt; (where T: Send)</text>
+  <text x="510" y="216" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">Two threads holding &amp;RefCell&lt;T&gt; would race on its borrow counter.</text>
+
+  <!-- Bottom-Left: !Send + Sync -->
+  <rect x="24" y="252" width="444" height="162" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.8"/>
+  <text x="42" y="278" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" font-weight="700" fill="#a78bfa">!Send + Sync  (Thread-Bound Ownership)</text>
+  <text x="42" y="300" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#e2e8f0">Cannot move ownership, CAN share &amp;T (rare):</text>
+  <text x="42" y="324" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• MutexGuard&lt;'_, T&gt; (where T: Sync)</text>
+  <text x="42" y="346" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• RwLockReadGuard&lt;'_, T&gt;</text>
+  <text x="42" y="374" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">OS mutexes (pthread_mutex) must be unlocked by the same thread</text>
+  <text x="42" y="392" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">that locked them — hence MutexGuard is !Send (breaks across .await!).</text>
+
+  <!-- Bottom-Right: !Send + !Sync -->
+  <rect x="492" y="252" width="444" height="162" rx="10" fill="#450a0a" stroke="#f87171" stroke-width="1.8"/>
+  <text x="510" y="278" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" font-weight="700" fill="#f87171">!Send + !Sync  (Strictly Single-Threaded)</text>
+  <text x="510" y="300" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#e2e8f0">Neither movable nor shareable across threads:</text>
+  <text x="510" y="324" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• Rc&lt;T&gt;, Weak&lt;T&gt; (non-atomic refcount)</text>
+  <text x="510" y="346" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">• *const T, *mut T (opt-out by default for safety)</text>
+  <text x="510" y="374" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">Wrapper structs containing raw pointers must manually verify</text>
+  <text x="510" y="392" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">invariants and write `unsafe impl Send/Sync` if thread-safe.</text>
+</svg>
