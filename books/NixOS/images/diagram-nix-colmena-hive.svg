@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Colmena Hive architecture showing flake colmenaHive definitions flowing through tag selection, parallel builds, closure and key uploads, and SSH activation across canary, web, and database nodes">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#52606d"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" fill="#ffffff"/>
+
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Colmena Hive Architecture &amp; Parallel Fleet Push</text>
+
+  <!-- Left Column: Flake colmenaHive -->
+  <rect x="24" y="54" width="252" height="304" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="150" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1f2933">Flake: outputs.colmenaHive</text>
+
+  <rect x="40" y="92" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="52" y="112" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">meta</text>
+  <text x="52" y="130" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nixpkgs, nodeNixpkgs, specialArgs</text>
+
+  <rect x="40" y="156" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="52" y="176" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">defaults</text>
+  <text x="52" y="194" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Shared modules, SSH user, base tags</text>
+
+  <rect x="40" y="220" width="220" height="58" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="52" y="240" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">nodes (hosts)</text>
+  <text x="52" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">canary-01, web-01..03, db-01</text>
+
+  <rect x="40" y="288" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="52" y="308" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">deployment.keys</text>
+  <text x="52" y="326" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Out-of-store secrets -&gt; /run/keys</text>
+
+  <!-- Arrow Left -> Middle -->
+  <line x1="276" y1="206" x2="316" y2="206" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- Middle Column: Colmena CLI -->
+  <rect x="320" y="54" width="276" height="304" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="458" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1f2933">Colmena CLI (Stateless Rust)</text>
+
+  <rect x="336" y="92" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="348" y="112" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">1. Tag &amp; Node Filter</text>
+  <text x="348" y="130" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">--on @web,-@canary  |  --on @canary</text>
+
+  <rect x="336" y="156" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="348" y="176" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">2. Evaluate &amp; Build</text>
+  <text x="348" y="194" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nix-instantiate + parallel build (-p N)</text>
+
+  <rect x="336" y="220" width="244" height="58" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="348" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">3. Push Closures &amp; Keys</text>
+  <text x="348" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nix-copy-closure + upload-keys (tmpfs)</text>
+
+  <rect x="336" y="288" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="348" y="308" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">4. Parallel SSH Activate / Exec</text>
+  <text x="348" y="326" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">switch / boot / test  |  colmena exec</text>
+
+  <!-- Right Column: Target Fleet -->
+  <rect x="652" y="54" width="284" height="90" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+  <text x="668" y="78" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#b45309">canary-01</text>
+  <text x="762" y="78" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @web, @canary</text>
+  <text x="668" y="100" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Phase 1: colmena apply --on @canary</text>
+  <text x="668" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Verify systemd + app health before wider push</text>
+
+  <rect x="652" y="160" width="284" height="94" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.8"/>
+  <text x="668" y="184" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#15803d">web-01, web-02, web-03</text>
+  <text x="854" y="184" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @web</text>
+  <text x="668" y="206" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Phase 2: --on @web,-@canary -p 3</text>
+  <text x="668" y="226" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Parallel SSH push, /run/keys + switch</text>
+
+  <rect x="652" y="270" width="284" height="88" rx="10" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <text x="668" y="294" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#52606d">db-01</text>
+  <text x="726" y="294" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @db (untouched)</text>
+  <text x="668" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#52606d">Excluded by tag filter during web rollout</text>
+  <text x="668" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Deploy separately with --on @db</text>
+
+  <!-- Arrows Middle -> Right -->
+  <path d="M 596 146 L 624 146 L 624 99 L 648 99" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <line x1="596" y1="207" x2="648" y2="207" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <path d="M 596 270 L 624 270 L 624 314 L 648 314" fill="none" stroke="#7b8794" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+  <!-- Bottom Safety Bar -->
+  <rect x="24" y="378" width="912" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="480" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#1f2933">No automatic magicRollback: guard remote SSH/firewall edits with --on @canary, colmena apply test, or deploy-rs on critical hosts.</text>
+</svg>

@@ -223,6 +223,57 @@ deploy .#web-01 --remote-build --skip-checks
 
 And if your SSH key requires a hardware YubiKey PIN or passphrase (#225 — `deploy-rs` opens multiple SSH connections per run), enable SSH connection multiplexing (`ControlMaster auto`, `ControlPersist 60s`) for the target host so you tap the token only once per deployment.
 
+## Four layers of rollback defense (and why SSH + systemd aren't enough)
+
+A remote NixOS deployment can fail at four distinct layers, and catching only the first two still leaves production vulnerable:
+
+![Four layers of deploy-rs rollback defense: autoRollback on activation error, systemd service status check, application HTTP health probe catching HTTP 500, and magicRollback watchdog catching SSH or firewall lockouts](../../images/diagram-nix-deploy-rs-rollback-layers.svg)
+
+1. **Layer 1 — `autoRollback` (enabled by default):** If the activation script exits non-zero (for example, a broken systemd unit file or missing secret path), `deploy-rs` immediately reverts the profile symlink to the previous generation without waiting out `confirmTimeout` (fixed in v1.0.0 #373).
+2. **Layer 2 — `magicRollback` (SSH / firewall lockout protection):** If activation succeeds *but* a bad `networking.firewall` or `services.openssh` rule cuts off the deployer, the on-target watchdog rolls back automatically when confirmation fails to arrive within `confirmTimeout`.
+3. **Layer 3 — Custom `systemd` status checks:** `systemctl restart` can return `0` while a daemon crashes 500 ms later. Verifying `systemctl is-active` inside the activation script turns a silent crash-loop into an activation failure that triggers `autoRollback`.
+4. **Layer 4 — Application-level HTTP health checks:** SSH works and `systemd` reports `active (running)`, **but the API returns HTTP 500** (bad DB migration, misconfigured env var, broken upstream TLS). Polling your local `/healthz` endpoint inside the activation script catches HTTP 500s and rolls back automatically before traffic breaks:
+
+```nix
+# Custom activation wrapper combining systemd status + retrying HTTP /healthz probe
+mkCheckedActivation = { serviceName, healthUrl }: pkgs.writeShellScript "activate-${serviceName}-checked" ''
+  set -euo pipefail
+  sudo /run/current-system/sw/bin/systemctl restart "${serviceName}.service"
+
+  # Layer 3: verify systemd reports active
+  if ! /run/current-system/sw/bin/systemctl is-active --quiet "${serviceName}.service"; then
+    echo "${serviceName}.service failed to stay active" >&2
+    exit 1
+  fi
+
+  # Layer 4: verify the HTTP API responds 2xx (not HTTP 500) within 15s
+  for attempt in $(seq 1 15); do
+    if ${pkgs.curl}/bin/curl -fsS --max-time 2 "${healthUrl}" >/dev/null; then
+      echo "health check passed on attempt $attempt"
+      exit 0
+    fi
+    sleep 1
+  done
+
+  echo "${serviceName} health check failed (non-2xx / HTTP 500); triggering deploy-rs autoRollback" >&2
+  exit 1
+'';
+```
+
+Attach this script to `deploy-rs.lib.activate.custom`: any non-zero exit triggers `autoRollback`, restoring the previous working binary and restarting the healthy version automatically.
+
+## `deploy-rs` vs. `Colmena`: When to pick which
+
+A recurring question in NixOS fleet discussions (including Serokell's [2026 announcement thread](https://www.reddit.com/r/NixOS/comments/1xrok7e/deployrs_in_2026_reviving_our_nix_deployment_tool/)) is how `deploy-rs` differs from [Colmena](04-colmena.md):
+
+| Dimension | `deploy-rs` | `Colmena` |
+|-----------|-------------|-----------|
+| **Deployment unit** | **Any Nix profile** (NixOS `system`, `nix-darwin`, user profiles, standalone app profiles — multiple per node) | **Whole NixOS systems** across a fleet |
+| **Automatic rollback** | Built-in **`autoRollback`** + **`magicRollback`** (recovers even from broken SSH/firewall rules) | No built-in magic rollback watchdog |
+| **Parallelism** | Parallel `remoteBuild`, **sequential** profile activation (parallel activation tracked in #46) | **Parallel** evaluation, build, and fleet activation |
+| **Fleet ergonomics** | `--groups` slices; external secret tools (`sops-nix` / `agenix`) | Built-in **tag-based host selection** (`--on @web`) and built-in `deployment.keys` secrets |
+| **Best fit** | Mixed NixOS + `nix-darwin` + independent app profiles, or high-safety remote servers where lockout recovery is critical | Large homogeneous NixOS fleets needing fast parallel rollouts and tag filtering |
+
 ## History, neighbours and when `nixos-rebuild` is enough
 
 Further notes from Serokell's post [deploy-rs in 2026](https://serokell.io/blog/deploy-rs-nix) (5 November 2026):

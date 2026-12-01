@@ -51,8 +51,9 @@ You need **at least one disposable machine or VM**. Disko and impermanence are u
 | Disko | `01-disko` | Declarative partitioning / filesystems |
 | Impermanence | `02-impermanence` | Ephemeral root + persist lists |
 | deploy-rs | `03-deploy-rs` | Profile deploy over SSH |
-| deploy-rs 1.0 (2026) | `03b-deploy-rs-2026-and-app-profiles` | `v1.0.0` tag, `--groups`, `--test`, parallel `remoteBuild`, two multi-profile app deploy patterns |
-| Colmena | `04-colmena` | Hive, tags, multi-node |
+| deploy-rs 1.0 (2026) | `03b-deploy-rs-2026-and-app-profiles` | `v1.0.0` tag, 4-layer rollback defense, `--groups`, `--test`, parallel `remoteBuild`, multi-profile app deploy |
+| Colmena | `04-colmena` | `colmenaHive`, tag algebra, parallel push, `deployment.keys`, `colmena exec`, rollback trade-offs |
+| [nixos-anywhere, comin & Deploy Landscape](04b-nixos-anywhere-comin-and-deploy-landscape.md) | `04b-nixos-anywhere-comin-and-deploy-landscape` | Day 0 `kexec`+`disko` bootstrap (`nixos-anywhere`), pull GitOps (`comin`), full tool decision matrix |
 | Shared modules | `05-shared-modules` | Roles, profiles, host thinness |
 | Images / generators | `06-images-generators` | ISO, qcow, cloud images |
 | Terraform boundary | `07-terraform-boundary` | TF provisions; Nix configures |
@@ -117,9 +118,12 @@ These four chapters answer different questions. Confusing “declarative disk”
 
 | Tool | Strength | Typical use |
 |------|----------|-------------|
-| `nixos-rebuild --target-host` | Built-in | One-off / small |
-| **deploy-rs** | Profiles, magic rollback patterns | Small–medium fleets |
-| **Colmena** | Hive, tags, parallel apply | Multi-role fleets |
+| `nixos-rebuild --target-host` | Built-in, zero extra deps | One-off / 1–2 hosts |
+| **deploy-rs** | Multi-profile, `autoRollback` + `magicRollback` | Small–medium fleets, high lockout risk |
+| **Colmena** | `colmenaHive`, tag algebra, parallel push, `deployment.keys`, `exec` | Medium–large role-based server fleets |
+| **nixos-anywhere** | Day 0 SSH -> `kexec` -> `disko` -> `nixos-install` | Bare-metal, VPS, and cloud bootstrap |
+| **comin** | Pull-based GitOps, signed commits, multi-remote | NAT/edge hosts and roaming laptops |
+| **Clan** | P2P VPN mesh, inventory, `vars` secrets, `nix-darwin` | Self-hosted P2P & hybrid Linux/macOS fleets |
 
 You do not need both forever. Leave this part with a **deliberate choice** and one working path.
 

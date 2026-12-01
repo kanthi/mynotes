@@ -129,6 +129,7 @@ book:
     - content/07-ops-and-fleet/03-deploy-rs.md
     - content/07-ops-and-fleet/03b-deploy-rs-2026-and-app-profiles.md
     - content/07-ops-and-fleet/04-colmena.md
+    - content/07-ops-and-fleet/04b-nixos-anywhere-comin-and-deploy-landscape.md
     - content/07-ops-and-fleet/05-shared-modules.md
     - content/07-ops-and-fleet/06-images-generators.md
     - content/07-ops-and-fleet/07-terraform-boundary.md
