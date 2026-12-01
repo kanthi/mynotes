@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" role="img" aria-label="Comparison of Linux interprocess communication mechanisms: pipes and FIFOs, POSIX shared memory and mmap, process semaphores, and UNIX domain and TCP sockets">
+  <rect width="960" height="420" fill="#0f172a"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Linux Interprocess Communication (IPC) Mechanisms</text>
+
+  <!-- Box 1: Pipes & FIFOs -->
+  <rect x="24" y="56" width="444" height="154" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="42" y="80" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#60a5fa">1. Pipes &amp; FIFOs (Unidirectional Byte Stream)</text>
+  <text x="42" y="104" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">pipe(fd[2])  |  mkfifo("/tmp/my.fifo", 0600)</text>
+  <text x="42" y="128" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Kernel ring buffer (64 KiB default on Linux)</text>
+  <text x="42" y="148" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Anonymous pipes: parent/child; FIFOs: unrelated processes</text>
+  <text x="42" y="168" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Built-in blocking backpressure and EOF on writer close</text>
+  <text x="42" y="192" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#60a5fa">Copies: 2 (user -&gt; kernel -&gt; user) | Best for: shell pipelines</text>
+
+  <!-- Box 2: Shared Memory & mmap -->
+  <rect x="492" y="56" width="444" height="154" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="510" y="80" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#4ade80">2. Shared Memory &amp; mmap (Zero-Copy RAM)</text>
+  <text x="510" y="104" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">shm_open() + ftruncate() + mmap(MAP_SHARED)</text>
+  <text x="510" y="128" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Both processes map the exact same physical RAM pages</text>
+  <text x="510" y="148" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Fastest IPC: zero kernel copies after initial mapping</text>
+  <text x="510" y="168" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Requires explicit synchronization (semaphores / atomics)</text>
+  <text x="510" y="192" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#4ade80">Copies: 0 | Best for: high-throughput buffers &amp; ring queues</text>
+
+  <!-- Box 3: Semaphores -->
+  <rect x="24" y="232" width="444" height="154" rx="10" fill="#422006" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="42" y="256" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#fbbf24">3. Process Semaphores (Cross-Process Sync)</text>
+  <text x="42" y="280" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">sem_open() / sem_init(pshared=1) + sem_wait/post</text>
+  <text x="42" y="304" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Atomic counter coordinating access to shared memory</text>
+  <text x="42" y="324" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• POSIX named semaphores live in /dev/shm/sem.*</text>
+  <text x="42" y="344" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Backed by Linux futex() for fast uncontended paths</text>
+  <text x="42" y="368" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#fbbf24">Data payload: none | Best for: guarding shared memory</text>
+
+  <!-- Box 4: Sockets -->
+  <rect x="492" y="232" width="444" height="154" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="510" y="256" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#a78bfa">4. Sockets: AF_UNIX (Local) &amp; AF_INET (Network)</text>
+  <text x="510" y="280" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#e2e8f0">socket() -&gt; bind() -&gt; listen() -&gt; accept() / connect()</text>
+  <text x="510" y="304" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• Full-duplex bidirectional streams or datagrams</text>
+  <text x="510" y="324" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• AF_UNIX supports passing open file descriptors (SCM_RIGHTS)</text>
+  <text x="510" y="344" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#94a3b8">• AF_INET / AF_INET6 scales seamlessly across hosts</text>
+  <text x="510" y="368" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#a78bfa">Best for: client/server daemons &amp; multi-host services</text>
+</svg>

@@ -1,11 +1,58 @@
 book:
   title: Boring Linux
   author: K19G
-  date: '2026-11-17'
-  description: Understanding and operating Linux systems, from the first machine to
-    systems engineering
+  date: '2026-12-01'
+  description: Understanding and operating Linux systems, from first-principles command-line fundamentals to systems programming and kernel engineering
   chapters:
   - index.md
+  - part: Linux Fundamentals
+    contents:
+    - content/00-linux-fundamentals/index.md
+    - part: Introduction & Installation
+      contents:
+      - content/00-linux-fundamentals/01-introduction-and-installation/01-linux-history.md
+      - content/00-linux-fundamentals/01-introduction-and-installation/02-distributions.md
+      - content/00-linux-fundamentals/01-introduction-and-installation/03-licensing.md
+      - content/00-linux-fundamentals/01-introduction-and-installation/04-installing-debian.md
+      - content/00-linux-fundamentals/01-introduction-and-installation/05-installing-centos.md
+      - content/00-linux-fundamentals/01-introduction-and-installation/06-getting-linux-at-home.md
+    - part: Command Line & Filesystem Basics
+      contents:
+      - content/00-linux-fundamentals/02-command-line-and-filesystem-basics/07-man-pages.md
+      - content/00-linux-fundamentals/02-command-line-and-filesystem-basics/08-working-with-directories.md
+      - content/00-linux-fundamentals/02-command-line-and-filesystem-basics/09-working-with-files.md
+      - content/00-linux-fundamentals/02-command-line-and-filesystem-basics/10-working-with-file-contents.md
+      - content/00-linux-fundamentals/02-command-line-and-filesystem-basics/11-the-linux-file-tree.md
+    - part: Shell Mechanics & Text Processing
+      contents:
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/12-commands-and-arguments.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/13-control-operators.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/14-shell-variables.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/15-shell-embedding-and-options.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/16-shell-history.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/17-file-globbing.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/18-io-redirection.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/19-filters.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/20-basic-unix-tools.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/21-regular-expressions.md
+      - content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/22-introduction-to-vi.md
+    - part: Bash Shell Scripting
+      contents:
+      - content/00-linux-fundamentals/04-bash-shell-scripting/23-scripting-introduction.md
+      - content/00-linux-fundamentals/04-bash-shell-scripting/24-scripting-loops.md
+      - content/00-linux-fundamentals/04-bash-shell-scripting/25-scripting-parameters.md
+      - content/00-linux-fundamentals/04-bash-shell-scripting/26-more-scripting.md
+    - part: Users, Groups & Permissions
+      contents:
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/27-introduction-to-users.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/28-user-management.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/29-user-passwords.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/30-user-profiles.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/31-groups.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/32-standard-file-permissions.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/33-advanced-file-permissions.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/34-access-control-lists.md
+      - content/00-linux-fundamentals/05-users-groups-and-permissions/35-file-links.md
   - part: The Linux Machine and the Administration Lab
     contents:
     - part: System Foundations
@@ -131,6 +178,164 @@ book:
     - content/07-processes-memory-and-resource-administration/08-cgroups-v2-hierarchy-controllers-delegation-and-accounting.md
     - content/07-processes-memory-and-resource-administration/10-file-descriptors-process-limits-and-exhaustion.md
     - content/07-processes-memory-and-resource-administration/11-psi-contention-and-pressure-versus-utilization.md
+  - part: 'Ubuntu 26.04 LTS: From Desktop to Enterprise Cloud'
+    contents:
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/index.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/00-introduction.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/01-what-is-ubuntu-26-04-lts.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/02-system-requirements-and-installation.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/03-first-boot-and-desktop-experience.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/04-command-line-fundamentals.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/05-system-administration-essentials.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/06-security-hardening.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/07-networking-and-services.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/08-virtualization-and-containers.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/09-cloud-infrastructure.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/10-development-workflow.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/11-troubleshooting-and-diagnostics.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/12-performance-tuning-and-optimization.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/13-customization-and-flavors.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/14-enterprise-deployment-and-management.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/15-canonical-academy-sysadmin-architecture-and-roadmap.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/16-cert-1-using-linux-terminal.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/17-cert-2-using-ubuntu-desktop.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/18-cert-3-using-ubuntu-server.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/19-cert-4-using-devops-principles.md
+    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/15-conclusion-the-road-ahead.md
+  - part: Networking in Linux
+    contents:
+    - content/39-networking-in-linux/index.md
+    - content/39-networking-in-linux/00-introduction-networking-with-linux.md
+    - content/39-networking-in-linux/01-network-interfaces-drivers-and-link-layer-control.md
+    - content/39-networking-in-linux/02-ip-addressing-ipv4-ipv6-and-host-models.md
+    - content/39-networking-in-linux/03-layer-2-networking-ethernet-arp-and-ndp.md
+    - content/39-networking-in-linux/04-layer-3-packet-forwarding-and-ip-stack-internals.md
+    - content/39-networking-in-linux/05-vlans-8021q-qinq-and-vlan-aware-switching.md
+    - content/39-networking-in-linux/06-linux-bridges-and-software-switching.md
+    - content/39-networking-in-linux/07-bonding-teaming-and-link-aggregation.md
+    - content/39-networking-in-linux/08-routing-policy-routing-vrfs-and-dynamic-routing.md
+    - content/39-networking-in-linux/09-dhcp-clients-servers-and-relays.md
+    - content/39-networking-in-linux/10-dns-resolution-caching-and-authoritative-services.md
+    - content/39-networking-in-linux/11-firewalling-netfilter-and-nftables.md
+    - content/39-networking-in-linux/12-nat-connection-tracking-and-address-translation.md
+    - content/39-networking-in-linux/13-vpns-wireguard-ipsec-and-encrypted-tunnels.md
+    - content/39-networking-in-linux/14-virtual-networking-overlays-containers-and-tc-ebpf.md
+    - content/39-networking-in-linux/15-network-troubleshooting-packet-forensics-and-observability.md
+    - content/39-networking-in-linux/16-capstone-hands-on-enterprise-linux-network-lab.md
+  - part: A Practical Guide to Securing Linux from Kernel to Cloud
+    contents:
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/index.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/00-introduction-why-linux-security-is-not-a-given.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/01-the-state-of-linux-security.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/02-the-linux-security-model.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/03-boot-initialization-and-runtime-environment.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/04-identity-authentication-and-access-control.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/05-filesystem-security-and-data-protection.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/06-network-security-hardening.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/07-kernel-security-mechanisms.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/08-mandatory-access-control-selinux-and-apparmor.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/09-auditing-logging-and-security-monitoring.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/10-secure-service-and-workload-configuration.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/11-container-and-virtualization-security.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/12-common-attack-paths-and-defensive-strategies.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/13-enterprise-hardening-at-scale.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/14-compliance-benchmarks-and-security-standards.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/15-incident-response-troubleshooting-and-continuous-improvement.md
+    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/16-conclusion-continuous-security-improvement.md
+  - part: Advanced Linux Programming
+    contents:
+    - content/42-advanced-linux-programming/index.md
+    - part: 'Part I: Advanced UNIX Programming with Linux'
+      contents:
+      - content/42-advanced-linux-programming/01-getting-started.md
+      - content/42-advanced-linux-programming/02-writing-good-gnu-linux-software.md
+      - content/42-advanced-linux-programming/03-processes.md
+      - content/42-advanced-linux-programming/04-threads.md
+      - content/42-advanced-linux-programming/05-interprocess-communication.md
+    - part: 'Part II: Mastering Linux'
+      contents:
+      - content/42-advanced-linux-programming/06-devices.md
+      - content/42-advanced-linux-programming/07-the-proc-file-system.md
+      - content/42-advanced-linux-programming/08-linux-system-calls.md
+      - content/42-advanced-linux-programming/09-inline-assembly-code.md
+      - content/42-advanced-linux-programming/10-security.md
+      - content/42-advanced-linux-programming/11-sample-gnu-linux-application.md
+    - part: 'Part III: Appendixes'
+      contents:
+      - content/42-advanced-linux-programming/appendix-a-other-development-tools.md
+      - content/42-advanced-linux-programming/appendix-b-low-level-io.md
+      - content/42-advanced-linux-programming/appendix-c-table-of-signals.md
+      - content/42-advanced-linux-programming/appendix-d-online-resources.md
+  - part: 'ELF: A Complete Technical Reference for Systems Programmers'
+    contents:
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/00-introduction.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/01-origins-and-design.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/02-elf-at-a-glance.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/03-the-elf-header.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/04-sections-and-section-header-table.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/05-segments-and-program-header-table.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/06-symbol-tables.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/07-relocations.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/08-string-tables-and-names.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/09-dynamic-section-and-dynamic-linking.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/10-hash-tables-and-symbol-lookup.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/11-plt-got-and-lazy-binding.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/12-position-independent-code-and-pie.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/13-thread-local-storage.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/14-constructors-destructors-and-initialization.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/15-linker-scripts-and-custom-sections.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/16-from-source-to-binary-lifecycle.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/17-the-dynamic-linker-and-loader.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/18-executing-an-elf-binary.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/19-notes-and-metadata.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/20-gnu-and-linux-extensions.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/21-architecture-specific-x86-64.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/22-architecture-specific-aarch64.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/23-tools-and-practical-analysis.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/24-an-elf-parser-and-inspector.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/25-elf-security.md
+    - content/41-elf-a-complete-technical-reference-for-systems-programmers/26-advanced-topics.md
+  - part: 'The ext4 Filesystem: Architecture, Internals, and Implementation'
+    contents:
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/index.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/00-introduction.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/01-the-story-of-ext.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/02-on-disk-layout-fundamentals.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/03-the-inode-anatomy-of-a-file.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/04-directory-formats.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/05-extents-modern-block-mapping.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/06-block-allocation-algorithms.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/07-journaling-with-jbd2.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/08-extended-attributes-acls-and-quotas.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/09-advanced-features.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/10-feature-flags-and-compatibility.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/11-vfs-integration-and-kernel-implementation.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/12-recovery-corruption-detection-and-repair.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/13-performance-scalability-and-comparisons.md
+    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/14-implementation-guide.md
+  - part: A Complete Guide to Virtual Memory, Allocators, Paging, and Performance
+      in the Modern Linux Kernel
+    contents:
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/index.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/00-introduction.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/01-foundations-of-memory-abstraction.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/02-hardware-foundations-and-address-translation.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/03-linux-address-spaces-and-the-virtual-memory-layout.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/04-physical-memory-management-and-the-buddy-allocator.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/05-kernel-memory-allocators-slab-slub-and-slob.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/06-user-space-memory-allocation-and-vmalloc.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/07-demand-paging-page-faults-and-copy-on-write.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/08-the-page-cache-and-buffer-head-architecture.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/09-swapping-reclaim-and-page-replacement-policies.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/10-memory-compaction-defragmentation-and-huge-pages.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/11-numa-memory-policy-and-scalability.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/12-memory-cgroups-controllers-and-resource-limits.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/13-out-of-memory-handling-panic-and-recovery.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/14-synchronization-concurrency-and-locking-in-memory-management.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/15-performance-optimization-profiling-and-debugging.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/16-security-implications-exploits-and-mitigations.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/17-architecture-specific-implementations-and-source-walkthroughs.md
+    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/18-conclusion-synthesis-and-future-directions.md
   - part: Virtualization and Virtual Machine Operations
     contents:
     - part: microVMs
@@ -193,140 +398,6 @@ book:
     - content/34-linux-performance-engineering-and-server-benchmarking/26-capacity-planning-and-performance-regression.md
     - content/34-linux-performance-engineering-and-server-benchmarking/27-advanced-topics-and-emerging-technologies.md
     - content/34-linux-performance-engineering-and-server-benchmarking/28-conclusion-putting-it-all-together.md
-  - part: A Practical Guide to Securing Linux from Kernel to Cloud
-    contents:
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/index.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/00-introduction-why-linux-security-is-not-a-given.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/01-the-state-of-linux-security.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/02-the-linux-security-model.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/03-boot-initialization-and-runtime-environment.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/04-identity-authentication-and-access-control.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/05-filesystem-security-and-data-protection.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/06-network-security-hardening.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/07-kernel-security-mechanisms.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/08-mandatory-access-control-selinux-and-apparmor.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/09-auditing-logging-and-security-monitoring.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/10-secure-service-and-workload-configuration.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/11-container-and-virtualization-security.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/12-common-attack-paths-and-defensive-strategies.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/13-enterprise-hardening-at-scale.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/14-compliance-benchmarks-and-security-standards.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/15-incident-response-troubleshooting-and-continuous-improvement.md
-    - content/35-a-practical-guide-to-securing-linux-from-kernel-to-cloud/16-conclusion-continuous-security-improvement.md
-  - part: 'The ext4 Filesystem: Architecture, Internals, and Implementation'
-    contents:
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/index.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/00-introduction.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/01-the-story-of-ext.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/02-on-disk-layout-fundamentals.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/03-the-inode-anatomy-of-a-file.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/04-directory-formats.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/05-extents-modern-block-mapping.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/06-block-allocation-algorithms.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/07-journaling-with-jbd2.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/08-extended-attributes-acls-and-quotas.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/09-advanced-features.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/10-feature-flags-and-compatibility.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/11-vfs-integration-and-kernel-implementation.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/12-recovery-corruption-detection-and-repair.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/13-performance-scalability-and-comparisons.md
-    - content/36-the-ext4-filesystem-architecture-internals-and-implementation/14-implementation-guide.md
-  - part: A Complete Guide to Virtual Memory, Allocators, Paging, and Performance
-      in the Modern Linux Kernel
-    contents:
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/index.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/00-introduction.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/01-foundations-of-memory-abstraction.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/02-hardware-foundations-and-address-translation.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/03-linux-address-spaces-and-the-virtual-memory-layout.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/04-physical-memory-management-and-the-buddy-allocator.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/05-kernel-memory-allocators-slab-slub-and-slob.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/06-user-space-memory-allocation-and-vmalloc.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/07-demand-paging-page-faults-and-copy-on-write.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/08-the-page-cache-and-buffer-head-architecture.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/09-swapping-reclaim-and-page-replacement-policies.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/10-memory-compaction-defragmentation-and-huge-pages.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/11-numa-memory-policy-and-scalability.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/12-memory-cgroups-controllers-and-resource-limits.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/13-out-of-memory-handling-panic-and-recovery.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/14-synchronization-concurrency-and-locking-in-memory-management.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/15-performance-optimization-profiling-and-debugging.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/16-security-implications-exploits-and-mitigations.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/17-architecture-specific-implementations-and-source-walkthroughs.md
-    - content/37-a-complete-guide-to-virtual-memory-allocators-paging-and-performance-in-the-modern-linux-kernel/18-conclusion-synthesis-and-future-directions.md
-  - part: 'Ubuntu 26.04 LTS: From Desktop to Enterprise Cloud'
-    contents:
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/index.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/00-introduction.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/01-what-is-ubuntu-26-04-lts.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/02-system-requirements-and-installation.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/03-first-boot-and-desktop-experience.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/04-command-line-fundamentals.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/05-system-administration-essentials.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/06-security-hardening.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/07-networking-and-services.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/08-virtualization-and-containers.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/09-cloud-infrastructure.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/10-development-workflow.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/11-troubleshooting-and-diagnostics.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/12-performance-tuning-and-optimization.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/13-customization-and-flavors.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/14-enterprise-deployment-and-management.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/15-canonical-academy-sysadmin-architecture-and-roadmap.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/16-cert-1-using-linux-terminal.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/17-cert-2-using-ubuntu-desktop.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/18-cert-3-using-ubuntu-server.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/19-cert-4-using-devops-principles.md
-    - content/38-ubuntu-26-04-lts-from-desktop-to-enterprise-cloud/15-conclusion-the-road-ahead.md
-  - part: Networking in Linux
-    contents:
-    - content/39-networking-in-linux/index.md
-    - content/39-networking-in-linux/00-introduction-networking-with-linux.md
-    - content/39-networking-in-linux/01-network-interfaces-drivers-and-link-layer-control.md
-    - content/39-networking-in-linux/02-ip-addressing-ipv4-ipv6-and-host-models.md
-    - content/39-networking-in-linux/03-layer-2-networking-ethernet-arp-and-ndp.md
-    - content/39-networking-in-linux/04-layer-3-packet-forwarding-and-ip-stack-internals.md
-    - content/39-networking-in-linux/05-vlans-8021q-qinq-and-vlan-aware-switching.md
-    - content/39-networking-in-linux/06-linux-bridges-and-software-switching.md
-    - content/39-networking-in-linux/07-bonding-teaming-and-link-aggregation.md
-    - content/39-networking-in-linux/08-routing-policy-routing-vrfs-and-dynamic-routing.md
-    - content/39-networking-in-linux/09-dhcp-clients-servers-and-relays.md
-    - content/39-networking-in-linux/10-dns-resolution-caching-and-authoritative-services.md
-    - content/39-networking-in-linux/11-firewalling-netfilter-and-nftables.md
-    - content/39-networking-in-linux/12-nat-connection-tracking-and-address-translation.md
-    - content/39-networking-in-linux/13-vpns-wireguard-ipsec-and-encrypted-tunnels.md
-    - content/39-networking-in-linux/14-virtual-networking-overlays-containers-and-tc-ebpf.md
-    - content/39-networking-in-linux/15-network-troubleshooting-packet-forensics-and-observability.md
-    - content/39-networking-in-linux/16-capstone-hands-on-enterprise-linux-network-lab.md
-  - part: 'ELF: A Complete Technical Reference for Systems Programmers'
-    contents:
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/00-introduction.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/01-origins-and-design.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/02-elf-at-a-glance.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/03-the-elf-header.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/04-sections-and-section-header-table.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/05-segments-and-program-header-table.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/06-symbol-tables.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/07-relocations.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/08-string-tables-and-names.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/09-dynamic-section-and-dynamic-linking.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/10-hash-tables-and-symbol-lookup.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/11-plt-got-and-lazy-binding.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/12-position-independent-code-and-pie.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/13-thread-local-storage.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/14-constructors-destructors-and-initialization.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/15-linker-scripts-and-custom-sections.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/16-from-source-to-binary-lifecycle.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/17-the-dynamic-linker-and-loader.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/18-executing-an-elf-binary.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/19-notes-and-metadata.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/20-gnu-and-linux-extensions.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/21-architecture-specific-x86-64.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/22-architecture-specific-aarch64.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/23-tools-and-practical-analysis.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/24-an-elf-parser-and-inspector.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/25-elf-security.md
-    - content/41-elf-a-complete-technical-reference-for-systems-programmers/26-advanced-topics.md
 format:
   html:
     theme: auto

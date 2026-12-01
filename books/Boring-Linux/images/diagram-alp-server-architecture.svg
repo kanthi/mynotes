@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" role="img" aria-label="Architecture of the modular GNU/Linux web-based system monitor showing HTTP client, master server accept loop, forked worker processes, dlopen shared-object plugins, and /proc filesystem data sources">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#52606d"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="380" fill="#ffffff"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Modular GNU/Linux System Monitor Architecture (Chapter 11)</text>
+
+  <!-- HTTP Client -->
+  <rect x="24" y="130" width="150" height="106" rx="10" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.6"/>
+  <text x="99" y="162" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#1f2933">HTTP Client</text>
+  <text x="99" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">GET /time</text>
+  <text x="99" y="202" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">GET /processes</text>
+  <text x="99" y="220" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">GET /diskfree</text>
+
+  <line x1="174" y1="183" x2="214" y2="183" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <!-- Master Server -->
+  <rect x="218" y="84" width="212" height="198" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="324" y="110" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#2563eb">Master Server (server.c)</text>
+  <text x="324" y="134" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• getopt_long CLI options</text>
+  <text x="324" y="156" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• TCP socket + accept() loop</text>
+  <text x="324" y="178" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• SIGCHLD handler (waitpid)</text>
+  <text x="324" y="200" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• Drops root privileges</text>
+  <rect x="236" y="218" width="176" height="46" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="324" y="238" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#2563eb">fork() per request</text>
+  <text x="324" y="255" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#52606d">Isolates plugin crashes</text>
+
+  <line x1="430" y1="183" x2="472" y2="183" stroke="#52606d" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Worker + dlopen plugins -->
+  <rect x="476" y="64" width="236" height="240" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="594" y="88" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#7c3aed">Child Worker + dlopen() Plugins</text>
+
+  <rect x="492" y="102" width="204" height="40" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="594" y="120" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#1f2933">time.so</text>
+  <text x="594" y="135" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#52606d">gettimeofday / strftime</text>
+
+  <rect x="492" y="150" width="204" height="40" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="594" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#1f2933">processes.so</text>
+  <text x="594" y="183" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#52606d">Scans /proc/&lt;pid&gt;/stat &amp; cmdline</text>
+
+  <rect x="492" y="198" width="204" height="40" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="594" y="216" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#1f2933">issue.so &amp; diskfree.so</text>
+  <text x="594" y="231" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#52606d">sendfile() &amp; fork()+exec("df")</text>
+
+  <rect x="492" y="248" width="204" height="42" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+  <text x="594" y="266" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#b45309">Path Validation</text>
+  <text x="594" y="281" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#1f2933">Rejects "/", "..", non-alnum names</text>
+
+  <line x1="712" y1="183" x2="752" y2="183" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Kernel / OS Data Sources -->
+  <rect x="756" y="84" width="180" height="198" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.8"/>
+  <text x="846" y="110" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#15803d">Linux Kernel / OS</text>
+  <text x="846" y="140" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#1f2933">/proc/&lt;pid&gt;/*</text>
+  <text x="846" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#1f2933">/etc/issue</text>
+  <text x="846" y="196" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#1f2933">sysinfo() / uname()</text>
+  <text x="846" y="224" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#1f2933">statvfs() / df</text>
+  <text x="846" y="256" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Live system telemetry</text>
+
+  <!-- Bottom summary -->
+  <rect x="24" y="324" width="912" height="38" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="348" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Unifies Chapters 1–10: GCC/Make, getopt_long, fork/exec, signals, sockets, /proc, sendfile(), dlopen(), and privilege dropping.</text>
+</svg>

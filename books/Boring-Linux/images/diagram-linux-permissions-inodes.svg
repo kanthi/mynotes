@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Comparison of Linux hard links pointing directly to the same inode number versus symbolic links storing a separate inode with a target path string">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="360" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Inodes, Hard Links, and Symbolic Links (ln)</text>
+
+  <!-- Left: Hard Links -->
+  <rect x="24" y="52" width="444" height="248" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="246" y="76" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#2563eb">Hard Links (ln orig.txt hard.txt)</text>
+
+  <rect x="44" y="96" width="150" height="48" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="119" y="116" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">orig.txt</text>
+  <text x="119" y="134" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">dentry -&gt; inode #4201</text>
+
+  <rect x="44" y="164" width="150" height="48" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="119" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">hard.txt</text>
+  <text x="119" y="202" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">dentry -&gt; inode #4201</text>
+
+  <line x1="194" y1="120" x2="256" y2="146" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <line x1="194" y1="188" x2="256" y2="164" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <rect x="260" y="106" width="188" height="98" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.5"/>
+  <text x="354" y="128" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#15803d">Inode #4201</text>
+  <text x="354" y="148" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">link count = 2</text>
+  <text x="354" y="166" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">UID/GID, perms, timestamps</text>
+  <text x="354" y="184" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Data blocks on disk</text>
+
+  <text x="246" y="242" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• Same filesystem only; cannot link directories.</text>
+  <text x="246" y="262" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• Removing orig.txt leaves data alive until link count == 0.</text>
+
+  <!-- Right: Symbolic Links -->
+  <rect x="492" y="52" width="444" height="248" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="714" y="76" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#7c3aed">Symbolic Links (ln -s orig.txt sym.txt)</text>
+
+  <rect x="512" y="114" width="176" height="84" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+  <text x="600" y="136" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#7c3aed">sym.txt (Inode #9810)</text>
+  <text x="600" y="156" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1f2933">Type: l (lrwxrwxrwx)</text>
+  <text x="600" y="176" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">target: "orig.txt"</text>
+
+  <line x1="688" y1="156" x2="736" y2="156" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-purple)"/>
+
+  <rect x="740" y="114" width="176" height="84" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
+  <text x="828" y="136" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#15803d">orig.txt (Inode #4201)</text>
+  <text x="828" y="156" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1f2933">Resolved by path name</text>
+  <text x="828" y="176" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Data blocks on disk</text>
+
+  <text x="714" y="242" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• Works across filesystems AND can point to directories.</text>
+  <text x="714" y="262" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• Removing orig.txt turns sym.txt into a dangling (broken) link.</text>
+
+  <rect x="24" y="314" width="912" height="34" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="336" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Inspect inode numbers and link counts anytime with: ls -li  or  stat &lt;file&gt;</text>
+</svg>

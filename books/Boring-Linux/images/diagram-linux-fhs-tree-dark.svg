@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-label="Linux Filesystem Hierarchy Standard (FHS) directory tree rooted at / showing /bin, /sbin, /etc, /usr, /var, /home, /tmp, /dev, /proc, /sys, and /boot">
+  <rect width="960" height="400" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">The Linux Filesystem Hierarchy Standard (FHS)</text>
+
+  <!-- Root / -->
+  <rect x="430" y="48" width="100" height="36" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="2"/>
+  <text x="480" y="71" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="15" font-weight="700" fill="#60a5fa">/ (root)</text>
+
+  <!-- Connector trunk -->
+  <line x1="480" y1="84" x2="480" y2="108" stroke="#94a3b8" stroke-width="1.6"/>
+  <line x1="90" y1="108" x2="870" y2="108" stroke="#94a3b8" stroke-width="1.6"/>
+
+  <!-- Row 1: Core Static & Config -->
+  <line x1="90" y1="108" x2="90" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="24" y="124" width="132" height="96" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.4"/>
+  <text x="90" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#60a5fa">/bin &amp; /sbin</text>
+  <text x="90" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Core user &amp; admin</text>
+  <text x="90" y="184" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">binaries (symlinked</text>
+  <text x="90" y="200" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">into /usr on modern)</text>
+
+  <line x1="246" y1="108" x2="246" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="174" y="124" width="144" height="96" rx="8" fill="#422006" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="246" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#fbbf24">/etc</text>
+  <text x="246" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Host-specific config</text>
+  <text x="246" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">passwd, fstab, ssh/</text>
+  <text x="246" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">systemd/system/</text>
+
+  <line x1="406" y1="108" x2="406" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="334" y="124" width="144" height="96" rx="8" fill="#143524" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="406" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#4ade80">/usr</text>
+  <text x="406" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Read-only OS programs</text>
+  <text x="406" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/usr/bin, /usr/lib</text>
+  <text x="406" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/usr/share, /usr/local</text>
+
+  <line x1="566" y1="108" x2="566" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="494" y="124" width="144" height="96" rx="8" fill="#2e1065" stroke="#a78bfa" stroke-width="1.4"/>
+  <text x="566" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#a78bfa">/var</text>
+  <text x="566" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Variable runtime state</text>
+  <text x="566" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/var/log, /var/lib</text>
+  <text x="566" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/var/cache, /var/spool</text>
+
+  <line x1="726" y1="108" x2="726" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="654" y="124" width="144" height="96" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+  <text x="726" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#e2e8f0">/home &amp; /root</text>
+  <text x="726" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">User home directories</text>
+  <text x="726" y="184" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/home/&lt;user&gt;</text>
+  <text x="726" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/root (UID 0 home)</text>
+
+  <line x1="870" y1="108" x2="870" y2="124" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="812" y="124" width="124" height="96" rx="8" fill="#450a0a" stroke="#f87171" stroke-width="1.4"/>
+  <text x="874" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#f87171">/tmp &amp; /run</text>
+  <text x="874" y="168" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Ephemeral files</text>
+  <text x="874" y="184" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">PID files, sockets</text>
+  <text x="874" y="200" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">(tmpfs in RAM)</text>
+
+  <!-- Row 2: Kernel & Hardware Virtual Filesystems -->
+  <rect x="24" y="246" width="912" height="130" rx="10" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <text x="42" y="270" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#e2e8f0">Boot, Device, and Virtual Kernel Mountpoints</text>
+
+  <rect x="42" y="284" width="204" height="76" rx="7" fill="#0f172a" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="144" y="306" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#60a5fa">/boot</text>
+  <text x="144" y="326" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Kernel (vmlinuz), initramfs,</text>
+  <text x="144" y="344" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">EFI System Partition (/boot/efi)</text>
+
+  <rect x="264" y="284" width="204" height="76" rx="7" fill="#0f172a" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="366" y="306" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#4ade80">/dev</text>
+  <text x="366" y="326" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Device nodes (devtmpfs/udev):</text>
+  <text x="366" y="344" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">nvme0n1, tty, null, urandom</text>
+
+  <rect x="486" y="284" width="204" height="76" rx="7" fill="#0f172a" stroke="#a78bfa" stroke-width="1.2"/>
+  <text x="588" y="306" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#a78bfa">/proc</text>
+  <text x="588" y="326" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Virtual process &amp; kernel info:</text>
+  <text x="588" y="344" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/proc/&lt;pid&gt;, cpuinfo, meminfo</text>
+
+  <rect x="708" y="284" width="210" height="76" rx="7" fill="#0f172a" stroke="#fbbf24" stroke-width="1.2"/>
+  <text x="813" y="306" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#fbbf24">/sys</text>
+  <text x="813" y="326" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Kernel device &amp; cgroup tree:</text>
+  <text x="813" y="344" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">/sys/class, /sys/fs/cgroup</text>
+</svg>

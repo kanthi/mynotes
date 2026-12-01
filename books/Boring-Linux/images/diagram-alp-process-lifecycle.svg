@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-label="Linux process lifecycle showing fork with copy-on-write, execve replacing the process image, child exit into zombie state, SIGCHLD delivery, and parent reaping with waitpid">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#52606d"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="400" fill="#ffffff"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Linux Process Lifecycle: fork(), execve(), SIGCHLD, and waitpid()</text>
+
+  <!-- Parent Lane -->
+  <rect x="24" y="58" width="912" height="118" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="40" y="80" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#2563eb">Parent Process (PID 1000)</text>
+
+  <rect x="44" y="94" width="160" height="64" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="124" y="118" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">fork()</text>
+  <text x="124" y="138" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Returns child PID (&gt; 0)</text>
+
+  <line x1="204" y1="126" x2="290" y2="126" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+  <rect x="294" y="94" width="230" height="64" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="409" y="118" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#1f2933">Continues Work or Blocks</text>
+  <text x="409" y="138" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Shares pages via Copy-on-Write</text>
+
+  <line x1="524" y1="126" x2="660" y2="126" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+  <rect x="664" y="94" width="252" height="64" rx="7" fill="#e3f6e8" stroke="#15803d" stroke-width="1.5"/>
+  <text x="790" y="118" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#15803d">waitpid(pid, &amp;status, 0)</text>
+  <text x="790" y="138" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1f2933">Reads exit code &amp; reaps zombie slot</text>
+
+  <!-- Child Lane -->
+  <rect x="24" y="210" width="912" height="122" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="40" y="232" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#7c3aed">Child Process (PID 1001)</text>
+
+  <rect x="130" y="248" width="166" height="66" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="213" y="272" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">fork() == 0</text>
+  <text x="213" y="292" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Duplicate FD table + CoW</text>
+
+  <line x1="296" y1="281" x2="346" y2="281" stroke="#52606d" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="350" y="248" width="194" height="66" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="447" y="272" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#7c3aed">execvp() / execve()</text>
+  <text x="447" y="292" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Replaces address space; same PID</text>
+
+  <line x1="544" y1="281" x2="594" y2="281" stroke="#52606d" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="598" y="248" width="166" height="66" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+  <text x="681" y="272" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#b45309">_exit(code) -&gt; Z</text>
+  <text x="681" y="292" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1f2933">Zombie holds exit status</text>
+
+  <line x1="764" y1="281" x2="812" y2="281" stroke="#15803d" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+
+  <rect x="816" y="248" width="100" height="66" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <text x="866" y="276" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#52606d">Reaped</text>
+  <text x="866" y="294" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#52606d">PID freed</text>
+
+  <!-- Vertical Fork & SIGCHLD Arrows -->
+  <path d="M 124 158 L 124 281 L 126 281" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M 681 248 L 681 190 L 740 190 L 740 162" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow-amber)"/>
+  <text x="772" y="195" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#b45309">SIGCHLD</text>
+
+  <!-- Bottom note -->
+  <rect x="24" y="348" width="912" height="36" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="371" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">If the parent exits first, PID 1 (systemd/init) adopts the orphan and reaps it automatically.</text>
+</svg>
