@@ -5,7 +5,7 @@ book:
   description: From first principles to NetOps, with Containerlab labs
   chapters:
   - index.md
-  - part: Volume I: Lab Platform & Foundations
+  - part: 'Volume I: Lab Platform & Foundations'
     contents:
     - part: Lab Platform
       contents:
@@ -22,7 +22,7 @@ book:
       - content/01-lab-platform/04-free-image-matrix.md
       - content/01-lab-platform/05-linux-networking-for-labs.md
       - content/01-lab-platform/06-lab-hygiene.md
-    - part: Foundations: Wire, Layers & Addressing
+    - part: 'Foundations: Wire, Layers & Addressing'
       contents:
       - content/02-networking-foundations/index.md
       - content/02-networking-foundations/01-what-is-networking.md
@@ -36,7 +36,7 @@ book:
       - content/02-networking-foundations/06c-ipv6-extension-headers-and-fragmentation.md
       - content/02-networking-foundations/14-from-signals-to-frames.md
       - content/02-networking-foundations/17-cidr-subnetting-vlsm-worked.md
-    - part: Foundations: Resolution, Diagnostics & Transport
+    - part: 'Foundations: Resolution, Diagnostics & Transport'
       contents:
       - content/02-networking-foundations/07-arp-nd-and-local-resolution.md
       - content/02-networking-foundations/07b-neighbour-tables-timers-limits-arp-flux.md
@@ -48,12 +48,12 @@ book:
       - content/02-networking-foundations/12-control-data-management-planes.md
       - content/02-networking-foundations/13-encrypted-dns-doh-dot.md
       - content/02-networking-foundations/18-sockets-ports-nat-and-conntrack.md
-    - part: Foundations: End-to-End Packet Journeys
+    - part: 'Foundations: End-to-End Packet Journeys'
       contents:
       - content/02-networking-foundations/15-from-a-url-to-a-web-response.md
       - content/02-networking-foundations/16-peer-discovery-and-piece-verification.md
       - content/02-networking-foundations/19-how-a-host-gets-online-end-to-end.md
-  - part: Volume II: Layer 2, IP Routing & Core Services
+  - part: 'Volume II: Layer 2, IP Routing & Core Services'
     contents:
     - part: Layer 2, Wireless & IoT Mesh
       contents:
@@ -81,7 +81,7 @@ book:
       - content/04-ip-routing-services/08-linux-ecmp-nexthop-groups.md
       - content/04-ip-routing-services/09-multicast-distribution.md
       - content/04-ip-routing-services/10-follow-a-connection-across-the-internet.md
-    - part: Network Services: FHRP, DHCP & Boot
+    - part: 'Network Services: FHRP, DHCP & Boot'
       contents:
       - content/04-network-services/index.md
       - content/04-network-services/01-first-hop-redundancy.md
@@ -89,12 +89,12 @@ book:
       - content/04-network-services/02b-network-boot-pxe-ipxe-tftp.md
       - content/04-network-services/02c-dhcp-option-82-relay-agent-information.md
       - content/04-network-services/02d-dhcp-lease-relay-diagnostics.md
-    - part: Network Services: Time, Logging & Telemetry Hygiene
+    - part: 'Network Services: Time, Logging & Telemetry Hygiene'
       contents:
       - content/04-network-services/03-name-time-log-hygiene.md
       - content/04-network-services/03b-ptp-precision-time.md
       - content/04-network-services/03c-nts-for-ntp.md
-    - part: Network Services: DNS Architecture & Security
+    - part: 'Network Services: DNS Architecture & Security'
       contents:
       - content/04-network-services/05-dns-authoritative-and-recursive.md
       - content/04-network-services/05b-linux-stub-resolver.md
@@ -107,13 +107,13 @@ book:
       - content/04-network-services/17-dns-message-size-edns-tcp-fallback.md
       - content/04-network-services/18-cname-chains-and-answer-order.md
       - content/04-network-services/19-anycast-services-and-dns.md
-    - part: Network Services: IPv6 Transition & Local Discovery
+    - part: 'Network Services: IPv6 Transition & Local Discovery'
       contents:
       - content/04-network-services/21-nat64-dns64-464xlat.md
       - content/04-network-services/21b-ds-lite-map-e-map-t-6rd.md
       - content/04-network-services/22-dhcpv6-prefix-delegation.md
       - content/04-network-services/24-mdns-dns-sd-service-discovery.md
-  - part: Volume III: Dynamic Routing, Overlays & Fabrics
+  - part: 'Volume III: Dynamic Routing, Overlays & Fabrics'
     contents:
     - part: Dynamic Routing (OSPF, IS-IS, BGP, SRv6)
       contents:
@@ -139,7 +139,7 @@ book:
       - content/05-dynamic-routing/14-bgp-error-handling-rfc7606.md
       - content/05-dynamic-routing/15-bgp-large-communities-and-add-path.md
       - content/05-dynamic-routing/16-igp-maintenance-and-graceful-drain.md
-    - part: Overlays: Tunneling, IPsec & WireGuard
+    - part: 'Overlays: Tunneling, IPsec & WireGuard'
       contents:
       - content/07-a-overlays-tunnels/index.md
       - content/07-a-overlays-tunnels/02-site-tunnels.md
@@ -152,7 +152,7 @@ book:
       - content/07-a-overlays-tunnels/10-mpls-label-switching.md
       - content/07-a-overlays-tunnels/10b-bgp-mpls-l3vpn.md
       - content/07-a-overlays-tunnels/12-onion-routing-and-observer-visibility.md
-    - part: Overlays: VXLAN, EVPN & Virtual Networking
+    - part: 'Overlays: VXLAN, EVPN & Virtual Networking'
       contents:
       - content/07-a-overlays-tunnels/01-why-encapsulate.md
       - content/07-a-overlays-tunnels/02c-openvpn-data-channel-offload.md
@@ -181,7 +181,7 @@ book:
       - content/07-b-fabrics-multi-area/07-bgp-unnumbered-clos.md
       - content/07-b-fabrics-multi-area/08-optics-hardware-and-ai-fabrics.md
       - content/07-b-fabrics-multi-area/09-rocev2-lossless-ethernet-and-ai-fabrics.md
-  - part: Volume IV: Transport, TLS & Application Delivery
+  - part: 'Volume IV: Transport, TLS & Application Delivery'
     contents:
     - part: Transport Internals (TCP, UDP, QUIC)
       contents:
@@ -232,7 +232,7 @@ book:
       - content/08-http-proxies/16-load-balancer-hashing-maglev.md
       - content/08-http-proxies/25-proxy-protocol.md
       - content/08-http-proxies/26-forward-proxies-connect-socks.md
-  - part: Volume V: Cloud, Kubernetes & Programmable Dataplanes
+  - part: 'Volume V: Cloud, Kubernetes & Programmable Dataplanes'
     contents:
     - part: Cloud & Kubernetes Networking
       contents:
@@ -251,7 +251,7 @@ book:
       - content/07-d-dataplanes-and-traffic-delivery/02-l4-l7-load-balancing-dsr-and-proxies.md
       - content/07-d-dataplanes-and-traffic-delivery/03-cdn-architecture-and-edge-delivery.md
       - content/07-d-dataplanes-and-traffic-delivery/04-service-mesh-mtls-and-sdwan.md
-  - part: Volume VI: Network Security, BGP Security & Forensics
+  - part: 'Volume VI: Network Security, BGP Security & Forensics'
     contents:
     - part: Policy, QoS & Hardening
       contents:
@@ -275,7 +275,7 @@ book:
       - content/06-policy-qos-hardening/11-ipv6-first-hop-security.md
       - content/06-policy-qos-hardening/12-keys-identities-and-encryption-boundaries.md
       - content/06-policy-qos-hardening/13-federated-login-and-api-authorization.md
-    - part: BGP Security: Threat Model & Hijack Mechanics
+    - part: 'BGP Security: Threat Model & Hijack Mechanics'
       contents:
       - content/08-bgp-security/index.md
       - content/08-bgp-security/00-why-routing-security-is-harder-than-it-looks.md
@@ -289,7 +289,7 @@ book:
       - content/08-bgp-security/08-threat-landscape-accidents-and-attacks.md
       - content/08-bgp-security/09-origin-hijacking-attacks-mechanics-impact-detection.md
       - content/08-bgp-security/10-route-leaks-and-policy-abuse.md
-    - part: BGP Security: RPKI, IRR & Route Filtering
+    - part: 'BGP Security: RPKI, IRR & Route Filtering'
       contents:
       - content/08-bgp-security/11-advanced-and-emerging-routing-threats.md
       - content/08-bgp-security/12-routing-registries-irrs-and-limitations.md
@@ -303,7 +303,7 @@ book:
       - content/08-bgp-security/20-route-leak-detection-and-prevention-mechanisms.md
       - content/08-bgp-security/21-bgpsec-architecture-guarantees-deployment-reality.md
       - content/08-bgp-security/22-aspa-autonomous-system-provider-authorizations.md
-    - part: BGP Security: Operations, Monitoring & Future
+    - part: 'BGP Security: Operations, Monitoring & Future'
       contents:
       - content/08-bgp-security/23-designing-and-implementing-routing-security.md
       - content/08-bgp-security/24-configuration-examples-vendor-specific-considerations.md
@@ -333,7 +333,7 @@ book:
       - content/08-network-forensics/12-case-studies-in-advanced-behavior-based-network-forensics.md
       - content/08-network-forensics/13-the-future-of-network-forensics-and-cyberpsychology.md
       - content/08-network-forensics/14-pcap-triage-zeek-suricata-lab.md
-  - part: Volume VII: NetOps & Network Automation
+  - part: 'Volume VII: NetOps & Network Automation'
     contents:
     - part: Security Operations & NetOps
       contents:
@@ -355,7 +355,7 @@ book:
       - content/06-security-operations/09-runbooks-and-incident-notes.md
       - content/06-security-operations/10-prechange-verification-and-streaming-telemetry.md
       - content/06-security-operations/11-netops-ci-batfish-nornir-suzieq.md
-    - part: Ansible Automation: Core Mechanics & Lab Setup
+    - part: 'Ansible Automation: Core Mechanics & Lab Setup'
       contents:
       - content/11-network-automation-with-ansible/index.md
       - content/11-network-automation-with-ansible/01-the-case-for-network-automation.md
@@ -369,7 +369,7 @@ book:
       - content/11-network-automation-with-ansible/09-loops-conditionals-and-handlers.md
       - content/11-network-automation-with-ansible/10-roles-and-reusability.md
       - content/11-network-automation-with-ansible/11-error-handling-and-execution-control.md
-    - part: Ansible Automation: Connection Plugins & Vendor Modules
+    - part: 'Ansible Automation: Connection Plugins & Vendor Modules'
       contents:
       - content/11-network-automation-with-ansible/12-connection-plugins-demystified.md
       - content/11-network-automation-with-ansible/13-authentication-and-privilege.md
@@ -377,7 +377,7 @@ book:
       - content/11-network-automation-with-ansible/15-resource-modules-in-depth.md
       - content/11-network-automation-with-ansible/16-beyond-cisco-juniper-and-fortinet.md
       - content/11-network-automation-with-ansible/17-parsing-device-output.md
-    - part: Ansible Automation: Jinja2, Source of Truth & Compliance
+    - part: 'Ansible Automation: Jinja2, Source of Truth & Compliance'
       contents:
       - content/11-network-automation-with-ansible/18-jinja2-for-network-engineers.md
       - content/11-network-automation-with-ansible/19-source-of-truth.md
@@ -390,7 +390,7 @@ book:
       - content/11-network-automation-with-ansible/26-campus-8021x-vlans-and-access-switching.md
       - content/11-network-automation-with-ansible/27-wan-and-data-centre-bgp-mpls-and-fabric.md
       - content/11-network-automation-with-ansible/28-security-automation-across-four-platforms.md
-    - part: Ansible Automation: Testing, CI/CD & AWX/AAP
+    - part: 'Ansible Automation: Testing, CI/CD & AWX/AAP'
       contents:
       - content/11-network-automation-with-ansible/29-version-control-and-workflow.md
       - content/11-network-automation-with-ansible/30-testing-your-automation.md
@@ -404,9 +404,9 @@ book:
       - content/11-network-automation-with-ansible/38-appendix-c-lab-build-guide.md
       - content/11-network-automation-with-ansible/39-appendix-d-glossary.md
       - content/11-network-automation-with-ansible/40-appendix-e-repository-structure.md
-  - part: Volume VIII: Hands-On Lab Workbook & Capstones
+  - part: 'Volume VIII: Hands-On Lab Workbook & Capstones'
     contents:
-    - part: Lab Workbook: Foundations & Layer 2
+    - part: 'Lab Workbook: Foundations & Layer 2'
       contents:
       - content/09-lab-workbook/index.md
       - content/09-lab-workbook/00-workbook-guide.md
@@ -419,7 +419,7 @@ book:
       - content/09-lab-workbook/07-inter-vlan-and-dhcp.md
       - content/09-lab-workbook/08-vrrp-and-varp.md
       - content/09-lab-workbook/23-stp-edge-guards.md
-    - part: Lab Workbook: IP Routing, OSPF, IS-IS & BGP
+    - part: 'Lab Workbook: IP Routing, OSPF, IS-IS & BGP'
       contents:
       - content/09-lab-workbook/09-static-routes.md
       - content/09-lab-workbook/10-ospf-one-area.md
@@ -445,7 +445,7 @@ book:
       - content/09-lab-workbook/62-l4-dsr-ipvs-bgp-load-balancer.md
       - content/09-lab-workbook/64-ipsec-xfrm-bgp-hybrid-wan.md
       - content/09-lab-workbook/65-rtbh-and-bgp-flowspec-mitigation.md
-    - part: Lab Workbook: Services, Security, MTU & IPv6
+    - part: 'Lab Workbook: Services, Security, MTU & IPv6'
       contents:
       - content/09-lab-workbook/16-acls-and-nat.md
       - content/09-lab-workbook/17-ipv6.md
@@ -458,14 +458,14 @@ book:
       - content/09-lab-workbook/47-source-nat-observe.md
       - content/09-lab-workbook/48-destination-nat-observe.md
       - content/09-lab-workbook/49-dhcpv4-wire-exchange.md
-    - part: Lab Workbook: Overlays, EVPN & Telemetry
+    - part: 'Lab Workbook: Overlays, EVPN & Telemetry'
       contents:
       - content/09-lab-workbook/18-vxlan-bridge.md
       - content/09-lab-workbook/19-evpn-vxlan.md
       - content/09-lab-workbook/20-gnmi-srlinux.md
       - content/09-lab-workbook/59-evpn-symmetric-irb-type5-fabric.md
       - content/09-lab-workbook/66-streaming-telemetry-gnmic-prometheus.md
-    - part: Lab Workbook: Failure Drills & Multi-NOS Exercises
+    - part: 'Lab Workbook: Failure Drills & Multi-NOS Exercises'
       contents:
       - content/09-lab-workbook/21-production-failure-drills.md
       - content/09-lab-workbook/25-mlag.md
@@ -501,7 +501,7 @@ book:
       - content/09-projects/08-multi-cluster-cilium-clustermesh-lab.md
       - content/09-projects/09-ebpf-post-quantum-tls-proxy.md
       - content/09-projects/10-xdp-af-xdp-l4-packet-filter-lb.md
-  - part: Volume IX: Command Reference
+  - part: 'Volume IX: Command Reference'
     contents:
     - content/10-command-reference/index.md
     - content/10-command-reference/01-commands.md
