@@ -6,13 +6,16 @@ title: RPKI-to-Router (RTR) and Route Origin Validation (ROV)
 
 Once an RPKI validator has downloaded, cryptographically verified, and extracted the global set of Validated ROA Payloads (VRPs), this data must be delivered into router memory. The protocol that bridges external validators and router control planes is the **RPKI-to-Router (RTR) protocol**, defined in RFC 6810 (RTRv0) and RFC 8210 (RTRv1).
 
+
+![RPKI Relying Party, RTR Protocol (RFC 8210) & BGP Route Origin Validation](../../images/diagram-bgp-rpki-rtr-rov.svg)
+
 ## The RPKI-to-Router Protocol: Messages and Mechanics
 
 RTR is a lightweight, binary client-server protocol running over TCP (default port **323** for plaintext; port **3323** when wrapped in TLS or SSH).
 
 The protocol operates using explicit Protocol Data Units (PDUs):
 
-```
+```text
 +-------------------------------------------------------+
 |                    RTR Session Lifecycle              |
 |                                                       |
@@ -62,7 +65,7 @@ With the VRP table resident in router memory, the router executes **Route Origin
 For an incoming route advertisement $R = (\text{Prefix } P, \text{Length } L, \text{Origin AS } O)$:
 The router queries its local VRP database for any entry $V = (P_V, L_V, M_V, O_V)$ that covers $P$ (where $P$ is a subprefix of or equal to $P_V$):
 
-```
+```text
                         +--------------------------------+
                         |  Incoming Route Update:        |
                         |  Prefix P, Length L, Origin O  |

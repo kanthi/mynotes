@@ -1,5 +1,8 @@
 # Chapter 6 — Inventory
 
+
+![Ansible Network Inventory, Group/Host Variables & Role Execution Flow](../../images/diagram-ansible-inventory-roles-flow.svg)
+
 ## What an Inventory Actually Is
 
 An Ansible inventory is more than a list of IP addresses—it is the **structural graph of your network**. It organizes devices into overlapping groups by platform, role, site, and environment, and attaches connection parameters and variables at each level.

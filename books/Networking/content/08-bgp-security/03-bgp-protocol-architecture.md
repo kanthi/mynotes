@@ -6,11 +6,14 @@ title: BGP Protocol Architecture
 
 The Border Gateway Protocol version 4 (BGP-4), defined in RFC 4271, is an application-layer protocol running over TCP. Its protocol mechanics dictate how peering sessions are negotiated, maintained, and torn down, and establish the structural framework that modern routing security extensions must operate within.
 
+
+![BGP Incident Taxonomy: Prefix Hijack vs. Valley-Free Route Leak](../../images/diagram-bgp-hijack-vs-route-leak.svg)
+
 ## The BGP Message Types: OPEN, UPDATE, NOTIFICATION, KEEPALIVE
 
 All BGP messages share a standard 19-byte header:
 
-```
+```text
  0                   1                   2                   3
  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
 +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -42,7 +45,7 @@ All BGP messages share a standard 19-byte header:
 
 The BGP Finite State Machine (FSM) defines the lifecycle of a peering session across six deterministic states:
 
-```
+```text
            +--------------------------------------------------+
            |                                                  |
            v                                                  |
@@ -99,7 +102,7 @@ By delegating transport-layer responsibilities to TCP (Port 179), BGP inherited 
 
 The `UPDATE` message is the operational workhorse of BGP:
 
-```
+```text
 +-----------------------------------------------------+
 |   Withdrawn Routes Length (2 octets)                |
 +-----------------------------------------------------+

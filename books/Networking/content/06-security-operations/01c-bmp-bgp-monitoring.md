@@ -10,6 +10,9 @@ The BGP Monitoring Protocol (BMP, RFC 7854) fixes this with a separate TCP strea
 
 This chapter takes the protocol apart, builds a small codec and station in standard-library Python, streams a simulated router's session through real TCP, and shows the mistakes stations make: framing by `read()`, missing the implicit withdraw on Peer Down, and trusting post-policy data alone.
 
+
+![BGP Monitoring Protocol (RFC 7854 / 8671) Pre-Policy Visibility Pipeline](../../images/diagram-bmp-bgp-monitoring-pipeline.svg)
+
 ## Learning goals
 
 - Understand the architectural differences between CLI/SNMP/BGP looking-glass monitoring and BMP telemetry.

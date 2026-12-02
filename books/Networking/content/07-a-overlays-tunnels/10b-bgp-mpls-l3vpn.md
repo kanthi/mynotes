@@ -4,6 +4,9 @@ title: 'BGP/MPLS IP VPNs: VRFs, Route Distinguishers and Route Targets'
 
 # BGP/MPLS IP VPNs: VRFs, Route Distinguishers and Route Targets
 
+
+![BGP/MPLS L3VPN Control Plane and 2-Label Data Plane](../../images/diagram-bgp-mpls-l3vpn-labels.svg)
+
 ## Learning goals
 
 - Distinguish the distinct roles of Provider Edge (PE), Provider (P), and Customer Edge (CE) devices in an RFC 4364 network.
@@ -152,13 +155,13 @@ PE routers can allocate VPN labels using three models:
 
 In large networks, running a full mesh of iBGP MP-BGP sessions between all PE routers is unsustainable. **Route Reflectors (RRs)** are deployed to reflect VPN-IPv4 updates.
 
-#### Path hiding with shared RDs
+**Path hiding with shared RDs**
 A BGP Route Reflector selects the single best path per NLRI key `(RD, Prefix)`. If two PEs advertise the same prefix (e.g., `10.1.0.0/16`) using the **same RD**, the RR selects only one best path and reflects that single route. The alternate path is hidden from the rest of the network, preventing multipath load balancing and fast reroute convergence.
 
 > [!TIP]
 > Assign a **unique RD per VRF per PE**, for example type 1 `router-id:vrf-number`. The same customer prefix exported by two PEs then forms two distinct VPN-IPv4 NLRIs, and a route reflector reflects both paths. ADD-PATH (RFC 7911) on the reflector is the other fix, but it has to be supported and enabled on every PE and RR.
 
-#### RT-Constrain (RFC 4684)
+**RT-Constrain (RFC 4684)**
 Without RFC 4684, an RR reflects every VPN-IPv4 route to every PE. PEs then discard routes that do not match any local Import RT. In a network with 1,000 PEs, this creates massive memory and processing overhead.
 
 **RT-Constrain (AFI 1, SAFI 132)** allows PEs to advertise their configured Import RTs to the RR using BGP updates. The RR builds an RT subscription table and forwards VPN-IPv4 routes *only* to PEs that have explicitly subscribed to those RTs.
@@ -401,7 +404,7 @@ In scenario 1, two customers (`RED` and `BLUE`) both use `10.1.0.0/16`.
 - `PE3` imports `10.1.0.0/16` into VRF `BLUE` via next-hop `10.255.0.1` using transport label `16001` and VPN label `24011` originated by `PE1/BLUE`.
 - Same prefix, same next-hop PE, different VPN label. The VPN label is what tells `PE1` which VRF an arriving packet belongs to. The transport labels (`16001` to reach `PE1`, and so on) are fixed values in the model standing in for whatever LDP or SR would have distributed; the P routers only ever look at that outer label.
 
-#### Binary NLRI breakdown
+**Binary NLRI breakdown**
 The output reveals the exact byte encoding for VPN-IPv4 prefix `65000:101:10.1.0.0/16` with VPN label `24001`:
 `68 05 dc 11 00 00 fd e8 00 00 00 65 0a 01`
 
@@ -415,7 +418,7 @@ The output reveals the exact byte encoding for VPN-IPv4 prefix `65000:101:10.1.0
   - `00 00 00 65`: Integer Value 101 (`0x00000065`).
 - `0a 01`: IPv4 Prefix `10.1.0.0/16` (2 octets required for a `/16` prefix: `10` = `0x0A`, `1` = `0x01`).
 
-#### Binary Extended Community breakdown
+**Binary Extended Community breakdown**
 Route Target `65000:100` encodes as:
 `00 02 fd e8 00 00 00 64`
 
@@ -461,7 +464,7 @@ In scenario 5, a services VRF (`SVC`) on `PE3` imports RTs from both `RED` (`650
 
 Below is a complete FRR configuration for a PE router running MPLS-L3VPN with BGP control plane and Linux kernel VRF integration.
 
-#### Linux Kernel Interface & VRF Setup
+**Linux Kernel Interface & VRF Setup**
 
 ```bash
 # Enable MPLS kernel modules and label processing
@@ -482,7 +485,7 @@ ip link set dev eth1 up
 ip link set dev eth2 up
 ```
 
-#### FRR `frr.conf` Configuration
+**FRR `frr.conf` Configuration**
 
 ```text
 router bgp 65000

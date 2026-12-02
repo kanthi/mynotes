@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 264" role="img" aria-label="EVPN active-active multihoming showing shared ESI, Type-1 and Type-4 routes, Designated Forwarder election, and split-horizon" style="color-scheme:dark">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f85149"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/></marker>
+  </defs>
+  <rect width="860" height="264" fill="#0d1117" rx="8"/>
+  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf3">EVPN Active-Active Multihoming: ESI, Type-1/4 Routes &amp; DF Election</text>
+  <rect x="24" y="48" width="250" height="96" rx="8" fill="#122117" stroke="#3fb950" stroke-width="1.8"/>
+  <text x="149.0" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">Leaf-1 (VTEP 10.0.0.1)</text>
+  <text x="149.0" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Shared ESI 00:11:22:33:44</text>
+  <text x="149.0" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Role: Designated Forwarder (DF)</text>
+  <text x="149.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Forwards BUM to CE-1</text>
+  <rect x="586" y="48" width="250" height="96" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
+  <text x="711.0" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">Leaf-2 (VTEP 10.0.0.2)</text>
+  <text x="711.0" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Shared ESI 00:11:22:33:44</text>
+  <text x="711.0" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Role: Non-DF (blocks BUM)</text>
+  <text x="711.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Active-Active unicast ECMP</text>
+  <rect x="315" y="48" width="230" height="96" rx="8" fill="#271f10" stroke="#d29922" stroke-width="1.8"/>
+  <text x="430.0" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">EVPN Control Plane</text>
+  <text x="430.0" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">RT-4: ES discovery -&gt; DF elect</text>
+  <text x="430.0" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">RT-1: Auto-Discovery / Aliasing</text>
+  <text x="430.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Split-Horizon ESI label blocks</text>
+  <text x="430.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">BUM loops back to same ES</text>
+  <rect x="305" y="178" width="250" height="68" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
+  <text x="430.0" y="202" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">Dual-Homed Host / CE-1</text>
+  <text x="430.0" y="222" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">LACP Port-Channel (Active-Active)</text>
+  <text x="430.0" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Both uplinks forward unicast</text>
+  <line x1="274" y1="96" x2="313" y2="96" stroke="#3fb950" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="293.5" y="89.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3fb950">RT-1/4</text>
+  <line x1="586" y1="96" x2="547" y2="96" stroke="#58a6ff" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="566.5" y="89.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#58a6ff">RT-1/4</text>
+  <line x1="150" y1="144" x2="340" y2="178" stroke="#3fb950" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="215" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3fb950">Unicast+BUM</text>
+  <line x1="710" y1="144" x2="520" y2="178" stroke="#58a6ff" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="645" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#58a6ff">Unicast only</text>
+</svg>

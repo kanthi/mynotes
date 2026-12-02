@@ -6,6 +6,9 @@ title: Ingress, Gateway API, and NetworkPolicy
 
 Kubernetes Services handle L4 load balancing, but production applications need L7 HTTP/gRPC routing, TLS termination, traffic splitting, and strict east-west micro-segmentation. This chapter compares the legacy `Ingress` API with the modern **Kubernetes Gateway API**, explains how `NetworkPolicy` and Cilium L7/FQDN policies lock down Pod traffic, and establishes a repeatable packet-level debugging workflow.
 
+
+![Kubernetes Gateway API Routing and CNI NetworkPolicy Enforcement](../../images/diagram-k8s-gateway-api-netpol.svg)
+
 ## Learning goals
 
 By the end of this chapter you can:

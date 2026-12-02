@@ -10,6 +10,9 @@ Three mechanisms exist to stop control-plane events from causing unnecessary dat
 
 Knowing which one applies—and when retaining stale routes turns a control-plane blip into a silent data-plane blackhole—is an essential operational skill.
 
+
+![BGP Maintenance & Resiliency: GSHUT vs. Graceful Restart vs. LLGR](../../images/diagram-bgp-gr-llgr-gshut.svg)
+
 ## Learning goals
 
 - Decode BGP Graceful Restart (Capability 64) and Long-Lived Graceful Restart (Capability 71) wire bytes, including the Restart State (`R`) bit, Forwarding State (`F`) bit, Restart Time, and Long-Lived Stale Time (LLST).

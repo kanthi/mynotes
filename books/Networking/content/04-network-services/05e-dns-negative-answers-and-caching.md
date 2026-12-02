@@ -10,6 +10,9 @@ Understanding negative DNS responses requires analyzing wire format semantics, c
 
 This chapter walks through the wire-level details of negative answers, exploring RFC 2308 negative caching mechanics, resolver TTL caps, empty non-terminals, RFC 8020 ("NXDOMAIN: There Really Is Nothing Underneath"), RFC 9520 resolution failure caching, and DNSSEC compact denial.
 
+
+![DNS Negative Caching (NXDOMAIN / NODATA) and SOA Minimum TTL](../../images/diagram-dns-negative-caching-nsec.svg)
+
 ## Learning goals
 
 - Differentiate wire responses for `NXDOMAIN` (RCODE 3) versus `NODATA` (`NOERROR` with empty answer section and SOA in authority).
@@ -344,7 +347,7 @@ Uses:   Pre-signed static chains         Uses:   On-the-fly dynamically
                                                  generated NSEC records
 ```
 
-#### The Wire Mechanism of Compact Denial
+**The Wire Mechanism of Compact Denial**
 
 1. **RCODE manipulation**: The server returns `RCODE 0` (`NOERROR`) instead of `RCODE 3` (`NXDOMAIN`).
 2. **Synthetic NSEC record**: owned by the queried name, with next name `\000.<queried name>`, so it covers nothing but the name itself.
@@ -352,7 +355,7 @@ Uses:   Pre-signed static chains         Uses:   On-the-fly dynamically
 
 The presence of `NXNAME` (type 128) in the `NSEC` bitmap signals to a DNSSEC-aware resolver that the host name **does not actually exist**, despite the `NOERROR` RCODE in the response header.
 
-#### Operational Consequences
+**Operational Consequences**
 
 - **Dashboard and Metric Skew**: Monitoring systems or SIEM tools that count `NXDOMAIN` events by parsing DNS header RCODEs will completely undercount non-existent domain queries for zones using compact denial. These queries appear in network logs as `NOERROR`.
 - **RFC 8020 Breakdown**: Resolvers that do not implement RFC 9824 cannot apply RFC 8020 subtree pruning to compact denial zones, because the header carries `RCODE 0` (`NOERROR`) rather than `NXDOMAIN`.
@@ -866,20 +869,20 @@ Section 7 simulates an unresponsive upstream authoritative server across 10 clie
 
 ### Live Output Analysis
 
-#### L1: External Zone Denial Styles (Cloudflare Resolver)
+**L1: External Zone Denial Styles (Cloudflare Resolver)**
 
 - `isc.org` (NSEC): `NXDOMAIN` with two `NSEC` records. `live.py` prints only the record data (next name and type bitmap), not the owner. The first has next name `ns-ext.isc.org` and covers the queried name. The second carries the apex's bitmap (`SOA`, `DNSKEY`, ...) with next name `_acme-challenge.isc.org`, so it is owned by `isc.org` itself and covers `*.isc.org`: the "no wildcard" proof.
 - `debian.org` (NSEC3): `NXDOMAIN` with three `NSEC3` records, the closest-encloser proof of RFC 5155 section 7.2.2 (one matching the closest encloser, here the apex with its full bitmap, one covering the next closer name, one covering the wildcard). `1 0 0 -` reads as SHA-1, no opt-out, zero extra iterations, no salt, exactly what RFC 9276 recommends.
 - `ietf.org` (Compact Denial): Returns `RCODE 0` (`NOERROR`) with `answers=0` despite querying a non-existent name (`no-such-name-0625.ietf.org`). The authority section contains a synthetic `NSEC` record referencing `\000.no-such-name-0625.ietf.org.` with types `RRSIG NSEC NXNAME`.
 - `kernel.org` (Unsigned): Returns standard `NXDOMAIN` with authority `SOA ttl=180`.
 
-#### L2: Compact Denial & Type 128 (Google Resolver)
+**L2: Compact Denial & Type 128 (Google Resolver)**
 
 Google Public DNS JSON API renders the custom DNSSEC type 128 bitmap as `TYPE128`.
 - Non-existent name (`no-such-name-0625.ietf.org`): Returns `NOERROR` with an `NSEC` bitmap containing `TYPE128` (`NXNAME`).
 - Existing name with missing type (`www.ietf.org MX`): Returns `NOERROR` with an `NSEC` bitmap listing real existing record types (`A`, `PTR`, `TXT`, `AAAA`, `SRV`, etc.) without `TYPE128`. This distinction allows DNSSEC resolvers to differentiate "name does not exist" from "type does not exist" when RCODE is `NOERROR`.
 
-#### L3: Resolver Anycast Caching Dynamics
+**L3: Resolver Anycast Caching Dynamics**
 
 Querying `no-such-name-0625.debian.org` twice, 3 seconds apart, against public recursive resolvers shows TTL values remaining constant (`ttl=600`). In multi-node anycast public DNS infrastructure (such as Cloudflare `1.1.1.1` or Google `8.8.8.8`), back-to-back queries hit different cache nodes or backend instances. Operators should not attempt to measure TTL decrement timelines using anycast public resolvers.
 

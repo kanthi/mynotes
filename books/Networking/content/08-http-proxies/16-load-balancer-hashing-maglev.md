@@ -10,6 +10,9 @@ Every serious L4 load balancer keeps a per-flow table, but that table is local t
 
 This chapter explores how L4 load balancing hashing operates, evaluates four key algorithms—Modulo, Consistent Hashing Rings, Rendezvous Hashing (HRW), and Maglev Hashing—and measures their balance, disruption, and computational complexity.
 
+
+![L4 Load Balancing with Maglev Consistent Hashing + ECMP](../../images/diagram-proxy-protocol-maglev.svg)
+
 ## Learning goals
 
 - Understand why stateless Layer 4 load balancing requires deterministic 5-tuple hashing to maintain flow stickiness across ECMP router fabrics.
@@ -90,12 +93,12 @@ HRW has optimal disruption: when a backend is removed, only the flows that were 
 
 Maglev is Google's software load balancer, and its paper's hashing scheme has become the default for L4 load balancers. It builds a lookup table of fixed prime size M, much larger than N. The lookup table is populated ahead of time using a deterministic permutation generation step for each backend.
 
-#### Step 1: Permutation Generation
+**Step 1: Permutation Generation**
 For each backend i, Maglev computes an `offset` and a `skip` from two independent hashes of the backend's name: `offset = h1(name) % M` and `skip = h2(name) % (M - 1) + 1`. Backend i's preference list of table slots is then `perm[j] = (offset + j * skip) % M` for j = 0, 1, 2, ...
 
 Because M is prime and `skip` is between 1 and M−1, `skip` and M share no factor, so each backend's permutation visits every slot exactly once.
 
-#### Step 2: Table Population Loop
+**Step 2: Table Population Loop**
 Maglev fills the M-entry table by letting the backends take turns:
 
 1. Maintain an array `nxt[i]` tracking the next position in backend i's permutation.
@@ -107,7 +110,7 @@ Maglev fills the M-entry table by letting the backends take turns:
 
 Because every backend gets one slot per round, each ends up with M/N slots, give or take one. Because each backend's preferences depend only on its own name, removing one backend mostly just hands its slots to others; the other backends' early choices are unchanged.
 
-#### Step 3: O(1) flow lookup
+**Step 3: O(1) flow lookup**
 Once built, picking a backend is one hash and one array read: `backend = table[hash(K) % M]`.
 
 ## Lab: measure balance and disruption

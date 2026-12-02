@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 246" role="img" aria-label="DNS cache poisoning attack versus layered defenses including source port randomization, 0x20 encoding, DNS cookies, and DNSSEC" style="color-scheme:light">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
+  </defs>
+  <rect width="860" height="246" fill="#ffffff" rx="8"/>
+  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">DNS Cache Poisoning Attack Surface vs. Layered Defenses</text>
+  <rect x="24" y="52" width="240" height="118" rx="8" fill="#fdf3f2" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="144.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Off-Path Attacker (Kaminsky)</text>
+  <text x="144.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Floods forged UDP replies</text>
+  <text x="144.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Guesses 16-bit TXID + src port</text>
+  <text x="144.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Targets random sub.example</text>
+  <text x="144.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Injects rogue NS + glue</text>
+  <rect x="305" y="52" width="255" height="118" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
+  <text x="432.5" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Hardened Recursive Resolver</text>
+  <text x="432.5" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">1. Ephemeral UDP src port (~16b)</text>
+  <text x="432.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">2. Random TXID (16b) + 0x20 case</text>
+  <text x="432.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">3. DNS Cookies (RFC 7873, 64b)</text>
+  <text x="432.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">4. Bailiwick check + DNSSEC sig</text>
+  <rect x="600" y="52" width="236" height="118" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="718.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Authoritative Server</text>
+  <text x="718.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Echoes exact 0x20 QNAME case</text>
+  <text x="718.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Returns Server Cookie</text>
+  <text x="718.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Signs RRsets with RRSIG</text>
+  <text x="718.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Rejects out-of-bailiwick glue</text>
+  <line x1="264" y1="110" x2="303" y2="110" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="283.5" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#c0392b">Spoof</text>
+  <line x1="560" y1="92" x2="598" y2="92" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="579.0" y="85.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3b5b85">Q+Cookie</text>
+  <line x1="598" y1="130" x2="560" y2="130" stroke="#2e7d32" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="579.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#2e7d32">Signed</text>
+  <rect x="24" y="196" width="812" height="32" rx="6" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.2"/>
+  <text x="430.0" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">Entropy alone raises effort; DNSSEC cryptographic validation (RRSIG + DS chain) closes cache poisoning definitively</text>
+</svg>

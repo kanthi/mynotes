@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 248" role="img" aria-label="Comparison of classic traceroute ECMP phantom links versus Paris and Dublin traceroute flow-pinned path discovery" style="color-scheme:light">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
+  </defs>
+  <rect width="860" height="248" fill="#ffffff" rx="8"/>
+  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Why Classic Traceroute Lies Over ECMP vs. Paris / Dublin Traceroute</text>
+  <rect x="24" y="48" width="390" height="126" rx="8" fill="#fdf3f2" stroke="#c0392b" stroke-width="1.8"/>
+  <text x="219.0" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Classic Traceroute (Varies UDP dst port / ICMP seq)</text>
+  <text x="219.0" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Probe TTL=2 hashes to Path A (Router R2a)</text>
+  <text x="219.0" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Probe TTL=3 hashes to Path B (Router R3b)</text>
+  <text x="219.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Reports impossible phantom link R2a -&gt; R3b!</text>
+  <text x="219.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Hides asymmetric loss on one ECMP member</text>
+  <rect x="446" y="48" width="390" height="126" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
+  <text x="641.0" y="72" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Paris / Dublin Traceroute (Pins 5-Tuple Hash)</text>
+  <text x="641.0" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Keeps src/dst IP, ports &amp; checksum constant</text>
+  <text x="641.0" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">All TTLs 1..N follow the exact same ECMP path</text>
+  <text x="641.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Varies flow-id deliberately to map ALL ECMP paths</text>
+  <text x="641.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Pinpoints which single ECMP link drops packets</text>
+  <rect x="24" y="198" width="812" height="32" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.2"/>
+  <text x="430.0" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">ECMP hashing uses 5-tuple (and IPv6 flow label); pin those fields to trace one real path at a time</text>
+</svg>

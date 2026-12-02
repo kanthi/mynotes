@@ -45,3 +45,42 @@ for i, (n1, net1) in enumerate(vpcs):
         if net1.overlaps(net2):
             print(f"OVERLAP: {n1} ({net1}) <-> {n2} ({net2}) -> use PrivateLink!")
 ```
+
+## Runnable FRR Edge Config: Primary Direct Connect + IPSec Backup
+
+On your on-premises FRR edge router, prefer the Direct Connect peer via `LOCAL_PREF 200` and fast BFD failover, while prepending `AS-PATH` on the IPSec backup tunnel and clamping TCP MSS to `1360` bytes:
+
+```text
+! /etc/frr/frr.conf
+router bgp 65010
+ bgp router-id 10.255.0.1
+ neighbor 169.254.10.1 remote-as 64512
+ neighbor 169.254.10.1 description cloud-dx-primary
+ neighbor 169.254.10.1 bfd
+ neighbor 169.254.20.1 remote-as 64512
+ neighbor 169.254.20.1 description cloud-ipsec-backup
+ !
+ address-family ipv4 unicast
+  network 10.100.0.0/16
+  neighbor 169.254.10.1 route-map DX-IN in
+  neighbor 169.254.10.1 route-map DX-OUT out
+  neighbor 169.254.20.1 route-map VPN-IN in
+  neighbor 169.254.20.1 route-map VPN-OUT out
+ exit-address-family
+!
+route-map DX-IN permit 10
+ set local-preference 200
+route-map DX-OUT permit 10
+route-map VPN-IN permit 10
+ set local-preference 100
+route-map VPN-OUT permit 10
+ set as-path prepend 65010 65010
+```
+
+Clamp TCP MSS on the IPSec tunnel interface (`vti0`) using `nftables` so TLS handshakes never stall behind a `1400`-byte cloud VPN MTU:
+
+```bash
+sudo nft add table inet mss_clamp
+sudo nft add chain inet mss_clamp forward '{ type filter hook forward priority mangle; policy accept; }'
+sudo nft add rule inet mss_clamp forward oifname "vti0" tcp flags syn tcp option maxseg size set 1360
+```

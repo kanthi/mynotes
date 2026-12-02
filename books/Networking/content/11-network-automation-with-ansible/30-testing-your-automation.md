@@ -56,3 +56,52 @@ ansible-playbook -i clab-test/ansible-inventory.yml playbooks/site.yml --diff | 
 ansible-playbook -i clab-test/ansible-inventory.yml playbooks/validate.yml
 sudo containerlab destroy -t tests/lab.clab.yml --cleanup
 ```
+
+## Complete Runnable Schema & Post-Change Validation Playbook
+
+Save `schemas/vlans.schema.json` to enforce strict VLAN bounds before any device is touched:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["vlans"],
+  "properties": {
+    "vlans": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["vlan_id", "name"],
+        "properties": {
+          "vlan_id": { "type": "integer", "minimum": 2, "maximum": 4094 },
+          "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
+```
+
+Save `playbooks/validate.yml` to assert that every expected eBGP peer is `Established` after deployment:
+
+```yaml
+---
+- name: Post-change BGP state verification
+  hosts: leafs
+  gather_facts: false
+  tasks:
+    - name: Gather EOS BGP summary in structured JSON
+      arista.eos.eos_command:
+        commands:
+          - show ip bgp summary | json
+      register: bgp_raw
+
+    - name: Assert all expected peers are Established
+      ansible.builtin.assert:
+        that:
+          - bgp_raw.stdout[0].vrfs.default.peers[item].peerState == "Established"
+        fail_msg: "BGP peer {{ item }} on {{ inventory_hostname }} is NOT Established"
+      loop: "{{ expected_bgp_peers }}"
+```

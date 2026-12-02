@@ -71,3 +71,51 @@ The cleanest way to support multiple network operating systems in one role is dy
 ```
 
 Now an engineer can run the entire baseline or target only VLAN updates with `--tags vlans`, while every team shares the same tested `base_mgmt` role across campus, WAN, and data centre inventories.
+
+## Complete Runnable Role Implementation (`base_mgmt` for Arista EOS)
+
+Drop these three files into `roles/base_mgmt/` and run them against a Containerlab cEOS topology with `--check --diff` before applying:
+
+```yaml
+---
+# roles/base_mgmt/defaults/main.yml
+mgmt_dns_servers:
+  - 192.0.2.53
+  - 198.51.100.53
+mgmt_ntp_servers:
+  - 192.0.2.123
+mgmt_domain_name: lab.example.net
+```
+
+```yaml
+---
+# roles/base_mgmt/tasks/eos.yml
+- name: Configure EOS hostname and domain
+  arista.eos.eos_hostname:
+    config:
+      hostname: "{{ inventory_hostname }}"
+    state: merged
+  notify: Save EOS running config
+
+- name: Configure EOS NTP servers
+  arista.eos.eos_ntp_global:
+    config:
+      servers: "{{ mgmt_ntp_servers | map('community.general.dict_kv', 'server') | list }}"
+    state: merged
+  notify: Save EOS running config
+```
+
+```yaml
+---
+# roles/base_mgmt/handlers/main.yml
+- name: Save EOS running config
+  arista.eos.eos_config:
+    save_when: modified
+```
+
+Run a dry-run diff first, then apply and verify idempotency:
+
+```bash
+ansible-playbook -i inventory/lab.yml playbooks/site.yml --tags base --check --diff
+ansible-playbook -i inventory/lab.yml playbooks/site.yml --tags base
+```

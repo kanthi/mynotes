@@ -11,6 +11,9 @@ These anomalies occur because classic traceroute varies header fields that multi
 
 Understanding how ECMP load balancing interacts with probe packet structure is essential for modern network operations. By controlling which packet header fields vary and which remain fixed, operators can eliminate multi-path measurement artifacts. This chapter walks through why classic traceroute fails, the Paris traceroute method for flow-consistent path discovery, how Linux routers hash flows, and how to enumerate every path through a load-balanced network. The lab reproduces the anomalies on seven network namespaces without root.
 
+
+![Classic Traceroute Over ECMP vs. Paris / Dublin Traceroute](../../images/diagram-paris-traceroute-ecmp.svg)
+
 ## Learning goals
 
 - Explain how classic UDP traceroute increments packet parameters across probe attempts and why this triggers ECMP load-balancing anomalies.
@@ -264,7 +267,7 @@ Linux selects the fields its IPv4 ECMP hash uses with `net.ipv4.fib_multipath_ha
 
 Linux mixes a per-namespace random key into the hash, so two routers with the same configuration do not make the same choice for the same flow (which would polarise traffic onto the same branches hop after hop). Since Linux 6.11, `net.ipv4.fib_multipath_hash_seed` sets that key explicitly. The lab sets it to 42 on A, which is why its output repeats exactly from run to run; without it, which flow takes which branch changes every time the namespace is recreated. A fixed seed is also what you want across a fleet if you need two routers to agree, and what you do not want on two consecutive tiers.
 
-#### IPv6 Flow Labels and RFC 6438
+**IPv6 Flow Labels and RFC 6438**
 
 IPv6 adds the 20-bit flow label. RFC 6437 lets a source put a per-flow value there and RFC 6438 describes using it for ECMP and LAG, so routers can balance without parsing extension headers to reach the ports. Linux's IPv6 policy 0 hashes addresses plus flow label. A tracer therefore has to keep the flow label constant as well as the ports, and any host that changes its flow label mid-connection (Linux does so on some TCP retransmission timeouts to steer around a failed path) changes path through such networks. `traceroute -l` sets the flow label explicitly.
 
@@ -630,7 +633,7 @@ When operating in production data centers or service provider networks, operator
 
 ### Production tool invocations
 
-#### Paris Traceroute (Production CLI)
+**Paris Traceroute (Production CLI)**
 
 To execute Paris Traceroute using fixed-flow UDP probes:
 
@@ -646,7 +649,7 @@ To execute Paris Traceroute using ICMP probes with checksum alignment:
 paris-traceroute -p icmp 10.0.6.2
 ```
 
-#### Scamper / Tracelb (CAIDA)
+**Scamper / Tracelb (CAIDA)**
 
 To perform complete MDA multipath enumeration using CAIDA's `scamper`:
 
@@ -654,7 +657,7 @@ To perform complete MDA multipath enumeration using CAIDA's `scamper`:
 scamper -O json -I "tracelb -P udp-sport 10.0.6.2"
 ```
 
-#### Linux traceroute(8)
+**Linux traceroute(8)**
 
 To enforce flow-pinned UDP tracing with standard Linux `traceroute`:
 
@@ -668,7 +671,7 @@ To perform flow-pinned TCP SYN tracing:
 traceroute -T --sport=40000 -p 80 10.0.6.2
 ```
 
-#### MTR (My Traceroute)
+**MTR (My Traceroute)**
 
 To run `mtr` in flow-pinned mode using TCP or UDP:
 
@@ -677,7 +680,7 @@ mtr --udp -P 33434 -L 40000 10.0.6.2
 mtr --tcp -P 80 -L 40000 10.0.6.2
 ```
 
-#### Dublin Traceroute
+**Dublin Traceroute**
 
 To run Dublin Traceroute with 16 flows and save the JSON result:
 

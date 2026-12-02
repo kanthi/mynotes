@@ -10,7 +10,7 @@ Conducting rigorous research, validation, and training in behavior-based network
 2. **High-Fidelity Realism:** Malicious behavior stands out only when immersed in realistic background enterprise traffic (DNS queries, TLS handshakes, user web browsing, periodic backups, active directory authentication). Emulating an attack in a sterile, silent network yields artificial, brittle detection models that fail in production.
 3. **Forensic Reproducibility:** Every test run must be reproducible from code, generating byte-exact evidence trails with synchronized timestamps and defensible chain of custody.
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │              High-Fidelity Forensics Lab Architecture                  │
 └────────────────────────────────────────────────────────────────────────┘
@@ -37,6 +37,9 @@ Conducting rigorous research, validation, and training in behavior-based network
                     │ Evidence Vault / SIEM WORM   │
                     └──────────────────────────────┘
 ```
+
+
+![Network Forensics Pipeline: Lossless Capture, Zeek Metadata & SIEM Triage](../../images/diagram-forensics-capture-siem-pipeline.svg)
 
 ## Lab Infrastructure as Code (Containerlab Topology)
 

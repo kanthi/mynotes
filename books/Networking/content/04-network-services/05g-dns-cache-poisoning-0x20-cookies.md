@@ -10,6 +10,9 @@ In 2008, Dan Kaminsky demonstrated a fundamental shift in DNS vulnerability dyna
 
 For modern system administrators, network engineers, and security operators, understanding the post-Kaminsky landscape is mandatory. While immediate mitigations focused on source-port randomisation (SPR) to increase entropy from 16 bits to roughly 27 bits, off-path UDP race conditions remain a persistent threat when network devices such as NAT gateways, firewalls, or DNS proxies collapse outbound source port entropy. Subsequent defenses—including 0x20-bit QNAME case encoding, EDNS0 DNS Cookies (RFC 7873 and RFC 9018), and full cryptographic verification via DNSSEC (RFC 4033–4035)—provide layered protection mechanisms against forgery. This chapter provides a rigorous operational analysis of post-Kaminsky DNS cache poisoning dynamics, detailing the mathematical probability of successful spoofing, the exact protocol mechanics of post-Kaminsky defenses, and practical configurations for production recursive resolvers.
 
+
+![DNS Cache Poisoning Attack Surface vs. Layered Defenses](../../images/diagram-dns-cache-poisoning-defenses.svg)
+
 ## Learning goals
 
 - Differentiate between fixed-target single-pending TXID race conditions and Kaminsky-style multi-query birthday and birthday-like state space expansions.
@@ -723,7 +726,7 @@ Scenario 1b executes 8 independent trials of 3,000 packets each. Across 8 trials
 
 $$P(\text{hit}) = 1 - \left(1 - \frac{1}{4096}\right)^{3000} \approx 1 - e^{-3000/4096} = 1 - e^{-0.7324} \approx 0.5192 \quad (51.9\%)$$
 
-#### Why 16-Bit Flooding Causes Socket Buffer Exhaustion
+**Why 16-Bit Flooding Causes Socket Buffer Exhaustion**
 
 To achieve a similar $\approx 52\%$ success rate against a 16-bit TXID space, an off-path attacker must transmit $N = 48,000$ packets per query. If an operating system UDP receive buffer (`SO_RCVBUF`) is set to the Linux default of 212,992 bytes (212 KB), and each DNS response UDP packet averages 100 bytes, the socket buffer fills after receiving approximately 2,129 unread packets.
 

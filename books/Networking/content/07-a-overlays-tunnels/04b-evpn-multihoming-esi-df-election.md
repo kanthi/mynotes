@@ -10,6 +10,9 @@ MLAG solves dual-homing at the access layer by making two switches pretend to be
 
 If you understand those four mechanisms, you can run dual-homed, three-way, or four-way active-active server attachments across mixed NOS vendors without a single proprietary sync protocol. If you miss one detail—a mismatched DF timer, a missing uplink tracker, or an accidental duplicate ESI—the failure mode is silent traffic duplication or a silent black hole.
 
+
+![EVPN Active-Active Multihoming: ESI, Type-1/4 Routes & DF Election](../../images/diagram-evpn-esi-df-election.svg)
+
 ## Learning goals
 
 - Encode and read 10-octet Ethernet Segment Identifiers (Types 0 through 5) and understand how ES-Import route targets scope Type 4 routes.

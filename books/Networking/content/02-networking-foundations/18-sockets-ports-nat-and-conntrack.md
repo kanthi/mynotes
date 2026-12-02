@@ -8,6 +8,9 @@ IP addresses deliver packets to a **host**; TCP and UDP **ports** deliver segmen
 
 ![5-Tuple Sockets, SNAT, and Linux conntrack State](../../images/diagram-sockets-nat-conntrack.svg)
 
+
+![Linux Sockets, Ephemeral Ports, SNAT, and nf_conntrack State](../../images/diagram-nat-conntrack-table.svg)
+
 ## The 5-Tuple That Uniquely Identifies Every Flow
 
 The kernel demultiplexes incoming packets using a 5-tuple:
@@ -42,6 +45,47 @@ ss -tulnp
 # Inspect active NAT/conntrack entries and table saturation
 sudo conntrack -L | head -n 20
 sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max
+```
+
+## Runnable Lab: Linux Network Namespace SNAT + `conntrack`
+
+You can observe SNAT and `nf_conntrack` state transitions on any Linux host without extra containers by wiring two network namespaces (`lan` and `wan`) through a router namespace (`rtr`):
+
+```bash
+# 1. Create namespaces and veth pairs
+sudo ip netns add lan && sudo ip netns add rtr && sudo ip netns add wan
+sudo ip link add veth-lan type veth peer name veth-rtr-in
+sudo ip link add veth-rtr-out type veth peer name veth-wan
+sudo ip link set veth-lan netns lan
+sudo ip link set veth-rtr-in netns rtr
+sudo ip link set veth-rtr-out netns rtr
+sudo ip link set veth-wan netns wan
+
+# 2. Assign IPs and default routes
+sudo ip -n lan addr add 10.0.1.15/24 dev veth-lan && sudo ip -n lan link set veth-lan up
+sudo ip -n lan route add default via 10.0.1.1
+sudo ip -n rtr addr add 10.0.1.1/24 dev veth-rtr-in && sudo ip -n rtr link set veth-rtr-in up
+sudo ip -n rtr addr add 203.0.113.5/24 dev veth-rtr-out && sudo ip -n rtr link set veth-rtr-out up
+sudo ip -n wan addr add 203.0.113.20/24 dev veth-wan && sudo ip -n wan link set veth-wan up
+
+# 3. Enable forwarding + nftables masquerade inside rtr
+sudo ip netns exec rtr sysctl -w net.ipv4.ip_forward=1
+sudo ip netns exec rtr nft -f - <<'EOF'
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    oifname "veth-rtr-out" masquerade
+  }
+}
+EOF
+
+# 4. Generate a TCP flow and inspect conntrack on rtr
+sudo ip netns exec wan nc -lk 8080 >/dev/null &
+sudo ip netns exec lan nc -zv 203.0.113.20 8080
+sudo ip netns exec rtr conntrack -L
+
+# 5. Cleanup
+sudo ip netns del lan && sudo ip netns del rtr && sudo ip netns del wan
 ```
 
 > [!WARNING]

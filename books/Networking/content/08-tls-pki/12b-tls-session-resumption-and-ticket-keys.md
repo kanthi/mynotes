@@ -12,6 +12,9 @@ Furthermore, session resumption introduces distinct security trade-offs. The mec
 
 This chapter examines the practical architecture of TLS session resumption across TLS 1.2 and TLS 1.3, ticket management mechanics, fleet-wide key rotation schemes, and the concrete performance impact across different signature schemes and post-quantum hybrid key exchange groups.
 
+
+![TLS 1.3 Session Resumption (PSK), 0-RTT Replay Risk & STEK Rotation](../../images/diagram-tls-resumption-ticket-keys.svg)
+
 ## Learning goals
 
 - Differentiate between server-side session ID caching and stateless session tickets (RFC 5077 / RFC 8446).
@@ -34,7 +37,7 @@ The primary objective of session resumption is to establish cryptographic materi
 
 In TLS 1.2, session resumption historically relied on two mechanisms: Session IDs and Session Tickets.
 
-#### Session ID (Stateful)
+**Session ID (Stateful)**
 The server generates a unique 32-byte identifier during a full handshake and stores the master secret alongside connection metadata in an in-memory session cache. The server sends this identifier in the `ServerHello`. When the client re-connects, it sends the 32-byte identifier in its `ClientHello`. If the server finds a matching entry in its memory cache, it resumes the session.
 
 ```text
@@ -51,7 +54,7 @@ Client                                   Server
 
 This model requires the server (or fleet) to maintain synchronized state across all instances. If the client connects to a different backend node that lacks the Session ID in its RAM cache, the resumption fails, triggering a full handshake.
 
-#### Session Tickets (Stateless - RFC 5077)
+**Session Tickets (Stateless - RFC 5077)**
 To avoid maintaining large distributed RAM caches, RFC 5077 introduced stateless session tickets. During a full handshake, after negotiating keys, the server serializes the session state (master secret, cipher suite, client identity) into a data structure, encrypts and authenticates it using a symmetric key known only to the server (the Session Ticket Encryption Key, or STEK), and transmits it to the client inside a `NewSessionTicket` handshake message.
 
 ```text
@@ -146,10 +149,10 @@ Upon resumption, the server reads the first 16 bytes of the incoming ticket, ide
 
 The security risk of a compromised STEK depends on the protocol version and negotiated key exchange mode.
 
-#### TLS 1.2 and TLS 1.3 (`psk_ke`)
+**TLS 1.2 and TLS 1.3 (`psk_ke`)**
 In TLS 1.2 (or TLS 1.3 running pure `psk_ke`), the ticket payload contains the raw session master secret. If an attacker captures encrypted wire traffic from a target connection and later steals the STEK, the attacker can decrypt the ticket, extract the master secret, and retroactively decrypt the target connection and any other session resumed using that ticket. (See Springall et al., "Measuring the Security Harm of TLS Crypto Shortcuts", IMC 2016).
 
-#### TLS 1.3 (`psk_dhe_ke`)
+**TLS 1.3 (`psk_dhe_ke`)**
 When `psk_dhe_ke` is used, the final connection key is derived from *both* the ticket PSK and an ephemeral Diffie-Hellman key exchange. If an attacker steals a TLS 1.3 STEK, passive decryption of past recorded traffic remains impossible because the attacker lacks the private ephemeral key shares exchanged over the wire. However, possessing the active STEK allows the attacker to execute active Man-in-the-Middle (MitM) attacks: they can forge valid tickets, authenticate as the server to any client presenting a ticket encrypted under that STEK, and intercept future connections.
 
 Treat ticket keys like private keys, with one difference: they should be short-lived. HAProxy's manual suggests rotating at least every 12 hours and keeping the files on tmpfs, off any permanent storage.
@@ -518,7 +521,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 
 ### Reading `tlslab.py` Output
 
-#### Part 1: Default TLS 1.3 Resumption
+**Part 1: Default TLS 1.3 Resumption**
 ```text
 == 1. full handshake, then resume with the saved session (TLS 1.3, defaults)
   first connection                             reused=False TLSv1.3
@@ -531,7 +534,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - OpenSSL's default configuration issues 2 tickets post-handshake (`num_tickets=2`), each configured with a 7200-second (2-hour) lifetime hint.
 - Subsequent connections using the saved session object return `reused=True`. With no early data configured there is no replay protection, so the same stateless ticket works any number of times.
 
-#### Part 2: Stateless vs Stateful State Locations
+**Part 2: Stateless vs Stateful State Locations**
 ```text
 == 2. stateless vs stateful TLS 1.3 tickets: where the state lives
   stateless (default): resume                  reused=True  TLSv1.3
@@ -544,7 +547,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - In stateless mode, the server session cache counter remains `number=0`. The session state is embedded within the client's ticket payload, so the server maintains zero local cache allocations.
 - In stateful mode (`SSL_OP_NO_TICKET`), the server session cache contains `number=104` entries. This is calculated as 52 initial connections multiplied by 2 tickets issued per connection. Here, `SSL_OP_NO_TICKET` does not disable resumption; instead, it forces ticket state to reside in the server's local RAM cache.
 
-#### Part 3: Disabling Tickets Entirely
+**Part 3: Disabling Tickets Entirely**
 ```text
 == 3. num_tickets=0: server issues no tickets
   session after connection: has_ticket=False
@@ -553,7 +556,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - When `SSL_CTX_set_num_tickets(0)` is configured, the server emits no `NewSessionTicket` messages.
 - The client receives no ticket data (`has_ticket=False`), preventing subsequent session resumption attempts.
 
-#### Part 4: Server Restart Effects
+**Part 4: Server Restart Effects**
 ```text
 == 4. server restart = new ticket key
   same process, same key                       reused=True  TLSv1.3
@@ -562,7 +565,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - A new `SSLContext` gets a fresh random ticket key when it is created.
 - Restarting the server process invalidates all previously issued tickets because the new instance cannot decrypt tickets encrypted by the previous instance's STEK.
 
-#### Part 5: Multi-Node Fleet Simulation
+**Part 5: Multi-Node Fleet Simulation**
 ```text
 == 5. two-node fleet behind round-robin, 200 connections, client keeps latest session
   per-node keys (two SSLContexts): resumed 0/200
@@ -571,7 +574,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - In a two-node round-robin setup where each node maintains its own independent STEK, the client stores only the most recently received ticket. Because each subsequent request alternates to the sibling node, ticket validation fails every time (`resumed 0/200`).
 - When both nodes share the same STEK, 199 out of 200 connections resume successfully (with only the initial connection requiring a full handshake).
 
-#### Part 6: TLS 1.2 Stateless vs Stateful
+**Part 6: TLS 1.2 Stateless vs Stateful**
 ```text
 == 6. TLS 1.2: session tickets vs session-ID cache
   tickets (default): has_ticket=True
@@ -584,7 +587,7 @@ Analyzing the laboratory outputs reveals the practical mechanics of session resu
 - In TLS 1.2, session tickets and Session IDs operate as separate paths.
 - With `OP_NO_TICKET` enabled in TLS 1.2, `has_ticket` is `False`. Resumption falls back to the 32-byte Session ID cache, which succeeds within the same context but fails across isolated nodes.
 
-#### Part 7: Cross-SNI Ticket Reuse
+**Part 7: Cross-SNI Ticket Reuse**
 ```text
 == 7. SNI changes between connections
   resume a.lab session while sending SNI b.lab reused=True  TLSv1.3
@@ -749,7 +752,7 @@ The runtime command changes one process only. Push the same key to every node, o
 
 ### Monitoring Resumption Metrics and Client Behavior
 
-#### Verification via NGINX Access Logs
+**Verification via NGINX Access Logs**
 Monitor the `$ssl_session_reused` log variable in NGINX. A healthy fleet architecture should demonstrate a session reuse ratio exceeding 80% for recurring client traffic patterns:
 
 ```bash
@@ -758,7 +761,7 @@ awk '{print $NF}' /var/log/nginx/access.log | sort | uniq -c
 
 `$ssl_session_reused` is `r` for a resumed session and `.` otherwise. Count per connection, not per request: keep-alive requests on one connection all repeat the same value.
 
-#### Verification via OpenSSL CLI
+**Verification via OpenSSL CLI**
 To verify that an external endpoint supports session resumption over the network:
 
 ```bash
@@ -768,7 +771,7 @@ openssl s_client -connect example.com:443 -servername example.com -reconnect < /
 openssl s_client -connect example.com:443 -servername example.com -tls1_2 -no_ticket -reconnect < /dev/null | grep -E '^(New|Reused),'
 ```
 
-#### Client Diagnostics (`curl` and Session Caching)
+**Client Diagnostics (`curl` and Session Caching)**
 curl keeps TLS sessions in memory for the life of one process, so resumption only happens between URLs fetched in the same invocation. `--no-sessionid` turns that off, which is useful when you want every connection of a test to pay for a full handshake:
 
 ```bash
