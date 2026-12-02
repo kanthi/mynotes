@@ -45,13 +45,7 @@ for {
 | Receive | value, ok=true | zero value, ok=false (repeatable) |
 | Close | ok once | **panic** on second close |
 
-```text
-state machine:
-  start --> Open
-  Open --> Closed
-  Closed --> Closed
-  Open --> Open
-```
+![Go Channel Axiom Matrix](../../images/diagram-go-channel-state-machine.svg)
 
 ### Rules
 

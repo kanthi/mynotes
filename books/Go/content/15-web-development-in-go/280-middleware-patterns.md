@@ -21,10 +21,7 @@ func chain(h http.Handler, ms ...Middleware) http.Handler {
 }
 ```
 
-```text
-request → recover → requestID → log → auth → mux → handler
-response ←─────────────────────────────────────────────
-```
+![Go net/http Middleware Pipeline](../../images/diagram-go-http-middleware-onion.svg)
 
 Order matters: recover outermost so panics in other middleware still convert to 500.
 

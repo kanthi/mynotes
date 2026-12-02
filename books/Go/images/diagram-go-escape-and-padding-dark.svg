@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-label="Go escape analysis showing stack versus heap allocation triggers alongside byte-level struct field alignment comparing 24-byte BadStruct against 16-byte GoodStruct">
+  <rect width="960" height="390" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Escape Analysis (Stack vs. Heap) &amp; Struct Padding</text>
+
+  <rect x="24" y="52" width="444" height="314" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="246" y="76" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#60a5fa">1. Escape Analysis (go build -gcflags="-m")</text>
+
+  <rect x="44" y="92" width="404" height="114" rx="8" fill="#143524" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="60" y="114" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#4ade80">Stays on Goroutine Stack (Zero GC Cost)</text>
+  <text x="60" y="136" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Local values that never outlive the call frame</text>
+  <text x="60" y="156" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Fixed arrays: var buf [1024]byte</text>
+  <text x="60" y="176" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Pointer params that do not escape callee</text>
+  <text x="60" y="196" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Reclaimed instantly when the function returns (SP pop).</text>
+
+  <rect x="44" y="220" width="404" height="130" rx="8" fill="#450a0a" stroke="#f87171" stroke-width="1.4"/>
+  <text x="60" y="242" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="700" fill="#f87171">Escapes to Heap (Tracked by Green Tea GC)</text>
+  <text x="60" y="264" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Returning &amp;local from a function</text>
+  <text x="60" y="284" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Boxing into any / interface (fmt.Println)</text>
+  <text x="60" y="304" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Dynamic size: make([]byte, n)</text>
+  <text x="60" y="324" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">• Captured by a goroutine or escaping closure</text>
+
+  <rect x="492" y="52" width="444" height="314" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="714" y="76" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#a78bfa">2. Struct Field Padding (64-bit Words)</text>
+
+  <text x="512" y="106" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#f87171">BadStruct: 24 bytes (14 bytes wasted padding!)</text>
+  <rect x="512" y="116" width="48" height="32" rx="4" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="536" y="136" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#e2e8f0">Flag</text>
+  <rect x="562" y="116" width="350" height="32" rx="4" fill="#450a0a" stroke="#f87171" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <text x="737" y="136" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#f87171">7 bytes padding</text>
+  <rect x="512" y="152" width="400" height="32" rx="4" fill="#143524" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="712" y="172" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#4ade80">Counter: int64 (8 bytes)</text>
+  <rect x="512" y="188" width="48" height="32" rx="4" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="536" y="208" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#e2e8f0">Actv</text>
+  <rect x="562" y="188" width="350" height="32" rx="4" fill="#450a0a" stroke="#f87171" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <text x="737" y="208" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#f87171">7 bytes trailing padding</text>
+
+  <text x="512" y="252" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#4ade80">GoodStruct: 16 bytes (33% smaller!)</text>
+  <rect x="512" y="262" width="400" height="32" rx="4" fill="#143524" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="712" y="282" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#4ade80">Counter: int64 (8 bytes)</text>
+  <rect x="512" y="298" width="48" height="32" rx="4" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="536" y="318" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#e2e8f0">Flag</text>
+  <rect x="562" y="298" width="48" height="32" rx="4" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="586" y="318" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#e2e8f0">Actv</text>
+  <rect x="612" y="298" width="300" height="32" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <text x="762" y="318" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#94a3b8">6 bytes padding</text>
+
+  <text x="512" y="352" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Order fields largest-to-smallest (or run fieldalignment / betteralign).</text>
+</svg>

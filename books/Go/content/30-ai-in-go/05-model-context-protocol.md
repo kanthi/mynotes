@@ -16,14 +16,7 @@ Every AI app eventually needs to connect to external data sources and tools—da
 
 ## How MCP Works
 
-```text
-+----------------------------------+          JSON-RPC 2.0          +-----------------------------+
-|  AI Host / Go Application        |  (stdio or Streamable HTTP)    |  MCP Server (Go / External) |
-|  ├── LLM + Agent Loop            | <----------------------------> |  ├── Tools (actions)        |
-|  └── MCP Client                  |   tools/list, tools/call       |  ├── Resources (read data)  |
-|                                  |   resources/read, prompts/get  |  └── Prompts (templates)    |
-+----------------------------------+                                +-----------------------------+
-```
+![Model Context Protocol Architecture in Go](../../images/diagram-go-mcp-architecture.svg)
 
 ### Core Primitives
 
@@ -37,6 +30,105 @@ Every AI app eventually needs to connect to external data sources and tools—da
 
 - **`stdio`:** Local subprocess communication over `stdin`/`stdout` (ideal for local CLI tools and IDE integrations). Never write logs to `stdout` on a `stdio` server—log exclusively to `stderr`!
 - **Streamable HTTP:** Remote network transport over HTTP/HTTPS with optional SSE streaming for shared team or cloud-hosted MCP servers.
+
+## Complete Runnable Example: Stdlib JSON-RPC 2.0 `stdio` Server
+
+Before reaching for an SDK, it helps to see how minimal the MCP `stdio` wire protocol is: newline-delimited JSON-RPC 2.0 on `stdin`/`stdout`, with diagnostic logs routed strictly to `stderr`.
+
+```go
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+)
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      any             `json:"id,omitempty"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcResponse struct {
+	JSONRPC string    `json:"jsonrpc"`
+	ID      any       `json:"id,omitempty"`
+	Result  any       `json:"result,omitempty"`
+	Error   *rpcError `json:"error,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func handleRPC(req rpcRequest) *rpcResponse {
+	if req.ID == nil {
+		return nil // notifications receive no response
+	}
+	switch req.Method {
+	case "initialize":
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
+			"protocolVersion": "2025-03-26",
+			"serverInfo":      map[string]string{"name": "notes-mcp-stdlib", "version": "1.0.0"},
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+		}}
+	case "tools/list":
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
+			"tools": []map[string]any{{
+				"name":        "word_count",
+				"description": "Count words in a text snippet.",
+				"inputSchema": map[string]any{
+					"type":       "object",
+					"properties": map[string]any{"text": map[string]any{"type": "string"}},
+					"required":   []string{"text"},
+				},
+			}},
+		}}
+	case "tools/call":
+		var p struct {
+			Name      string `json:"name"`
+			Arguments struct {
+				Text string `json:"text"`
+			} `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name != "word_count" {
+			return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32602, Message: "unknown tool"}}
+		}
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
+			"content": []map[string]any{
+				{"type": "text", "text": fmt.Sprintf("word_count=%d", len(strings.Fields(p.Arguments.Text)))},
+			},
+		}}
+	default:
+		return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32601, Message: "method not found"}}
+	}
+}
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	sc := bufio.NewScanner(os.Stdin)
+	enc := json.NewEncoder(os.Stdout)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var req rpcRequest
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			logger.Warn("malformed request", "err", err)
+			continue
+		}
+		if resp := handleRPC(req); resp != nil {
+			_ = enc.Encode(resp)
+		}
+	}
+}
+```
 
 ## Building an MCP Server in Go
 

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Go CLI signal and context graceful shutdown lifecycle from signal.NotifyContext through run(ctx) to os.Exit">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Go CLI Signal &amp; Context Graceful Shutdown Lifecycle</text>
+
+  <rect x="24" y="66" width="210" height="114" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="129" y="92" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#2563eb">signal.NotifyContext</text>
+  <text x="129" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Listens for SIGINT &amp; SIGTERM</text>
+  <text x="129" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">defer stop() restores default</text>
+  <text x="129" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">2nd Ctrl+C exits immediately</text>
+
+  <line x1="234" y1="123" x2="274" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="278" y="66" width="210" height="114" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.6"/>
+  <text x="383" y="92" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#15803d">run(ctx, stdout, stderr)</text>
+  <text x="383" y="116" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Passes ctx to HTTP, SQL,</text>
+  <text x="383" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">exec.CommandContext,</text>
+  <text x="383" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">and worker goroutines</text>
+
+  <line x1="488" y1="123" x2="528" y2="123" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-r)"/>
+
+  <rect x="532" y="66" width="200" height="114" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+  <text x="632" y="92" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#b45309">SIGINT / SIGTERM Fires</text>
+  <text x="632" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">ctx.Done() closes</text>
+  <text x="632" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">Flush buffers, close temp</text>
+  <text x="632" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">files, wait on WaitGroup</text>
+
+  <line x1="732" y1="123" x2="772" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="776" y="66" width="160" height="114" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="856" y="92" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#7c3aed">os.Exit(code)</text>
+  <text x="856" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">0   = success</text>
+  <text x="856" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">1   = runtime err</text>
+  <text x="856" y="156" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">130 = SIGINT</text>
+
+  <rect x="24" y="212" width="912" height="76" rx="8" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
+  <text x="480" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#1f2933">Design Rule: Keep main() thin (5 lines) and call os.Exit() ONLY once in main()</text>
+  <text x="480" y="264" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#52606d">Calling os.Exit() inside helpers skips every deferred cleanup and makes your CLI untestable in `go test`.</text>
+</svg>

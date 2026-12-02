@@ -10,12 +10,7 @@ Tracing makes distributed latency visible by preserving **causal context** acros
 
 Metrics say p99 is bad. Logs say a request failed. Traces answer: **where did the time go** across gateway → service → DB → dependency?
 
-```text
-gateway ----> service A ----> service B ----> datastore
-   |              |               |
- span           span            span
-   trace-id = same across all
-```
+![Distributed Tracing and W3C traceparent Propagation](../../images/diagram-go-otel-trace-propagation.svg)
 
 OpenTelemetry (OTel) is the default modern approach in Go ecosystems; the ideas apply even if you use a vendor SDK.
 
@@ -307,7 +302,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 trace=t-1 span=s-9
 ```
 
@@ -357,7 +352,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 db >=1ms: true
 cache >=1ms: true
 handler >=1ms: true
@@ -459,7 +454,7 @@ go run .
 
 **Expected output** (ids random):
 
-```
+```text
 A outbound traceparent=00-...
 B saw trace_ok=true trace_id=... parent_span=...
 client status: 200

@@ -6,7 +6,9 @@ title: Wrapping and Inspecting Errors
 
 ## Overview
 
-Go 1.13 introduced error wrapping, allowing you to add context while preserving the original error for inspection.
+Go 1.13 introduced error wrapping (`%w`), and Go 1.20 extended it to multi-error trees (`errors.Join`), allowing you to attach context while keeping every underlying sentinel or typed error inspectable via `errors.Is` and `errors.As`.
+
+![Go Error Wrapping Chains and Multi-Error Trees](../../images/diagram-go-error-wrap-chain.svg)
 
 ## Wrapping Errors
 

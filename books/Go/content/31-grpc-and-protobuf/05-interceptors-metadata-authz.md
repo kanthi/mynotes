@@ -6,6 +6,8 @@ title: '05. Interceptors, Metadata & Authorization'
 
 **Interceptors** are gRPC's equivalent of HTTP middleware—running around every unary or streaming RPC for logging, metrics, panic recovery, and authentication. **Metadata** carries key-value headers (like `authorization` or `x-request-id`) over HTTP/2 frames, while **deadlines** propagate timeouts end to end.
 
+![gRPC Streaming Modes and Interceptor Pipeline](../../images/diagram-go-grpc-streaming-interceptors.svg)
+
 ## Module Syllabus (7 Lessons)
 
 1. Interceptors — Introduction, Client Interceptors, Server Interceptors

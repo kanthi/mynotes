@@ -20,32 +20,23 @@ Whereas a single LLM call or fixed workflow follows a hard-coded path, an **AI A
 
 ## The Agent Execution Loop
 
+![Bounded AI Agent Tool-Calling Loop](../../images/diagram-go-ai-agent-tool-loop.svg)
+
+A production Go agent loop enforces four core guardrails:
+
+1. **Step budget (`maxSteps`):** Caps total model round-trips so a confused model cannot loop indefinitely.
+2. **Per-tool context timeout:** Wraps every tool call with `context.WithTimeout` so a slow upstream API cannot stall the agent.
+3. **Structured error feedback:** Returns tool errors back to the model as JSON (`{"error": "..."}`) rather than crashing the loop, letting the model recover or pick another tool.
+4. **End-to-end observability:** Emits structured `slog` events with step count, tool name, latency, and finish reason.
+
 ![Bounded AI Agent Loop with RAG and MCP Tools](../../images/diagram-go-rag-agent-mcp.svg)
 
-```text
-User Goal
-   |
-   v
-+----------------------------------------------------+
-|  Agent Loop (step 1 .. MaxSteps)                   |
-|    1. Send conversation + tool schemas to LLM      |
-|    2. If LLM returns final answer -> return it     |
-|    3. If LLM requests tool call(s):                |
-|         - Execute each tool with context timeout   |
-|         - Append tool outputs to message history   |
-|         - Continue to next step                    |
-+----------------------------------------------------+
-   |
-   v (if MaxSteps reached)
-Return graceful fallback / partial summary
-```
+## Complete Runnable Example: Bounded Tool-Calling Agent
 
-## Implementing a Bounded Agent in Go
-
-Keep the agent loop small, explicit, and observable—avoid heavy magic frameworks until you need them.
+Run this self-contained program locally with zero API keys to trace a two-step tool-calling loop with per-tool timeouts, structured `slog` observability, and a hard `maxSteps` guard:
 
 ```go
-package agent
+package main
 
 import (
 	"context"
@@ -53,6 +44,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"strings"
+	"time"
 )
 
 type Message struct {
@@ -72,16 +66,43 @@ type LLM interface {
 	Complete(ctx context.Context, msgs []Message, tools []string) (Message, error)
 }
 
-type ToolExecutor interface {
-	Names() []string
-	Execute(ctx context.Context, name string, args json.RawMessage) (string, error)
+type ToolFunc func(ctx context.Context, args json.RawMessage) (string, error)
+
+type ToolRegistry struct {
+	handlers map[string]ToolFunc
+	timeout  time.Duration
+}
+
+func NewToolRegistry(timeout time.Duration) *ToolRegistry {
+	return &ToolRegistry{handlers: make(map[string]ToolFunc), timeout: timeout}
+}
+
+func (r *ToolRegistry) Register(name string, fn ToolFunc) { r.handlers[name] = fn }
+
+func (r *ToolRegistry) Names() []string {
+	out := make([]string, 0, len(r.handlers))
+	for name := range r.handlers {
+		out = append(out, name)
+	}
+	return out
+}
+
+func (r *ToolRegistry) Execute(ctx context.Context, name string, args json.RawMessage) (string, error) {
+	fn, ok := r.handlers[name]
+	if !ok {
+		return "", fmt.Errorf("unknown tool %q", name)
+	}
+	toolCtx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	return fn(toolCtx, args)
 }
 
 type Agent struct {
 	llm          LLM
-	tools        ToolExecutor
+	tools        *ToolRegistry
 	systemPrompt string
 	maxSteps     int
+	logger       *slog.Logger
 }
 
 func (a *Agent) Run(ctx context.Context, userInput string) (string, error) {
@@ -91,6 +112,9 @@ func (a *Agent) Run(ctx context.Context, userInput string) (string, error) {
 	}
 
 	for step := 1; step <= a.maxSteps; step++ {
+		if err := ctx.Err(); err != nil {
+			return "", fmt.Errorf("cancelled before step %d: %w", step, err)
+		}
 		reply, err := a.llm.Complete(ctx, msgs, a.tools.Names())
 		if err != nil {
 			return "", fmt.Errorf("agent step %d llm error: %w", step, err)
@@ -98,25 +122,69 @@ func (a *Agent) Run(ctx context.Context, userInput string) (string, error) {
 		msgs = append(msgs, reply)
 
 		if len(reply.ToolCalls) == 0 {
+			a.logger.Info("agent finished", "steps", step)
 			return reply.Content, nil
 		}
 
 		for _, tc := range reply.ToolCalls {
-			slog.Info("agent invoking tool", "step", step, "tool", tc.Name)
+			start := time.Now()
 			out, err := a.tools.Execute(ctx, tc.Name, tc.Arguments)
 			if err != nil {
 				// Return the error to the model so it can recover or pick another tool.
+				a.logger.Warn("tool error", "step", step, "tool", tc.Name, "err", err)
 				out = fmt.Sprintf(`{"error": %q}`, err.Error())
+			} else {
+				a.logger.Info("tool ok", "step", step, "tool", tc.Name, "dur", time.Since(start))
 			}
-			msgs = append(msgs, Message{
-				Role:       "tool",
-				ToolCallID: tc.ID,
-				Content:    out,
-			})
+			msgs = append(msgs, Message{Role: "tool", ToolCallID: tc.ID, Content: out})
 		}
 	}
 
 	return "", errors.New("agent exceeded maximum step budget")
+}
+
+type mockLLM struct{ turn int }
+
+func (m *mockLLM) Complete(_ context.Context, msgs []Message, _ []string) (Message, error) {
+	m.turn++
+	if m.turn == 1 {
+		return Message{
+			Role: "assistant",
+			ToolCalls: []ToolCall{
+				{ID: "call-1", Name: "search_notes", Arguments: json.RawMessage(`{"topic":"context"}`)},
+			},
+		}, nil
+	}
+	return Message{Role: "assistant", Content: "From notes: " + msgs[len(msgs)-1].Content}, nil
+}
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	reg := NewToolRegistry(2 * time.Second)
+	reg.Register("search_notes", func(_ context.Context, raw json.RawMessage) (string, error) {
+		var in struct{ Topic string `json:"topic"` }
+		if err := json.Unmarshal(raw, &in); err != nil || strings.TrimSpace(in.Topic) == "" {
+			return "", errors.New("valid non-empty topic required")
+		}
+		return fmt.Sprintf(`{"matches":["Pass context.Context first for %s cancellation."]}`, in.Topic), nil
+	})
+
+	ag := &Agent{
+		llm:          &mockLLM{},
+		tools:        reg,
+		systemPrompt: "You are a concise Go study assistant.",
+		maxSteps:     5,
+		logger:       logger,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	answer, err := ag.Run(ctx, "What do my notes say about context?")
+	if err != nil {
+		logger.Error("run failed", "err", err)
+		os.Exit(1)
+	}
+	fmt.Println(answer)
 }
 ```
 

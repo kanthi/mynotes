@@ -8,6 +8,8 @@ title: io and bufio Composition
 
 The `io` package is Go's **streaming contract**. Small interfaces (`Reader`, `Writer`, `Closer`) let files, sockets, compressors, and crypto share the same pipelines.
 
+![Go Streaming I/O Composition](../../images/diagram-go-io-pipeline.svg)
+
 Deep patterns also appear in [I/O and Streaming](../28-specialized/93-io-streaming.md). This chapter is the stdlib composition cheatsheet.
 
 ## Core contracts

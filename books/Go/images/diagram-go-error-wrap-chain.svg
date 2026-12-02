@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Go error wrapping chain and errors.Join tree showing how errors.Is and errors.As traverse Unwrap() error and Unwrap() []error from outer handler to inner sentinel errors">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="360" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Go Error Wrapping Chains (%w) &amp; Multi-Error Trees (errors.Join)</text>
+
+  <!-- Top: Single %w chain -->
+  <rect x="24" y="52" width="912" height="122" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="42" y="74" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#2563eb">1. Linear Chain via fmt.Errorf("...: %w", err) and Unwrap() error</text>
+
+  <rect x="44" y="90" width="220" height="66" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.3"/>
+  <text x="154" y="112" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">*HTTPError{Code: 404}</text>
+  <text x="154" y="132" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Matched by errors.As(err, &amp;he)</text>
+
+  <line x1="264" y1="123" x2="334" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="299" y="114" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#2563eb">Unwrap()</text>
+
+  <rect x="338" y="90" width="236" height="66" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.3"/>
+  <text x="456" y="112" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#1f2933">"service.get: %w"</text>
+  <text x="456" y="132" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Adds domain context</text>
+
+  <line x1="574" y1="123" x2="644" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <text x="609" y="114" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#2563eb">Unwrap()</text>
+
+  <rect x="648" y="90" width="268" height="66" rx="7" fill="#e3f6e8" stroke="#15803d" stroke-width="1.5"/>
+  <text x="782" y="112" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#15803d">ErrNotFound (sentinel)</text>
+  <text x="782" y="132" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#1f2933">Matched by errors.Is(err, ErrNotFound)</text>
+
+  <!-- Bottom: Multi-error tree -->
+  <rect x="24" y="196" width="912" height="142" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="42" y="218" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#7c3aed">2. Multi-Error Tree via errors.Join(e1, e2) and Unwrap() []error (Go 1.20+)</text>
+
+  <rect x="44" y="246" width="250" height="64" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.3"/>
+  <text x="169" y="270" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#7c3aed">errors.Join(ErrName, ErrAge)</text>
+  <text x="169" y="290" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#52606d">Implements Unwrap() []error</text>
+
+  <path d="M 294 268 L 352 268 L 352 254 L 392 254" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <path d="M 294 288 L 352 288 L 352 302 L 392 302" fill="none" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+
+  <rect x="396" y="232" width="200" height="40" rx="6" fill="#ffffff" stroke="#15803d" stroke-width="1.3"/>
+  <text x="496" y="257" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#15803d">ErrName ("missing name")</text>
+
+  <rect x="396" y="282" width="200" height="40" rx="6" fill="#ffffff" stroke="#15803d" stroke-width="1.3"/>
+  <text x="496" y="307" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#15803d">ErrAge ("invalid age")</text>
+
+  <rect x="626" y="236" width="290" height="82" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/>
+  <text x="642" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#b45309">Depth-First Tree Traversal:</text>
+  <text x="642" y="278" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• errors.Is(err, ErrName) == true</text>
+  <text x="642" y="298" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#1f2933">• errors.Is(err, ErrAge)  == true</text>
+</svg>

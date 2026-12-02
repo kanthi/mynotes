@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" role="img" aria-label="Transactional Outbox pattern writing domain state and outbox events atomically in PostgreSQL before relaying to a message broker">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="340" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Transactional Outbox Pattern (Eliminating Dual-Write Drift)</text>
+
+  <rect x="24" y="68" width="180" height="164" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="114" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#2563eb">1. Command Service</text>
+  <text x="114" y="124" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">BEGIN TX</text>
+  <text x="114" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2933">INSERT orders</text>
+  <text x="114" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2933">INSERT outbox</text>
+  <text x="114" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#15803d">COMMIT (Atomic)</text>
+
+  <line x1="204" y1="150" x2="244" y2="150" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="248" y="68" width="212" height="164" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.6"/>
+  <text x="354" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#15803d">2. PostgreSQL DB</text>
+  <rect x="266" y="112" width="176" height="44" rx="6" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+  <text x="354" y="139" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#1f2933">orders (domain)</text>
+  <rect x="266" y="168" width="176" height="44" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
+  <text x="354" y="195" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#b45309">outbox_events</text>
+
+  <line x1="460" y1="190" x2="500" y2="190" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="504" y="68" width="196" height="164" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="602" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#7c3aed">3. Outbox Relay</text>
+  <text x="602" y="126" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#1f2933">FOR UPDATE</text>
+  <text x="602" y="144" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#1f2933">SKIP LOCKED</text>
+  <text x="602" y="172" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">(or CDC / WAL tail)</text>
+  <text x="602" y="198" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2933">Marks published_at</text>
+
+  <line x1="700" y1="150" x2="740" y2="150" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="744" y="68" width="192" height="164" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+  <text x="840" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#b45309">4. Broker &amp; Readers</text>
+  <text x="840" y="126" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Kafka / Redis / NATS</text>
+  <text x="840" y="152" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">At-least-once delivery</text>
+  <text x="840" y="178" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#1f2933">Consumers dedupe via</text>
+  <text x="840" y="198" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#b45309">event_id (idempotent)</text>
+
+  <rect x="24" y="258" width="912" height="54" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="290" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#1f2933">Guarantee: Either BOTH the order row and its event commit together, or NEITHER does — zero phantom events or lost messages.</text>
+</svg>

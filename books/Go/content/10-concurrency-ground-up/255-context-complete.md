@@ -45,12 +45,7 @@ defer cancel() // always
 
 ## Context is a tree
 
-```text
-  Background
-     └── WithCancel / WithTimeout
-            └── children inherit cancel downward
-  shorter deadline always wins
-```
+![Go Context Cancellation Tree](../../images/diagram-go-context-cancel-tree.svg)
 
 | Rule | Detail |
 |------|--------|

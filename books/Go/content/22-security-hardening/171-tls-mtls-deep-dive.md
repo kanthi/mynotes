@@ -16,10 +16,7 @@ Most TLS incidents are lifecycle failures, not breaks of AES:
 - Server name mismatches
 - Half-applied mTLS (server requests client cert but does not verify)
 
-```text
-one-way TLS:  client verifies server certificate
-mTLS:         client verifies server AND server verifies client
-```
+![Mutual TLS 1.3 Handshake and Workload Identity in Go](../../images/diagram-go-mtls-spiffe-trust.svg)
 
 ## Go Server TLS
 
@@ -304,7 +301,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 version_ok=true
 default client fails: true
 ```
@@ -362,7 +359,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 negotiated>=1.2=true peers=0
 ```
 
@@ -442,7 +439,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 secure: hello tls state=true
 default client error: true
 insecure skip verify status: 200

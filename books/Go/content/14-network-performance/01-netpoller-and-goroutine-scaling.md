@@ -8,6 +8,8 @@ The boring default in Go is to write **blocking network code**. You dial a conne
 
 ## Mental model
 
+![Go Netpoller and GMP Non-Blocking I/O](../../images/diagram-go-netpoller-gmp.svg)
+
 In traditional operating systems (such as C/C++ with synchronous I/O), calling `read()` on a socket blocks an entire OS thread. Because OS threads have fixed stack sizes (1 to 8 MB) and high kernel scheduling overhead, running 10,000 threads consumes gigabytes of memory and degrades performance through constant context switching.
 
 Other runtimes (such as Node.js or Python asyncio) solve this with **event loops** and asynchronous callbacks or promises, which fractures code into callback pyramids or `async/await` boundaries.
@@ -126,7 +128,7 @@ go run netpoll_demo.go
 
 Output:
 
-```
+```text
 Echo server started on: 127.0.0.1:46145
 Completed 50 concurrent client connections
 Goroutines before: 2, after: 2
@@ -164,7 +166,7 @@ go run maxprocs_demo.go
 
 Output:
 
-```
+```text
 Logical CPUs: 8
 GOMAXPROCS:   8
 ```

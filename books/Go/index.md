@@ -48,17 +48,20 @@ Path H — System Design Implemented in Go
   → System-Design Capstones (99: storage, feeds, geo, payments, matching)
 ```
 
-## Curriculum Architecture & Progression
+## Curriculum Architecture & Progression (10 Volumes)
 
-The book is organized into **7 cohesive phases** of engineering depth (matching the sidebar order in `octavo.yml`):
+The sidebar in `octavo.yml` is organized into **10 multi-level Volumes** in pedagogical learning order, with nested sub-sections inside every large track:
 
-1. **Phase I — Core Language & Foundations:** Foundations (`01`), Core (`02`), Memory (`03`), Generics (`04`), Errors (`05`), and Testing (`06`).
-2. **Phase II — Applied Go, Algorithms & CLI:** Standard Library Tour (`07`), Data Structures & Algorithms (`08`), and CLI Tools in Go (`09`).
-3. **Phase III — Concurrency & Networking:** Concurrency Ground Up (`10`), Advanced Concurrency Patterns (`11`), Socket Programming (`12`), Network Systems (`13`, including the L4/L7 Maglev & XDP lab), and Network Performance (`14`).
-4. **Phase IV — Backend, APIs, Data & Distributed Systems:** Web Development (`15`), Modern Web Architectures (`16`), Databases, Architecture & Protocols (`32`, including zero-downtime migrations & PostgreSQL RLS), gRPC & Protobuf (`31`), Distributed Infrastructure (`18`), and Event-Driven Development (`29`).
-5. **Phase V — Production Operations, Cloud & Security:** Observability & SRE (`19`), Cloud & Infrastructure (`20`), Security Tools & Design (`21`), and Security Hardening (`22`).
-6. **Phase VI — Systems, Performance & Runtime Internals:** Systems Programming (`17`), Performance & Tooling (`23`), Performance Engineering (`24`), Go Deep Dives (`25`), and Long-Term Maintenance (`26`).
-7. **Phase VII — Frontiers, Synthesis, Capstones & Reference:** AI in Go (`30`), Specialized Applications (`28`), Modern Go Synthesis (`27`), Projects & System Design (`99`, with 24 system-design labs including 7 end-to-end production capstones `18`–`24`), and Master Appendices (`100`).
+1. **Volume I — Core Go & Foundations:** Foundations & Toolchain -> Core Language & Data Types -> Functions, Memory & GC -> Interfaces & Generics -> Error Handling & Recovery -> Testing, Fuzzing & Quality.
+2. **Volume II — Standard Library Mastery:** 32 chapters grouped into *Text, Logging & I/O*, *Filesystem & OS*, *Serialization, Templates & Archives*, *Concurrency, Collections, Time & Testing*, and *Networking, Databases, Crypto & Math*.
+3. **Volume III — CLI & Terminal Engineering:** All 35 CLI chapters grouped into *Stdlib CLIs & UNIX Conventions*, *Frameworks & Layered Configuration*, *TUIs, PTYs, Streaming & Plugins*, and *URL Monitor Track, Cookbooks & Distribution*.
+4. **Volume IV — Data Structures & Algorithms:** *Complexity & Linear Structures*, *Trees, Heaps & Tries*, *Sorting & Searching*, and *Graphs, Strings & Probabilistic Filters*.
+5. **Volume V — Concurrency & Parallelism:** *Concurrency from the Ground Up* (`10`) -> *Advanced Concurrency & Lock-Free Patterns* (`11`).
+6. **Volume VI — Networking & Protocols:** *Socket Programming* (`12`) -> *Resilient Network Systems* (`13`) -> *Network Performance Engineering* (`14`).
+7. **Volume VII — Web, APIs, Data & Distributed Systems:** *Web Development (Bookstore Spine)* (`15`) -> *Modern Web Architectures* (`16`) -> *Databases, Architecture & Edge Protocols* (`32`) -> *gRPC, Protobuf & ConnectRPC* (`31`) -> *Distributed Infrastructure* (`18`) -> *Event-Driven Development & CQRS* (`29`).
+8. **Volume VIII — Production Operations, Cloud & Security:** *Observability & SRE* (`19`) -> *Cloud & Infrastructure* (`20`) -> *Security Tools & Design* (`21`) -> *Security Hardening & Zero-Trust* (`22`).
+9. **Volume IX — Systems, Performance & Runtime Internals:** *Linux Systems Programming* (`17`) -> *Performance & Debugging Tooling* (`23`) -> *Performance Engineering* (`24`) -> *Go Runtime & Compiler Deep Dives* (`25`, grouped into 5 sub-parts) -> *Long-Term Maintenance & FFI* (`26`).
+10. **Volume X — AI, Specialized Apps, Capstones & Reference:** *AI Engineering in Go* (`30`) -> *Specialized Applications* (`28`) -> *Modern Go Literature Synthesis* (`27`) -> *Projects & Practice Labs* (`99`, grouped into 7 sub-parts including System Design 01–24 and Enterprise Capstones 102a–j) -> *Appendices & Quick Reference* (`100`).
 
 ## Part Map & Overlap Guide
 

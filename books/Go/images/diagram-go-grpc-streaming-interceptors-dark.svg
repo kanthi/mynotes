@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" role="img" aria-label="The four gRPC streaming patterns over HTTP/2: Unary, Server Streaming, Client Streaming, and Bidirectional Streaming">
+  <rect width="960" height="340" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">The Four gRPC Streaming Patterns Over HTTP/2</text>
+
+  <rect x="24" y="56" width="444" height="118" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="42" y="80" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#60a5fa">1. Unary RPC  (1 Request -&gt; 1 Response)</text>
+  <text x="42" y="106" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">rpc GetOrder(OrderReq) returns (OrderResp);</text>
+  <text x="42" y="132" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Standard CRUD / lookup calls with per-RPC deadline &amp; retries.</text>
+  <text x="42" y="154" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#60a5fa">Interceptor: grpc.UnaryServerInterceptor</text>
+
+  <rect x="492" y="56" width="444" height="118" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="510" y="80" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#4ade80">2. Server Streaming  (1 Request -&gt; N Responses)</text>
+  <text x="510" y="106" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">rpc WatchEvents(Filter) returns (stream Event);</text>
+  <text x="510" y="132" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Live feeds, log tailing, paginated exports with HTTP/2 flow control.</text>
+  <text x="510" y="154" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#4ade80">Loop: stream.Send(ev) until done or ctx.Done()</text>
+
+  <rect x="24" y="194" width="444" height="118" rx="10" fill="#422006" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="42" y="218" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#fbbf24">3. Client Streaming  (N Requests -&gt; 1 Response)</text>
+  <text x="42" y="244" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">rpc UploadFile(stream Chunk) returns (Summary);</text>
+  <text x="42" y="270" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Chunked file uploads, telemetry ingestion batches in O(1) RAM.</text>
+  <text x="42" y="292" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#fbbf24">End with: stream.SendAndClose(summary)</text>
+
+  <rect x="492" y="194" width="444" height="118" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="510" y="218" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#a78bfa">4. Bidirectional Streaming  (N &lt;-&gt; M Async)</text>
+  <text x="510" y="244" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">rpc Chat(stream Msg) returns (stream Msg);</text>
+  <text x="510" y="270" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Full-duplex independent Recv() and Send() goroutines on one stream.</text>
+  <text x="510" y="292" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#a78bfa">Interceptor: grpc.StreamServerInterceptor</text>
+</svg>

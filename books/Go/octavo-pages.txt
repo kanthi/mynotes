@@ -195,6 +195,7 @@ content/13-network-systems/134-tls-clients-servers.html	TLS Clients and Servers
 content/13-network-systems/135-dns-resolution-patterns.html	DNS Resolution Patterns
 content/13-network-systems/136-http-transport-tuning.html	HTTP Transport Tuning
 content/13-network-systems/137-project-netcheck.html	Project: netcheck Network Diagnostic Toolkit
+content/13-network-systems/138-l4-l7-load-balancer-and-packet-lab.html	138. Userspace L4/L7 Load Balancer, Maglev Hashing & XDP Packet Lab
 content/14-network-performance/01-netpoller-and-goroutine-scaling.html	The Netpoller and Goroutine Scheduling
 content/14-network-performance/02-http-client-and-connection-pooling.html	HTTP Client and Connection Pooling
 content/14-network-performance/03-scaling-to-ten-thousand-connections.html	Scaling to Ten Thousand Concurrent Connections
@@ -266,6 +267,7 @@ content/18-distributed-infra/156-leader-election-basics.html	Leader Election Bas
 content/18-distributed-infra/157-outbox-reliable-side-effects.html	Transactional Outbox Pattern
 content/18-distributed-infra/158-project-resilient-worker.html	Project: Resilient Worker
 content/18-distributed-infra/159-raft-consensus-wire-protocols-rpc.html	Raft Consensus, Custom Binary Wire Protocols, and High-Throughput RPC (Go 1.24–1.27)
+content/18-distributed-infra/160-deterministic-simulation-testing.html	Deterministic Simulation Testing in Go
 content/19-observability-sre/160-observability-sre-index.html	Observability and SRE Overview
 content/19-observability-sre/161-structured-logging-correlation.html	Structured Logging and Correlation
 content/19-observability-sre/162-metrics-prometheus-design.html	Metrics and Prometheus Design
@@ -302,6 +304,7 @@ content/22-security-hardening/177-project-secure-service-checklist.html	Project:
 content/22-security-hardening/178-goleash-package-policy.html	GoLeash: Package-Level Runtime Policy Enforcement
 content/22-security-hardening/179-runtime-secret-zeroization.html	runtime/secret Zeroization
 content/22-security-hardening/179b-ca-distrust-rebuild-your-binaries.html	When a CA Is Distrusted: Go 1.27.3's x509 Denylist and Rebuilding Binaries
+content/22-security-hardening/180-workload-identity-spiffe-oidc.html	Zero-Trust Workload Identity: SPIFFE/SPIRE and OIDC/PKCE
 content/23-performance-tooling/01-pprof-trace.html	Advanced Profiling (pprof/trace)
 content/23-performance-tooling/02-modern-toolkit.html	The Modern Toolkit
 content/23-performance-tooling/03-static-analysis.html	Static Analysis and Security
@@ -365,6 +368,7 @@ content/25-go-deep-dives/232-build-cache-reproducibility.html	Build Cache, Actio
 content/25-go-deep-dives/233-goexperiment-catalog.html	GOEXPERIMENT Catalog
 content/25-go-deep-dives/234-wasm-wasip1.html	WebAssembly and wasip1
 content/25-go-deep-dives/234b-wasm-binary-size.html	Where Go's WebAssembly bytes go: measuring and shrinking a wasip1 binary
+content/25-go-deep-dives/234c-wasm-components-wasip2.html	WebAssembly Component Model, WIT Interfaces, and wasip2
 content/25-go-deep-dives/235-string-byte-internals.html	String, Slice, and UTF-8 Internals (nextslicecap and Copy Elision)
 content/25-go-deep-dives/236-error-interface-cost.html	Error Interface Cost and Wrapping
 content/25-go-deep-dives/237-production-mistakes-deep-dive.html	Production Mistakes Deep Dive
@@ -375,8 +379,8 @@ content/25-go-deep-dives/241-tls-handshake-path.html	crypto/tls Handshake Path
 content/25-go-deep-dives/242-slog-handler-design.html	slog Handler Design Deep Dive
 content/25-go-deep-dives/243-gomaxprocs-cgroup-containers.html	GOMAXPROCS, cgroups, and Containers
 content/25-go-deep-dives/244-plugin-buildmode-pitfalls.html	Plugin Buildmode Pitfalls (-buildmode=plugin) and Production Alternatives
-content/25-go-deep-dives/245-x-scout-topic-radar.html	Topic Radar (X + Ecosystem Signals)
-content/25-go-deep-dives/246-internals-for-interns-radar.html	Article Radar: Internals for Interns + Kin
+content/25-go-deep-dives/245-x-scout-topic-radar.html	-> content/25-go-deep-dives/200-deep-dives-index.html
+content/25-go-deep-dives/246-internals-for-interns-radar.html	-> content/25-go-deep-dives/200-deep-dives-index.html
 content/25-go-deep-dives/247-memory-allocator-deep-dive.html	Memory Allocator and TCMalloc Subsystem (mcache, mcentral, mheap, and Size-Specialized Malloc)
 content/25-go-deep-dives/248-runtime-bootstrap.html	Runtime Bootstrap, rt0_go, schedinit, and Package init DAG
 content/25-go-deep-dives/249-selectgo-compiler-runtime.html	select: Compiler and selectgo
@@ -403,6 +407,7 @@ content/25-go-deep-dives/269-goroutineleak-pprof.html	goroutineleak pprof Profil
 content/25-go-deep-dives/270-oss-architecture-k8s-etcd-prometheus.html	Open-Source Architecture Teardown — Kubernetes, etcd, and Prometheus in Go 1.27
 content/25-go-deep-dives/271-compiler-walk-dce-devirtualization.html	Compiler Walk Pass, Dead Code Elimination, and Devirtualization
 content/25-go-deep-dives/272-go-compilation-pipeline-hands-on.html	272. Inspecting the Go Compilation Pipeline: Source to Assembly
+content/25-go-deep-dives/273-inside-go-garbage-collector.html	273. Inside Go's Garbage Collector: Pauses, Costs, and Low-GC Code
 content/26-long-term-maintenance/01-reflection-in-practice.html	Reflection in Practice
 content/26-long-term-maintenance/02-unsafe-code.html	Unsafe Code
 content/26-long-term-maintenance/03-cgo-and-ffi.html	Cgo and Foreign Function Interfaces
@@ -464,6 +469,8 @@ content/32-databases-and-architecture/02-migrations-and-sql-queues.html	02. Migr
 content/32-databases-and-architecture/03-clean-architecture-and-ddd.html	03. Clean Architecture & Pragmatic DDD in Go
 content/32-databases-and-architecture/04-durable-workflows-temporal.html	04. Durable Workflows with Temporal
 content/32-databases-and-architecture/05-realtime-sse-quic-webrtc.html	05. Real-Time & Edge Protocols: SSE, HTTP/3 QUIC & WebRTC
+content/32-databases-and-architecture/06-zero-downtime-schema-migrations.html	06. Zero-Downtime Schema Migrations (Expand-and-Contract)
+content/32-databases-and-architecture/07-multi-tenant-isolation-and-rls.html	07. Multi-Tenant Isolation & PostgreSQL Row-Level Security (RLS)
 content/32-databases-and-architecture/index.html	Intro
 content/99-projects/100a-k8s-event-watcher.html	027 Project 27: Kubernetes Event Watcher
 content/99-projects/100b-k8s-rollout-checker.html	028 Project 28: Kubernetes Rollout Checker
@@ -501,7 +508,24 @@ content/99-projects/101-system-design/14-gaming-leaderboard.html	Design Lab: A R
 content/99-projects/101-system-design/15-payment-system.html	Design Lab: Payment Orchestration and Reconciliation
 content/99-projects/101-system-design/16-digital-wallet.html	Design Lab: A Digital Wallet and Double-Entry Ledger
 content/99-projects/101-system-design/17-stock-exchange.html	Design Lab: A Deterministic Stock Exchange Simulator
+content/99-projects/101-system-design/18-food-delivery-platform.html	Design Lab: Food Delivery Platform (End-to-End Capstone)
+content/99-projects/101-system-design/19-enterprise-workplace-social.html	Design Lab: Enterprise Workplace Social Network ("Facebook for Office")
+content/99-projects/101-system-design/20-enterprise-realtime-collaboration-hub.html	Design Lab: Enterprise Team Messaging & Collaboration Hub
+content/99-projects/101-system-design/21-multi-tenant-saas-control-plane.html	Design Lab: Multi-Tenant Enterprise SaaS & Metered Billing Control Plane
+content/99-projects/101-system-design/22-distributed-workflow-scheduler.html	Design Lab: Distributed Workflow & Job Scheduler (Temporal / Airflow Style)
+content/99-projects/101-system-design/23-timeseries-metrics-engine.html	Design Lab: Time-Series Metrics Engine (Prometheus TSDB Style)
+content/99-projects/101-system-design/24-realtime-collaborative-editor.html	Design Lab: Real-Time Collaborative Document Editor (CRDT / OT)
 content/99-projects/101-system-design/index.html	System Design in Go: Capstone Track
+content/99-projects/102a-k8s-operator-stateful-preview-byoc.html	102a. Project: Go Kubernetes Operator for Ephemeral Previews, Stateful Failover & BYOC
+content/99-projects/102b-otel-clickhouse-ingestor-benchmark.html	102b. Project: High-Throughput OTel Ingestor & ClickHouse Go Benchmark Suite
+content/99-projects/102c-distributed-storage-control-plane-cli.html	102c. Project: Distributed Object Storage Control Plane & Multi-Arch CLI
+content/99-projects/102d-microvm-ai-agent-sandbox-daemon.html	102d. Project: MicroVM / Linux AI Agent Execution Sandbox Daemon
+content/99-projects/102e-guarded-mcp-sre-triage-agent.html	102e. Project: Guardrailed MCP Incident-Triage & Drift-Analysis Agent
+content/99-projects/102f-ai-runtime-gateway-failover-eval.html	102f. Project: AI Runtime Gateway & Adaptive Load-Shedding Reverse Proxy
+content/99-projects/102g-cross-platform-telemetry-agent-hil-exporter.html	102g. Project: Cross-Platform Telemetry Agent & HIL Fleet Health Exporter
+content/99-projects/102h-durable-worker-autoscaler-and-ext-authz.html	102h. Project: Durable Worker Autoscaler & Envoy ext_authz Identity Gateway
+content/99-projects/102i-ebpf-xdp-l4-filter-and-syscall-tracer.html	102i. Project: eBPF/XDP L4 Packet Filter & Container Syscall Tracer
+content/99-projects/102j-k8s-gpu-scheduling-operator.html	102j. Project: Go Kubernetes GPU Scheduling Operator
 content/99-projects/99-index.html	000 Projects Index
 content/99-projects/99a-cli-ping-tool.html	001 Project 1: CLI Ping Tool
 content/99-projects/99b-url-shortener-api.html	002 Project 2: URL Shortener API

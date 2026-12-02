@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Model Context Protocol architecture in Go showing JSON-RPC 2.0 over stdio or HTTP between MCP Client, Go MCP Server, and external systems">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Model Context Protocol (MCP) Architecture in Go</text>
+
+  <rect x="24" y="68" width="248" height="164" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="148" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#2563eb">MCP Host / Client</text>
+  <text x="148" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">IDE, CLI, or Go Agent</text>
+  <text x="148" y="150" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#52606d">initialize</text>
+  <text x="148" y="170" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#52606d">tools/list</text>
+  <text x="148" y="190" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#52606d">tools/call</text>
+  <text x="148" y="210" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#52606d">resources/read</text>
+
+  <line x1="272" y1="130" x2="366" y2="130" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="370" y1="170" x2="276" y2="170" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="321" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#2563eb">JSON-RPC 2.0</text>
+  <text x="321" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">stdio / Streamable HTTP</text>
+
+  <rect x="370" y="68" width="256" height="164" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="498" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#7c3aed">Go MCP Server</text>
+  <text x="498" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Single static Go binary</text>
+  <text x="498" y="150" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">• Tools (executable actions)</text>
+  <text x="498" y="172" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">• Resources (read-only data)</text>
+  <text x="498" y="194" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">• Prompts (reusable templates)</text>
+  <text x="498" y="216" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#b45309">Logs to stderr ONLY (stdout = RPC!)</text>
+
+  <line x1="626" y1="150" x2="684" y2="150" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="688" y="68" width="248" height="164" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.6"/>
+  <text x="812" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#15803d">External Systems</text>
+  <text x="812" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#1f2933">• PostgreSQL / SQLite</text>
+  <text x="812" y="154" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#1f2933">• Kubernetes / Prometheus</text>
+  <text x="812" y="180" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#1f2933">• Local Files / Git</text>
+  <text x="812" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#1f2933">• Internal REST / gRPC APIs</text>
+
+  <rect x="24" y="256" width="912" height="44" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="283" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Golden Rule for stdio MCP Servers: NEVER print logs to os.Stdout — corrupting stdout breaks JSON-RPC framing.</text>
+</svg>

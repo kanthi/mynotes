@@ -19,15 +19,7 @@ Multi-stage splits the world in two:
 1. **Builder** — full Go toolchain; compile once.
 2. **Runtime** — only the binary (and maybe CA certs / tzdata). No shell, no package manager.
 
-```text
-source + go.mod
-       |
-       v
-  [builder stage]  go build  -->  static binary
-       |
-       v
-  [runtime stage]  copy binary only  -->  ~10–20 MB image
-```
+![Multi-Stage Go Container Build](../../images/diagram-go-docker-multistage-distroless.svg)
 
 ## The Production Multi-Stage Pattern
 
@@ -379,7 +371,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 healthz: 200
 readyz before drain: 200
 readyz during drain: 503
@@ -433,7 +425,7 @@ go run .
 
 **Expected output:**
 
-```
+```text
 configured bind form: :8080
 listening: 127.0.0.1:8080
 with PORT=9090: :9090
@@ -532,7 +524,7 @@ go run -ldflags="-X main.version=1.2.3 -X main.commit=deadbeef" .
 
 **Expected output** (illustrative):
 
-```
+```text
 listening on http://127.0.0.1:54321  version=1.2.3 commit=deadbeef
 healthz: 200
 version payload: map[commit:deadbeef version:1.2.3]

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Go streaming I/O composition pipeline connecting os.File, bufio.Reader, io.TeeReader, and io.Copy in O(1) memory">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Go Streaming I/O Composition (io.Reader -&gt; io.Writer)</text>
+
+  <rect x="24" y="70" width="166" height="106" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="107" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700" fill="#2563eb">*os.File</text>
+  <text x="107" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Source io.Reader</text>
+  <text x="107" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Syscalls in 32 KiB chunks</text>
+
+  <line x1="190" y1="123" x2="226" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="230" y="70" width="176" height="106" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="318" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#7c3aed">bufio.Reader</text>
+  <text x="318" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Amortizes Read()</text>
+  <text x="318" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">4 KiB user-space buffer</text>
+
+  <line x1="406" y1="123" x2="442" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="446" y="70" width="196" height="106" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+  <text x="544" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#b45309">io.TeeReader / gzip</text>
+  <text x="544" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Transform + Hash</text>
+  <text x="544" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">SHA-256 on the fly (O(1) RAM)</text>
+
+  <line x1="642" y1="123" x2="678" y2="123" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="682" y="70" width="254" height="106" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.6"/>
+  <text x="809" y="98" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#15803d">io.Copy(dst, src)</text>
+  <text x="809" y="122" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Sink io.Writer (HTTP / File)</text>
+  <text x="809" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Uses WriterTo / splice() if available</text>
+
+  <rect x="24" y="210" width="912" height="84" rx="8" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
+  <text x="480" y="238" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933">Why Streaming Beats io.ReadAll()</text>
+  <text x="480" y="262" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#52606d">A 10 GB file streams through a 32 KiB buffer in constant O(1) RAM, whereas io.ReadAll() buffers all 10 GB on the heap.</text>
+  <text x="480" y="282" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#2563eb">Always pair untrusted inputs with io.LimitReader(r, maxBytes) and flush bufio.Writer before Close().</text>
+</svg>

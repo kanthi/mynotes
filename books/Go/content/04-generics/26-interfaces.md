@@ -59,22 +59,24 @@ print(true)
 
 ## Interface Values
 
-An interface value holds a (type, value) pair:
+An interface value is a two-word header `(tab, data)` holding a dynamic type/method-table descriptor and a pointer to the concrete value:
+
+![Go Interface Representation and Typed-Nil Trap](../../images/diagram-go-interface-iface-nil.svg)
 
 ```go
 var r io.Reader
-r = os.Stdin       // (type: *os.File, value: stdin)
+r = os.Stdin         // (type: *os.File, value: stdin)
 r = &bytes.Buffer{}  // (type: *bytes.Buffer, value: buf)
 ```
 
 ### nil Interface vs nil Value
 
 ```go
-var r io.Reader    // nil interface (no type, no value)
+var r io.Reader    // nil interface (tab=nil, data=nil)
 var f *os.File     // nil pointer
 
-r = f              // Interface holds (*os.File, nil)
-r == nil           // false! Has type, value is nil
+r = f              // Interface holds (tab=*os.File, data=nil)
+r == nil           // false! tab is non-nil even though data is nil
 ```
 
 ## Common Patterns

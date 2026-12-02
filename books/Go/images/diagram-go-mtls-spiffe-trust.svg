@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Mutual TLS 1.3 handshake in Go verifying both server and client X.509 SVID certificates with hot rotation hooks">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Mutual TLS (mTLS) Handshake &amp; Workload Identity in Go</text>
+
+  <rect x="24" y="64" width="248" height="172" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="148" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#2563eb">Client Service (Go)</text>
+  <text x="148" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">MinVersion: VersionTLS13</text>
+  <text x="148" y="140" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">RootCAs: trustPool</text>
+  <text x="148" y="162" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">GetClientCertificate()</text>
+  <text x="148" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">Presents short-lived</text>
+  <text x="148" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">X.509 SVID certificate</text>
+
+  <rect x="688" y="64" width="248" height="172" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.6"/>
+  <text x="812" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#15803d">Server Service (Go)</text>
+  <text x="812" y="118" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">RequireAndVerifyClientCert</text>
+  <text x="812" y="140" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">ClientCAs: trustPool</text>
+  <text x="812" y="162" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">GetCertificate()</text>
+  <text x="812" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">Verifies SAN / SPIFFE URI</text>
+  <text x="812" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">in VerifyPeerCertificate</text>
+
+  <line x1="272" y1="104" x2="684" y2="104" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="480" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#2563eb">1. ClientHello (TLS 1.3 + SNI)</text>
+
+  <line x1="688" y1="146" x2="276" y2="146" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="480" y="138" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#15803d">2. Server Cert + CertificateRequest + Finished</text>
+
+  <line x1="272" y1="188" x2="684" y2="188" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="480" y="180" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#2563eb">3. Client Cert + CertificateVerify (Signed Proof)</text>
+
+  <line x1="272" y1="224" x2="684" y2="224" stroke="#15803d" stroke-width="2.5" stroke-dasharray="6,3" marker-end="url(#arr-g)"/>
+  <text x="480" y="216" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#15803d">4. Encrypted Bidirectional Channel (Mutual Identity Verified)</text>
+
+  <rect x="24" y="256" width="912" height="44" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="283" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#1f2933">Use GetCertificate / GetClientCertificate hooks to hot-rotate short-lived certificates without restarting servers.</text>
+</svg>

@@ -8,13 +8,7 @@ title: Transactional Outbox Pattern
 
 If you `UPDATE` the DB then `Publish` to a queue, crashes create lost or double events. The **outbox** writes the event in the **same transaction** as business data; a relay publishes asynchronously.
 
-```text
-begin
-  update orders
-  insert outbox(event)
-commit
-        → relay reads outbox → publish → mark sent
-```
+![Transactional Outbox and Event-Driven CQRS Pipeline](../../images/diagram-go-event-driven-outbox-cqrs.svg)
 
 ## Schema sketch
 

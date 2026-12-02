@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Go net/http middleware chain showing request flow through RequestID, Recover, RateLimit, Auth, and Handler with response unwinding">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#ffffff"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Go net/http Middleware Pipeline: func(http.Handler) http.Handler</text>
+
+  <rect x="24" y="76" width="144" height="86" rx="8" fill="#e0ecff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="96" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#2563eb">1. RequestID</text>
+  <text x="96" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">Trace + Log</text>
+  <text x="96" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Outermost layer</text>
+
+  <line x1="168" y1="119" x2="202" y2="119" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="206" y="76" width="144" height="86" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="278" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#dc2626">2. Recover</text>
+  <text x="278" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">Catch panics -&gt; 500</text>
+  <text x="278" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Never crash server</text>
+
+  <line x1="350" y1="119" x2="384" y2="119" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="388" y="76" width="148" height="86" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="462" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#b45309">3. RateLimit</text>
+  <text x="462" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">429 Too Many</text>
+  <text x="462" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Short-circuit early</text>
+
+  <line x1="536" y1="119" x2="570" y2="119" stroke="#2563eb" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="574" y="76" width="148" height="86" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="648" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#7c3aed">4. AuthN / AuthZ</text>
+  <text x="648" y="128" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#52606d">JWT / Session</text>
+  <text x="648" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Attach user to ctx</text>
+
+  <line x1="722" y1="119" x2="756" y2="119" stroke="#15803d" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="760" y="76" width="176" height="86" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.8"/>
+  <text x="848" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#15803d">5. Domain Handler</text>
+  <text x="848" y="128" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#1f2933">ServeHTTP(w, r)</text>
+  <text x="848" y="146" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#52606d">Business logic + JSON</text>
+
+  <!-- Return path -->
+  <path d="M 848 162 L 848 214 L 96 214 L 96 166" fill="none" stroke="#15803d" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arr-g)"/>
+  <text x="480" y="234" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#15803d">Response unwinds back through wrappers: records status code, latency histogram, and structured access log</text>
+
+  <rect x="24" y="256" width="912" height="44" rx="7" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.2"/>
+  <text x="480" y="283" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#1f2933">Chain order matters: RequestID -&gt; Logging -&gt; Recover -&gt; RateLimit -&gt; Auth -&gt; Handler</text>
+</svg>

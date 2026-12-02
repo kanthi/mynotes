@@ -8,6 +8,8 @@ title: Signals and Context in CLIs
 
 Users hit Ctrl-C. Deployments send SIGTERM. Good CLIs cancel work, close files, and exit promptly. Wire **`os/signal`** to **`context`** and pass that context through I/O and `exec`.
 
+![Go CLI Signal and Context Graceful Shutdown Lifecycle](../../images/diagram-go-cli-lifecycle.svg)
+
 ## Minimal graceful cancel
 
 ```go

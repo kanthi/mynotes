@@ -71,21 +71,7 @@ Only an **M bound to a P** runs ordinary Go code. Syscalls may free the P so oth
 
 ## Core Loop (Mental Model)
 
-```text
-                    +------------------+
-  new G  ---------> |  global runq     |
-                    +--------+---------+
-                             | steal / distribute
-                    +--------v---------+
-                    |  P local runq    |  (per P)
-                    +--------+---------+
-                             |
-              M executes G <-+
-                             |
-              G blocks (chan, mutex, I/O park)
-                             |
-              G becomes runnable again -----> runq
-```
+![Go Runtime GMP Scheduler and Work Stealing](../../images/diagram-go-gmp-work-stealing.svg)
 
 1. Each P has a **local run queue** (cheap, no global lock).
 2. Overflow / balancing uses a **global run queue**.

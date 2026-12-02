@@ -51,19 +51,9 @@ s := arr[1:4]  // [2 3 4] - shares memory with arr
 
 ### Slice Internals & Reallocation
 
-A slice header consists of three words: a pointer to the backing array, a length (`len`), and a capacity (`cap`).
+A slice header consists of three machine words (24 bytes on 64-bit): a pointer to the backing array (`ptr`), a length (`len`), and a capacity (`cap`). When `append()` exceeds `cap`, Go allocates a larger backing array and copies existing elements over:
 
-```text
-flow:
-  "ptr: 0x7FFF00" -> E0
-```
-
-When `append()` exceeds `cap`, Go allocates a new, larger backing array and copies existing elements:
-
-```text
-flow:
-  OldSlice -> Realloc  (cap full)
-```
+![Go Slice Header and Append Reallocation](../../images/diagram-go-slice-header-growth.svg)
 
 ### Length and Capacity
 

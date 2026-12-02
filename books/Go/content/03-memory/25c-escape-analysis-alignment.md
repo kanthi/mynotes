@@ -5,8 +5,10 @@ title: Escape Analysis & Alignment
 # Escape Analysis & Memory Alignment
 
 Memory optimization usually comes down to two questions:
-1.  Did it hit the heap when it didn't need to? (Excessive allocation)
-2.  Is it wasting space? (Poor alignment)
+1. Did it hit the heap when it didn't need to? (Excessive allocation)
+2. Is it wasting space? (Poor alignment)
+
+![Go Escape Analysis and Struct Padding](../../images/diagram-go-escape-and-padding.svg)
 
 ## Part 1: Escape Analysis
 

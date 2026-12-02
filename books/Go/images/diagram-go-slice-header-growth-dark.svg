@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-label="Go slice header layout showing ptr, len, and cap pointing into a backing array, and how append reallocates a new larger backing array when capacity is exceeded">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="400" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Go Slice Header (24 Bytes) &amp; Append Reallocation</text>
+
+  <rect x="24" y="50" width="912" height="142" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="42" y="72" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#60a5fa">1. Slice s := make([]int, 3, 4) — Shared Backing Array</text>
+
+  <rect x="44" y="88" width="236" height="84" rx="7" fill="#0f172a" stroke="#60a5fa" stroke-width="1.4"/>
+  <text x="162" y="108" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#60a5fa">Slice Header s (stack)</text>
+  <text x="58" y="130" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">ptr: 0xC00010A000</text>
+  <text x="58" y="148" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">len: 3   |   cap: 4</text>
+  <text x="58" y="164" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">3 words = 24 bytes on 64-bit</text>
+
+  <line x1="280" y1="130" x2="356" y2="130" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <text x="364" y="96" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">Backing Array @ 0xC00010A000 (len=3, cap=4)</text>
+  <rect x="364" y="106" width="90" height="54" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="409" y="128" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#e2e8f0">10</text>
+  <text x="409" y="148" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">[0]</text>
+
+  <rect x="462" y="106" width="90" height="54" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="507" y="128" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#e2e8f0">20</text>
+  <text x="507" y="148" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">[1]</text>
+
+  <rect x="560" y="106" width="90" height="54" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="605" y="128" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#e2e8f0">30</text>
+  <text x="605" y="148" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">[2]</text>
+
+  <rect x="658" y="106" width="90" height="54" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.3" stroke-dasharray="5,3"/>
+  <text x="703" y="128" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" fill="#94a3b8">spare</text>
+  <text x="703" y="148" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#94a3b8">[3] (cap)</text>
+
+  <text x="764" y="126" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#e2e8f0">append(s, 40):</text>
+  <text x="764" y="144" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Fits in [3] — zero alloc!</text>
+
+  <line x1="480" y1="192" x2="480" y2="222" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <text x="494" y="212" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#fbbf24">append(s, 50) exceeds cap=4 -&gt; allocate new array (cap=8) &amp; copy</text>
+
+  <rect x="24" y="226" width="912" height="150" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="42" y="248" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#4ade80">2. After Reallocation — New Backing Array (Detached from Old Sub-Slices!)</text>
+
+  <rect x="44" y="264" width="236" height="84" rx="7" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="162" y="284" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#4ade80">Updated Header s</text>
+  <text x="58" y="306" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">ptr: 0xC00020F000</text>
+  <text x="58" y="324" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">len: 5   |   cap: 8</text>
+  <text x="58" y="340" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Always assign: s = append(s, v)</text>
+
+  <line x1="280" y1="306" x2="356" y2="306" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <text x="364" y="274" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">New Backing Array @ 0xC00020F000 (len=5, cap=8)</text>
+  <rect x="364" y="284" width="66" height="50" rx="5" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="397" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#e2e8f0">10</text>
+  <rect x="436" y="284" width="66" height="50" rx="5" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="469" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#e2e8f0">20</text>
+  <rect x="508" y="284" width="66" height="50" rx="5" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="541" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#e2e8f0">30</text>
+  <rect x="580" y="284" width="66" height="50" rx="5" fill="#0f172a" stroke="#4ade80" stroke-width="1.4"/>
+  <text x="613" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#e2e8f0">40</text>
+  <rect x="652" y="284" width="66" height="50" rx="5" fill="#422006" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="685" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#fbbf24">50</text>
+  <rect x="724" y="284" width="194" height="50" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <text x="821" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#94a3b8">[5..7] spare capacity</text>
+
+  <text x="364" y="358" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#94a3b8">Tip: Pre-allocate with make([]T, 0, expectedLen) or use 3-index slicing s[low:high:max] to prevent unintended aliasing.</text>
+</svg>

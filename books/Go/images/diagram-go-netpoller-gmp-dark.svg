@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" role="img" aria-label="Go runtime netpoller integrating non-blocking epoll/kqueue sockets with GMP goroutine parking and resumption">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+    </marker>
+  </defs>
+  <rect width="960" height="340" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Go Netpoller (epoll / kqueue) &amp; GMP Non-Blocking I/O</text>
+
+  <rect x="24" y="64" width="210" height="170" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="129" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#60a5fa">1. Goroutine G1</text>
+  <text x="129" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">conn.Read(buf)</text>
+  <text x="129" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">Non-blocking socket returns</text>
+  <text x="129" y="160" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#fbbf24">EAGAIN (no data yet)</text>
+  <text x="129" y="186" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">gopark() parks G1 (~2 KB);</text>
+  <text x="129" y="204" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#4ade80">OS Thread M runs G2!</text>
+
+  <line x1="234" y1="149" x2="278" y2="149" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)"/>
+
+  <rect x="282" y="64" width="216" height="170" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="390" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#a78bfa">2. Runtime Netpoller</text>
+  <text x="390" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" fill="#e2e8f0">pollDesc (fd -&gt; G1)</text>
+  <text x="390" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">Registers FD in edge-triggered</text>
+  <text x="390" y="162" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#a78bfa">epoll_wait / kevent</text>
+  <text x="390" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">Multiplexes 100k+ idle sockets</text>
+  <text x="390" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">without consuming OS threads</text>
+
+  <line x1="498" y1="149" x2="542" y2="149" stroke="#4ade80" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="546" y="64" width="180" height="170" rx="10" fill="#422006" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="636" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#fbbf24">3. Packet Arrives</text>
+  <text x="636" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#e2e8f0">NIC IRQ -&gt; Kernel TCP</text>
+  <text x="636" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#e2e8f0">Marks FD readable</text>
+  <text x="636" y="168" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#fbbf24">netpoll() returns G1</text>
+
+  <line x1="726" y1="149" x2="766" y2="149" stroke="#4ade80" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="770" y="64" width="166" height="170" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="853" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#4ade80">4. G1 Resumes</text>
+  <text x="853" y="120" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">goready(G1)</text>
+  <text x="853" y="144" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">Placed on P runqueue</text>
+  <text x="853" y="168" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">Reads bytes cleanly</text>
+  <text x="853" y="192" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">Looks synchronous!</text>
+
+  <rect x="24" y="256" width="912" height="58" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
+  <text x="480" y="280" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#e2e8f0">Result: Synchronous-looking Go code with asynchronous kernel-level C10K+ scalability.</text>
+  <text x="480" y="300" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Unlike blocking syscalls (cgo/disk I/O), netpoller waits never spawn extra OS threads.</text>
+</svg>

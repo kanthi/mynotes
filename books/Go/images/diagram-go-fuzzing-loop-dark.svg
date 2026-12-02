@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Go coverage-guided fuzzing loop showing seed corpus feeding the mutator, executing FuzzXxx with coverage feedback, expanding the corpus, and saving minimized crashes to testdata/fuzz">
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="320" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Go Coverage-Guided Fuzzing Loop (go test -fuzz)</text>
+
+  <rect x="24" y="76" width="184" height="106" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="116" y="102" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#60a5fa">1. Seed Corpus</text>
+  <text x="116" y="126" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#e2e8f0">f.Add("8080")</text>
+  <text x="116" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#94a3b8">testdata/fuzz/*</text>
+  <text x="116" y="166" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Always run in go test</text>
+
+  <line x1="208" y1="129" x2="250" y2="129" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <rect x="254" y="76" width="184" height="106" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="346" y="102" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#a78bfa">2. Mutator</text>
+  <text x="346" y="126" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#e2e8f0">Bit flips, splices,</text>
+  <text x="346" y="146" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#e2e8f0">boundary integers,</text>
+  <text x="346" y="166" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#e2e8f0">UTF-8 / byte slices</text>
+
+  <line x1="438" y1="129" x2="480" y2="129" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+  <rect x="484" y="76" width="206" height="106" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="587" y="102" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#4ade80">3. Execute FuzzXxx</text>
+  <text x="587" y="126" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#e2e8f0">f.Fuzz(func(t, in) {...})</text>
+  <text x="587" y="148" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Checks invariants, round-trips,</text>
+  <text x="587" y="166" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">and no panics</text>
+
+  <line x1="690" y1="129" x2="732" y2="129" stroke="#f87171" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <rect x="736" y="76" width="200" height="106" rx="10" fill="#450a0a" stroke="#f87171" stroke-width="1.6"/>
+  <text x="836" y="102" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#f87171">4. Minimize &amp; Save</text>
+  <text x="836" y="126" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#e2e8f0">Panic or t.Fatalf()</text>
+  <text x="836" y="146" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" fill="#f87171">testdata/fuzz/FuzzXxx/</text>
+  <text x="836" y="166" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Commit as regression test!</text>
+
+  <path d="M 587 182 L 587 236 L 346 236 L 346 186" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="466" y="254" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#4ade80">New branch coverage discovered -&gt; keep input in cache &amp; mutate further</text>
+
+  <rect x="24" y="274" width="912" height="32" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+  <text x="480" y="295" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#e2e8f0">Plain `go test ./...` automatically replays every saved file in testdata/fuzz/ as a deterministic regression test.</text>
+</svg>

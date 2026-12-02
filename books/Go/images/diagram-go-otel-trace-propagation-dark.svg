@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="Distributed tracing with W3C traceparent header propagation across API Gateway, Order Service, and Payment/DB spans in Go">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+  </defs>
+  <rect width="960" height="320" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Distributed Tracing &amp; W3C traceparent Propagation in Go</text>
+
+  <rect x="24" y="64" width="250" height="126" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="149" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#60a5fa">API Gateway (Span A)</text>
+  <text x="149" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">trace_id: 4bf92f...</text>
+  <text x="149" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">span_id:  00f067</text>
+  <text x="149" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">otel.GetTextMapPropagator().Inject</text>
+
+  <line x1="274" y1="127" x2="348" y2="127" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="311" y="114" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#fbbf24">traceparent</text>
+
+  <rect x="352" y="64" width="256" height="126" rx="10" fill="#2e1065" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="480" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#a78bfa">Order Service (Span B)</text>
+  <text x="480" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">trace_id: 4bf92f... (same)</text>
+  <text x="480" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">parent:   00f067</text>
+  <text x="480" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">slog logs include trace_id</text>
+
+  <line x1="608" y1="127" x2="682" y2="127" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="645" y="114" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#fbbf24">gRPC MD</text>
+
+  <rect x="686" y="64" width="250" height="126" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="811" y="90" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#4ade80">Payment / DB (Span C)</text>
+  <text x="811" y="116" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">trace_id: 4bf92f... (same)</text>
+  <text x="811" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#e2e8f0">parent:   span_B</text>
+  <text x="811" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#94a3b8">OTLP export -&gt; Tempo/Jaeger</text>
+
+  <rect x="24" y="218" width="912" height="74" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.3"/>
+  <text x="480" y="246" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#e2e8f0">W3C Header: traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01</text>
+  <text x="480" y="272" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#94a3b8">Always thread ctx from HTTP/gRPC entry through every outbound client and slog.InfoContext(ctx, ...).</text>
+</svg>

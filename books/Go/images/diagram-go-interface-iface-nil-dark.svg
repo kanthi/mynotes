@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Go two-word interface representation showing a populated interface (itab, data), a true nil interface (nil, nil), and the typed-nil interface trap where tab is non-nil and data is nil so r == nil is false">
+  <rect width="960" height="360" fill="#0f172a"/>
+  <text x="480" y="30" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0">Go Interface Representation (2-Word iface) &amp; The Typed-Nil Trap</text>
+
+  <rect x="24" y="54" width="290" height="236" rx="10" fill="#143524" stroke="#4ade80" stroke-width="1.6"/>
+  <text x="169" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#4ade80">1. Populated Interface</text>
+  <text x="169" y="98" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#94a3b8">var w io.Writer = &amp;bytes.Buffer{}</text>
+
+  <rect x="44" y="114" width="250" height="44" rx="6" fill="#0f172a" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="169" y="133" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">tab: *itab (io.Writer, *Buffer)</text>
+  <text x="169" y="149" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Method table + dynamic type</text>
+
+  <rect x="44" y="166" width="250" height="44" rx="6" fill="#0f172a" stroke="#4ade80" stroke-width="1.2"/>
+  <text x="169" y="185" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#e2e8f0">data: 0xC000180000</text>
+  <text x="169" y="201" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Pointer to concrete Buffer</text>
+
+  <text x="169" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#4ade80">w == nil  --&gt;  false</text>
+  <text x="169" y="266" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Both words non-nil</text>
+
+  <rect x="335" y="54" width="290" height="236" rx="10" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="480" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#60a5fa">2. True nil Interface</text>
+  <text x="480" y="98" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#94a3b8">var w io.Writer = nil</text>
+
+  <rect x="355" y="114" width="250" height="44" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="480" y="141" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#60a5fa">tab: nil</text>
+
+  <rect x="355" y="166" width="250" height="44" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="480" y="193" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#60a5fa">data: nil</text>
+
+  <text x="480" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#60a5fa">w == nil  --&gt;  true</text>
+  <text x="480" y="266" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#94a3b8">Zero value of any interface</text>
+
+  <rect x="646" y="54" width="290" height="236" rx="10" fill="#450a0a" stroke="#f87171" stroke-width="1.8"/>
+  <text x="791" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700" fill="#f87171">3. Typed-Nil Trap!</text>
+  <text x="791" y="98" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#94a3b8">var b *bytes.Buffer = nil; w = b</text>
+
+  <rect x="666" y="114" width="250" height="44" rx="6" fill="#422006" stroke="#fbbf24" stroke-width="1.4"/>
+  <text x="791" y="133" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#fbbf24">tab: *itab (io.Writer, *Buffer)</text>
+  <text x="791" y="149" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" fill="#e2e8f0">NON-NIL type descriptor!</text>
+
+  <rect x="666" y="166" width="250" height="44" rx="6" fill="#0f172a" stroke="#f87171" stroke-width="1.2"/>
+  <text x="791" y="193" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#f87171">data: nil</text>
+
+  <text x="791" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#f87171">w == nil  --&gt;  FALSE!</text>
+  <text x="791" y="266" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#e2e8f0">Classic bug when returning (*MyErr)(nil)</text>
+
+  <rect x="24" y="308" width="912" height="36" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+  <text x="480" y="331" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">Rule: Functions returning error must return untyped `nil`, never a nil concrete pointer like `var err *MyError; return err`.</text>
+</svg>
