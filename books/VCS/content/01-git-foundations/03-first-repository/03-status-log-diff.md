@@ -4,87 +4,128 @@ title: status, log, and diff
 
 # `git status`, `git log`, `git diff`
 
-After this page you can read the three-tree report, walk history, and see a patch before you commit it.
+Before staging, committing, or undoing work, you need to see three things: which files have changed (`git status`), what lines changed (`git diff`), and what history already exists (`git log`).
 
-## `git status` — where you are
+## `git status`: Inspecting Working Tree and Index State
+
+`git status` compares `HEAD` to the Index (staged changes) and the Index to the Working Tree (unstaged and untracked files):
 
 ```bash
-cd ~/desk/desk-api
 git status
-git status -sb          # short: branch + one letter per file
 ```
-
-`-sb` prints `## main` and lines like `M README.md` (modified) or `?? notes.txt` (untracked). Use it when the long form is noise.
-
-`git status` is the three-tree report from chapter 1: working tree vs index vs HEAD.
 
 ```text
- git diff              git diff --staged         git log
- working vs index      index vs HEAD             HEAD chain
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+        modified:   README.md
 
- working tree          index                     HEAD
- ┌──────────┐         ┌──────────┐              A ← B ← C  main
- │ extra    │         │ staged   │
- └──────────┘         └──────────┘
+Changes not staged for commit:
+  (use "git restore <file>..." to discard changes)
+        modified:   app.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+        notes.txt
 ```
 
-## `git log` — the DAG as a list
+For dense terminal output, use short format (`-s`) with branch info (`-b`):
 
 ```bash
-git log
-git log --oneline
-git log --oneline --graph --decorate --all
-git log -3                          # last three
-git log --oneline -- README.md      # commits that touched this path
-git log -p -1                       # last commit plus its patch
+git status -sb
 ```
 
-`--oneline` is the default view in this book. `--graph --decorate --all` is the view that matches the mental-model diagrams.
+```text
+## main
+M  README.md
+ M app.py
+?? notes.txt
+```
 
-Useful format:
+Each line starts with a two-column status code `XY`:
+
+| Code | Meaning |
+| :--- | :--- |
+| `M ` (column 1) | Modified and staged in the Index |
+| ` M` (column 2) | Modified in Working Tree, not staged |
+| `MM` | Staged modifications **plus** newer unstaged modifications in the same file |
+| `A ` | Newly added file staged in the Index |
+| `D ` / ` D` | Deleted (staged / unstaged) |
+| `R ` | Renamed in the Index |
+| `??` | Untracked file |
+| `!!` | Ignored file (shown only with `--ignored`) |
+
+## `git diff`: Comparing the Three Trees
+
+`git diff` takes different arguments depending on which two trees you want to compare:
+
+| Command | Compares | Answers |
+| :--- | :--- | :--- |
+| `git diff` | Working Tree vs Index | What have I edited that is **not** staged yet? |
+| `git diff --staged` (or `--cached`) | Index vs `HEAD` | What will the next `git commit` record? |
+| `git diff HEAD` | Working Tree vs `HEAD` | What are **all** uncommitted changes (staged + unstaged)? |
+
+Useful flags for faster review:
 
 ```bash
-git log --format='%h %an %s'
+# Summary of changed files and line counts
+git diff --stat
+
+# Inline word-level diff (ideal for prose and config files)
+git diff --word-diff
+
+# Show 6 lines of surrounding context instead of the default 3
+git diff -U6
 ```
 
-`%h` short hash, `%an` author name, `%s` subject. `git help log` lists more placeholders. You will use `--format` in hooks and CI later; for now, `--oneline` is enough.
+> [!TIP]
+> Configure `git config --global diff.algorithm histogram` to use Git's histogram diff algorithm. It produces cleaner, more readable hunks than the default Myers algorithm when functions are reordered or blocks share common lines like braces.
 
-## `git diff` — the patch
+## `git log`: Reading Commit History
+
+`git log` walks backward from `HEAD` along parent links:
 
 ```bash
-git diff                 # working tree vs index (unstaged)
-git diff --staged        # index vs HEAD (what the next commit will contain)
-git diff HEAD            # working tree vs HEAD (staged and unstaged together)
-git diff HEAD~1 HEAD     # last commit vs its parent
-git diff main feature    # two branches (once you have them, chapter 8)
+git log -n 5
 ```
 
-Empty `git diff` and non-empty `git diff --staged` means everything is already in the index. Empty both, plus an untracked file in `status`, means you still need `git add`.
-
-## DiffTool
-
-For a side-by-side view in the terminal:
+For daily work, combine `--oneline`, `--graph`, and `--decorate` to get a compact view of commits and branch pointers:
 
 ```bash
-git config --global diff.tool nvimdiff    # or vimdiff, meld
-git difftool README.md
-git difftool --staged
+git log --oneline --graph --decorate -n 10
 ```
 
-`difftool` opens each changed file in the tool you named. `mergetool` is the sibling for conflicts (chapter 8). Stay on `git diff` until you want the split view. The patch is the same data.
+```text
+* 8f3b21a (HEAD -> main) Validate port range at startup
+* 4a9e1c2 Add initial application entrypoint and README
+```
 
-## A one-minute drill
+### Targeted History Queries
+
+Narrow `git log` by patch content, files, authors, or commit messages:
 
 ```bash
-echo "note" >> README.md
-git status
-git diff
-git add README.md
-git diff                 # empty
-git diff --staged        # the note
-git restore --staged README.md
-git restore README.md    # discard the note
-git status               # clean
+# Show file change stats per commit
+git log --stat -n 5
+
+# Show full diff for each commit
+git log -p -n 2
+
+# Follow a single file's history across renames
+git log --follow -p -- src/app.py
+
+# Search commit messages
+git log --grep="timeout" --oneline
+
+# Pickaxe: find commits that added or removed a specific string
+git log -S "MAX_RETRIES" --oneline
 ```
 
-`restore` is the next page, on purpose. Here you only need to *see* the three diffs change as the file moves.
+For deeper archaeology techniques (`-L` function history, two-dot vs three-dot ranges, and `git show`), see [Inspecting History](../04-inspecting-history/00-theory.md).
+
+## Common Failure Modes
+
+- **Empty output from `git diff` right before committing:** Once you run `git add`, your changes move into the Index, so `git diff` (Working Tree vs Index) prints nothing. Run `git diff --staged` to review what is about to be committed.
+- **Misreading `MM` in `git status -s`:** Seeing `MM` means you staged an earlier version of the file and then edited it again. Run both `git diff --staged` and `git diff` to see each layer separately before committing.
+- **History stops at a file rename:** `git log -- path/to/file.py` stops when the file had a different name unless you pass `--follow`.
+- **Garbled ANSI escape codes in pager:** If `git log` or `git diff` prints raw `[33m` sequences, your `LESS` environment variable is missing `-R`. Set `git config --global core.pager "less -FRX"`.

@@ -4,123 +4,133 @@ title: 'Git under agentic load: packing, refs, and worktree isolation'
 
 # Git under agentic load: packing, refs, and worktree isolation
 
-After this page you can recognise the symptoms of a repository that is being written far more often than a human team would write it, measure loose-object pressure with `git count-objects`, and choose among `git maintenance`, worktrees, and packing strategy before the working tree becomes the bottleneck.
+High-throughput agentic workflows subject a Git repository to a stress pattern that rarely occurs in human teams: dozens of concurrent `git commit`, `git fetch`, `git update-ref`, and `git worktree` operations hitting the same `.git` directory or shared server every minute. Under this load, three internal subsystems determine whether latency stays sub-second or degrades into lock timeouts and I/O stalls: **packfile organization**, **the reference backend**, and **worktree isolation boundaries**.
 
-## Thesis
+## Packfile Dynamics Under High Commit Velocity
 
-Agentic coding loops — many small commits, many parallel checkouts, many ref updates — do not invent new Git objects. They amplify the costs Git already has: loose objects before packing, lock files on refs, and pack/index rebuilds. Public discussion of purpose-built “agent-scale” source control is useful inspiration; the controls you can apply *today* are still stock Git. This chapter stays with those controls and cites Git’s own documentation.
+Every `git commit` or `git hash-object -w` writes loose objects (one zlib-compressed file per blob, tree, and commit) into `.git/objects/xx/yyyy...`. When 50 agents generate thousands of commits and intermediate trees per hour, loose objects accumulate rapidly, exhausting filesystem inodes and slowing directory traversal.
 
-## Mental model
+### Why `git gc` Fails Under Concurrent Load
 
-```text
-agents (N)
-  ├─ worktree A ──► commits ──► loose objects + ref locks
-  ├─ worktree B ──► commits ──► loose objects + ref locks
-  └─ worktree C ──► commits ──► loose objects + ref locks
-              │
-              ▼
-     object database (shared)
-              │
-              ▼
-     git maintenance / gc / repack   (must keep up)
-```
+Running a traditional `git gc` or `git repack -a -d` rewrites the entire object database into one monolithic packfile and deletes the old packs. Under concurrent agentic load, this causes two failures:
 
-One bare object store can serve many worktrees. That is a feature for isolation and a risk if nothing packs.
+1. **I/O Saturation**: Rewriting a 10 GB base pack every hour saturates disk write bandwidth and evicts hot page-cache pages, stalling every running agent's `git diff` and test runner.
+2. **Race Conditions**: Aggressive pruning (`--prune=now`) can delete unreferenced objects created by an in-flight `git commit` or `git receive-pack` before the operation updates its ref.
 
-## Measure before you tune
+### Geometric Repacking and Multi-Pack-Index (MIDX)
 
-Verified with **git version 2.47.3** in a disposable repo of 50 tiny commits (no pack yet):
-
-```bash
-git count-objects -v
-```
+Modern Git (2.31+) solves this with **geometric repacking** (`git repack --geometric=2`) paired with a **multi-pack-index** (`multi-pack-index`):
 
 ```text
-count: 152
-size: 608
-in-pack: 0
-packs: 0
-size-pack: 0
-prune-packable: 0
-garbage: 0
-size-garbage: 0
+  Packfiles before geometric repack (by object count):
+    [P1: 1M]  [P2: 400k]  [P3: 300k]  [P4: 50k]  [P5: 40k]  [P6: 10k]
+                 └───────────┬──────────────────────┘
+                     P2..P6 violate geometric factor 2
+                             │
+                             ▼  git repack --geometric=2 -d --write-midx
+    [P1: 1M]  [P_merged: 800k]
+    └─── multi-pack-index (single O(log N) binary lookup across both packs) ───┘
 ```
 
-Reading the interesting lines:
+With `--geometric=2`, Git ensures each packfile contains at least twice as many objects as the next smaller packfile. Small recent packs are merged together while the multi-gigabyte historical pack `P1` remains untouched. The `multi-pack-index` file indexes all packs in one sorted table, so object lookups never scan multiple `.idx` files.
 
-| Field | Meaning |
-|---|---|
-| `count` / `size` | Loose object count and KiB |
-| `in-pack` / `packs` / `size-pack` | Already packed |
-| `prune-packable` | Loose objects that are also in a pack (safe to prune) |
-| `garbage` | Unreachable leftover files |
-
-Under agentic load you typically watch `count` climb between maintenance runs. If `count` stays high while push/fetch latency rises, packing is behind the write rate.
-
-## What breaks first
-
-1. **Loose-object flood** — each tiny commit can leave objects unpacked; `git status` and reachability walks pay for it.
-2. **Ref lock contention** — concurrent updates to the same branch (or to `HEAD` in a shared worktree) fail with lock errors.
-3. **Pack/index churn** — aggressive `gc` during peak write hours fights the writers.
-4. **Working-tree collisions** — two agents editing the same checkout overwrite each other’s dirty state.
-
-None of these require a new VCS; they require isolation and background maintenance.
-
-## Mitigations that exist today
-
-### Worktrees for isolation
-
-Give each agent (or each concurrent job) its own worktree on a dedicated branch, sharing the object store:
+Run a non-disruptive geometric repack with bitmaps for fast clone/fetch serving:
 
 ```bash
-git worktree add ../agent-a -b agent/a main
-git worktree add ../agent-b -b agent/b main
+git repack --geometric=2 --write-midx --write-bitmap-index -d
 ```
 
-Remove with `git worktree remove` when finished. See [git-worktree](https://git-scm.com/docs/git-worktree). This chapter’s neighbouring pages cover the lifecycle in more depth; here the point is *why* agents want it: separate dirty trees, separate branch locks.
+> [!TIP]
+> On repositories serving frequent `git fetch` and `git clone` requests from agents, `--write-bitmap-index` (reachability bitmaps) accelerates `git upload-pack` object counting from seconds of tree-walking to milliseconds of bitwise `OR` operations.
 
-### `git maintenance` on a schedule
+## Reference Backends: `files` vs `reftable`
 
-Keep the shared object store healthy without waiting for an interactive `gc`:
+In Git's traditional `files` backend, every branch or tag is either a tiny file under `.git/refs/` or a line in `.git/packed-refs`. Under heavy agentic load—where agents create, update, and delete hundreds of branches per minute—the `files` backend exhibits severe bottlenecks:
+
+- **Full-File Rewrites**: Deleting a single packed ref requires acquiring `packed-refs.lock` and rewriting the entire `packed-refs` file.
+- **Directory Lock Contention**: Parallel `git update-ref` calls creating refs under `refs/heads/agent/*` contend on directory locks and filesystem metadata.
+- **Case-Insensitive Filesystem Bugs**: On macOS (APFS) and Windows (NTFS), `refs/heads/Agent-1` and `refs/heads/agent-1` collide silently when stored as loose files.
+
+### Migrating to the `reftable` Backend (Git 2.45+)
+
+Git 2.45 introduced production support for the **reftable** backend (`--ref-format=reftable`), which stores all refs and reflogs in an append-only sequence of binary, prefix-compressed tables managed by a `tables.list` index—similar to an LSM-tree.
 
 ```bash
-git maintenance start
-# or one-shot
-git maintenance run --task=commit-graph --task=loose-objects --task=incremental-repack
+# Initialize a new repository with the reftable backend
+git init --ref-format=reftable /srv/git/agent-repo.git
+
+# Migrate an existing repository in-place (Git 2.45+)
+git -C /path/to/existing-repo refs migrate --ref-format=reftable
 ```
 
-Prefer the incremental strategy for write-heavy repos; reserve full `gc` for quiet windows. See [git-maintenance](https://git-scm.com/docs/git-maintenance) and the previous chapter in this section.
+Verify the active reference backend:
 
-### Packing and refs
+```bash
+git rev-parse --show-ref-format
+```
 
-- Ensure `pack.threads` and adequate `gc.auto` thresholds match the host.
-- Consider `git pack-refs --all` when loose refs dominate (many short-lived agent branches).
-- Delete merged agent branches promptly so ref iteration and tips stay small.
+`reftable` delivers three concrete wins under agentic load:
 
-## What this chapter does not claim
+1. **Atomic Multi-Ref Transactions**: Updating 500 refs in one `git update-ref --stdin` transaction writes a single new `.ref` table segment atomically, without rewriting existing refs.
+2. **O(log N) Prefix Queries**: `git for-each-ref refs/agents/run-42/` binary-searches only matching keys instead of reading the entire ref database.
+3. **Inline Reflogs**: Reflogs live inside the same compressed binary tables rather than thousands of separate files under `.git/logs/`.
 
-Public posts about replacing Git for tens of thousands of merges per day describe a *problem class*. They are inspiration for operators who must keep Git alive under automation. This page does **not** document a third-party system’s protocol, wire format, or proprietary store. When a primary engineering write-up is available, cite it; until then, stick to Git’s own tools.
+> [!IMPORTANT]
+> Tools that read `.git/refs/` or `.git/packed-refs` directly from disk (bypassing `git` plumbing commands) will fail on `reftable` repositories. Always use `git for-each-ref`, `git show-ref`, or `git update-ref` in scripts and hooks. For details on reftable internals, see [The Reftable Reference Backend](../01-internals/06-reftable-ref-backend.md).
 
-## Common mistakes
+## Worktree Isolation Boundaries
 
-- Sharing one dirty worktree across agents “to save disk”.
-- Running `git gc --aggressive` on every agent commit.
-- Leaving thousands of `agent/*` branches forever.
-- Ignoring `git count-objects -v` until clone times double.
+`git worktree` shares the `.git/objects` and `.git/refs` databases across multiple checked-out directories, but **not everything is isolated by default**. Misunderstanding what is shared versus per-worktree causes subtle agent cross-contamination.
 
-## Exercises
+| State / File | Scope | Failure Mode If Misunderstood |
+| :--- | :--- | :--- |
+| `HEAD`, `index`, `MERGE_HEAD`, `REBASE_HEAD` | Per-worktree (`.git/worktrees/<name>/`) | Safe for parallel commits, rebases, and bisecting |
+| Working directory files | Per-worktree | Safe, provided agents do not write outside their worktree root |
+| `.git/objects/` (object store) | Shared across all worktrees | Safe for concurrent reads/writes; unsafe for aggressive `gc --prune=now` |
+| `.git/refs/heads/*`, `.git/refs/tags/*` | Shared across all worktrees | Two worktrees **cannot** check out the same branch simultaneously |
+| `.git/config` | Shared unless `extensions.worktreeConfig=true` | `sparse-checkout` or `core.fsmonitor` in one worktree overwrites others |
+| `.git/hooks/` | Shared across all worktrees | A hook reading `$PWD` works, but a hook writing `.git/hook-state` collides |
 
-1. In a clone you own, run `git count-objects -v` before and after `git maintenance run` and record the delta.
-2. Create two worktrees, make a commit in each on different branches, and confirm `git branch -a` shows both tips while `count-objects` reflects new loose objects.
-3. Sketch a cron/systemd timer policy for `git maintenance` on a bare repo that receives agent pushes.
+### Preventing Branch and Index Collisions
 
-## Summary
+1. **Always check out detached `HEAD` or unique per-agent branches**:
+   ```bash
+   git worktree add --detach /workspaces/agent-101 origin/main
+   ```
+   Using `--detach` prevents `fatal: 'main' is already used by worktree` errors when multiple agents start from the same base commit.
 
-Agentic load is a write-rate and isolation problem. Measure with `git count-objects`, isolate writers with worktrees, and keep packing/refs current with `git maintenance`. Inventing a new VCS is optional; keeping Git’s house in order is not.
+2. **Enable worktree-scoped configuration** before setting per-agent `sparse-checkout` or user identity:
+   ```bash
+   git config extensions.worktreeConfig true
+   git -C /workspaces/agent-101 config --worktree user.name "Agent-101"
+   git -C /workspaces/agent-101 config --worktree user.email "agent-101@ci.local"
+   ```
 
-## Sources
+3. **Use `git worktree lock` for long-running tasks**:
+   If an automated sweep runs `git worktree prune`, it can remove metadata for worktrees located on temporarily unmounted or slow network volumes. Lock active agent worktrees and unlock on teardown:
+   ```bash
+   git worktree lock --reason "Agent 101 active run" /workspaces/agent-101
+   # ... agent executes ...
+   git worktree unlock /workspaces/agent-101
+   git worktree remove --force /workspaces/agent-101
+   ```
 
-- [git-maintenance](https://git-scm.com/docs/git-maintenance)
-- [git-worktree](https://git-scm.com/docs/git-worktree)
-- [git-pack-objects](https://git-scm.com/docs/git-pack-objects)
-- [git-count-objects](https://git-scm.com/docs/git-count-objects)
+## Monitoring Contention and Throughput
+
+Track four metrics on any host or server running concurrent Git agents:
+
+```bash
+# 1. Loose object and packfile count (watch for packs > 20 or loose > 5000)
+git count-objects -vH
+
+# 2. Stale worktrees accumulating from crashed agents
+git worktree list --porcelain | grep -c '^prunable' || true
+
+# 3. Total ref count (watch for unbounded ephemeral agent refs)
+git for-each-ref | wc -l
+
+# 4. Active lock files held by Git processes
+find .git -name '*.lock' -ls
+```
+
+When `packs` climbs above ~20 or `loose` objects exceed a few thousand, trigger `git maintenance run --task=loose-objects --task=incremental-repack`. When `for-each-ref` grows unboundedly, prune expired `refs/agents/*` namespaces before `files`-backend operations degrade.

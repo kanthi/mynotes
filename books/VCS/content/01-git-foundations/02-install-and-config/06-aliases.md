@@ -4,161 +4,141 @@ title: 'Git aliases: short commands that stay in Git'
 
 # Git aliases: short commands that stay in Git
 
-After this page you can define Git aliases with `git config`, tell them apart from shell aliases, keep a small non-destructive starter set, and know when an alias must run through the shell with `!`.
+Git aliases map short subcommands under `git` to longer Git invocations or shell commands. Unlike shell aliases in `~/.bashrc` or `~/.zshrc`, Git aliases are defined in [Git configuration](02-config-layers.md) (`~/.config/git/config` or `~/.gitconfig`), work identically across Bash, Zsh, Fish, CI runners, and editor terminals, and preserve `git` tab-completion for options and branch names.
 
-## Thesis
+## Subcommand Aliases vs Shell (`!`) Aliases
 
-Long flags invite typos and discourage useful defaults. A **Git alias** is an `alias.<name>` entry in your config. Git expands it before parsing the rest of the command line, so `git lg` behaves like a built-in — and travels with your synced `~/.gitconfig`.
+Git supports two distinct alias forms:
 
-Verified with **git 2.47.3**.
+1. **Subcommand aliases** expand directly into a `git` subcommand and its arguments.
+2. **Shell aliases** start with `!` and pass the remainder of the string to `/bin/sh -c`.
 
-## Mental model
+```ini
+[alias]
+    # Subcommand aliases (executed directly by git)
+    st = status -sb
+    sw = switch
+    unstage = restore --staged --
+    last = log -1 HEAD --stat
 
-```text
-  typed:   git lg --all
-              │
-              ▼
-  alias.lg = log --oneline --decorate --graph
-              │
-              ▼
-  runs:    git log --oneline --decorate --graph --all
+    # Shell aliases (executed via sh -c)
+    root = !pwd
+    branches = !git branch --sort=-committerdate
 ```
 
-Extra arguments after the alias name are appended. That is why `git lg -5` works when the alias already includes `-n 5` only if you design the expansion without conflicting flags — prefer leaving numeric limits off the alias and passing them when needed.
+Subcommand aliases are faster and safer because Git does not spawn an extra shell process. Any additional flags or pathspecs you pass on the command line are appended to the expanded command:
 
-| Kind | Stored in | Extra args |
-|------|-----------|------------|
-| Git alias | `alias.*` in config | Appended by Git |
-| Shell alias / function | `~/.bashrc` | You write `"$@"` |
-| Git `!` alias | config value starts with `!` | Shell sees them if you forward `"$@"` |
-
-## Lab
-
-<!-- file: alias-lab.sh -->
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-rm -rf /tmp/alias-demo && mkdir /tmp/alias-demo && cd /tmp/alias-demo
-git init -b main
-git config user.name t
-git config user.email t@t
-git config alias.st 'status -sb'
-git config alias.lg 'log --oneline --decorate --graph -n 5'
-git config alias.unstage 'reset HEAD --'
-git commit --allow-empty -m base
-git commit --allow-empty -m two
-git config --get-regexp '^alias\.'
-git st
-git lg
+git st -uall
+# Expands to: git status -sb -uall
+
+git unstage src/main.py
+# Expands to: git restore --staged -- src/main.py
 ```
 
-Verified output:
+> [!TIP]
+> End aliases like `unstage = restore --staged --` with `--` so that filenames beginning with `-` or matching branch names are always treated as paths, never as options or revisions.
+
+## How Shell (`!`) Aliases Execute
+
+When an alias begins with `!`, Git runs `sh -c "<alias-body> \"$@\""` with specific environment guarantees that differ from normal shell aliases:
+
+- **Working directory is the repository root.** Even if you run the alias from `services/api/handlers/`, Git `cd`s to the top-level worktree root before running `sh -c`.
+- **`GIT_PREFIX` holds your original subdirectory.** If a shell alias needs to operate on the directory you invoked it from, read `"$GIT_PREFIX"`.
+- **Arguments are appended after the command.** If your alias uses a pipeline (`|`), `&&`, or multiple commands, wrap it in a shell function `f() { ...; }; f` so positional arguments (`"$@"`) land in the right place instead of at the end of the last command in the pipeline.
+
+```ini
+[alias]
+    # Wrong: "git search foo" runs "git log --oneline | grep foo" -> fails if foo is meant for log
+    # Right: wrap in a function so "$@" is placed explicitly
+    grep-log = "!f() { git log --oneline --grep=\"$1\"; }; f"
+
+    # Respect the caller's subdirectory using GIT_PREFIX
+    here-status = "!f() { cd \"${GIT_PREFIX:-.}\" && git status -sb .; }; f"
+```
+
+> [!NOTE]
+> Inside `.gitconfig`, an alias containing quotes, `#`, or `;` must be wrapped in double quotes with inner double quotes escaped (`\"`). Editing `~/.config/git/config` directly is usually cleaner than escaping complex strings through `git config --global`.
+
+## High-Value Production Aliases
+
+The following `[alias]` block covers everyday inspection, staging, and branch hygiene without hiding destructive behavior behind short names:
+
+```ini
+[alias]
+    # Status and diffs
+    st = status -sb
+    ds = diff --staged
+    dw = diff --word-diff
+
+    # Compact, readable history
+    lg = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(auto)%d%C(reset)'
+    ll = log --oneline -n 20
+    last = log -1 HEAD --stat
+
+    # Safe staging and commits
+    unstage = restore --staged --
+    amend = commit --amend --no-edit
+    fixup = commit --fixup
+
+    # Branch visibility and cleanup
+    recent = branch --sort=-committerdate --format='%(HEAD) %(color:yellow)%(refname:short)%(color:reset) - %(contents:subject) %(color:green)(%(committerdate:relative))%(color:reset)'
+    gone = "!f() { git fetch --prune && git branch -vv | awk '/: gone]/{print $1}'; }; f"
+```
+
+Notice what `gone` does: it fetches with `--prune` and *prints* local branches whose upstream tracking branch has been deleted on the remote, rather than piping straight into `git branch -D`. Keeping destructive operations explicit prevents accidental deletion of unmerged local work.
+
+### Setting Aliases from the Command Line
+
+For simple aliases, `git config --global` writes directly to your user config file:
+
+```bash
+git config --global alias.st "status -sb"
+git config --global alias.sw "switch"
+git config --global alias.unstage "restore --staged --"
+```
+
+Verify all configured aliases at any time:
+
+```bash
+git config --get-regexp '^alias\.'
+```
 
 ```text
 alias.st status -sb
-alias.lg log --oneline --decorate --graph -n 5
-alias.unstage reset HEAD --
-=== git st ===
-## main
-?? out.txt
-=== git lg ===
-* f323fd4 (HEAD -> main) two
-* e34675c base
+alias.sw switch
+alias.unstage restore --staged --
 ```
 
-## Starter set worth keeping
+## Debugging and Tracing Aliases
 
-| Alias | Expansion | Purpose |
-|-------|-----------|---------|
-| `st` | `status -sb` | Compact branch + dirty paths |
-| `co` | `checkout` | Short checkout (or prefer `switch`) |
-| `br` | `branch` | List / create branches |
-| `lg` | `log --oneline --decorate --graph` | Readable history |
-| `last` | `log -1 HEAD` | Inspect tip |
-| `unstage` | `reset HEAD --` | Unstage without discarding worktree |
-| `diffc` | `diff --cached` | Review the index |
-| `amend` | `commit --amend --no-edit` | Fold into tip (**local branches only**) |
-
-Shell form when you need pipes:
+When an alias behaves unexpectedly, trace Git's expansion with `GIT_TRACE=1` or inspect the exact definition with `git config --show-origin`:
 
 ```bash
-git config --global alias.tags '!git tag -l | sort -V'
+GIT_TRACE=1 git st
 ```
 
-## Global vs local
+```text
+20:14:02.118421 git.c:750               trace: exec: git-st
+20:14:02.118890 run-command.c:657       trace: run_command: git-st
+20:14:02.119105 git.c:362               trace: alias expansion: st => status -sb
+20:14:02.119130 run-command.c:657       trace: run_command: git status -sb
+```
+
+To see which config file defines an alias (useful when system, global, and repository configs overlap):
 
 ```bash
-git config --global alias.st 'status -sb'   # all repositories
-git config alias.ci 'commit -v'             # this repository only
+git config --show-origin --get alias.st
 ```
 
-Repository values override globals for the same name. Audit with:
-
-```bash
-git config --get-regexp '^alias\.'
+```text
+file:/home/user/.config/git/config	status -sb
 ```
 
-## Pitfalls
+## Common Failure Modes
 
-1. **Aliasing force-push or hard reset.** Never hide destructive defaults behind a cute name.
-2. **Broken quoting.** Multi-word expansions need quotes in the config value.
-3. **Documenting aliases in team runbooks.** Scripts and CI should use full commands so clones without your config still work.
-4. **Shell `alias git=...` wrappers.** Debug with `type git` and `\git status`.
-
-## Summary
-
-- Git aliases expand before argument parsing and append extra flags.
-- Keep a small, safe starter set; sync via global config or dotfiles.
-- Use `!` only when you need the shell.
-- Do not hide force or hard-reset behind aliases.
-
-
-## Worked scenarios
-
-### Scenario A — review before push
-You want a one-liner that shows branch, dirty paths, and the last five commits:
-
-```bash
-git config --global alias.rw '!git status -sb && git log --oneline -5'
-git rw
-```
-
-The `!` form runs a shell so you can chain commands. Keep it read-only.
-
-### Scenario B — safe amend alias
-Only amend when the tip is not pushed:
-
-```bash
-git config --global alias.fixup '!git log -1 --format=%an | grep -q "$GIT_AUTHOR_NAME" && git commit --amend --no-edit'
-```
-
-Even then, prefer typing `commit --amend` when sharing a branch.
-
-### Scenario C — discover what an alias expands to
-```bash
-git config --get alias.lg
-git help lg    # often fails — aliases are not help topics
-type git       # ensure no shell wrapper
-```
-
-## Commands reference
-
-| Goal | Command |
-|------|---------|
-| Set global alias | `git config --global alias.NAME 'expansion'` |
-| Set repo alias | `git config alias.NAME 'expansion'` |
-| List aliases | `git config --get-regexp '^alias\.'` |
-| Remove alias | `git config --global --unset alias.NAME` |
-| Shell alias | `git config alias.NAME '!command with "$@"'` |
-
-## Common mistakes (extended)
-
-- Putting spaces around `=` in older docs (`alias.st = status`) — modern `git config` wants `alias.st status` as argv pieces; quoting a single string is clearest: `git config alias.st 'status -sb'`.
-- Expecting aliases to work inside `git -C otherrepo` differently — they read that repo's config plus global.
-- Nested aliases calling each other deeply — keep the graph shallow for debuggability.
-
-
-## Sources
-
-- [git-config: alias](https://git-scm.com/docs/git-config#Documentation/git-config.txt-alias)
-- [Pro Git: Git Aliases](https://git-scm.com/book/en/v2/Git-Basics-Git-Aliases)
+- **Shadowing built-in Git commands:** Git silently ignores any alias whose name matches a built-in command (`status`, `commit`, `log`, `checkout`). For example, `alias.log = log --oneline` has no effect; use a distinct name such as `lg` or `ll`.
+- **Quoting corruption via `git config`:** Passing nested single and double quotes to `git config --global alias.foo "..."` often strips or misplaces quotes in the shell before Git sees them. Check the resulting `[alias]` section in your config file or edit it directly with [your configured editor](05-editor-pager-difftool.md).
+- **Relative path assumptions in `!` aliases:** Running `git my-script README.md` from `docs/` fails if `my-script` is a `!` alias that expects `README.md` relative to `docs/`, because Git changed the working directory to the repository root before executing the alias. Use `"$GIT_PREFIX"` when relative paths matter.
+- **Unquoted `$1` with spaces:** Writing `!f() { git commit -m $1; }; f` breaks on commit messages containing spaces. Always double-quote parameter expansions (`"$1"`, `"$@"`).
+- **Hidden destructive flags:** Aliasing `nuke = reset --hard` or `fpush = push --force` encourages muscle memory that bypasses safety checks like `--force-with-lease`. Keep dangerous commands verbose so you read them before pressing Enter.

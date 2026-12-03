@@ -4,150 +4,177 @@ title: git maintenance
 
 # git maintenance
 
-Git commands that **add** data (`add`, `commit`, `fetch`) optimize for a snappy UI. They do not spend time reshaping the whole object database. [`git maintenance`](https://git-scm.com/docs/git-maintenance) is the operator tool that runs background (or manual) **optimization tasks**: commit-graph, prefetch, loose-object packing, multi-pack-index repacks, and more — without turning every `git status` into a full `gc`.
+Unmaintained Git repositories degrade along predictable axes: loose objects accumulate on disk, packfiles fragment into dozens of overlapping deltas, `git log` walks commit parent chains without a precomputed graph, and `packed-refs` bloats with stale remote-tracking branches. Historically, `git gc --auto` ran synchronously at the end of `git commit` or `git fetch`, blocking the developer's terminal while repacking gigabytes of history. `git maintenance` replaces synchronous garbage collection with a configurable, scheduled, incremental task runner designed for continuous background upkeep.
 
-## Mental model
+## Architecture of `git maintenance`
+
+`git maintenance` separates **what** work runs (tasks) from **when** it runs (schedules) and **where** it is registered (per-user global config pointing to specific repositories).
 
 ```text
-foreground Git  ──► writes packs / loose objects / refs  (fast path)
-        │
-        ▼
-git maintenance run / start
-        │
-        ├── commit-graph      (faster reachability / log)
-        ├── prefetch          (objects ready before real fetch)
-        ├── loose-objects     (loose → pack, carefully)
-        ├── incremental-repack (multi-pack-index dance)
-        └── pack-refs, …      (ref iteration speed)
+  ~/.gitconfig [maintenance]
+    repo = /path/to/repo-a
+    repo = /path/to/repo-b
+         │
+         ▼
+  OS Scheduler (systemd timer / launchd / cron)
+         │  invokes: git for-each-repo --config=maintenance.repo maintenance run --schedule=<freq>
+         ▼
+  Per-Repo Tasks
+    ├── hourly  ──▶ prefetch, loose-objects, incremental-repack
+    ├── daily   ──▶ commit-graph, loose-objects, incremental-repack, pack-refs
+    └── weekly  ──▶ gc (or geometric repack + prune on servers)
 ```
 
-`git maintenance start` registers the repo and installs a **scheduler** (systemd user timers on modern Linux, else cron; launchctl / schtasks on macOS / Windows). `register` alone updates config; `start` = register + schedule.
+When you run `git maintenance start`, Git performs three operations:
 
-## Tasks that matter at scale
+1. Appends the repository's absolute path to the multi-valued `maintenance.repo` key in your global Git config (`~/.gitconfig`).
+2. Sets `maintenance.auto = false` and `maintenance.strategy = incremental` in the local repository's `.git/config`, disabling blocking `gc --auto` invocations during interactive commands.
+3. Installs platform-native background timers (`systemd --user` timers on Linux, `launchd` agents on macOS, scheduled tasks on Windows, or `crontab` entries as a fallback).
 
-| Task | What it does | Default under `incremental` strategy |
-|------|----------------|--------------------------------------|
-| `commit-graph` | Incremental commit-graph write + verify; safe beside concurrent Git | hourly |
-| `prefetch` | `git fetch` into `refs/prefetch/` (no tag update; does not move remote-tracking branches) | hourly |
-| `loose-objects` | Delete loose objects already packed; pack a batch of remaining loose objects | daily |
-| `incremental-repack` | `multi-pack-index expire` then `repack` small packs into a larger one | daily |
-| `pack-refs` | Pack loose refs into a single file | weekly (when enabled by strategy) |
-| `gc` | Full garbage collection / aggressive repack — **expensive**; not on the incremental schedule | manual / other strategies |
+> [!NOTE]
+> `git maintenance` respects the `GIT_TEST_MAINTENANCE_SCHEDULER` environment variable and `--scheduler=<name>` flag, allowing you to force `crontab`, `systemd-timer`, `launchd`, or `schtasks` explicitly in containerized or headless Linux environments where `systemd --user` is unavailable.
 
-Prefetch makes the **next** interactive `git fetch` mostly a tip update when objects were already downloaded. Exclude a remote with `remote.<name>.skipFetchAll` if that remote should not be prefetched.
+## Built-in Maintenance Tasks
 
-`incremental-repack` uses the **multi-pack-index (MIDX)**: expire unreferenced packs, then repack a batch of small packs and retarget MIDX entries. Default batch size `0` means “try to fold into one pack.”
+Each task targets a specific bottleneck in Git's storage or query path. Understanding what each task touches prevents accidental lock contention or data loss.
 
-## Worked examples
+| Task | Default Schedule | Primary Artifact Updated | Safe While Working? |
+| :--- | :--- | :--- | :--- |
+| `prefetch` | `hourly` | `refs/prefetch/*` + packfiles | Yes (never touches `refs/remotes/*`) |
+| `loose-objects` | `hourly` / `daily` | `.git/objects/pack/pack-*.pack` | Yes (packs loose objects, prunes only unreferenced ones older than grace period) |
+| `incremental-repack` | `hourly` / `daily` | `.git/objects/pack/multi-pack-index` | Yes (uses geometric repacking, avoids full repack) |
+| `commit-graph` | `daily` | `.git/objects/info/commit-graph` | Yes (atomic rename of graph chain) |
+| `pack-refs` | `daily` | `.git/packed-refs` | Yes (uses `packed-refs.lock`) |
+| `gc` | `weekly` (disabled in `incremental`) | Full packfile + prune | Expensive I/O; avoid on active monorepos |
 
-### Case 1: One-shot tasks on a lab clone
+### `prefetch`
+
+`prefetch` fetches all configured remotes into `refs/prefetch/<remote>/*` instead of `refs/remotes/<remote>/*`. Because it never updates your visible remote-tracking branches (`origin/main`), `git status`, `git merge`, and `git rebase` behave identically to before the prefetch. When you later run `git fetch` or `git pull`, Git already has the new objects locally in packfiles, reducing network transfer to a tiny ref negotiation.
+
+### `commit-graph`
+
+Without a commit-graph file, `git log --graph`, `git merge-base`, and `git branch --contains` must inflate and parse raw commit objects from packfiles. The `commit-graph` task writes a binary commit-graph chain with generation numbers (`v2`) and **changed-path Bloom filters** (`--changed-paths`). Changed-path filters let `git log -- path/to/file.go` skip entire commits in O(1) bitmask checks without decompressing tree objects.
+
+### `loose-objects` and `incremental-repack`
+
+`loose-objects` packs loose objects created by recent commits and rebases into a small packfile, then removes loose copies that are now safely inside a pack. `incremental-repack` updates the **multi-pack-index (MIDX)** and performs a geometric repack (`git repack --geometric=2`), merging small packfiles so that pack sizes grow exponentially (e.g., 1 MB, 2 MB, 4 MB, 8 MB) and the total pack count stays logarithmic ($O(\log N)$) without ever rewriting the multi-gigabyte base packfile.
+
+### `pack-refs`
+
+In repositories with thousands of branches or tags, loose ref files under `.git/refs/` cause slow `stat()` storms during `git fetch` or `git show-ref`. `pack-refs` consolidates immutable and stale loose refs into `.git/packed-refs`. (For repositories using the `reftable` backend, `pack-refs` compacts reftable segments instead; see [The Reftable Reference Backend](../01-internals/06-reftable-ref-backend.md).)
+
+## Configuring and Running `git maintenance`
+
+To enable background maintenance on an active repository with the modern incremental strategy:
 
 ```bash
-cd /path/to/large-repo
+cd /path/to/monorepo
 
-# Inspect whether auto thresholds say work is due
-git maintenance is-needed --auto; echo "exit=$?"
+# Register the repo and start OS-native timers
+git maintenance start
 
-# Run specific safe tasks explicitly
-git maintenance run --task=commit-graph
-git maintenance run --task=loose-objects
-git maintenance run --task=incremental-repack
-
-# Optional: see commit-graph files appear
-ls -la .git/objects/info/commit-graph 2>/dev/null || ls -la .git/objects/info/commit-graphs/ 2>/dev/null || true
+# Verify the local config written by start
+git config --list --local | grep -E '^(maintenance|gc)\.'
 ```
 
-Use `--task` when you want a known order. Without `--task`, Git runs tasks with `maintenance.<task>.enabled=true` (by default that is mainly `gc` unless you set a strategy).
+Expected local configuration:
 
-### Case 2: Enable incremental strategy and register
+```text
+maintenance.auto=false
+maintenance.strategy=incremental
+```
+
+Inspect registered repositories and active timers:
 
 ```bash
-cd /path/to/large-repo
+# List all repos managed by the global scheduler
+git config --global --get-all maintenance.repo
 
-git maintenance register
-# Sets maintenance.strategy=incremental if unset, adds repo to global maintenance.repo,
-# enables recommended schedules, sets maintenance.auto=false in this repo
-
-git config --get maintenance.strategy
-git config --get-all --global maintenance.repo | tail -n 5
-git config --get maintenance.auto
+# On Linux with systemd --user, verify timers are active
+systemctl --user list-timers 'git-maintenance@*'
 ```
 
-Expected shape: `incremental`, a path entry under `maintenance.repo`, and `maintenance.auto=false` so foreground commands do not also kick auto-maintenance while the scheduler owns the job.
-
-### Case 3: `git maintenance start` on Linux
+You can also run a one-off maintenance pass manually—useful in CI/CD runners, container builds, or after a massive rebase:
 
 ```bash
-cd /path/to/large-repo
-git maintenance start --scheduler=auto
-# On Linux with user systemd: systemd-timer; otherwise crontab
+# Run all tasks scheduled for 'daily' right now
+git maintenance run --schedule=daily
 
-systemctl --user list-timers 'git-maintenance*' 2>/dev/null || true
-# Or: crontab -l | sed -n '/GIT MAINTENANCE/,/END GIT MAINTENANCE/p'
+# Run only specific tasks explicitly
+git maintenance run --task=commit-graph --task=incremental-repack
 ```
 
-Timers run `git for-each-repo --config=maintenance.repo maintenance run --schedule=hourly|daily|weekly`. Stop with `git maintenance stop` (leaves the repo registered). `unregister` removes the repo from the global list (`--force` if unsure).
+### Customizing Task Schedules
 
-### Case 4: Prefetch vs a normal fetch
+If your repository has a slow or VPN-gated remote, `prefetch` failing every hour creates noisy logs. Disable `prefetch` locally while keeping local object optimization active:
 
 ```bash
-# After maintenance has run prefetch on a registered remote:
-git show-ref | grep prefetch | head
-git fetch origin
-# Ideal case: tips move with little or no object transfer
+git config maintenance.prefetch.enabled false
+git config maintenance.commit-graph.schedule hourly
+git config maintenance.pack-refs.schedule hourly
 ```
 
-Prefetch refs live under `refs/prefetch/` so your `origin/main` does not jump until **you** fetch.
+For large repositories where `git status` and `git log` run constantly, enabling `commit-graph` and `pack-refs` on the `hourly` schedule keeps query latency flat even under heavy branch churn.
 
-### Case 5: Manual vs scheduled, and locks
+## Server-Side and Bare Repository Maintenance
+
+On Git servers, CI caches, and shared mirror volumes, `systemd --user` timers often do not run because there is no active login session. Instead, run `git maintenance` from a system cron job or systemd system timer with `--no-quiet` logging:
 
 ```bash
-# Manual full gc via maintenance (preferred over bare git gc when using the framework)
-git maintenance run --task=gc
-
-# Auto mode: only if thresholds say so (loose object count, pack count, …)
-git maintenance run --auto
+# Run as the git service user on a bare mirror
+git -C /srv/git/platform.git maintenance run \
+  --task=commit-graph \
+  --task=loose-objects \
+  --task=incremental-repack \
+  --task=pack-refs
 ```
 
-Each `git maintenance run` takes an **object database lock**. Overlapping hourly runs on huge multi-repo schedules can skip a cycle — shrink task cost or stagger repos if windows exceed an hour. Do not mix bare `git gc` with concurrent `git maintenance run`; prefer `git maintenance run --task=gc`.
+> [!WARNING]
+> Never run `git gc --prune=now` on a server or shared repository while concurrent `git push`, `git fetch`, or `git worktree` processes are active. Pruning unreferenced objects without a grace period (`gc.pruneExpire`, default `2.weeks.ago`) can delete newly uploaded blobs or trees that a concurrent `git receive-pack` has not yet anchored to a ref, corrupting the repository.
 
-## Strategy cheat sheet
+## Failure Modes and Diagnostics
 
-| `maintenance.strategy` | Intent |
-|------------------------|--------|
-| `none` | Scheduled maintenance runs nothing by default |
-| `gc` | Run the `gc` task |
-| `geometric` | Geometric pack repack + auxiliary cleanup; strong default for **manual** maintenance on large repos (Git 2.50+ docs) |
-| `incremental` | Small non-deleting tasks on a schedule; manual path still uses `gc` |
+### Lock Contention (`Unable to create ... .lock: File exists`)
 
-Tune with `maintenance.<task>.enabled` and `maintenance.<task>.schedule` (`hourly` / `daily` / `weekly`). Threshold knobs include `maintenance.commit-graph.auto`, `maintenance.loose-objects.auto`, `maintenance.incremental-repack.auto`.
+If a background `git maintenance run` overlaps with a long-running `git fetch` or `git rebase`, one of them will hit `.git/objects/pack/multi-pack-index.lock` or `.git/packed-refs.lock`. `git maintenance` is designed to exit cleanly or skip locked files rather than corrupt state, but stale locks left after a `SIGKILL` or power loss block future runs.
 
-## Safety
+Check for stale lock files before deleting them:
 
-- Prefetch contacts remotes on a timer — ensure credentials/agents work non-interactively or exclude remotes.
-- `gc` deletes stale data; incremental tasks prefer not to. Know which strategy you enabled before leaving a laptop on a huge monorepo overnight.
-- Customizing systemd units: use drop-ins under `~/.config/systemd/user/git-maintenance@.service.d/`; `start` overwrites the main unit files.
-- `maintenance.auto=false` after `register` is intentional; re-enable only if you understand double scheduling.
+```bash
+# Check if any git process holds the lock before removing it
+lsof .git/packed-refs.lock .git/objects/pack/multi-pack-index.lock 2>/dev/null
+```
 
-## Hands-on checklist
+Only remove a `.lock` file if `lsof` confirms no `git` process is alive and the file timestamp is older than any plausible operation.
 
-1. On a disposable clone, run `commit-graph` and `incremental-repack` with `--task`.
-2. `git maintenance register` and confirm `maintenance.strategy` / `maintenance.repo`.
-3. `git maintenance start`; list timers or crontab region.
-4. Trigger prefetch; inspect `refs/prefetch/`; run a normal `git fetch` and note transfer size.
-5. `git maintenance stop` and `unregister` when the lab is done.
+### `prefetch` Consuming Disk Space or Bandwidth
 
-## Pitfalls
+In repositories with large binary assets or CI tags pushed every minute, `refs/prefetch/*` accumulates objects that you never check out. Inspect how many prefetch refs exist:
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Hourly tasks sometimes skip | Overlap on object DB lock | Fewer repos per user, cheaper tasks, or longer spacing |
-| Remote-tracking branches “randomly” move | Not prefetch — something else fetching | Prefetch should only touch `refs/prefetch/` |
-| Disk grows after incremental mode | No full `gc`; MIDX keeps more packs briefly | Periodic manual `gc` / geometric strategy if policy allows |
-| Scheduler missing on Linux | No user systemd / lingering | `loginctl enable-linger $USER` or use `--scheduler=crontab` |
-| `unregister` errors | Repo not in list | `git maintenance unregister --force` |
+```bash
+git for-each-ref refs/prefetch/ --count=10
+git count-objects -vH
+```
 
-## Sources
+If `prefetch` is unwanted, disable it (`git config maintenance.prefetch.enabled false`) and delete existing prefetch refs:
 
-- [git-maintenance documentation](https://git-scm.com/docs/git-maintenance)
-- [git-multi-pack-index](https://git-scm.com/docs/git-multi-pack-index) (expire / repack used by `incremental-repack`)
+```bash
+git for-each-ref --format='delete %(refname)' refs/prefetch/ | git update-ref --stdin
+```
+
+### Verifying Repository Health After Maintenance
+
+After tuning maintenance tasks, verify the commit-graph, MIDX, and object store integrity:
+
+```bash
+# Verify commit-graph chain and Bloom filters
+git commit-graph verify
+
+# Verify multi-pack-index consistency
+git multi-pack-index verify
+
+# Summarize packfile count and loose object count
+git count-objects -vH
+```
+
+A healthy maintained repository shows `in-pack` accounting for nearly 100% of objects, `packs` in single digits or low teens, and zero errors from `commit-graph verify` and `multi-pack-index verify`.

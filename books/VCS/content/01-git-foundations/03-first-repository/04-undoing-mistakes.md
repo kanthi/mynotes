@@ -4,98 +4,125 @@ title: Undoing Mistakes
 
 # Undoing Mistakes
 
-After this page you can discard an unstaged edit, unstage a file, and rewrite the last commit **before anyone else has it**.
+Git's undo commands depend on **where** the mistake lives: in your Working Tree, in the Index, in a local unpushed commit, or in a commit already pushed to a shared remote. Choosing the right command avoids losing work or rewriting shared history.
 
-## Three common “undo”s
+## Undo Decision Matrix
 
-| You did | You want | Command |
-|---------|----------|---------|
-| Edited a tracked file, not staged | Throw the edit away | `git restore <file>` |
-| `git add` too soon | Keep the edit, leave it out of the next commit | `git restore --staged <file>` |
-| Last commit message (or last commit contents) is wrong, not pushed | Replace that commit | `git commit --amend` |
+| Where the Mistake Lives | Goal | Command | Rewrites History? | Destructive? |
+| :--- | :--- | :--- | :--- | :--- |
+| Index (staged) | Unstage, keep edits on disk | `git restore --staged <file>` | No | No |
+| Working Tree (unstaged) | Discard local edits | `git restore <file>` | No | **Yes** |
+| Working Tree (untracked) | Delete untracked files | `git clean -fd` | No | **Yes** |
+| Last local commit | Fix message or add staged files | `git commit --amend` | Yes (local) | No |
+| Last local commit | Undo commit, keep changes staged | `git reset --soft HEAD~1` | Yes (local) | No |
+| Last local commit | Undo commit, keep changes on disk | `git reset --mixed HEAD~1` | Yes (local) | No |
+| Pushed / shared commit | Undo safely with a new commit | `git revert <hash>` | No | No |
 
-These are safe on a laptop branch nobody has fetched. After `git push`, amending rewrites a hash other people may have. Chapter 9 and chapter 11 cover that case. Chapter 17 (reflog) is the safety net when you went too far.
+## Undoing Before You Commit
 
-```text
- restore <file>              restore --staged           commit --amend
- working ← index             index ← HEAD               A ← B ← C
-                                                        A ← B ← C'   (C gone from main)
-```
+### Unstaging a File (`git restore --staged`)
 
-## Discard unstaged work
-
-```bash
-cd ~/desk/desk-api
-echo "oops" >> README.md
-git restore README.md
-```
-
-The working-tree file matches the index again. The “oops” line is gone. Git cannot get it back from Git; your editor’s undo might.
-
-Restore one file from HEAD even if it was staged:
+If you staged a file by mistake (`git add secrets.env` or `git add debug.py`), remove it from the Index while leaving your working copy untouched:
 
 ```bash
-git restore --source=HEAD --worktree --staged README.md
+git restore --staged debug.py
 ```
 
-That is “make this file look like the last commit, in both index and working tree.”
+Legacy equivalent (still common in older scripts): `git reset HEAD -- debug.py`.
 
-## Unstage, keep the edit
+### Discarding Unstaged Edits (`git restore`)
+
+To throw away unstaged modifications in `app.py` and restore the version from the Index (or `HEAD`):
 
 ```bash
-echo "keep me" >> README.md
-git add README.md
-git restore --staged README.md
-git status
+git restore app.py
 ```
 
-The line is still in the file. It is not in the index. The next `git commit` will not include it until you `git add` again.
-
-Older docs say `git reset HEAD README.md` for the same unstage. This book uses `git restore --staged`.
-
-## Amend the last commit
-
-You just committed and noticed a typo in the message:
+To discard only specific hunks interactively instead of the whole file:
 
 ```bash
-git commit --amend -m "Add ping helper"
+git restore -p app.py
 ```
 
-You forgot a file:
+> [!CAUTION]
+> `git restore <file>` (without `--staged`) permanently overwrites your Working Tree file. Unstaged edits were never hashed into `.git/objects/`, so Git cannot recover them once discarded.
+
+### Removing Untracked Files (`git clean`)
+
+`git restore` does not touch untracked files. Preview what `git clean` would delete with `-n` (dry run) before passing `-f`:
 
 ```bash
-git add src/ping.py
+git clean -nd
+# Review the list, then delete:
+git clean -fd
+```
+
+Never add `-x` (`git clean -fdx`) casually: `-x` ignores `.gitignore` rules and deletes `.env` files, local IDE settings, and downloaded dependencies.
+
+## Undoing Local Commits (Not Yet Pushed)
+
+### Fixing the Most Recent Commit (`git commit --amend`)
+
+If you committed with a typo in the message or forgot one file:
+
+```bash
+git add forgotten_test.py
+git commit --amend -m "Add port validation and unit tests"
+```
+
+If the existing message is already accurate, keep it with `--no-edit`:
+
+```bash
+git add forgotten_test.py
 git commit --amend --no-edit
 ```
 
-`--no-edit` keeps the old message. `--amend` replaces the last commit with a new one (new hash) whose parent is the same as before. `git log` no longer shows the old hash as `main`. The old commit is still in the reflog for about 30 days (chapter 17).
+`--amend` replaces the tip commit with a new commit hash. Only amend commits that exist solely on your machine.
 
-Amend only when:
+### Unrolling the Last Commit (`git reset`)
 
-- it is the latest commit on this branch, and
-- you have not pushed it, or you are sure no one else built on it.
-
-## Revert is a new commit
-
-`git revert <hash>` adds a commit that undoes a previous one. Use it on history other people already have. Chapter 10 is revert and cherry-pick. For a local last-commit mistake, amend. For an old published mistake, revert.
-
-## `rm` and `mv`
+To undo the last commit while keeping your code edits:
 
 ```bash
-git rm src/old.py              # stop tracking and delete the file
-git rm --cached secrets.env    # stop tracking, keep the file on disk
-git mv src/ping.py src/health.py
-git status
-git commit -m "Rename ping to health"
+# Undo commit, keep changes staged in the Index
+git reset --soft HEAD~1
+
+# Undo commit, keep changes unstaged in the Working Tree (default mode)
+git reset HEAD~1
 ```
 
-`git mv` is `mv` plus `git add` of the rename. Git detects renames in diffs even if you `mv` and `add` by hand; `git mv` is the tidy form.
+## Undoing Pushed Commits (`git revert`)
 
-## If you are lost
+Once a commit has been pushed to a shared branch (`main`, `release/*`), do **not** amend or reset it—rewriting shared history forces every collaborator to reconcile diverged branches. Instead, create a new commit that applies the exact inverse diff:
 
 ```bash
-git status
-git log --oneline -5
+git revert 8f3b21a
 ```
 
-Status tells you which of the three trees disagree. Log tells you where `main` points. The hands-on page next builds a tiny `desk-api` from scratch so you can practice the whole loop, including one amend.
+Git opens your editor with a pre-filled `Revert "Validate port range at startup"` message and records a new commit on top of history. Pass `--no-edit` in automated scripts to accept the default message.
+
+## Recovering Lost Commits with `git reflog`
+
+If you ran `git reset --hard HEAD~1` or amended away a commit you actually needed, Git keeps unreachable commit objects in `.git/objects/` until garbage collection expires them (typically 30–90 days). Inspect `git reflog` to find the previous `HEAD` hash:
+
+```bash
+git reflog -n 5
+```
+
+```text
+8f3b21a (HEAD -> main) HEAD@{0}: reset: moving to HEAD~1
+c19d440 HEAD@{1}: commit: Add retry backoff logic
+4a9e1c2 HEAD@{2}: commit (initial): Initial commit
+```
+
+Restore the lost commit by resetting back to `c19d440` or creating a recovery branch at that hash:
+
+```bash
+git switch -c recover-backoff c19d440
+```
+
+## Common Failure Modes
+
+- **Confusing `git restore <file>` with `git restore --staged <file>`:** Omitting `--staged` discards your working tree edits instead of merely unstaging them. Always double-check `--staged` when unstaging.
+- **Amending or resetting after `git push`:** Changing commit hashes on a pushed branch causes `non-fast-forward` rejections on your next push and breaks teammates' local branches. Use `git revert` on shared branches.
+- **Assuming `git reflog` saves uncommitted work:** Reflog only tracks movements of `HEAD` and branch refs between *commits*. Work that was never committed (or at least `git add`-ed as a dangling blob) cannot be recovered from reflog.

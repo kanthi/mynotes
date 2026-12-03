@@ -4,156 +4,216 @@ title: 'gitattributes: text, binary, eol, and drivers'
 
 # gitattributes: text, binary, eol, and drivers
 
-After this page you can author a `.gitattributes` file that marks text versus binary paths, force `eol=lf` for shell scripts, verify effective attributes with `git check-attr`, and interpret `git ls-files --eol` when a checkout looks wrong on disk.
+While `.gitignore` controls which untracked paths Git omits from the index, `.gitattributes` controls how Git processes tracked paths during checkout, staging, diffing, merging, and archiving. Every rule in `.gitattributes` attaches named attributes to path patterns, giving repositories deterministic cross-platform behavior regardless of each developer's local `core.autocrlf` or OS defaults.
 
-## Thesis
+## Attribute Precedence and Pattern Matching
 
-`.gitignore` answers "do we track this path?". **`.gitattributes`** answers "how should Git treat the bytes?". Without attributes, a Linux-first repo checked out on Windows (or the reverse) quietly rewrites line endings, shell scripts grow `\r`, and binary assets get mangled by text filters. Attributes are the portable contract for a team.
+Git evaluates attribute rules in order from lowest to highest precedence:
 
-This chapter does **not** re-teach ignore patterns.
+1. System attributes (`$(prefix)/etc/gitattributes`)
+2. Global user attributes (`core.attributesFile`, defaulting to `$XDG_CONFIG_HOME/git/attributes` or `~/.config/git/attributes`)
+3. Repository-local attributes (`.git/info/attributes`, untracked)
+4. Tracked `.gitattributes` files from the repository root down to the directory containing the target path
 
-Verified with **git 2.47.3**.
+Within any single file, **the last matching line wins**. Unlike `.gitignore`, `.gitattributes` patterns do not support directory-only trailing slashes (`dir/`) or negation (`!pattern` is a syntax error or literal match depending on context). Instead, you override an earlier rule by adding a more specific pattern below it and explicitly unsetting or resetting the attribute.
 
-## Mental model
+Each attribute in a rule takes one of four states:
 
-```text
-  patterns in .gitattributes (last match wins per attribute)
-        │
-        ├─ text / -text / binary   → normalize EOLs or leave alone
-        ├─ eol=lf | eol=crlf       → working-tree line ending
-        ├─ diff=<driver>           → how diffs are shown
-        ├─ merge=<driver>          → conflict strategy
-        └─ filter=<name>           → clean/smudge (advanced)
-```
+| Syntax | State | Meaning |
+| :--- | :--- | :--- |
+| `attr` | Set (`true`) | Enables the boolean attribute |
+| `-attr` | Unset (`false`) | Explicitly disables the attribute |
+| `attr=value` | Value | Assigns a string value (for example, `eol=lf`) |
+| `!attr` | Unspecified | Removes any prior setting so Git falls back to defaults |
 
-Git stores a normalized form in the object database for `text` paths. The worktree can differ (`eol=*` / `core.autocrlf`). `binary` (macro for `-text -diff`) keeps bytes opaque.
+Verify which attributes apply to any path using `git check-attr`:
 
-## Lab
-
-<!-- file: attrs-lab.sh -->
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-rm -rf /tmp/attrs-demo && mkdir /tmp/attrs-demo && cd /tmp/attrs-demo
-git init -b main
-git config user.name t
-git config user.email t@t
-printf '*.txt text\n*.bin binary\n*.sh text eol=lf\n' > .gitattributes
-printf 'hello\r\n' > f.txt
-printf '#!/bin/sh\necho hi\n' > run.sh
-printf '\x00\x01\x02' > data.bin
-git add .gitattributes f.txt run.sh data.bin
-git commit -m 'attrs'
-git check-attr -a -- f.txt run.sh data.bin
-git ls-files --eol
+git check-attr --all -- src/main.go assets/logo.png scripts/deploy.sh
 ```
-
-Verified output:
 
 ```text
-f.txt: text: set
-run.sh: text: set
-run.sh: eol: lf
-data.bin: binary: set
-data.bin: diff: unset
-data.bin: merge: unset
-data.bin: text: unset
-i/lf    w/lf    attr/                 	.gitattributes
-i/-text w/-text attr/-text            	data.bin
-i/lf    w/crlf  attr/text             	f.txt
-i/lf    w/lf    attr/text eol=lf      	run.sh
+src/main.go: diff: go
+src/main.go: text: set
+src/main.go: eol: lf
+assets/logo.png: binary: set
+assets/logo.png: diff: unset
+assets/logo.png: merge: unset
+assets/logo.png: text: unset
+scripts/deploy.sh: text: set
+scripts/deploy.sh: eol: lf
 ```
 
-## A pragmatic root `.gitattributes`
+## Line Endings: text, eol, and core.autocrlf
+
+Line-ending corruption occurs when Windows tools write CRLF (`\r\n`) into files that Linux/macOS tools expect to use LF (`\n`), producing noisy whole-file diffs and broken shell scripts (`#!/usr/bin/env bash^M: bad interpreter`).
+
+Git separates **storage normalization** (what enters the object database) from **working-tree checkout** (what lands on disk):
+
+- `text` (set): Git normalizes line endings to LF when staging blobs into the index and converts LF to the configured working-tree line ending on checkout.
+- `text=auto`: Git guesses whether a file is text by inspecting the first 8,000 bytes for NUL bytes. If it is text, Git normalizes it; if it contains NUL bytes, Git treats it as binary.
+- `-text`: Disables all line-ending conversion on both checkin and checkout.
+- `eol=lf` / `eol=crlf`: Forces a specific working-tree line ending on checkout **and implies `text`** (normalization to LF on checkin).
+
+> [!IMPORTANT]
+> Setting `* text=auto` in a repository's root `.gitattributes` overrides individual developers' `core.autocrlf` settings for tracked text files, eliminating "works on my machine" CRLF diffs across Linux, macOS, and Windows/WSL teams.
+
+A production-grade `.gitattributes` baseline enforces LF for Unix scripts, source code, and lockfiles while preserving CRLF for Windows-native files:
 
 ```gitattributes
-* text=auto
-*.sh text eol=lf
-*.bash text eol=lf
-*.bat text eol=crlf
-*.cmd text eol=crlf
-*.png binary
-*.jpg binary
-*.pdf binary
-*.wasm binary
+# Default: auto-detect text and normalize to LF in the object database
+* text=auto eol=lf
+
+# Explicitly mark source and config formats as text with LF
+*.go    text eol=lf diff=golang
+*.py    text eol=lf diff=python
+*.rs    text eol=lf diff=rust
+*.ts    text eol=lf
+*.sh    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf diff=markdown
+Dockerfile text eol=lf
+Makefile   text eol=lf
+
+# Windows-only scripts and solutions require CRLF on checkout
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+*.sln   text eol=crlf
 ```
 
-`text=auto` lets Git guess for unmatched paths. Be explicit for shells and binaries you care about.
+### Renormalizing an Existing Repository
 
-## Drivers (short)
-
-Named `diff` and `merge` drivers are configured under `diff.<name>.*` / `merge.<name>.*` and referenced from attributes (`*.c diff=cpp`). Custom drivers are powerful and easy to get wrong — introduce them only when the default three-way merge is not enough (generated lockfiles, union merges).
-
-## Renormalizing after a policy change
-
-Changing attributes does not rewrite historical blobs by itself. When you intentionally want the index to match the new rules:
+Adding `* text=auto eol=lf` to `.gitattributes` does not rewrite blobs already stored in the index or HEAD. If historical commits contain CRLF blobs, `git status` may immediately report unmodified files as dirty, or checkout behavior may remain inconsistent until the index is renormalized:
 
 ```bash
-git add --renormalize .
+# 1. Ensure your working tree has no uncommitted edits
 git status
-git commit -m 'chore: renormalize line endings'
+
+# 2. Re-stage all tracked files according to the new .gitattributes rules
+git add --renormalize .
+
+# 3. Inspect what changed (only files whose stored blobs had CRLF will appear)
+git status
+git diff --cached --shortstat
+
+# 4. Commit the normalized blobs
+git commit -m "chore: normalize line endings per .gitattributes"
 ```
 
-Coordinate with the team: every checkout will see a large diff once.
+> [!WARNING]
+> Running `git add --renormalize .` rewrites the blobs in a new commit, which means `git blame` on affected lines will point to the renormalization commit unless you list its SHA in `.git-blame-ignore-revs`. See [Blame Through Reformats](../04-inspecting-history/08-blame-through-reformats.md) for configuring ignore-revs.
 
-## Pitfalls
+## Binary Files and Built-In Macros
 
-1. Marking binaries as `text` corrupts content when EOLs flip.
-2. Pattern order — more specific rules should come after broad ones when you need overrides.
-3. Mixing `core.autocrlf=true` with detailed attributes without documenting which wins in your environment.
-4. Checking in editor-specific end-of-line settings instead of attributes.
+The `binary` attribute is a built-in macro equivalent to `-diff -merge -text`. When applied to a path:
 
-## Summary
+1. `-diff`: `git diff` prints `Binary files a/... and b/... differ` instead of dumping unreadable escape sequences.
+2. `-merge`: During a 3-way merge conflict, Git skips line-based merging and leaves the conflict markerless so you resolve it with `git checkout --ours` or `--theirs`.
+3. `-text`: Git never alters `\r\n` bytes inside the file.
 
-- Use `.gitattributes` for text/binary/eol policy; verify with `check-attr` and `ls-files --eol`.
-- Force `eol=lf` on shell scripts; mark media `binary`.
-- Renormalize deliberately and as a team when policy changes.
-
-
-## Worked scenarios
-
-### Scenario A — stop CRLF noise on shell scripts
-A contributor on Windows commits `deploy.sh` with CRLF. Linux CI fails with `/bin/bash^M`. Fix:
+Declare binary formats explicitly rather than relying on Git's 8 KB NUL-byte heuristic, which can misclassify UTF-16 files or header-heavy binaries:
 
 ```gitattributes
-*.sh text eol=lf
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.pdf   binary
+*.woff2 binary
+*.sqlite binary
+*.wasm  binary
+*.tar.gz binary
 ```
 
-Then renormalize once as a team.
+## Diff Drivers and Merge Drivers
 
-### Scenario B — keep PNGs untouched
-```gitattributes
-*.png binary
-*.jpg binary
-*.webp binary
+### Language-Aware Diff Hunk Headers
+
+By default, `git diff` looks backward from a changed line for a generic C-like function header to display in the `@@ ... @@` hunk context. Setting `diff=<driver>` selects one of Git's built-in regex patterns for hunk headers (`golang`, `python`, `rust`, `markdown`, `html`, `css`, `cpp`, `java`, `bash`, `tex`, and more).
+
+Compare the hunk header of a Go method diff with and without `*.go diff=golang`:
+
+```text
+# Without diff=golang:
+@@ -42,6 +42,7 @@ type Server struct {
+
+# With diff=golang:
+@@ -42,6 +42,7 @@ func (s *Server) ListenAndServe() error {
 ```
 
-Without this, `text=auto` might still treat some binaries oddly on exotic setups; being explicit is cheap.
+### Custom Textconv Diff Drivers
 
-### Scenario C — custom diff for lockfiles
+For structured binary or compressed files (such as `.plist`, `.docx`, `.sqlite`, or encrypted secrets via `sops`), you can define a `textconv` filter in `.git/config` or `~/.gitconfig` and bind it in `.gitattributes`. Git runs `textconv` before computing diffs, rendering human-readable output without altering the stored binary object.
+
 ```gitattributes
+# .gitattributes (tracked in repo)
+*.sqlite diff=sqlite3
+```
+
+```bash
+# Local or global Git config (not tracked in .gitattributes for security)
+git config diff.sqlite3.textconv "sqlite3 \$1 .dump"
+```
+
+> [!CAUTION]
+> Git intentionally splits driver definitions (`.gitattributes` in the repo) from executable commands (`.git/config` or `~/.gitconfig` on the machine). Never blindly copy untrusted `diff.*.textconv` or `merge.*.driver` commands into your config, because Git executes them in a shell when you run `git diff` or `git merge`.
+
+### Custom Merge Drivers
+
+Built-in merge drivers handle common conflict behaviors without external scripts:
+
+- `merge=text`: Standard 3-way line-based merge (default for text files).
+- `merge=binary`: Keeps the current branch's version (`ours`) and marks a conflict.
+- `merge=union`: Keeps lines from both branches in conflict hunks instead of inserting `<<<<<<<` / `>>>>>>>` markers. Useful only for append-only files like `CHANGELOG` or unordered lists where line order does not break syntax.
+
+For generated lockfiles or schema files, a custom merge driver in `.git/config` can regenerate the file or prefer one side automatically:
+
+```gitattributes
+# .gitattributes
+uv.lock binary
 package-lock.json merge=ours
 ```
 
-paired with a merge driver that always keeps the current branch's lockfile during release branches — document heavily before using.
+Note that Git does not ship a built-in `ours` merge driver by default; you must define it in local config (`git config merge.ours.driver true`) or handle lockfile conflicts explicitly via regeneration (`npm install`, `uv lock`).
 
-## Attributes versus `core.autocrlf`
+## Clean and Smudge Filters
 
-| Setting | Scope | Portability |
-|---------|-------|-------------|
-| `core.autocrlf` | Local machine config | Easy to diverge across clones |
-| `.gitattributes` | Committed with the repo | Same rules for everyone |
+Clean and smudge filters transform file content as it moves between the working tree and the object database:
 
-Prefer attributes for team policy; leave autocrlf off (`input` or `false`) when attributes own EOL.
+- **Clean filter**: Runs when staging (`git add`), transforming working-tree content into canonical repository content.
+- **Smudge filter**: Runs when checking out (`git checkout`, `git switch`), transforming repository content into working-tree content.
 
-## Common mistakes (extended)
+```text
+Working Tree  ──(clean filter)──▶  Index / Object Database
+Working Tree  ◀─(smudge filter)──  Index / Object Database
+```
 
-- Committing `.gitattributes` changes without renormalizing — half the tree still has old index modes.
-- Using `eol=crlf` on Linux-only scripts "just in case".
-- Expecting attributes to affect ignored (untracked) files — they apply to tracked paths.
+Common uses include stripping notebook cell outputs (`nbstripout` as a clean filter for `*.ipynb`) and [Git LFS](04-git-lfs.md) pointer substitution.
 
+```gitattributes
+# .gitattributes
+*.ipynb filter=nbstripout
+```
 
-## Sources
+```bash
+# Local config setup
+git config filter.nbstripout.clean "nbstripout"
+git config filter.nbstripout.smudge "cat"
+```
 
-- [gitattributes(5)](https://git-scm.com/docs/gitattributes)
-- [git-check-attr(1)](https://git-scm.com/docs/git-check-attr)
+## Failure Modes and Verification
+
+| Failure Mode | Symptom | Root Cause | Fix |
+| :--- | :--- | :--- | :--- |
+| Phantom modified files | `git status` shows unmodified files as dirty right after clone | Repo blobs have CRLF while `.gitattributes` enforces `text` / `eol=lf` | Run `git add --renormalize .` and commit |
+| Broken shell scripts | `env: 'bash\r': No such file or directory` on Linux/containers | Windows checkout wrote CRLF into `*.sh` without `eol=lf` | Add `*.sh text eol=lf` and renormalize |
+| Unreadable binary diffs | Terminal garbled by `git diff` on `.wasm` or UTF-16 `.csv` | Missing `binary` attribute; heuristic misclassified file | Add `*.ext binary` to `.gitattributes` |
+| Unapplied rule | `git check-attr` shows unexpected value | Earlier broad rule or later overriding rule in `.gitattributes` | Reorder rules so specific patterns appear last |
+
+Always verify attribute resolution on representative files after editing `.gitattributes`:
+
+```bash
+git check-attr text eol diff merge binary -- scripts/build.sh assets/icon.png go.mod
+```

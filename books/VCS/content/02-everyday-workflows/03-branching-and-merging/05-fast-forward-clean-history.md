@@ -4,47 +4,94 @@ title: Fast-Forward for Clean History
 
 # Creating a Fast-Forward Merge for a Clean History
 
-After this page you can keep `main` a straight line when the feature branch is ahead of it.
+A linear commit history—where every commit on `main` has a single parent and passes CI independently—eliminates merge-bubble clutter and makes `git log`, `git bisect`, and `git cherry-pick` predictable. Fast-forward merging achieves that linear history without rewriting `main`, by ensuring a feature branch sits directly on top of `main` before advancing the pointer.
 
-## When a fast-forward is possible
+## When Fast-Forward Succeeds vs. Fails
 
-`main` has not moved since you branched. Every commit on the feature is a descendant of `main`.
+Git can fast-forward `main` to `feat/cache` if and only if `main` is an ancestor of `feat/cache` (`git merge-base --is-ancestor main feat/cache` exits `0`).
 
 ```text
- before --ff-only                   after --ff-only
+Can fast-forward:
+A <--- B (main) <--- C <--- D (feat/cache)
 
- A ← B ← C          main            A ← B ← C ← D ← E   main
-           ← D ← E  feat                        feat
+Cannot fast-forward (diverged):
+A <--- B <--- E (main)
+        \
+         C <--- D (feat/cache)
 ```
 
+If `main` has moved to `E`, running `git merge --ff-only feat/cache` aborts immediately with:
+
+```text
+fatal: Not possible to fast-forward, aborting.
+```
+
+Using `--ff-only` acts as a safety gate: it prevents Git from silently creating an unintended merge commit when `main` has advanced.
+
+## Replaying a Feature Branch to Enable Fast-Forward
+
+To turn a diverged branch into a fast-forwardable one, replay `feat/cache` on top of the latest `origin/main` using `git rebase`, verify tests, and then fast-forward `main`:
+
 ```bash
-cd ~/desk/desk-api
+git fetch origin
+git switch feat/cache
+git rebase origin/main
+
+# Run tests on the rebased tip before integrating
+go test ./...
+
 git switch main
-git merge --ff-only feat/ping-json
+git merge --ff-only feat/cache
 ```
 
-`--ff-only` **fails** if Git would need a merge commit. That is the setting you already put in `pull.ff only` for pulls. Use it on purpose for local merges when you want a linear `main`.
+After `git merge --ff-only`, the DAG is strictly linear:
 
-## If it fails
+```text
+A <--- B <--- E <--- C' <--- D' (main, feat/cache)
+```
 
-Someone committed to `main` while you worked. Options:
+Note that `C'` and `D'` have new commit hashes because their parent changed from `B` to `E`.
 
-1. Merge anyway (`git merge feat/ping-json`) → merge commit, history shows the join.
-2. Rebase the feature onto `main` (chapter 9), then `--ff-only`.
-3. `git merge --no-ff feat/ping-json` → always a merge commit (Git Flow release style).
+> [!IMPORTANT]
+> Never rebase commits that other developers have already pulled and based work on unless the entire team coordinates a force-push (`git push --force-with-lease`). Rebase personal or single-owner feature branches before merging into `main`.
 
-## See it
+## Configuring `pull.ff` and `merge.ff`
+
+One of the most common sources of accidental merge commits is running `git pull` when your local `main` has unpushed commits and `origin/main` has new commits. Since Git 2.27, Git warns if you have not configured pull reconciliation behavior.
+
+Recommended settings for modern workflows:
 
 ```bash
-git log --oneline --graph --decorate
+# Refuse non-fast-forward pulls; prevents accidental "Merge branch 'main' of ..." bubbles
+git config --global pull.ff only
 ```
 
-A fast-forward looks like a single chain. A merge commit is a join with two parents.
-
-## `first-parent`
+Alternatively, if you prefer `git pull` to automatically replay your local commits on top of upstream:
 
 ```bash
-git log --first-parent --oneline
+git config --global pull.rebase true
 ```
 
-Walks only `^1`. After `--no-ff` merges, this is “what landed on `main`.” After a fast-forward, it is the same as a normal log. Chapter 15 picks a branching strategy; this page is the mechanism that strategy will call.
+For `git merge` itself, `merge.ff` accepts three values:
+
+| Setting | Behavior |
+| :--- | :--- |
+| `true` (default) | Fast-forward when possible; create merge commit if diverged |
+| `false` | Equivalent to `--no-ff`; always create a merge commit |
+| `only` | Equivalent to `--ff-only`; refuse merge if branches diverged |
+
+Setting `git config --global merge.ff only` enforces linear history locally while still allowing explicit overrides with `git merge --no-ff` when intentionally integrating a release or subsystem branch.
+
+## Fast-Forward vs. `--no-ff` vs. Squash in Production Teams
+
+Different hosting platforms (GitHub, GitLab, Gitea) map these strategies onto pull request merge buttons:
+
+- **Rebase and fast-forward**: Keeps individual atomic commits from the PR in a linear `main` history. Best when developers write clean, bisectable commits and CI validates the rebased tip (e.g., via a merge queue).
+- **Squash and merge**: Collapses a messy PR into one commit on `main`. Best when PRs contain many `WIP` or review-fix commits, at the cost of losing granular per-commit blame context.
+- **Explicit merge commit (`--no-ff`)**: Preserves both the PR's internal commits and a single merge node on `main` (`git log --first-parent` stays clean). Best when features span multiple logical commits that should remain grouped for `git revert -m 1`.
+
+## Failure Modes
+
+- **Broken intermediate commits after rebase**: If `C'` and `D'` were rebased onto `E` and you only tested `D'`, `C'` might fail to compile on its own, breaking `git bisect`. Use `git rebase -x "go test ./..." origin/main` to run tests at every replayed commit before fast-forwarding `main`.
+- **Force-push overwriting teammate work**: Pushing a rebased branch with `git push --force` blindly overwrites remote commits. Always use `git push --force-with-lease`, which aborts if the remote branch advanced unexpectedly.
+- **Pulling with dirty `main`**: Running `git pull` with `pull.ff = only` fails cleanly when diverged; inspect with `git log --oneline --graph HEAD..origin/main` before deciding whether to `git rebase origin/main` or `git reset --hard origin/main`.

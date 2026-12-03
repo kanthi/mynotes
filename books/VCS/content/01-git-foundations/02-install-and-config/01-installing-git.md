@@ -1,68 +1,80 @@
 ---
 title: Installing Git
 ---
-
 # Installing Git
 
-After this page you have a current `git` on your `PATH` on Linux and can print its version.
+Running an up-to-date Git release (2.45+ in 2025–2026) gives you modern defaults, security fixes, and current tooling such as `git switch`, `git restore`, `merge.conflictStyle = zdiff3`, SSH commit signing, `git replay`, and the `reftable` ref backend. Outdated OS-bundled builds—especially on enterprise Linux and unconfigured macOS—are a frequent source of missing flags and subtle incompatibilities.
 
-## Check what you already have
+## Platform Installation
+
+### Linux
+
+Most distributions package Git natively, though LTS releases may lag behind upstream:
 
 ```bash
-git --version
+# Ubuntu / Debian (use the Git Maintainers PPA for current releases on Ubuntu)
+sudo add-apt-repository -y ppa:git-core/ppa
+sudo apt update && sudo apt install -y git
+
+# Fedora / RHEL 9+
+sudo dnf install -y git
+
+# Arch Linux
+sudo pacman -S --needed git
+
+# Nix / NixOS (declarative user or system profile)
+nix profile install nixpkgs#git
+```
+
+### macOS
+
+macOS ships a stub at `/usr/bin/git` that either prompts to install Apple's Xcode Command Line Tools or invokes Apple's older patched Git build. Install upstream Git via Homebrew and ensure Homebrew's `bin` directory precedes `/usr/bin` in `PATH`:
+
+```bash
+brew install git
+```
+
+Verify which binary your shell resolves:
+
+```bash
 which -a git
+# Expected first line on Apple Silicon: /opt/homebrew/bin/git
+git --version
 ```
 
-This book wants **2.45 or newer** on **Linux**. Examples were checked against **2.55**. You need `git switch`, `git restore`, and (later) SSH commit signing.
+### Windows and WSL2
 
-Most desktop distros already ship a new enough Git. If `which git` prints `/usr/bin/git` and the version is 2.45+, you are done.
+For native Windows, install Git for Windows (which bundles OpenSSH, Git Credential Manager, and Git Bash) via `winget`:
 
-## Install from the distro
-
-**Arch Linux and Omarchy**
-
-```bash
-pacman -Q git
-# missing or too old:
-sudo pacman -S git
+```powershell
+winget install --id Git.Git -e --source winget
 ```
 
-**Debian and Ubuntu**
+If you develop inside **WSL2**, install Git inside your Linux distribution (`apt`, `pacman`, etc.) and keep repositories on the Linux filesystem (e.g., `~/workspace/`) rather than `/mnt/c/`. Accessing `/mnt/c/` crosses the 9P filesystem bridge, making `git status` and `git log` orders of magnitude slower on large repositories.
 
-```bash
-sudo apt update
-sudo apt install git
-```
+## Verifying the Installation
 
-**Fedora**
-
-```bash
-sudo dnf install git
-```
-
-Enterprise images sometimes freeze Git at 2.25. If `git --version` is older than 2.45, use your distro’s backports or a current tarball from [git-scm.com](https://git-scm.com/downloads) so `switch` and `restore` exist.
-
-## Line endings and the filesystem
-
-Linux stores **LF** line endings and executable bits. Leave `core.autocrlf` unset. Leave `core.fileMode` at the default (`true`) so `chmod +x` is recorded. Those defaults are why hooks and scripts in later chapters work with `chmod +x hook.sh`.
-
-## What else you need for Parts I–II
-
-| Tool | Role |
-|------|------|
-| A Linux terminal | Where you run `git` (`bash` or another POSIX shell) |
-| A text editor | `nvim` in this book’s config examples; any editor is fine |
-
-Docker, Kubernetes, and a forge account wait until later parts.
-
-Set `core.editor` once you know which editor you type in (next page). Until then, `git commit -m "message"` avoids opening one.
-
-## Confirm
+Check both the version and where Git finds its helper binaries:
 
 ```bash
 git --version
-which git
-echo "$HOME"
+git --exec-path
 ```
 
-`$HOME` should be `/home/<you>`. Then set identity and the three config layers on the next page.
+## Recommended Companion Tools
+
+| Tool | Role | Install Example |
+| :--- | :--- | :--- |
+| **OpenSSH** | SSH transport and SSH commit signing (`ssh-keygen`, `ssh-agent`) | Pre-installed on Linux/macOS; `openssh` package |
+| **Git LFS** | Large binary asset pointer tracking | `brew install git-lfs` / `apt install git-lfs` |
+| **delta** | Syntax-highlighted, side-by-side diff pager | `brew install git-delta` / `pacman -S git-delta` |
+| **gh / glab** | Forge CLI and scoped HTTPS credential helper | `brew install gh` / `pacman -S github-cli` |
+
+> [!TIP]
+> After installing `git-lfs`, run `git lfs install` once per user account so the global `filter.lfs` hooks are registered in your `~/.gitconfig`.
+
+## Common Failure Modes
+
+- **macOS `/usr/bin/git` shadowing Homebrew**: If `which git` still prints `/usr/bin/git` after `brew install git`, add `eval "$(/opt/homebrew/bin/brew shellenv)"` to `~/.zprofile` and restart your shell.
+- **Old LTS Git missing modern features**: SSH commit signing requires Git 2.34+, `push.autoSetupRemote` requires 2.37+, and `reftable` requires 2.45+. If you see `error: unsupported gpg.format: ssh`, upgrade Git.
+- **Windows MAX_PATH limit (260 characters)**: Deeply nested repositories fail to check out on Windows unless `git config --global core.longpaths true` is enabled.

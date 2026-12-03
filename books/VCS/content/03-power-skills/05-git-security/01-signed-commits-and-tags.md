@@ -4,174 +4,113 @@ title: Signed Commits and Tags
 
 # Signed Commits and Tags
 
-After this page you can sign commits and annotated tags with **SSH** (preferred on a Linux desk in 2026) or **OpenPGP**, prove a signature locally, and get a forge **Verified** badge by uploading the matching public key. A signature binds a key to a commit or tag object. It does **not** encrypt the tree, and it does **not** stop a secret that already landed in history.
+Git supports three cryptographic signing backends: **SSH keys** (added in Git 2.34, now the default recommendation for most engineering teams), **OpenPGP/GPG**, and **X.509 / Sigstore (`gitsign`)** for keyless OIDC-backed signing. Choosing a backend and configuring verification properly ensures that commit and tag provenance survives beyond a single developer's laptop or a single Git forge's web UI.
 
-Desk repos for the labs: `~/desk/desk-api` (chapter 3). Linux is the primary host.
+## Choosing a Signing Backend
 
-## What a signature covers
+| Backend | Key Lifecycle | Hardware Support | Verification Trust Anchor | Best Fit |
+| :--- | :--- | :--- | :--- | :--- |
+| **SSH (`ssh`)** | Long-lived or SSH CA certs | YubiKey / FIDO2 (`ed25519-sk`), 1Password/ssh-agent | `allowedSignersFile` | Developer workstations and release tags |
+| **OpenPGP (`gpg`)** | Long-lived primary + subkeys | YubiKey OpenPGP applet | Local GPG keyring / WKD | Legacy OSS ecosystems, Linux distros |
+| **Sigstore (`x509` / `gitsign`)** | Ephemeral 10-minute certs via OIDC | Not needed (OIDC + Rekor transparency log) | Fulcio root + Rekor log | CI/CD bots, cloud dev environments, zero-key-management orgs |
 
-```text
-commit / annotated tag object
-        │
-        ▼
-  payload hashed ── signed by key K
-        │
-        ▼
-  forge matches K to your account → Verified
-```
+## SSH Commit and Tag Signing (Recommended Default)
 
-| Kind | Signs | Typical tool |
-|------|-------|--------------|
-| Commit | The commit object (tree + parents + author/committer + message) | `git commit -S` |
-| Annotated tag | The tag object (points at a commit + tagger + message) | `git tag -s` |
-| Lightweight tag | Nothing cryptographic — name only | Avoid for releases |
+SSH signing uses standard `ssh-keygen -Y sign` under the hood, eliminating `gpg-agent` pinentry failures and key-expiration headaches.
 
-Unsigned history is still valid Git. Signing is an authenticity layer you and your forge agree on.
+### 1. Generate or Select a Hardware-Backed Key
 
-## SSH signing (boring default)
-
-OpenSSH 8.2+ can sign Git objects. Git 2.34+ speaks `gpg.format=ssh`. You reuse the same key you already use for `git@` remotes.
-
-### One-time setup
+For production signing keys, prefer a FIDO2/WebAuthn resident key (`ed25519-sk`) or an agent-managed Ed25519 key:
 
 ```bash
-# Prefer an Ed25519 key dedicated to signing if your org splits roles
-ls -l ~/.ssh/id_ed25519.pub
+# Standard Ed25519 key (use a strong passphrase)
+ssh-keygen -t ed25519 -C "alice@example.com" -f ~/.ssh/id_ed25519_signing
 
+# Or hardware-backed FIDO2 key (requires YubiKey / security key touch)
+ssh-keygen -t ed25519-sk -O resident -C "alice@example.com" -f ~/.ssh/id_ed25519_sk_signing
+```
+
+### 2. Configure Git for SSH Signing
+
+```bash
 git config --global gpg.format ssh
-git config --global user.signingKey ~/.ssh/id_ed25519.pub
+git config --global user.signingkey ~/.ssh/id_ed25519_signing.pub
+
+# Sign every commit and annotated tag automatically
 git config --global commit.gpgsign true
-git config --global tag.gpgSign true
+git config --global tag.gpgsign true
 ```
 
-`user.signingKey` for SSH is the **public** key path (or the literal `key::ssh-ed25519 AAAA…` form). Git asks `ssh-keygen -Y sign` under the hood; your agent holds the private key.
+> [!TIP]
+> If your SSH key lives in an agent (such as `ssh-agent`, 1Password, or hardware forwarding) rather than a file on disk, set `user.signingkey` to the literal public key string (`key::ssh-ed25519 AAAA...`) so Git passes it directly to `ssh-keygen` via the agent.
 
-Upload the **same** public key to the forge as a **signing** key (GitHub: Settings → SSH and GPG keys → New SSH key → Key type **Signing Key**). Authentication keys and signing keys can be the same material, but the forge must list it for signing or the badge stays unsigned.
+### 3. Configure Local Verification (`allowedSignersFile`)
 
-### Sign a commit and prove it locally
+Signing is half of the workflow; **verifying** signatures locally requires mapping email addresses to trusted public keys in an `allowedSignersFile`:
 
 ```bash
-cd ~/desk/desk-api
-git switch -c lab/signed-commits
-echo "signed-lab $(date -Iseconds)" >> NOTES.md
-git add NOTES.md
-git commit -m "lab: demonstrate SSH-signed commit"
-# -S is implied when commit.gpgsign=true; pass -S explicitly if you left that unset
-
-git log -1 --show-signature
-git verify-commit HEAD
+# Point Git to your team's allowed signers file
+git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
 ```
 
-Expected shape (wording varies by Git/OpenSSH version):
+Each line in `~/.config/git/allowed_signers` uses the format `<principal> namespaces="git" <key-type> <base64-pubkey>`:
 
 ```text
-Good "git" signature for … with ED25519 key SHA256:…
+alice@example.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleAlicePublicKeyDataHere
+bob@example.com namespaces="git" sk-ssh-ed25519@openssh.com AAAAInNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAA...
 ```
 
-If verification says the key is unknown, configure an allowed-signers file (next section) or rely on the forge UI after push.
+Commit a repository-level `.allowed_signers` file in your repo (verified via code review and protected branch rules) so CI pipelines and teammates can run `git verify-commit` and `git verify-tag` deterministically without relying on GitHub or GitLab APIs.
 
-### Allowed signers (local trust)
+## Keyless Signing with Sigstore (`gitsign`)
 
-SSH verification needs a map from principals to public keys — the allowed-signers file:
-
-```bash
-mkdir -p ~/.config/git
-cat >> ~/.config/git/allowed_signers <<'EOF'
-you@example.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… comment
-EOF
-git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
-git verify-commit HEAD
-```
-
-Principals should match the email (or forge identity) you care about. `namespaces="git"` limits the key to Git signatures. Without this file, `git verify-commit` may report a good cryptographic signature with an untrusted principal — same idea as OpenPGP “Good signature” with unknown trust.
-
-### Sign an annotated release tag
+Managing long-lived private keys on ephemeral CI runners or cloud workspaces creates key-sprawl risk. `gitsign` replaces static keys with short-lived X.509 certificates issued by Sigstore's Fulcio CA after an OIDC login, anchored to the immutable Rekor transparency log:
 
 ```bash
-git tag -s v0.0.0-lab -m "lab signed tag"
-git verify-tag v0.0.0-lab
-git show --show-signature v0.0.0-lab
-```
-
-Lightweight tags (`git tag v0.0.0-lab` without `-s` / `-a`) carry no signature. Release process: annotated + signed.
-
-## OpenPGP signing (when policy requires it)
-
-Some orgs still mandate OpenPGP. Install GnuPG, generate or import a key, then:
-
-```bash
-gpg --list-secret-keys --keyid-format=long
-# Copy the signing key fingerprint (40 hex), not a short ID
-
-git config --global gpg.format openpgp   # or unset; openpgp is the historical default
-git config --global user.signingKey REPLACE_WITH_FINGERPRINT
+git config --global gpg.format x509
+git config --global gpg.x509.program gitsign
 git config --global commit.gpgsign true
-
-git commit -S -m "lab: OpenPGP-signed commit"
-git log -1 --show-signature
 ```
 
-Export the public key and upload it to the forge as a GPG key. Prefer fingerprint match over short key IDs. Keep `~/.gnupg` mode `700`; never commit secret key material.
+In CI/CD (for example, GitHub Actions with `id-token: write`), `gitsign` authenticates via ambient OIDC credentials with zero secrets stored in the runner. Verification checks both the Fulcio certificate chain and the Rekor inclusion proof at the commit's timestamp.
 
-You can keep SSH for auth remotes and OpenPGP only for signing by setting `gpg.format openpgp` and `user.signingKey` to the fingerprint while SSH continues to handle `git@` URLs.
+## Signing and Verifying Releases
 
-## Selective signing and overrides
-
-| Goal | Command / config |
-|------|------------------|
-| Always sign commits | `commit.gpgsign=true` |
-| Always sign annotated tags | `tag.gpgSign=true` |
-| One unsigned commit | `git commit --no-gpg-sign` |
-| One signed commit when defaults are off | `git commit -S` |
-| Repo-only policy | omit `--global`; set the same keys in this repo's `.git/config` |
-
-CI bots that merge with a forge token often produce **unsigned** merge commits unless the bot has its own signing key. Branch protection “require signed commits” applies to the commits you push; understand whether merges rewrite history or add unsigned merge nodes.
-
-## Push and forge Verified
+Signing individual commits proves authorship during development; signing **annotated tags** (`v2.4.0`) anchors release artifacts to an immutable commit hash:
 
 ```bash
-git push -u origin lab/signed-commits
-git push origin v0.0.0-lab
+# Create a signed annotated tag (never use lightweight tags for releases)
+git tag -s v2.4.0 -m "Release v2.4.0"
+
+# Verify a tag's cryptographic signature and print the tagger/key info
+git verify-tag v2.4.0
+
+# Verify a commit range before merging a release branch
+git log --show-signature main..release/v2.4.0
 ```
 
-On the forge, open the commit: a **Verified** badge means the signature matched a signing key attached to the author account. No badge usually means: wrong key uploaded, auth-only SSH key not marked for signing, or author email does not match the forge account.
+In automated release pipelines, fail the build if `git verify-tag` exits non-zero or if the tip commit is unsigned:
 
 ```bash
-# Inspect what you actually pushed
-git cat-file -p HEAD | head -20
-# Look for gpgsig / signed tag blocks in the object
+# Enforce signed tag verification in CI (exits non-zero on bad/missing signature)
+git verify-tag --raw v2.4.0
 ```
 
-## Safety
+## Common Failure Modes
 
-- Signing proves **who held key K**, not that the diff is safe to run. Still review patches.
-- A compromised laptop with an unlocked agent can sign forever — use short agent lifetimes, hardware keys, or confirm prompts where your stack supports them.
-- Rewriting signed history (`rebase`, `filter-repo`) drops or invalidates old signatures; re-sign deliberately after rewrites.
-- Do not paste private keys or `ssh-keygen -Y sign` intermediate files into tickets.
-- Tag signing and commit signing are separate habits. Releases need both a signed tag and a review of the commit it points at.
+### Rebase and Cherry-Pick Strip Signatures
 
-## Hands-on checklist
+`git rebase`, `git cherry-pick`, and `git commit --amend` create **new** commit objects with new parent hashes and timestamps. Because the old `gpgsig` header no longer matches the new payload, Git strips the original signature. If `commit.gpgsign = true` is set, Git re-signs the rewritten commits with *your* key—meaning a maintainer rebasing a contributor's PR becomes the signer of the rebased commits.
 
-1. Configure SSH signing (`gpg.format`, `user.signingKey`, `commit.gpgsign`).
-2. Create `lab/signed-commits`, make one signed commit, run `git verify-commit HEAD`.
-3. Add an allowed-signers entry for your principal; re-verify.
-4. Create `v0.0.0-lab` with `git tag -s`; run `git verify-tag`.
-5. Push branch + tag; confirm Verified on the forge for both.
-6. Optional: make one `--no-gpg-sign` commit and contrast the forge UI.
+### Forge Web-UI Merges vs. Local Signatures
 
-## Pitfalls
+When you click "Squash and merge" or "Rebase and merge" on GitHub or GitLab, the forge creates a new commit signed by the **forge's own signing key**, not the author's key. If your compliance policy requires end-to-end developer signatures on `main`, enforce **fast-forward-only** or **merge-commit with signed local merges** and disable web-UI squashing.
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| cannot sign / ssh signing error | Agent empty or wrong key path | `ssh-add -l`; fix `user.signingKey` |
-| Good signature, untrusted | No allowed-signers / trust | Configure `gpg.ssh.allowedSignersFile` or forge upload |
-| Forge shows Unverified | Key not uploaded as **signing** key | Add signing key; match author email |
-| `tag.gpgSign` ignored | Lightweight tag | Use `git tag -s` / annotated tags |
-| Works locally, CI unsigned | Bot has no signing key | Accept for merges or equip the bot |
+### Key Rotation Invalidates Old Verification Unless Retained
 
-## Sources
+If you delete Alice's old public key from `allowed_signers` when she rotates to a new YubiKey, `git verify-commit` on last year's release commits will fail. Keep retired keys in `allowed_signers` with validity intervals (`valid-before="YYYYMMDDHHMMSS"`) or mark compromised keys as revoked rather than deleting historical entries:
 
-- [git-config — gpg.format, user.signingKey, commit.gpgsign, gpg.ssh.allowedSignersFile](https://git-scm.com/docs/git-config)
-- [git-commit -S / --gpg-sign](https://git-scm.com/docs/git-commit)
-- [git-tag -s](https://git-scm.com/docs/git-tag)
-- OpenSSH `ssh-keygen -Y sign` / `-Y verify` (man pages on your Ubuntu host)
+```text
+alice@example.com namespaces="git",valid-before="20260101000000" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOldKey...
+alice@example.com namespaces="git",valid-after="20260101000000" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINewKey...
+```

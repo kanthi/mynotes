@@ -1,25 +1,114 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 295" role="img" aria-label="Comparison of push-based CI deployment versus pull-based GitOps reconciliation" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/>
-    </marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/>
-    </marker>
-  </defs>
-  <rect width="820" height="295" fill="#11161d" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">Push-Based CI Deployment vs. Pull-Based GitOps Reconciliation</text>
-  <rect x="30" y="65" width="365" height="185" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
-  <text x="212.5" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Push Model (External CI)</text>
-  <text x="212.5" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">CI holds cluster-admin kubeconfig/token</text>
-  <text x="212.5" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Runs kubectl apply / helm upgrade on push</text>
-  <text x="212.5" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">No continuous drift correction after job exits</text>
-  <text x="212.5" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Wider blast radius if CI runner is compromised</text>
-  <rect x="425" y="65" width="365" height="185" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-  <text x="607.5" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Pull Model (GitOps Controller)</text>
-  <text x="607.5" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Flux / Argo CD runs inside the cluster</text>
-  <text x="607.5" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Pulls signed Git commits + compares live state</text>
-  <text x="607.5" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Continuous reconciliation heals manual drift</text>
-  <text x="607.5" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Cluster credentials never leave the cluster</text>
-  <text x="410" y="275" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#9fb0c3">Git becomes the single source of truth; rollback is simply git revert.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Comparison of push-based CI deployment versus pull-based GitOps reconciliation" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Push-Based CI vs. Pull-Based GitOps</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">External CI pipeline pushing manifests versus in-cluster controller reconciling desired state</text>
+<line x1="32" y1="224" x2="788" y2="224" stroke="#3a4452" stroke-width="1.2" stroke-dasharray="6 5"/>
+<path d="M 186 123 H 295" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="202.0" y="85.0" width="76" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="240" y="104.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">webhook</text>
+<path d="M 443 123 H 580" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="427.0" y="75.0" width="168" height="46" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="511" y="94.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">push + cluster creds</text>
+<text x="511" y="108.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">kubectl apply</text>
+<path d="M 330 305 H 186" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="206.0" y="258.0" width="104" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="258" y="277.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">pull / poll</text>
+<text x="258" y="291.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">git fetch</text>
+<path d="M 476 305 H 590" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="467.0" y="258.0" width="132" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="533" y="277.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">reconcile drift</text>
+<text x="533" y="291.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">in-cluster RBAC</text>
+<rect x="40" y="86" width="146" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 40 104 L 40 95 Q 40 86 49 86 L 177 86 Q 186 86 186 95 L 186 104 Z" fill="#363d4a"/>
+<line x1="40" y1="104" x2="186" y2="104" stroke="#475569" stroke-width="0.9"/>
+<circle cx="52" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ git push origin</text>
+<text x="50" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  trigger CI build</text>
+<text x="113.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Git Repo (Push)</text>
+<text x="113.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">app + manifests</text>
+<rect x="295" y="86" width="148" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="307" y="97" width="124" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="100" x2="312" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="100" x2="317" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="100" x2="322" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="100" x2="327" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="99.5" width="74" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="425" cy="103" r="2.3" fill="#4ade80"/>
+<rect x="307" y="115" width="124" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="118" x2="312" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="118" x2="317" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="118" x2="322" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="118" x2="327" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="117.5" width="74" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="425" cy="121" r="2.3" fill="#60a5fa"/>
+<rect x="307" y="133" width="124" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="136" x2="312" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="136" x2="317" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="136" x2="322" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="136" x2="327" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="135.5" width="74" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="425" cy="139" r="2.3" fill="#fbbf24"/>
+<text x="369.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">CI Pipeline</text>
+<text x="369.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">build + kubectl apply</text>
+<rect x="580" y="82" width="176" height="82" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="592" y="92" width="152" height="18" rx="4" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="668.0" y="104.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#c5d0dc">kube-apiserver</text>
+<rect x="592.0" y="118" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="615.3" cy="130" r="4" fill="#4ade80"/>
+<rect x="598.0" y="139" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<rect x="644.7" y="118" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="668.0" cy="130" r="4" fill="#4ade80"/>
+<rect x="650.7" y="139" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<rect x="697.3" y="118" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="720.7" cy="130" r="4" fill="#4ade80"/>
+<rect x="703.3" y="139" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<text x="668.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Target Cluster</text>
+<text x="668.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">kube-apiserver exposed</text>
+<rect x="40" y="268" width="146" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 40 286 L 40 277 Q 40 268 49 268 L 177 268 Q 186 268 186 277 L 186 286 Z" fill="#363d4a"/>
+<line x1="40" y1="286" x2="186" y2="286" stroke="#475569" stroke-width="0.9"/>
+<circle cx="52" cy="277" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="277" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="277" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ git push origin</text>
+<text x="50" y="317" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  desired state</text>
+<text x="113.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Git Repo (Pull)</text>
+<text x="113.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">single source of truth</text>
+<rect x="330" y="268" width="146" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="341.0" y="277.0" width="58.0" height="24.0" rx="4" fill="#363d4a" stroke="#4ade80" stroke-width="1.1"/>
+<rect x="407.0" y="277.0" width="58.0" height="24.0" rx="4" fill="#363d4a" stroke="#4ade80" stroke-width="1.1"/>
+<rect x="341.0" y="309.0" width="58.0" height="24.0" rx="4" fill="#363d4a" stroke="#4ade80" stroke-width="1.1"/>
+<rect x="407.0" y="309.0" width="58.0" height="24.0" rx="4" fill="#363d4a" stroke="#4ade80" stroke-width="1.1"/>
+<text x="403.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">GitOps Controller</text>
+<text x="403.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Argo CD / Flux (in-cluster)</text>
+<rect x="590" y="264" width="176" height="82" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="602" y="274" width="152" height="18" rx="4" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="678.0" y="286.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#c5d0dc">kube-apiserver</text>
+<rect x="602.0" y="300" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="625.3" cy="312" r="4" fill="#4ade80"/>
+<rect x="608.0" y="321" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<rect x="654.7" y="300" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="678.0" cy="312" r="4" fill="#4ade80"/>
+<rect x="660.7" y="321" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<rect x="707.3" y="300" width="46.7" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="730.7" cy="312" r="4" fill="#4ade80"/>
+<rect x="713.3" y="321" width="34.7" height="6" rx="2" fill="#2a3140"/>
+<text x="678.0" y="362" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Target Cluster</text>
+<text x="678.0" y="377" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">no external creds needed</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Push exposes cluster credentials to CI; Pull keeps credentials inside the cluster and continuously heals drift</text>
 </svg>

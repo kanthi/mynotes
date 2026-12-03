@@ -4,315 +4,188 @@ title: 'Worktree Lifecycle for Parallel Work: add, prune, repair'
 
 # Worktree Lifecycle for Parallel Work: `add`, `prune`, `repair`
 
-## Thesis
+A standard Git clone has one working tree linked to one `.git` directory. Switching branches rewrites tracked files in place, invalidates incremental build caches, and forces you to stash or commit half-finished work when an urgent hotfix or code review arrives. Linked worktrees solve this by attaching additional working directories to the same `.git` object store and reference database. Each worktree gets its own `HEAD`, index (`staging area`), working files, and operation state (`MERGE_HEAD`, `REBASE_HEAD`, `BISECT_*`), while sharing commits, blobs, tags, and remote-tracking refs with zero extra network fetches.
 
-A linked worktree is a second checkout of the **same** repository: one object database and one set of refs, but separate files, a separate index and a separate `HEAD`. That makes worktrees the cheapest way to run several lines of work side by side: a hotfix next to a feature, a throwaway build next to your editor, or several coding agents that must not overwrite each other's files.
+## How Git Stores Linked Worktrees
 
-Creating worktrees is easy. What goes wrong is the **end of their life**. Delete the directory with `rm -rf` instead of `git worktree remove` and Git still thinks it exists. The branch stays "checked out" somewhere nobody can see, you cannot re-create the worktree at the same path, and you cannot delete the branch. Move the directory and Git loses track of it. Scripts that create one worktree per run pile up these dead entries until something fails.
-
-This page walks the whole lifecycle on a real repository: create, inspect, break, prune, lock, move, repair. It ends with a throwaway-worktree script that cannot leak.
-
-Everything below was run with `git version 2.56.0`. `worktree list` has shown `prunable` since Git 2.31, and `--relative-paths` needs 2.48 or later. Commit hashes in your run will differ.
-
-## Mental model
+When you create a linked worktree, Git does not copy `.git`. Instead, it creates an administrative directory inside the main repository's `.git/worktrees/<name>/` and places a plain text `.git` file (not a directory) at the root of the new worktree pointing back to it.
 
 ```text
- app/.git/                           ← the one repository
- ├── objects/, refs/                 ← shared by every worktree
- ├── HEAD, index                     ← main worktree's own
- └── worktrees/
-     ├── app-auth/                   ← admin dir for ../app-auth
-     │   ├── HEAD, index             ← that worktree's own
-     │   ├── gitdir   ──────────────────►  /tmp/wt/app-auth/.git   (back-link)
-     │   └── locked                  ← optional, holds the reason
-     └── app-api/  ...
+repo/                          # Main worktree
+├── .git/
+│   ├── HEAD                   # Main worktree HEAD
+│   ├── index                  # Main worktree index
+│   ├── objects/               # Shared object database
+│   ├── refs/                  # Shared branches, tags, remotes
+│   └── worktrees/
+│       └── hotfix-104/        # Administrative dir for linked worktree
+│           ├── HEAD           # Linked worktree HEAD
+│           ├── index          # Linked worktree index
+│           ├── commondir      # Points back to main .git
+│           └── gitdir         # Points to ../repo-hotfix/.git
+└── src/
 
- app-auth/.git   (a file, not a directory)
-     "gitdir: /tmp/wt/app/.git/worktrees/app-auth"   (forward link)
+repo-hotfix/                   # Linked worktree
+├── .git                       # File: "gitdir: /abs/path/to/repo/.git/worktrees/hotfix-104"
+└── src/
 ```
 
-| Fact | Consequence |
-|------|-------------|
-| Objects and refs are shared | A commit made in one worktree is immediately visible from all of them. No fetch or push between them |
-| A branch can be checked out in only **one** worktree | `git switch` refuses with "already used by worktree". Two agents can never share a branch by accident |
-| Git links worktrees in both directions with absolute paths (by default) | Moving either the repository or the worktree breaks a link until `git worktree repair` |
-| Deleting the directory does not delete the admin dir | The entry stays, marked `prunable`, until `git worktree prune` (or `gc`) removes it |
-| `gc` prunes stale entries only after `gc.worktreePruneExpire` (default `3.months.ago`) | Dead entries from scripts can linger for months |
-| A `locked` worktree is never pruned | Use it for worktrees on removable or network storage |
+Because `objects/` and `refs/` are shared, a commit created in `repo-hotfix` is immediately visible to `git log` in `repo`, and `git fetch` in any worktree updates `refs/remotes/origin/*` for all of them.
 
-## Worked examples (Cases)
+> [!IMPORTANT]
+> Git enforces a strict branch-checkout lock across worktrees: no two worktrees can have the same branch checked out simultaneously. Allowing two indices to advance the same branch ref independently would cause one worktree's index to silently fall out of sync with the branch tip.
+
+## Creating Worktrees with `git worktree add`
+
+`git worktree add <path> [<commit-ish>]` creates a new directory at `<path>` and checks out a branch or detached commit.
 
 ```bash
-#!/bin/sh
-# setup.sh — a tiny repository to practise worktrees on
-set -eu
-git init -q -b main app
-cd app
-git config user.name demo; git config user.email demo@example.com
-echo "v1" > README; git add README; git commit -q -m "init"
+# 1. Create a new branch from origin/main in a sibling directory
+git fetch origin
+git worktree add -b hotfix/auth-timeout ../repo-hotfix origin/main
+
+# 2. Check out an existing branch that is NOT currently checked out anywhere
+git worktree add ../repo-review feature/payment-v2
+
+# 3. Inspect a tag or commit in detached HEAD (bypasses the one-branch-per-worktree rule)
+git worktree add --detach ../repo-v2.4 v2.4.0
+
+# 4. Create an orphan worktree (useful for gh-pages or isolated docs)
+git worktree add --orphan -b docs-site ../repo-docs
 ```
 
+### Checking Out an Already-Checked-Out Branch
+
+If `main` is checked out in your primary worktree and you run `git worktree add ../tmp main`, Git refuses with `fatal: 'main' is already checked out`. Use `--detach` when you only need a clean build or test run of `main`:
+
 ```bash
-mkdir -p /tmp/wt && cd /tmp/wt && sh setup.sh && cd app
+git worktree add --detach ../repo-ci-check main
 ```
 
-### Case 1: One worktree per line of work
+If you need to reset an existing branch to a new starting point and check it out in a new worktree in one step, use `-B`:
 
 ```bash
-git worktree add -b feat/auth ../app-auth
-git worktree add -b feat/api ../app-api
+git worktree add -B experiment/cache ../repo-exp origin/main
+```
+
+### Inspecting Active Worktrees
+
+Use `git worktree list` to see every attached worktree, its current commit, and its checked-out branch. Add `--porcelain` for scripts:
+
+```bash
 git worktree list
-git switch feat/auth
-```
+# /home/dev/repo           a1b2c3d [main]
+# /home/dev/repo-hotfix    e4f5a6b [hotfix/auth-timeout]
+# /home/dev/repo-ci-check  a1b2c3d (detached HEAD)
 
-```text
-Preparing worktree (new branch 'feat/auth')
-HEAD is now at 06fb4a0 init
-Preparing worktree (new branch 'feat/api')
-HEAD is now at 06fb4a0 init
-/tmp/wt/app      06fb4a0 [main]
-/tmp/wt/app-api  06fb4a0 [feat/api]
-/tmp/wt/app-auth 06fb4a0 [feat/auth]
-fatal: 'feat/auth' is already used by worktree at '/tmp/wt/app-auth'
-```
-
-The refusal is the feature. If you give each agent or terminal its own branch *and* its own worktree, they cannot write to each other's files or move each other's `HEAD`.
-
-Work done in one worktree is visible in the main one straight away, because the refs are shared:
-
-```bash
-echo token > ../app-auth/auth.txt
-git -C ../app-auth add auth.txt
-git -C ../app-auth commit -q -m "auth: token"
-git log --oneline feat/auth
-```
-
-```text
-ef29406 auth: token
-06fb4a0 init
-```
-
-### Case 2: `rm -rf` leaves a ghost
-
-```bash
-rm -rf ../app-api
-git worktree list
-git worktree add ../app-api feat/api
-git branch -d feat/api
-```
-
-```text
-/tmp/wt/app      06fb4a0 [main]
-/tmp/wt/app-api  06fb4a0 [feat/api] prunable
-/tmp/wt/app-auth ef29406 [feat/auth]
-Preparing worktree (checking out 'feat/api')
-fatal: '../app-api' is a missing but already registered worktree;
-use 'add -f' to override, or 'prune' or 'remove' to clear
-error: cannot delete branch 'feat/api' used by worktree at '/tmp/wt/app-api'
-```
-
-Three symptoms with one cause: `.git/worktrees/app-api/` still exists. `prune` removes it. Preview first:
-
-```bash
-git worktree prune -v --dry-run
-git worktree prune -v
-git worktree list
-```
-
-```text
-Removing worktrees/app-api: gitdir file points to non-existent location
-Removing worktrees/app-api: gitdir file points to non-existent location
-/tmp/wt/app      06fb4a0 [main]
-/tmp/wt/app-auth ef29406 [feat/auth]
-```
-
-`add -f` would also "work", but it re-registers over the ghost without telling you what the ghost was. Prune first, so you know what you are clearing.
-
-### Case 3: Lock what lives somewhere unreliable
-
-A worktree on a USB disk or a network mount looks missing whenever that storage is unmounted, and `prune` would delete its entry. Lock it:
-
-```bash
-git worktree lock --reason "on USB disk" ../app-auth
 git worktree list --porcelain
 ```
 
-```text
-worktree /tmp/wt/app
-HEAD 06fb4a058502ead9fe687ef46f0b713757558027
-branch refs/heads/main
+## Per-Worktree Configuration
 
-worktree /tmp/wt/app-auth
-HEAD ef294063257176708420c85cab3c9f9655d74166
-branch refs/heads/feat/auth
-locked on USB disk
-
-```
-
-Use `--porcelain` in scripts: it is stable, one attribute per line, and includes the lock reason. A locked worktree survives `prune` even when its directory is gone:
+By default, `git config` writes to `.git/config`, which is shared across all worktrees. If you need different settings in one worktree (for example, a different `user.email`, `sparse-checkout` cone, or `core.hooksPath`), enable `extensions.worktreeConfig` once per repository:
 
 ```bash
-git worktree add -q --lock --reason ci -b feat/l ../app-l
-rm -rf ../app-l
-git worktree prune -v
+git config extensions.worktreeConfig true
+
+# Now set config scoped strictly to the current worktree (.git/worktrees/<name>/config.worktree)
 git worktree list
+cd ../repo-hotfix
+git config --worktree user.email "oncall@example.com"
 ```
 
-```text
-/tmp/wt/app     06fb4a0 [main]
-/tmp/wt/app-l   06fb4a0 [feat/l] locked
-/tmp/wt/app-rel 06fb4a0 [feat/rel]
-/tmp/wt/moved   ef29406 [feat/auth]
-```
+> [!WARNING]
+> Only enable `extensions.worktreeConfig` if all Git tools, IDEs, and container images touching the repository run Git 2.20 or newer. Older clients refuse to open repositories with unknown format extensions.
 
-(`app-rel` and `moved` come from the next two cases; this listing was taken at the end of the session.) Nothing was pruned. A lock is a promise that the directory will come back. Unlock it with `git worktree unlock` when that is no longer true.
+## Moving, Removing, and Pruning
 
-### Case 4: `remove` protects your work, `mv` breaks the link, `repair` fixes it
+Never rename or delete a linked worktree with plain `mv` or `rm -rf` unless you understand how to clean up the administrative metadata in `.git/worktrees/`.
+
+### Moving a Worktree Cleanly
+
+`git worktree move` relocates the working directory and updates both the `.git` pointer file and `.git/worktrees/<name>/gitdir` atomically:
 
 ```bash
-git worktree unlock ../app-auth
-echo wip > ../app-auth/x
-git worktree remove ../app-auth
+git worktree move ../repo-hotfix /tmp/urgent-hotfix
 ```
 
-```text
-fatal: '../app-auth' contains modified or untracked files, use --force to delete it
-```
+Git refuses to move a worktree that is locked or contains uninitialized submodules (in older Git versions).
 
-`remove` refuses to throw away uncommitted work. That safety check is exactly what `rm -rf` skips.
+### Removing a Finished Worktree
 
-Now move the worktree with plain `mv`:
+When a hotfix or review is merged, remove the worktree with `git worktree remove`:
 
 ```bash
-mv ../app-auth ../moved
-git worktree list
-git -C ../moved status --short
-git worktree repair ../moved
-git worktree list
-cat ../moved/.git
-cat .git/worktrees/app-auth/gitdir
+# Clean removal (fails if there are untracked or modified files)
+git worktree remove ../repo-hotfix
+
+# Force removal even with dirty files (does NOT delete the branch itself)
+git worktree remove --force ../repo-hotfix
+
+# Delete the branch separately if merged
+git branch -d hotfix/auth-timeout
 ```
 
-```text
-/tmp/wt/app      06fb4a0 [main]
-/tmp/wt/app-auth ef29406 [feat/auth] prunable
-?? x
-repair: gitdir incorrect: /tmp/wt/app/.git/worktrees/app-auth/gitdir
-/tmp/wt/app   06fb4a0 [main]
-/tmp/wt/moved ef29406 [feat/auth]
-/tmp/wt/moved/.git
-gitdir: /tmp/wt/app/.git/worktrees/app-auth
-```
+### Pruning Stale Metadata with `git worktree prune`
 
-Inside `../moved`, Git still works (the forward link is intact). From the main repository the worktree looks dead, and a `prune` at that moment would have deleted its entry. `repair` rewrote the back-link. Better still, move worktrees with `git worktree move`, which updates both links, and run `repair` from inside the main repository after moving the repository itself.
-
-### Case 5: Relative links for repositories that move
-
-If the whole tree gets moved together (a container bind mount at a different path, a synced home directory), use relative links:
+If a linked worktree directory was deleted manually with `rm -rf`, resided on a temporary volume that vanished, or was created by an ephemeral CI runner or AI coding sandbox, `.git/worktrees/<name>/` remains behind. Until that metadata is pruned, Git still considers that branch "checked out" and blocks you from checking it out elsewhere.
 
 ```bash
-git worktree add --relative-paths -b feat/rel ../app-rel
-cat ../app-rel/.git
-cat .git/worktrees/app-rel/gitdir
-git config --get extensions.relativeWorktrees
+# Preview what would be pruned without deleting anything
+git worktree prune --dry-run --verbose
+
+# Remove stale administrative entries immediately
+git worktree prune --verbose
 ```
 
-```text
-Preparing worktree (new branch 'feat/rel')
-HEAD is now at 06fb4a0 init
-gitdir: ../app/.git/worktrees/app-rel
-../../../../app-rel/.git
-true
-```
-
-Git turns on the repository extension `extensions.relativeWorktrees`, so Git versions older than 2.48 will refuse to open the repository. Set `worktree.useRelativePaths=true` to make it the default for new worktrees.
-
-### Case 6: A throwaway build that cannot leak
+By default, `git gc` automatically prunes stale worktree entries older than `gc.worktreePruneExpire` (default `3.months.ago`). If you create and destroy worktrees frequently, pass `--expire now` or shorten the window:
 
 ```bash
-#!/bin/sh
-# build-in-worktree.sh — build a ref in a throwaway worktree and always clean up
-set -eu
-ref=${1:-HEAD}
-dir=$(mktemp -d)/build
-git worktree add --detach --quiet "$dir" "$ref"
-trap 'git worktree remove --force "$dir"; rmdir "$(dirname "$dir")"' EXIT
-cd "$dir"
-echo "building $(git rev-parse --short HEAD) in $dir"
-cat README
+git config gc.worktreePruneExpire "7.days.ago"
 ```
+
+> [!CAUTION]
+> Before running `git worktree prune`, check `git worktree list` for `prunable` vs `locked` entries. If a worktree lives on a disconnected USB drive or unmounted network share, lock it with `git worktree lock --reason "external SSD" <path>` so `git gc` never prunes its metadata while unmounted.
+
+## Repairing Broken Links with `git worktree repair`
+
+If someone moved the main repository directory, moved a linked worktree directory with `mv` instead of `git worktree move`, or mounted the repository inside a container at a different absolute path (e.g., `/home/dev/repo` on the host vs `/workspace/repo` in Docker), the two-way link between `.git` and `.git/worktrees/<name>/gitdir` breaks.
+
+Run `git worktree repair` to re-synchronize both sides:
 
 ```bash
-for i in 1 2 3; do sh ../build-in-worktree.sh main; done
-git worktree list
+# Run from the main repository, passing paths to any moved linked worktrees
+cd /new/location/repo
+git worktree repair /new/location/repo-hotfix /new/location/repo-review
+
+# Or run from inside a moved linked worktree if the main repo hasn't moved
+cd /new/location/repo-hotfix
+git worktree repair
 ```
 
-```text
-building 06fb4a0 in /tmp/tmp.7WzwdgzHCW/build
-v1
-building 06fb4a0 in /tmp/tmp.JUblBcUqaw/build
-v1
-building 06fb4a0 in /tmp/tmp.I9w49C4jYp/build
-v1
-/tmp/wt/app     06fb4a0 [main]
-/tmp/wt/app-rel 06fb4a0 [feat/rel]
-/tmp/wt/moved   ef29406 [feat/auth]
-```
+### Relative Paths for Containerized Workflows
 
-Three runs, zero leftovers. `--detach` avoids tying up a branch, and the `EXIT` trap removes the worktree through Git even when the build fails. Compare a script that cleans up with `rm -rf`:
+Historically, `.git` files inside worktrees stored absolute paths, which broke whenever a repo was bind-mounted into a container at a different path. Git 2.48+ introduced `worktree.useRelativePaths`:
 
 ```bash
-d=$(mktemp -d)/b; git worktree add --detach -q "$d" main; rm -rf "$d"
-git worktree list
-git worktree prune -v
+git config worktree.useRelativePaths true
+git worktree repair
 ```
 
-```text
-/tmp/wt/app           06fb4a0 [main]
-/tmp/tmp.AkImVxMd26/b 06fb4a0 (detached HEAD) prunable
-/tmp/wt/app-rel       06fb4a0 [feat/rel]
-/tmp/wt/moved         ef29406 [feat/auth]
-Removing worktrees/b: gitdir file points to non-existent location
-```
+With relative paths enabled, sibling worktrees (`../repo-hotfix`) remain valid across host and container mounts as long as their relative directory layout stays intact.
 
-Each such run leaves one more `prunable` entry, and `gc` will not clean them up for three months.
+## Failure Modes and Recovery
 
-## The trap
+| Symptom | Root Cause | Fix |
+| --- | --- | --- |
+| `fatal: '<branch>' is already checked out at '<path>'` | Branch is active in another worktree, or that worktree was deleted via `rm -rf` | Run `git worktree list`; if the path is gone, run `git worktree prune` |
+| `fatal: not a git repository: .../.git/worktrees/<name>` | Main repo or worktree was moved with `mv`, or container mount path changed | Run `git worktree repair <worktree-paths>` from the main repo |
+| `git worktree remove` refuses with `contains modified or untracked files` | Dirty working tree or untracked build artifacts | Commit/stash changes or run `git worktree remove --force <path>` |
+| Submodule state breaks across worktrees | Each worktree has its own submodule checkout, but older Git versions block `move`/`remove` | Run `git submodule update --init --recursive` inside the new worktree; use `git worktree remove --force` when tearing down |
+| `git worktree prune` deleted metadata for an unmounted drive | Drive was unmounted past `gc.worktreePruneExpire` without a lock | Always run `git worktree lock <path>` for removable/networked worktrees |
 
-**A fixed worktree path plus one crash equals a script that never runs again.** Many deploy scripts and agent harnesses use the same path every time (`../build`, `../agent-1`). If one run is killed before its clean-up, the next run hits Case 2's error at `git worktree add` (Git checks the *path* against registered entries) and stops. The usual "fix" is `add -f`, which hides the problem instead of finding out why the last run died.
+## Related Chapters
 
-With unique paths (`mktemp`) the failure is quieter but still there. Git names admin directories after the last path component, so the leftovers from Case 6's `rm -rf` variant look like this:
-
-```bash
-for i in 1 2 3; do d=$(mktemp -d)/build; git worktree add --detach -q "$d" main; rm -rf "$d"; done
-ls .git/worktrees
-```
-
-```text
-app-auth
-app-l
-app-rel
-build
-build1
-build2
-```
-
-Nothing in those names tells you which run created them or whether anything still owns them. The fix is not a cleverer naming scheme. Remove worktrees with `git worktree remove`, and run `git worktree prune` at the **start** of any script or harness that creates worktrees, so each run begins from a known state.
-
-## The boring rule
-
-> One task, one branch, one worktree. Create it with `git worktree add`, end it with `git worktree remove` (in a `trap` for scripts), move it with `git worktree move`, and lock anything on storage that comes and goes. Start every worktree-creating script with `git worktree prune`, and read state with `git worktree list --porcelain`, never by listing directories.
-
-## Try this
-
-1. Run Case 6 with the `rm -rf` variant ten times, then list `.git/worktrees/`. Run `git worktree prune -v` and count the lines.
-2. Move the **main** repository (`mv /tmp/wt/app /tmp/wt/app2`), run `git -C /tmp/wt/moved status`, and then fix it with `git worktree repair /tmp/wt/moved` from inside `app2`.
-3. Set `gc.worktreePruneExpire=now`, create and `rm -rf` a worktree, and confirm that `git gc` removes the entry.
-4. Write a harness that starts three parallel jobs, each in its own `--detach` worktree, and prove with `git worktree list --porcelain` that none survive a `kill` of the harness (hint: trap `INT` and `TERM` as well as `EXIT`).
-
-## Sources
-
-- [git-worktree(1)](https://git-scm.com/docs/git-worktree): `add`, `list --porcelain`, `lock`, `move`, `prune`, `remove`, `repair`, `--relative-paths`, `worktree.useRelativePaths`
-- [git-config(1)](https://git-scm.com/docs/git-config): `gc.worktreePruneExpire`, `extensions.relativeWorktrees`
-- [git-gc(1)](https://git-scm.com/docs/git-gc): when `gc` prunes worktree metadata
-- Git release notes: [2.31](https://github.com/git/git/blob/master/Documentation/RelNotes/2.31.0.adoc) (`prunable` in `worktree list`), [2.48](https://github.com/git/git/blob/master/Documentation/RelNotes/2.48.0.adoc) (relative worktree paths)
+- [Worktrees](02-worktrees.md) covers initial worktree concepts and daily usage.
+- [Worktree Locks](07-worktree-locks.md) details `git worktree lock` and `unlock` for removable media.
+- [Submodules](01-submodules.md) explains how nested repositories behave independently of worktrees.

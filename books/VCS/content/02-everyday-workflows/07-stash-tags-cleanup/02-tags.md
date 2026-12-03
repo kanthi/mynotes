@@ -4,64 +4,129 @@ title: Tags
 
 # Tags: Lightweight vs Annotated
 
-After this page you can mark a commit as a release and push that name.
+A Git tag binds a human-readable name under `refs/tags/` to an object in the repository—almost always a commit. Unlike branches, tags are designed to stay fixed once created. Git provides two distinct tag mechanisms: **lightweight tags** (plain references) and **annotated tags** (first-class objects in the object database).
 
-## Two kinds
+## Object Database Internals
+
+The difference between lightweight and annotated tags is structural, not cosmetic.
+
+### Lightweight Tags
+
+A lightweight tag is a single reference file (or packed-ref entry) pointing directly to a commit object's hash. It stores no tagger identity, no timestamp, no message, and no cryptographic signature.
 
 ```bash
-cd ~/desk/desk-api
-git tag v0.1.0                    # lightweight: a ref file
-git tag -a v0.1.0 -m "desk-api 0.1.0"   # annotated: a tag object
+git tag v1.0.0-rc1
+git cat-file -t v1.0.0-rc1
 ```
-
-**Lightweight** is a name pointing at a commit (like a branch that you do not move).
-
-**Annotated** is a real object: message, tagger, date, optional signature (chapter 20). Releases should be annotated.
 
 ```text
- lightweight                         annotated
-
- refs/tags/v0.1.0 ──► commit C       refs/tags/v0.1.0 ──► tag object
-                                                              │
-                                                              ▼
-                                                         commit C
-                                         tag object has message, tagger, date
+commit
 ```
 
-If `v0.1.0` already exists, Git refuses. `git tag -f` overwrites locally; moving a published tag surprises clones. Prefer `v0.1.1`.
+Inspecting `.git/refs/tags/v1.0.0-rc1` reveals only a 40-character SHA-1 (or 64-character SHA-256) hash.
 
-## List and show
+### Annotated Tags
+
+An annotated tag creates a dedicated `tag` object in `.git/objects/` and points `refs/tags/<name>` at that tag object, which in turn points to the target commit.
 
 ```bash
-git tag
-git tag -l 'v0.1.*'
-git show v0.1.0
+git tag -a v1.0.0 -m "Release 1.0.0: initial production cut"
+git cat-file -t v1.0.0
+git cat-file -p v1.0.0
 ```
 
-## Push
+```text
+tag
+object 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+type commit
+tag v1.0.0
+tagger Ada Lovelace <ada@example.com> 1764774400 +0000
 
-Tags are not pushed by default.
+Release 1.0.0: initial production cut
+```
+
+| Property | Lightweight Tag | Annotated Tag |
+| :--- | :--- | :--- |
+| Git object created | None (ref only) | `tag` object in `.git/objects/` |
+| Tagger name, email, date | No | Yes |
+| Tag message | No | Yes |
+| Cryptographic signature | No | Yes (`-s` / `-u`) |
+| Seen by `git describe` by default | No (requires `--tags`) | Yes |
+| Pushed by `--follow-tags` | No | Yes |
+
+> [!TIP]
+> Use annotated (and preferably signed) tags for every release, deployment, or shared milestone. Reserve lightweight tags for temporary local markers that you do not intend to push.
+
+## Creating, Signing, and Verifying Tags
+
+Modern release pipelines rely on signed annotated tags to establish provenance before building artifacts. Git supports both GPG and SSH keys for signing; SSH signing is the standard choice in 2025–2026 because teams already manage SSH keys via hardware tokens or agent forwarding.
 
 ```bash
-git push origin v0.1.0
-git push origin --tags
+# Configure SSH-based tag and commit signing
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global tag.gpgSign true
+
+# Create a signed annotated tag (prompts or uses ssh-agent)
+git tag -s v1.4.0 -m "Release 1.4.0"
+
+# Tag an older commit explicitly
+git tag -s v1.3.9 9fceb02 -m "Backport security patch 1.3.9"
 ```
 
-`--tags` pushes all local tags. Prefer naming one tag for a release.
-
-## Checkout
+To verify a signed tag locally or in CI, configure an `allowedSignersFile` and run `git verify-tag`:
 
 ```bash
-git switch --detach v0.1.0
+git config gpg.ssh.allowedSignersFile .gitsigners
+git verify-tag v1.4.0
 ```
 
-Detached HEAD (chapter 1). Build or inspect, then `git switch main`. To develop from a tag: `git switch -c hotfix/0.1.1 v0.1.0`.
+## Sharing and Deleting Tags
 
-## Delete
+`git push` does not transfer tags automatically. Pushing tags explicitly prevents accidental publication of local scratch markers.
 
 ```bash
-git tag -d v0.1.0
-git push origin --delete v0.1.0
+# Push a single release tag
+git push origin v1.4.0
+
+# Push commits along with any reachable annotated tags
+git push --follow-tags origin main
 ```
 
-Forges may still show a release page; that is forge metadata, not the Git tag.
+> [!WARNING]
+> Avoid `git push --tags` in shared repositories. It pushes every local tag—including temporary lightweight tags—to the remote, polluting the shared namespace.
+
+If a tag was pushed by mistake and must be removed from the remote:
+
+```bash
+# Delete locally and on the remote
+git tag -d v1.4.0-oops
+git push origin --delete v1.4.0-oops
+```
+
+## Tagging in 2025–2026 Release Workflows
+
+In ecosystem package managers (Go modules, Rust crates, container image builders, and GitHub/GitLab releases), tags act as immutable version coordinates:
+
+1. **Tag on the exact release commit on `main` (or a release branch)** rather than tagging a feature branch before merge.
+2. **Use `tag.sort = -v:refname`** in your Git config so `git tag -l` orders `v1.10.0` above `v1.9.0` instead of sorting lexicographically.
+3. **Combine annotated tags with CI provenance**: trigger release builds on `refs/tags/v*` only when the tag is signed or protected by repository tag rulesets.
+
+## Failure Modes
+
+### Moving a Tag After Publication
+
+Running `git tag -f v1.4.0` and force-pushing (`git push -f origin v1.4.0`) breaks downstream caches. By default, `git fetch` does **not** overwrite an existing local tag if the remote tag moves:
+
+- Developers who fetched `v1.4.0` before the force-push silently keep the old commit.
+- Package proxies (such as `proxy.golang.org`) cache checksums permanently and fail verification when a tag changes.
+
+If a tag was published against the wrong commit, increment the patch version (`v1.4.1`) instead of rewriting `v1.4.0`. If you must synchronize a forcibly moved tag locally, pass `--force`:
+
+```bash
+git fetch --tags --force origin
+```
+
+### Lightweight Tags Breaking `git describe`
+
+Build scripts that call `git describe` without `--tags` ignore lightweight tags completely, either falling back to an older annotated tag or failing with `fatal: No annotated tags can describe ...`. See [git describe](06-git-describe.md) for how tag types affect version string generation.

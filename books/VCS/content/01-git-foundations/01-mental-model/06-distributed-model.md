@@ -4,49 +4,75 @@ title: The Distributed Model
 
 # The Distributed Model
 
-After this page you can explain why every clone is a repository, and what that implies for a hosting server.
+In Git, there is no architectural distinction between a "server" repository and a "client" repository—every clone is a full peer with its own object store, commit DAG, and ref namespace. Collaboration is explicit synchronization of objects and refs between repositories over **remotes**.
 
-## Every clone is a full copy
+## Local Completeness and Remote-Tracking Branches
 
-When you `git clone`, you get:
+When you clone a repository, Git configures a remote named `origin` and copies its branches into a separate read-only namespace, `refs/remotes/origin/*`:
 
-- every commit reachable from the branches and tags you fetched
-- a working tree checked out at one branch (usually `main`)
-- a remote named `origin` pointing at the URL you cloned
+- **`refs/heads/main`** — your local branch, which you can commit to, reset, or rebase offline.
+- **`refs/remotes/origin/main`** — your local cache of where `main` was on `origin` the last time you synchronized.
 
-There is no “thin client.” `git log`, `git diff`, `git commit`, `git branch`, and `git merge` talk to `.git/` on your disk. The network is for **fetch** (download objects and update remote-tracking names) and **push** (upload objects and ask the other side to move a name).
+Your local `main` and `origin/main` diverge independently whenever you commit locally or teammates push to `origin`. Neither moves automatically in the background.
 
-```text
-your laptop                         a forge
-┌─────────────────┐                ┌─────────────────┐
-│ .git/objects    │   fetch/push   │ .git/objects    │
-│ refs/heads/main │ ←────────────→ │ refs/heads/main │
-│ refs/remotes/   │                │ (plus issues,   │
-│   origin/main   │                │  CI, packages)  │
-└─────────────────┘                └─────────────────┘
+## Refspecs and Synchronization Mechanics
+
+A **refspec** maps source refs in one repository to destination refs in another using `<src>:<dst>`, with an optional leading `+` to allow non-fast-forward updates:
+
+```bash
+# Inspect default fetch refspec
+git config --get remote.origin.fetch
 ```
 
-Both sides are Git repositories. The forge adds a website, accounts, and extra services. Git itself does not need them.
+```text
++refs/heads/*:refs/remotes/origin/*
+```
 
-## Implications
+### `fetch` vs. `pull` vs. `push`
 
-**Offline work is real.** You can commit on a plane. Push when you have a network.
+| Command | Network Action | Local Branch Effect | Safety Profile |
+| :--- | :--- | :--- | :--- |
+| `git fetch` | Downloads missing objects and updates `refs/remotes/origin/*` | **None** (safe to run anytime) | Completely non-destructive |
+| `git pull --ff-only` | Runs `fetch`, then fast-forwards current branch | Fails cleanly if branches diverged | Recommended default (`git config pull.ff only`) |
+| `git pull --rebase` | Runs `fetch`, then replays local commits onto `origin/<branch>` | Rewrites local unpushed commits | Clean linear history; resolve conflicts locally |
+| `git push` | Uploads missing objects and updates remote `refs/heads/*` | Updates local `refs/remotes/origin/*` on success | Rejects non-fast-forward updates by default |
 
-**Several remotes are normal.** `origin` is a convention, not a law. You can push the same `desk-api` history to a laptop USB clone, a Forgejo server, and GitHub. Chapter 22 uses that as an independence move.
+> [!TIP]
+> Configure `git config --global fetch.prune true` and `git config --global pull.ff only` in production environments. Pruning deletes stale `refs/remotes/origin/*` entries when branches are deleted on the server, and `--ff-only` prevents accidental merge commits when you expected a clean update.
 
-**The server does not own history uniquely.** If the forge vanishes, every up-to-date clone still has the Git objects. What you lose are issues, pull-request comments, CI logs, and packages — the forge’s extras. That split is the rest of this book.
+## Wire Protocol v2
 
-**Rewriting shared history is a social operation.** `git commit --amend` and rebase change hashes. On your laptop before anyone fetched, that is fine. After others based work on those hashes, you are asking them to reset. Chapter 9 is the skill; this page is the reason it matters.
+Modern Git clients and servers (Git 2.26+ default) communicate over **Git Wire Protocol v2** (`protocol.version = 2`). Unlike v1—where the server dumped its entire ref advertisement (every branch and tag) before the client could speak—v2 lets the client send capability requests first:
 
-**Fetch is not pull.** `git fetch` updates `origin/main` on disk. `git pull` is fetch plus a merge or rebase into your current branch. Chapter 11 separates them. Prefer fetch until pull’s extra step is a choice you can name.
+- `ls-refs` with prefix filters (fetching only `refs/heads/main` instead of 50,000 CI tags).
+- `fetch` with partial-clone `--filter` negotiation and `packfile-uris` for CDN-offloaded clones.
+- `object-format` negotiation for SHA-1 vs. SHA-256 repositories.
 
-## What a hosting platform must speak
+You can verify protocol v2 negotiation on any remote:
 
-A Git server has to:
+```bash
+GIT_TRACE_PACKET=1 git ls-remote --heads origin main 2>&1 | head -n 10
+```
 
-1. Store objects and refs.
-2. Speak the Git protocol over SSH and/or HTTP (smart protocol: the client and server negotiate which objects to send).
-3. Decide who may move which refs (authorization).
-4. Run **hooks** on receive (the server-side programs that can reject a push).
+## Safe Force-Pushing After Rebase
 
-Everything else — pull requests, CI, registries, SAML — is forge software on top of that. Chapter 23 draws the boxes. Chapter 3 stays on your laptop: `git init`, add, commit.
+When you intentionally rewrite a feature branch (for example, `git rebase origin/main` or `git commit --amend`), a normal `git push` fails because the remote branch is not an ancestor of your new tip.
+
+Never use bare `git push --force`. Always use `--force-with-lease` combined with `--force-if-includes` (Git 2.30+):
+
+```bash
+git push --force-with-lease --force-if-includes origin feat/auth
+```
+
+- `--force-with-lease` verifies that the remote branch still points to the exact commit recorded in your local `refs/remotes/origin/feat/auth` before overwriting it.
+- `--force-if-includes` additionally checks that the remote tip is reachable in your local reflog—protecting against cases where a background `git fetch` updated `refs/remotes/origin/feat/auth` without you integrating those commits.
+
+## Failure Modes
+
+> [!CAUTION]
+> **Failure mode — Blind `git push --force`:** Overwrites any commits pushed by a teammate or CI bot since your last fetch. Even if you intend to replace the remote branch, `--force-with-lease --force-if-includes` turns silent data loss into a safe rejection.
+
+> [!WARNING]
+> **Failure mode — Non-atomic multi-ref pushes:** Pushing multiple branches or tags (`git push origin main v1.2.0`) without `--atomic` can leave the server in a half-updated state if one ref is rejected by a branch-protection rule. Use `git push --atomic` when refs must succeed or fail together.
+
+Next, examine what happens when `HEAD` points directly to a commit instead of a branch in [Detached HEAD: explore history without a branch tip](07-detached-head.md).

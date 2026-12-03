@@ -1,34 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 285" role="img" aria-label="Git object store showing loose zlib objects, git gc repacking, and packfile delta compression" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/>
-    </marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/>
-    </marker>
-  </defs>
-  <rect width="820" height="285" fill="#ffffff" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Git Object Store: Content Addressing and Packfile Delta Compression</text>
-  <rect x="30" y="65" width="220" height="105" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="140.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Loose Object (.git/objects)</text>
-  <text x="140.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">header: 'blob 12\0' + data</text>
-  <text x="140.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">SHA-1/256 -&gt; ab/cdef...</text>
-  <text x="140.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">zlib compressed file</text>
-  <rect x="300" y="65" width="220" height="105" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="410.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">git gc / repack</text>
-  <text x="410.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Sorts objects by path/size</text>
-  <text x="410.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Computes delta chains</text>
-  <text x="410.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Writes .pack + .idx</text>
-  <rect x="570" y="65" width="220" height="105" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="680.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Packfile + Index</text>
-  <text x="680.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pack-*.idx (binary search)</text>
-  <text x="680.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pack-*.pack (base + deltas)</text>
-  <text x="680.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">multi-pack-index (MIDX)</text>
-  <line x1="250" y1="117" x2="300" y2="117" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="275" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">pack</text>
-  <line x1="520" y1="117" x2="570" y2="117" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <text x="545" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">emit</text>
-  <rect x="30" y="200" width="760" height="65" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="410.0" y="224" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Object Relationship Graph</text>
-  <text x="410.0" y="244" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Commit -&gt; Root Tree -&gt; Subtrees &amp; Blobs (exact byte snapshots; identical files deduplicate automatically)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Git object store showing loose zlib objects, git gc repacking, and packfile delta compression" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">The Object Store and Packfiles</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Loose zlib-compressed objects repacked by git gc into indexed delta-compressed packfiles</text>
+<path d="M 188 156 H 335" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="188.5" y="99.0" width="147" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="262" y="118.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">zlib inflate</text>
+<text x="262" y="132.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">sort by type/path</text>
+<path d="M 188 308 H 265 V 222 H 335" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="206.5" y="285.0" width="111" height="46" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="262" y="304.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">prune old</text>
+<text x="262" y="318.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">unreferenced</text>
+<path d="M 495 162 H 560 V 142 H 625" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="497.5" y="87.0" width="125" height="46" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="560" y="106.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">delta chains</text>
+<text x="560" y="120.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">+ base objects</text>
+<path d="M 495 210 H 560 V 302 H 625" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="490.0" y="233.0" width="140" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="560" y="252.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">fanout table</text>
+<text x="560" y="266.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">+ CRC32 + offset</text>
+<path d="M 688 266 V 226" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="679.0" y="230.0" width="132" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="745" y="249.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">O(log N) offset</text>
+<path d="M 124.0 129.0 L 152.0 143.0 L 124.0 157.0 L 96.0 143.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 96.0 143.0 L 124.0 157.0 L 124.0 185.0 L 96.0 171.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 152.0 143.0 L 124.0 157.0 L 124.0 185.0 L 152.0 171.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="124.0" cy="143.0" r="3.5" fill="#3b82c4"/>
+<text x="124.0" y="212" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Loose Objects</text>
+<text x="124.0" y="227" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">.git/objects/ab/cdef...</text>
+<rect x="48" y="270" width="146" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 48 288 L 48 279 Q 48 270 57 270 L 185 270 Q 194 270 194 279 L 194 288 Z" fill="#e8eef5"/>
+<line x1="48" y1="288" x2="194" y2="288" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="60" cy="279" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="70" cy="279" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="80" cy="279" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="58" y="304" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ git cat-file -p</text>
+<text x="58" y="319" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">blob / tree / commit</text>
+<text x="58" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">1 file per object</text>
+<text x="121.0" y="362" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Zlib Deflate Format</text>
+<text x="121.0" y="377" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">header + payload</text>
+<rect x="335" y="142" width="160" height="92" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="346.0" y="151.0" width="65.0" height="33.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="419.0" y="151.0" width="65.0" height="33.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="346.0" y="192.0" width="65.0" height="33.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="419.0" y="192.0" width="65.0" height="33.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="415.0" y="250" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">git gc / repack</text>
+<text x="415.0" y="265" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">sliding window delta</text>
+<path d="M 625 115 L 625 171 A 63.0 11 0 0 0 751 171 L 751 115 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 625 134.6 A 63.0 9.35 0 0 0 751 134.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 625 154.2 A 63.0 9.35 0 0 0 751 154.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="688.0" cy="115" rx="63.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="688.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Packfile (.pack)</text>
+<text x="688.0" y="213" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">base + delta chain</text>
+<rect x="625" y="266" width="126" height="78" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="688.0" cy="305.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="688.0" cy="305.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="697.0" y1="305.0" x2="704.0" y2="305.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="688.0" y1="314.0" x2="688.0" y2="321.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="679.0" y1="305.0" x2="672.0" y2="305.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="688.0" y1="296.0" x2="688.0" y2="289.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="688.0" y="360" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Pack Index (.idx)</text>
+<text x="688.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">SHA -&gt; byte offset</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">git gc replaces thousands of loose zlib files with a single delta-compressed .pack and binary .idx</text>
 </svg>

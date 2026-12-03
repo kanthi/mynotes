@@ -1,24 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Left, files backend: one loose file per ref, 20,001 files using 80,404 KB of disk blocks; creating 20,000 tags in one update-ref --stdin transaction took 7.14 s; pack-refs --all took 2.36 s and produced a 1,124 KB packed-refs file. Right, reftable backend: a stack of binary tables listed in .git/reftable/tables.list; the same 20,000 tags took 0.26 s, 512 KB on disk; 500 separate update-ref calls left 4 tables and pack-refs compacted to 1. Bottom: git refs migrate in 2.47 refused with &#x27;migrating reflogs is not supported yet&#x27;; newer docs add --no-reflog. Git 3.0 plans reftable as default." color-scheme="dark">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7aa7ff"/></marker><style>.t{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#e8eef5}.l{font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;fill:#e8eef5}.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;fill:#e8eef5}.n{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#a7b3c2}.w{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#ff8a80;font-weight:600}.k{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#6fdc8c;font-weight:600}</style></defs>
-<rect width="100%" height="100%" fill="#0f141a"/>
-<text class="t" x="20" y="28">files vs reftable ref backends — 20,000 tags, git 2.47.3</text>
-<rect x="20" y="40" width="330" height="110" rx="8" fill="#3a1d1d" stroke="#ff8a80" stroke-width="1.4"/>
-<text class="l" x="185.0" y="60" text-anchor="middle">files: one file per ref</text>
-<text class="l" x="185.0" y="76" text-anchor="middle">20,000 tags → 20,001 files, 80,404 KB</text>
-<text class="l" x="185.0" y="92" text-anchor="middle">create: 7.14 s · pack-refs: 2.36 s</text>
-<text class="l" x="185.0" y="108" text-anchor="middle">packed-refs after: 1,124 KB</text>
-<rect x="370" y="40" width="330" height="110" rx="8" fill="#173322" stroke="#6fdc8c" stroke-width="1.4"/>
-<text class="l" x="535.0" y="60" text-anchor="middle">reftable: stack of binary tables</text>
-<text class="l" x="535.0" y="76" text-anchor="middle">same tags → 1 table, 512 KB</text>
-<text class="l" x="535.0" y="92" text-anchor="middle">create: 0.26 s · pack-refs: 0.002 s</text>
-<text class="l" x="535.0" y="108" text-anchor="middle">500 single updates → 4 tables → pack → 1</text>
-<rect x="20" y="180" width="330" height="90" rx="8" fill="#3a1d1d" stroke="#ff8a80" stroke-width="1.4"/>
-<text class="l" x="185.0" y="200" text-anchor="middle">git refs migrate (2.47.3)</text>
-<text class="l" x="185.0" y="216" text-anchor="middle">error: migrating reflogs is not supported yet</text>
-<text class="l" x="185.0" y="232" text-anchor="middle">(newer docs: --no-reflog)</text>
-<rect x="370" y="180" width="330" height="90" rx="8" fill="#1d2b45" stroke="#7aa7ff" stroke-width="1.4"/>
-<text class="l" x="535.0" y="200" text-anchor="middle">Git 3.0 BreakingChanges:</text>
-<text class="l" x="535.0" y="216" text-anchor="middle">default ref format files → reftable</text>
-<text class="l" x="535.0" y="232" text-anchor="middle">no case/Unicode path clashes</text>
-<line x1="350" y1="95" x2="370" y2="95" stroke="#7aa7ff" stroke-width="1.6" marker-end="url(#ah)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Left, files backend: one loose file per ref, 20,001 files using 80,404 KB of disk blocks; creating 20,000 tags in one update-ref --stdin transaction took 7.14 s; pack-refs --all took 2.36 s and produced a 1,124 KB packed-refs file. Right, reftable backend: a stack of binary tables listed in .git/reftable/tables.list; the same 20,000 tags took 0.26 s, 512 KB on disk; 500 separate update-ref calls left 4 tables and pack-refs compacted to 1. Bottom: git refs migrate in 2.47 refused with &#x27;migrating reflogs is not supported yet&#x27;; newer docs add --no-reflog. Git 3.0 plans reftable as default." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#1c2129"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Files Backend vs. Reftable Backend (20,000 Tags)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Loose file-per-ref overhead versus binary log-structured tables, compaction, and migration status</text>
+<path d="M 285 119 H 535" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="322.0" y="96.0" width="176" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="410" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">git refs migrate</text>
+<text x="410" y="129.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">--ref-format=reftable</text>
+<path d="M 142 93 L 142 145 A 64.0 11 0 0 0 270 145 L 270 93 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 142 111.2 A 64.0 9.35 0 0 0 270 111.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 142 129.4 A 64.0 9.35 0 0 0 270 129.4" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="206.0" cy="93" rx="64.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="206.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Files Backend</text>
+<text x="206.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">.git/refs/ + packed-refs</text>
+<rect x="30" y="198" width="366" height="164" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="44" y="187" width="130" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="109.0" y="201.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">FILES BACKEND</text>
+<text x="52" y="228" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">One Loose File Per Ref</text>
+<text x="52" y="246" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">20,001 files  |  80,404 KB disk blocks</text>
+<text x="52" y="265" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">update-ref --stdin (20k tags): 7.14 s</text>
+<text x="52" y="280" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">pack-refs --all: 2.36 s -&gt; 1,124 KB file</text>
+<text x="52" y="295" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">High inode &amp; filesystem block overhead</text>
+<rect x="550" y="82" width="128" height="74" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="614.0" cy="119.0" r="22" fill="#363d4a" stroke="#6b7c90" stroke-width="1.4"/>
+<circle cx="614.0" cy="119.0" r="9" fill="#2a3140" stroke="#fbbf24" stroke-width="1.8"/>
+<line x1="623.0" y1="119.0" x2="630.0" y2="119.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="614.0" y1="128.0" x2="614.0" y2="135.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="605.0" y1="119.0" x2="598.0" y2="119.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="614.0" y1="110.0" x2="614.0" y2="103.0" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="614.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Reftable Backend</text>
+<text x="614.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">.git/reftable/tables.list</text>
+<rect x="424" y="198" width="366" height="164" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="438" y="187" width="140" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="508.0" y="201.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">REFTABLE BACKEND</text>
+<text x="446" y="228" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Stack of Binary Tables</text>
+<text x="446" y="246" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">20,000 tags: 0.26 s  |  512 KB on disk</text>
+<text x="446" y="265" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">27x faster batch creation, 157x less disk</text>
+<text x="446" y="280" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">500 separate update-ref calls -&gt; 4 tables</text>
+<text x="446" y="295" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">pack-refs compacts stack -&gt; 1 table</text>
+<rect x="30" y="388" width="760" height="80" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="44" y="377" width="161" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="124.5" y="391.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">MIGRATION &amp; ROADMAP</text>
+<text x="52" y="418" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">git refs migrate (Git 2.47) refused: &#x27;migrating reflogs is not supported yet&#x27;</text>
+<text x="52" y="436" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Workaround in newer Git docs: git refs migrate --ref-format=reftable --no-reflog  |  Git 3.0: reftable default</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Reftable eliminates inode bloat and slow pack-refs rewrites by compacting immutable binary tables</text>
 </svg>

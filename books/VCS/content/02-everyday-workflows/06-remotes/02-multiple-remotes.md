@@ -4,74 +4,117 @@ title: Multiple Remotes
 
 # Understanding Multiple Remotes
 
-After this page you can push the same `desk-api` history to two places.
+A single local repository can track any number of remotes simultaneously. In open-source contribution, multi-forge mirroring, and enterprise fork-and-pull-request workflows, separating **where you read canonical history** from **where you publish your branches** prevents accidental pushes to protected repositories and keeps your local `main` synchronized with upstream.
 
-## Extra remotes are normal
+## Managing Remotes
 
-```bash
-cd ~/desk/desk-api
-git remote add origin git@forgejo.home:ada/desk-api.git
-git remote add github git@github.com:ada/desk-api.git
-git remote -v
-```
-
-Fetch both:
+`git remote` manages the `[remote "<name>"]` entries in `.git/config`:
 
 ```bash
-git fetch --all
-git branch -r
+git remote -v                                         # list fetch and push URLs
+git remote add upstream git@github.com:org/app.git    # add a second remote
+git remote set-url origin git@github.com:me/app.git   # update an existing URL
+git remote rename old-name new-name                   # rename remote and refs/remotes/*
+git remote remove stale-remote                        # remove remote and its tracking refs
 ```
 
-`origin/main` and `github/main` are separate photographs.
+Inspecting a remote shows its URLs, tracked branches, and local tracking configuration:
+
+```bash
+git remote show upstream
+```
+
+## Fork-and-Upstream (Triangular) Workflows
+
+When you fork a repository, you have two remotes with asymmetric roles:
+
+- **`upstream`**: the canonical repository where pull requests land (read-only for contributors).
+- **`origin`**: your personal fork where you push feature branches.
 
 ```text
-                    git push origin
-                 ┌──────────────────►  Forgejo
- laptop desk-api ┤
-                 └──────────────────►  GitHub
-                    git push github
-
- refs/remotes/origin/main
- refs/remotes/github/main
+  upstream (org/app)  ---[ git fetch upstream ]--->  local clone  ---[ git push origin ]--->  origin (me/app)
 ```
 
-## Push to both
+In a **triangular workflow**, local branches pull from `upstream` and push to `origin`. Configure `remote.pushDefault` so bare `git push` always targets your fork even when a branch tracks `upstream/main`:
 
 ```bash
-git push origin main
-git push github main
+git config remote.pushDefault origin
+git switch -c feat/metrics upstream/main
 ```
 
-A convenience:
+### Blocking Accidental Pushes to `upstream`
+
+Even if you have write access to `upstream` (for example, as a maintainer who still opens PRs from a fork), you can disable pushing to `upstream` locally by overriding its push URL with a non-routable sentinel:
 
 ```bash
-git remote add all git@forgejo.home:ada/desk-api.git
-git remote set-url --add --push all git@forgejo.home:ada/desk-api.git
-git remote set-url --add --push all git@github.com:ada/desk-api.git
-git push all main
+git remote set-url --push upstream DISABLE
 ```
 
-One `git push all` updates both push URLs. Fetch still uses the first URL of that remote unless you add more fetch URLs. Many people just type two pushes.
+Running `git push upstream main` now fails immediately on the client before opening a network connection.
 
-## Independence preview
+## Mirroring Across Multiple Push URLs
 
-Chapter 22 is lock-in. The Git-level move is this page: the objects live in every clone. Two remotes means a forge outage does not strand `desk-api`. Issues and CI still live on each forge; Git history does not.
-
-## Rename and remove
+If you maintain a repository hosted on two forges (such as GitHub and a self-hosted GitLab or Gitea instance), a single remote can carry multiple `--push` URLs:
 
 ```bash
-git remote rename origin forgejo
-git remote remove github
+git remote set-url --add --push origin git@github.com:org/repo.git
+git remote set-url --add --push origin git@gitlab.internal:org/repo.git
 ```
 
-Removing a remote deletes remote-tracking refs for it. Local branches stay.
+Verify with `git remote -v`:
 
-## `origin` on a USB disk
+```text
+origin  git@github.com:org/repo.git (fetch)
+origin  git@github.com:org/repo.git (push)
+origin  git@gitlab.internal:org/repo.git (push)
+```
+
+A single `git push origin main` pushes sequentially to both targets.
+
+> [!NOTE]
+> Adding a `--push` URL replaces the implicit default push URL inherited from `url`. Always add your primary push URL first with `--add --push`, then add secondary mirrors.
+
+## Runnable Example: Triangular Sync with `upstream` and `origin`
 
 ```bash
-git init --bare /media/ada/stick/desk-api.git
-git remote add stick /media/ada/stick/desk-api.git
-git push -u stick main
+set -euo pipefail
+WORK=$(mktemp -d)
+cd "$WORK"
+
+# Create canonical upstream and contributor fork
+git init --bare upstream.git
+git clone --bare upstream.git fork.git
+
+# Seed upstream with an initial commit via a temporary maintainer clone
+git clone upstream.git maintainer
+cd "$WORK/maintainer"
+git config user.name "Maintainer" && git config user.email "m@example.com"
+git switch -c main
+echo "v1" > app.txt
+git add app.txt && git commit -m "chore: seed upstream"
+git push -u origin main
+
+# Contributor clones their fork, adds upstream, and configures triangular push
+cd "$WORK"
+git clone fork.git contributor
+cd "$WORK/contributor"
+git config user.name "Contributor" && git config user.email "c@example.com"
+git remote add upstream "$WORK/upstream.git"
+git remote set-url --push upstream DISABLE
+git config remote.pushDefault origin
+git fetch --all --prune
+
+git remote -v
+git switch -c feat/cache upstream/main
+echo "cache=true" >> app.txt
+git add app.txt && git commit -m "feat: enable cache"
+git push -u origin feat/cache
 ```
 
-Linux mounts the stick; Git sees a path. Same protocol family as `~/desk/desk-api.git`.
+`git push -u origin feat/cache` publishes the feature branch to `fork.git`, while `upstream.git` remains untouched and protected against accidental `git push upstream`.
+
+## Failure Modes
+
+- **Syncing `origin/main` instead of `upstream/main`:** If you branch off `origin/main` without first fetching `upstream` and fast-forwarding your fork, your feature branch starts from stale history and accumulates avoidable conflicts. Always branch from `upstream/main` after `git fetch upstream`.
+- **Ambiguous branch names across remotes:** Running `git switch feat/x` when both `origin/feat/x` and `upstream/feat/x` exist fails because Git cannot guess which remote to track. Disambiguate with `git switch -c feat/x --track upstream/feat/x`.
+- **Split-brain mirrors:** When using multiple `--push` URLs, if the second push fails (for example, due to a transient network outage or branch protection mismatch), the first remote is already updated. Re-run `git push` once the second remote is reachable to restore parity.

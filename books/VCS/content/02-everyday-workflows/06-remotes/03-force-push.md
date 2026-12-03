@@ -4,61 +4,117 @@ title: Force Push
 
 # Force Push Dangers
 
-After this page you can update a remote after a rebase without clobbering someone else’s commits.
+Rewriting local history with `git commit --amend`, `git rebase`, or `git reset` creates new commit SHAs that diverge from what you previously pushed. Because a standard `git push` requires a fast-forward update, updating the remote branch requires a force push—an operation that replaces the remote's branch pointer and can permanently orphan teammates' commits if used carelessly.
 
-## Why push refuses
+## Why `--force` Is Dangerous
 
-You rebased `feat/ping-json`. Local hashes are new. The remote still has the old chain. A plain `git push` is a non-fast-forward and Git rejects it.
+`git push --force` (`-f`) instructs the server to overwrite `refs/heads/<branch>` unconditionally with your local commit SHA, regardless of what currently sits on the remote.
 
 ```text
- origin/feat    A ← B ← C ← D ← E
- local feat     A ← B ← C ← G ← D' ← E'     (rebased onto new main)
+Remote before force push:   C1 --- C2 --- C3 (teammate's commit)
+Your local branch:          C1 --- C2' (amended)
 
- plain push     rejected (not a fast-forward)
- --force-with-lease
-   if origin still at E  →  origin becomes E'
-   if teammate added F   →  lease fails, fetch first
+git push --force:
+Remote after force push:    C1 --- C2'    (C3 is now unreachable!)
 ```
 
-## `--force-with-lease`
+If a collaborator pushed `C3` (or a CI bot pushed a release/lint commit) after your last `git fetch`, `git push --force` silently discards `C3` from the branch history without warning.
+
+## Safe Force Pushing: `--force-with-lease` and `--force-if-includes`
+
+Never use bare `--force` on a remote branch. Modern Git provides two layered safety flags:
+
+### `--force-with-lease`
+
+`git push --force-with-lease` sends a compare-and-swap precondition: "Update the remote branch to my commit **only if** its current tip still matches my local `refs/remotes/origin/<branch>`." If anyone pushed new commits since your last `fetch`, the server rejects the push.
+
+### `--force-if-includes`
+
+`--force-with-lease` alone has a subtle trap: if an IDE, editor plugin, or cron job runs `git fetch` in the background, your local `refs/remotes/origin/<branch>` advances to include a teammate's commit `C3` **without** `C3` ever entering your local branch. `--force-with-lease` would then succeed and overwrite `C3`.
+
+Adding `--force-if-includes` (Git 2.30+) tells Git to verify that the remote-tracking tip is reachable from your local branch's reflog—proving you actually saw and integrated (or explicitly dropped) the remote commit before overwriting it:
 
 ```bash
-git push --force-with-lease origin feat/ping-json
+git push --force-with-lease --force-if-includes
 ```
 
-Git checks that the remote ref still points at what you last fetched. If a teammate pushed in the meantime, the lease fails and you fetch again. That is the default force this book uses.
-
-## `--force`
+Configure a global alias so safe force-pushing is one short command:
 
 ```bash
-git push --force origin feat/ping-json
+git config --global alias.pushf "push --force-with-lease --force-if-includes"
 ```
 
-Overwrites the remote ref even if it moved. Use on a branch only you own, and only when you meant to throw away the remote’s extra commits. Never a habit on `main`.
+> [!CAUTION]
+> Even with `--force-with-lease --force-if-includes`, never force-push to `main`, `release/*`, or any branch where other developers have based their own branches. Rewriting shared history forces every downstream developer to manually rebase or reset their local work.
 
-## `main`
+## Server-Side Protections
 
-Do not force-push `main` on a shared remote. Revert instead (chapter 10). Forges often deny force on the default branch (chapter 31).
+In production repositories, client discipline is backed by server-side enforcement:
 
-## Recover if you force-pushed by mistake
+- **GitHub / GitLab / Gitea:** Enable branch rulesets or branch protection rules on `main` and release branches to block force pushes and deletions.
+- **Self-hosted bare Git servers:** Set `git config receive.denyNonFastForwards true` inside the bare repository to reject all non-fast-forward updates globally.
 
-The old commits may still be on your laptop (`git reflog`) or another clone. Push them back:
+## Recovering from an Accidental Force Push
+
+If a force push overwrites commits on a remote, recovery depends on whether the old commit still exists locally or on the forge:
+
+1. **Check your local reflog:** If you had the overwritten commit locally, find its SHA with `git reflog origin/<branch>` or `git reflog <branch>` and push it back.
+2. **Check a teammate's clone:** Any clone that fetched before the force push still holds the orphaned commits in `refs/remotes/origin/<branch>`.
+3. **Check forge activity/events API:** Code forges retain dangling commits from force-push events for a grace period (often accessible via the PR timeline or events API) before garbage collection runs.
+
+## Runnable Example: `--force-with-lease` Rejecting Stale State and Reflog Recovery
 
 ```bash
-git reflog
-git push --force-with-lease origin <old-hash>:main   # only if you own this recovery
-```
+set -euo pipefail
+WORK=$(mktemp -d)
+cd "$WORK"
 
-That is an emergency. Coordinate on chat first.
+git init --bare remote.git
+git clone remote.git alice
+git clone remote.git bob
 
-## Lease plus fetch
+# Alice seeds main and creates a shared feature branch
+cd "$WORK/alice"
+git config user.name "Alice" && git config user.email "alice@example.com"
+git switch -c feat/api
+echo "v1" > api.txt
+git add api.txt && git commit -m "feat: initial api"
+git push -u origin feat/api
 
-Always:
-
-```bash
+# Bob fetches and pushes an additional commit to feat/api
+cd "$WORK/bob"
+git config user.name "Bob" && git config user.email "bob@example.com"
 git fetch origin
-git log --oneline --graph --decorate HEAD origin/feat/ping-json
-git push --force-with-lease
+git switch feat/api
+echo "v2-from-bob" >> api.txt
+git add api.txt && git commit -m "fix: validate input"
+git push
+
+# Alice amends her commit without fetching Bob's work
+cd "$WORK/alice"
+echo "v1-amended" > api.txt
+git add api.txt && git commit --amend -m "feat: initial api (amended)"
+
+# Safe force push catches Bob's unseen commit and aborts
+if git push --force-with-lease --force-if-includes; then
+  echo "Unexpected success"
+else
+  echo "Rejected: origin/feat/api moved on the server!"
+fi
+
+# Alice fetches, rebases her amended work onto Bob's commit, and pushes cleanly
+git fetch origin
+git rebase origin/feat/api || {
+  printf "v1-amended\nv2-from-bob\n" > api.txt
+  git add api.txt
+  git -c core.editor=true rebase --continue
+}
+git push --force-with-lease --force-if-includes
+git log --oneline
 ```
 
-Look at the graph. Then push.
+## Failure Modes
+
+- **Fetching right before `--force-with-lease` without inspecting:** Running `git fetch && git push --force-with-lease` defeats the lease check because `fetch` updates your local expectation to match the server. Always inspect `git log HEAD..origin/<branch>` after fetching, and pair with `--force-if-includes`.
+- **Shared feature branches:** Force-pushing a branch two engineers are actively committing to causes duplicated commits when the second engineer merges or rebases stale history. Switch to normal merge commits or coordinate a handoff before rebasing a shared branch.
+- **Unreachable commits pruned by GC:** Once a bare server runs `git gc` past its prune expiration window (`gc.pruneExpire`, default 2 weeks), overwritten commits are permanently deleted from disk.

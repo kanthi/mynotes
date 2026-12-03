@@ -4,35 +4,90 @@ title: Theory
 
 # Theory: History is a Query over the DAG
 
-`git log` is not a file. It is a **walk** of commit objects from one or more tips, filtered by paths, dates, pickaxe, and ranges. Blame is a walk of *lines* through that DAG.
+Git does not store a linear timeline of changes. A repository's history is a **Directed Acyclic Graph (DAG)** of immutable commit objects, where each commit points to zero or more parent commits via SHA-1 or SHA-256 object IDs. Every history inspection command—`git log`, `git rev-list`, `git shortlog`—executes a graph traversal and filtering query over this DAG.
 
-## Invariants
+## Three Axes of a History Query
 
-1. Reachability: `git log B` shows commits reachable from `B` by following parents.
-2. **Two-dot** `A..B` = reachable from `B`, not from `A` (what a feature branch adds).
-3. **Three-dot** `A...B` = reachable from `A` or `B`, not from the merge base (symmetric difference). A pull-request diff is often `git diff A...B` (merge-base to `B`).
-4. `git blame` attributes each line of a file to the commit that last touched it; `-C` also hunts copies.
-5. Pickaxe `-S`/`-G` filters commits by whether a string’s count or a regex’s hunk changed.
+Every `git log` invocation combines three orthogonal operations:
+
+1. **Reachability (Graph Scope)**: Which commits are reachable from the starting reference(s) and not excluded by negation?
+2. **Commit Predicates (Filtering)**: Which reachable commits match author, date, message, or diff-content criteria?
+3. **Presentation & Ordering**: In what order are matching commits emitted, and which fields or diffs are rendered?
 
 ```text
- A ← B ← C ← G     main
-      ↑
-      D ← E        feat
-
- main..feat     =  D, E
- main...feat    =  G, D, E     (both sides since split)
+  Starting Refs (e.g. HEAD, ^main)
+         │
+         ▼
+  ┌─────────────────┐
+  │  DAG Traversal  │  Walk parent pointers, apply exclusions & history simplification
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │    Predicates   │  --author, --grep, --since, -S/-G, --no-merges
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │    Formatter    │  --oneline, --format=..., --stat, --graph
+  └─────────────────┘
 ```
 
-## Why this matters on a forge
+## Reachability and Exclusion
 
-A PR “files changed” list is this query, computed on the server. Reviewers who can run `git log main..HEAD` and `git diff main...HEAD` on Linux are not trapped in the UI.
+When you run `git log` with no arguments, Git defaults to `git log HEAD`, traversing every ancestor reachable from `HEAD`. Prefixing any revision with `^` (or `--not`) excludes that commit and all of its ancestors from the traversal:
 
-## What can break
+```bash
+# Commits reachable from feature, excluding anything reachable from main
+git log main..feature
+# Equivalent explicit form:
+git log feature ^main
+```
 
-- Reading `A..B` as “between A and B inclusive on a line” (it is set difference of reachability).
-- `git blame` on a file that was reformatted in one giant commit (whitespace; `-w`).
-- `--follow` only works when you name **one** path.
+This set-subtraction model is why Git can answer complex branch questions without scanning the entire repository: once a traversal hits an excluded commit, it stops walking that branch's ancestry. See [Two-dot and three-dot ranges](02-ranges-two-dot-three-dot.md) for range operators.
 
-## How to read this chapter
+## History Simplification and Pathspecs
 
-Log flags, ranges, show, blame, pickaxe, shortlog, then a lab that finds a line’s origin in `desk-api`. The last page keeps blame useful across mass reformats with `.git-blame-ignore-revs`, and follows moved code with `-C`.
+Passing a file or directory path (`git log -- path/to/file`) does **not** merely filter output after traversal. By default, Git enables **history simplification**:
+
+- At a normal (single-parent) commit, Git includes the commit only if the specified path changed relative to its parent.
+- At a **merge commit**, if the file's tree entry in the merge matches *any* parent (meaning the merge took one side's version unchanged, which Git calls `TREESAME`), Git follows **only** that parent and prunes the other parent(s) from the walk.
+
+### Why History Simplification Hides Commits
+
+Suppose `feature` modified `config.yaml`, and during a merge into `main`, someone resolved a conflict by keeping `main`'s version of `config.yaml` (`git checkout --ours config.yaml`). Because the merge result for `config.yaml` is `TREESAME` to `main`, default `git log -- config.yaml` walks only `main`'s parent and **hides** the discarded `feature` commits.
+
+To defeat simplification and inspect every branch that touched the path:
+
+```bash
+git log --full-history -- config.yaml
+```
+
+Add `--simplify-merges` alongside `--full-history` to strip redundant merge commits that introduced no net change to the path while preserving all non-trivial side-branch commits.
+
+## Traversal Ordering
+
+Because a DAG has branches and merges rather than a single sequence, Git supports multiple linearization orders:
+
+| Flag | Ordering Strategy | Best For |
+| :--- | :--- | :--- |
+| *(default)* | Reverse chronological by committer date | Quick inspection of recent activity |
+| `--topo-order` | Children before parents; keeps branch lines contiguous | Reading `--graph` output cleanly |
+| `--date-order` | Children before parents, preferring newer timestamps | Resolving out-of-order clock skew |
+| `--author-date-order` | Children before parents, sorted by author timestamp | Rebased or cherry-picked histories |
+| `--first-parent` | Follows only parent 1 at every merge commit | Auditing main-line PR/merge history |
+
+> [!TIP]
+> On repositories using a merge-based workflow (merge commits or `--no-ff` pull requests), `git log --first-parent --oneline main` shows one clean entry per merged pull request without interleaving individual feature-branch commits.
+
+## Accelerating Queries with `commit-graph`
+
+In repositories with hundreds of thousands of commits, walking raw zlib-compressed commit objects and computing tree diffs for `-- path` queries becomes I/O-bound. Modern Git (2.27+) stores precomputed topological generation numbers and **changed-path Bloom filters** in `.git/objects/info/commit-graph`.
+
+Verify or generate the commit-graph cache locally:
+
+```bash
+git commit-graph write --reachable --changed-paths
+```
+
+With `--changed-paths` enabled, `git log -- <path>` skips reading tree objects for commits whose Bloom filter proves the path was not modified, turning multi-second history queries into sub-100ms operations. Most modern Git setups enable `fetch.writeCommitGraph` or `maintenance.auto` to keep this index updated automatically.

@@ -1,104 +1,99 @@
 ---
 title: Config Layers
 ---
-
 # Config Layers
 
-After this page you can say which file a Git setting comes from, and set the handful of keys this book assumes.
+Git reads configuration from multiple scopes in a strict precedence order, merging values on every command invocation. Knowing which file wins—and why repository-tracked files cannot override local execution settings—prevents both configuration drift and arbitrary code execution when cloning untrusted repositories.
 
-## Three layers
+## Precedence Hierarchy
 
-| Layer | Flag | Typical file | Who |
-|-------|------|--------------|-----|
-| System | `--system` | `/etc/gitconfig` | every user on the machine |
-| Global | `--global` | `~/.gitconfig` | you, every repo |
-| Local | `--local` (default) | `.git/config` | this repo only |
+From lowest priority to highest priority (later layers override earlier ones):
 
-Later keys **override** earlier ones. Work email in a company repo is a local `user.email`, not a second global identity you forget to switch.
+| Scope | File Path | Flag | Typical Use |
+| :--- | :--- | :--- | :--- |
+| **System** | `/etc/gitconfig` (or `$(prefix)/etc/gitconfig`) | `--system` | Machine-wide defaults, `safe.directory` |
+| **Global (XDG)** | `$XDG_CONFIG_HOME/git/config` (`~/.config/git/config`) | `--global` | User-wide defaults (XDG-compliant) |
+| **Global (Home)** | `~/.gitconfig` | `--global` | User-wide defaults (overrides XDG if both exist) |
+| **Local** | `.git/config` | `--local` | Per-repository remotes, branches, overrides |
+| **Worktree** | `.git/config.worktree` | `--worktree` | Per-worktree overrides (requires `extensions.worktreeConfig`) |
+| **Command / Env** | `git -c key=val`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` | `-c` | One-off overrides in scripts and CI |
 
-```text
-  wins
-    ▲
-    │   .git/config          local    this repo
-    │   ~/.gitconfig         global   this user
-    │   /etc/gitconfig       system   this machine
-    │
-  reads bottom → top; last value for a key wins
-```
+> [!NOTE]
+> Git 2.46 introduced subcommand syntax for `git config` (`git config list`, `git config get`, `git config set`, `git config unset`). Both `git config --list` and `git config list` work in current Git versions.
+
+## Inspecting Origins and Effective Values
+
+When a setting behaves unexpectedly, trace the exact file and scope that defined it:
 
 ```bash
+# Show every active setting, its scope, and the file it came from
 git config --list --show-origin --show-scope
-git config --show-origin user.email
+
+# Query the effective value of a single key
+git config --get --show-origin user.email
+
+# List all values for a multi-valued key (such as remote.origin.fetch)
+git config --get-all remote.origin.fetch
 ```
 
-`--show-origin` prints the file that won. `--unset` removes a key at the layer you name:
+For multi-valued keys (such as `url.<base>.insteadOf` or `remote.origin.fetch`), a later config file appends to earlier values unless it resets the list with an empty assignment (`key =` in the INI file).
 
-```bash
-git config --global --unset core.editor
-```
+## Conditional Includes (`includeIf`)
 
-## Set the global layer once
+In production, engineers frequently maintain separate identities, signing keys, and settings for work versus personal or open-source repositories. Use `includeIf` in `~/.gitconfig` to load extra config files dynamically based on directory path, active branch, or remote URL:
 
-```bash
-git config --global init.defaultBranch main
-git config --global core.editor "nvim"
-git config --global pull.ff only
-git config --global rerere.enabled true
-git config --global diff.algorithm histogram
-git config --global merge.conflictstyle zdiff3
-```
-
-| Key | Why |
-|-----|-----|
-| `init.defaultBranch main` | `git init` creates `main`, not `master` |
-| `core.editor` | `git commit` without `-m` opens this editor (`code --wait`, `vim`, `nvim`) |
-| `pull.ff only` | `git pull` fast-forwards or fails; you merge or rebase on purpose |
-| `rerere.enabled` | reuse recorded conflict resolutions |
-| `diff.algorithm histogram` | better diffs on refactored files |
-| `merge.conflictstyle zdiff3` | conflict markers include the common ancestor |
-
-`pull.ff only` means a pull that would create a merge commit fails instead. That is safer than the old default. Chapter 11 is remotes; this setting is safe to apply now.
-
-Leave `core.fileMode` at the default so Git records executable bits. Set it to `false` only on a filesystem that cannot store those bits.
-
-## Repo-only overrides
-
-```bash
-cd desk-api
-git config user.email "ada@work.example"
-# writes .git/config
-```
-
-Inspect:
-
-```bash
-git config --local --list --show-origin
-```
-
-## `includeIf` for home vs work
-
-```gitconfig
+```ini
 # ~/.gitconfig
 [user]
-    name = Ada Desk
-    email = ada@example.com
+    name = Ada Lovelace
+    useConfigOnly = true
 
 [includeIf "gitdir:~/work/"]
-    path = ~/.gitconfig-work
+    path = ~/.config/git/work.inc
+
+[includeIf "gitdir:~/oss/"]
+    path = ~/.config/git/oss.inc
+
+# Match by remote URL regardless of where the repo was cloned (Git 2.36+)
+[includeIf "hasconfig:remote.*.url:git@github.com:acme-corp/**"]
+    path = ~/.config/git/work.inc
 ```
 
-```gitconfig
-# ~/.gitconfig-work
+```ini
+# ~/.config/git/work.inc
 [user]
-    email = ada@work.example
+    email = ada@acme-corp.example
+    signingkey = ~/.ssh/id_ed25519_work.pub
 ```
 
-Any repo under `~/work/` picks up the work email without a per-repo command. Paths in `gitdir:` should be absolute or start with `~/`.
+> [!WARNING]
+> A `gitdir:` pattern ending in a slash (like `~/work/`) automatically matches everything inside `~/work/**`. If you omit the trailing slash (`gitdir:~/work`), Git treats it as an exact directory match and will **not** match repositories nested inside `~/work/service-a/`. Use `gitdir/i:` on macOS or Windows for case-insensitive path matching.
 
-## See the result
+## Worktree-Specific Configuration
+
+By default, all linked worktrees share `.git/config`. To give each worktree its own sparse-checkout or config overrides:
 
 ```bash
-git config --list --show-origin --show-scope | less
+git config extensions.worktreeConfig true
+git config --worktree user.email "ada+experiment@acme-corp.example"
 ```
 
-Identity (`user.name`, `user.email`) is the next page. Those two keys go into every commit.
+## Security Boundary: Why `.git/config` Is Never Cloned
+
+You cannot commit `.git/config` into a repository. Git settings include executable hooks and helpers such as `core.fsmonitor`, `core.sshCommand`, `diff.*.textconv`, and `filter.*.clean`. If a remote repository could ship its own `.git/config`, running `git clone` or `git status` would execute arbitrary shell commands on your machine.
+
+For shared machines and containers where repository directories are owned by another UID (for example, `root` inside a Docker container or CI runner), Git 2.35.2+ refuses to read `.git/config` from untrusted directories unless explicitly allowed:
+
+```bash
+# Allow a specific repository directory
+git config --global --add safe.directory /workspace/app
+
+# Or disable the ownership check in isolated ephemeral CI containers only
+git config --global --add safe.directory '*'
+```
+
+## Common Failure Modes
+
+- **Both `~/.gitconfig` and `~/.config/git/config` exist**: Git reads `~/.config/git/config` first and `~/.gitconfig` second, so edits to the XDG file are silently overridden by `~/.gitconfig`. Consolidate into one file.
+- **Forgetting `extensions.worktreeConfig = true`**: Running `git config --worktree` without enabling the extension writes to `.git/config.worktree` (or fails depending on version) while `.git/config` remains shared or unisolated.
+- **Unquoted `~` or missing trailing `/` in `includeIf`**: Verify your `includeIf` actually matched by running `git config --show-origin user.email` inside a target repository.

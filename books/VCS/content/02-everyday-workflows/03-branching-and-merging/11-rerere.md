@@ -4,161 +4,127 @@ title: 'rerere: reuse recorded conflict resolutions'
 
 # rerere: reuse recorded conflict resolutions
 
-After this page you can enable `rerere`, watch it record a conflict resolution into `.git/rr-cache`, see it autoresolve the same conflict on a later merge or rebase, and know the gotcha that autoresolve updates the *worktree* but not the *index* until you `git add`.
+`rerere` stands for **reuse recorded resolution**. When enabled, Git fingerprints each conflicted hunk before you resolve it, records your resolution once you finish, and automatically reapplies that exact resolution if the same conflict hunk reappears in a later rebase, merge, or revert.
 
-## Thesis
+## How `rerere` Works Internally
 
-Long-lived topic branches collide with `main` in the same hunks again and again: you merge `main` to test, resolve, then reset the test merge so history stays clean — and weeks later the real merge shows the *same* conflict markers. **rerere** (*reuse recorded resolution*) stores the conflicted blob and your hand resolution the first time, and reapplies that resolution when the same conflicted automerge appears again.
+`rerere` operates purely on conflict hunk text stored in `.git/rr-cache/`:
 
-Nothing about rerere is magical: it keys on conflict-marker shapes. Enable it, resolve once carefully, and let merge/rebase invoke it for you. Always re-read the autoresolved file before you stage it.
+1. **Preimage capture**: When `git merge`, `git rebase`, or `git cherry-pick` stops with a content conflict, Git normalizes each conflicted hunk (stripping branch labels from `<<<<<<<`, `=======`, and `>>>>>>>` markers and sorting the two sides canonically so `merge` vs. `rebase` inversion does not matter), hashes the normalized hunk to a 40-character conflict ID, and writes `.git/rr-cache/<conflict-id>/preimage`.
+2. **Postimage capture**: When you resolve the conflict and run `git commit` (or `git rebase --continue`, or manually `git rerere`), Git reads the resolved file and saves `.git/rr-cache/<conflict-id>/postimage`.
+3. **Replay**: The next time any operation produces a conflict hunk with the same `<conflict-id>`, Git replaces the conflict markers in the working tree with the saved `postimage` and prints `Resolved '<path>' using previous resolution.`
 
-Verified below with **git 2.47.3**.
+> [!NOTE]
+> Because `rerere` normalizes and sorts the two sides of a conflict hunk before hashing, a resolution recorded during `git merge main` is reused during `git rebase main` and vice versa.
 
-## Enable it
+## Enabling and Configuring `rerere`
+
+Enable `rerere` globally so every repository benefits immediately:
 
 ```bash
-git config rerere.enabled true          # this repo
-# or: git config --global rerere.enabled true
+git config --global rerere.enabled true
 ```
 
-Without that setting, `git rerere` is a no-op and merge does not record anything. Optional companions from the docs and config:
+By default, when `rerere` resolves a file automatically, it leaves the file **unstaged** in the working tree so you can review the result with `git diff` before running `git add`. If you trust the recorded resolutions and want Git to stage them automatically:
 
-| Knob | Effect |
-|------|--------|
-| `rerere.enabled` | Master switch |
-| `rerere.autoupdate` | Also stage autoresolved paths (off by default — prefer reviewing first) |
-| `gc.rerereResolved` / `gc.rerereUnresolved` | Age before `git rerere gc` prunes records (defaults 60 / 15 days) |
-
-## Mental model
-
-```text
- first conflict                         later identical conflict
-
-  automerge writes markers      rr-cache/<id>/preimage
-           │                              │
-           ▼                              ▼
-  you edit to a resolution  →  postimage recorded
-           │                              │
-           ▼                              ▼
-  git add && commit merge       merge/rebase runs rerere
-                                worktree file rewritten to postimage
-                                index STILL unmerged until you git add
-```
-
-`git merge` and `git rebase` call rerere for you on conflict and again when you commit. You rarely type `git rerere` by hand except to inspect (`status`, `diff`, `remaining`) or to forget a bad recording.
-
-## Lab: record once, reuse once
-
-<!-- file: rerere-lab.sh -->
 ```bash
-#!/usr/bin/env bash
-# Recreate the verified rerere demo (git 2.47.x).
-set -euo pipefail
-rm -rf /tmp/rerere-demo && mkdir /tmp/rerere-demo && cd /tmp/rerere-demo
-git init -b main
-git config user.name t
-git config user.email t@t
-git config rerere.enabled true
+git config --global rerere.autoUpdate true
+```
 
-printf 'line1\nshared\nline3\n' > f.txt
-git add f.txt && git commit -m 'add f'
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `rerere.enabled` | `false` | Records preimages/postimages and replays matching resolutions into the working tree |
+| `rerere.autoUpdate` | `false` | Automatically runs `git add` on files resolved cleanly by `rerere` |
+| `gc.rerereResolved` | `60.days` | Retention window before `git gc` prunes unused `postimage` entries |
+| `gc.rerereUnresolved` | `15.days` | Retention window before `git gc` prunes unresolved `preimage` entries |
 
-git checkout -b side
-printf 'line1\nside-change\nline3\n' > f.txt
-git commit -am 'side'
+## Inspecting and Managing the Cache
 
-git checkout main
-printf 'line1\nmain-change\nline3\n' > f.txt
-git commit -am 'main'
+During an active conflict where `rerere` has intervened, inspect what it changed and what still needs manual work:
 
-# First conflict
-git merge side || true
-printf 'line1\nresolved-once\nline3\n' > f.txt
-git add f.txt
-git commit --no-edit
-echo "rr-cache after first resolve:"
-ls .git/rr-cache
+```bash
+# Show paths with recorded preimages (resolved or still conflicted)
+git rerere status
 
-# Blow away the test merge; remake the conflict
-git reset --hard HEAD~1
-git merge side || true
-echo "=== f.txt after second merge ==="
-cat f.txt
-echo "=== rerere remaining (still unmerged until add) ==="
+# Show the exact diff between the conflict preimage and what rerere applied
+git rerere diff
+
+# List paths that still have unresolved conflicts
 git rerere remaining
 ```
 
-The second merge already showed the hand resolution in the worktree:
+### Fixing a Bad Recorded Resolution
 
-```text
-rr-cache after first:
-45e3c3ce1dfb6add789ce04005bf9a7d1e3e323f
-=== f.txt after second merge (rerere auto?) ===
-line1
-resolved-once
-line3
-=== rerere status ===
-=== rerere remaining ===
-f.txt
-```
-
-Read that carefully: **`f.txt` content is already `resolved-once`**, yet `git rerere remaining` still lists `f.txt`. Remaining means "not yet recorded as fully settled in this conflict" — and because the index is still unmerged, you must `git add f.txt` (after a sanity `git diff`) before `git commit`. Autoresolve is not autoresolve-and-stage unless `rerere.autoupdate` is on.
-
-## Commands you actually use
+If you accidentally resolved a conflict incorrectly and committed it, `rerere` saved that broken `postimage` and will keep reapplying it. Clear the recorded entry for that path while the conflict is active:
 
 ```bash
-git rerere status      # paths whose resolution will be recorded
-git rerere diff        # see the resolution vs the conflicted preimage
-git rerere remaining   # still conflicted / not autoresolved cleanly
-git rerere forget PATH # drop a bad recording for this conflict
-git rerere gc          # prune old rr-cache entries
-git rerere clear       # wipe metadata for an aborted merge (also run by merge --abort)
+git rerere forget path/to/file.go
 ```
 
-## Where it helps — and where it lies
+If you already continued past the conflict and want to wipe the bad resolution, either roll back to before the merge/rebase and re-trigger the conflict to run `git rerere forget <path>`, or remove the matching entry from `.git/rr-cache/`.
 
-**Helps**
+To manually prune expired entries outside of normal `git gc`:
 
-- Topic branches that repeatedly merge or rebase onto a moving `main`.
-- The "test-merge then `reset --hard HEAD^`" workflow the man page describes: same conflict returns at final merge time.
-- Rebases that replay the same conflicting commit onto an updated upstream.
+```bash
+git rerere gc
+```
 
-**Lies / fails**
+## Practical Workflows Where `rerere` Pays Off
 
-- Conflict markers that already appear as literal text in the file (rerere keys on `<<<<<<<` shapes). Raise `conflict-marker-size` in `.gitattributes` if that bites you.
-- Binary conflicts and some submodule conflicts — not trackable the same way; they stay in `remaining`.
-- A *wrong* first resolution, faithfully replayed forever until you `forget` it.
-- Semantic drift: the markers match but the surrounding code changed meaning. Always read the autoresolved file.
+- **Rebasing a multi-commit feature branch repeatedly**: When you abort a rebase (`git rebase --abort`) to fix an earlier commit, or rebase onto `main` daily while waiting for review, `rerere` replays every conflict resolution you already wrote on the first pass.
+- **Long-lived integration branches**: Maintaining a `staging` or `release/next` branch that periodically merges `main` and feature branches—if you rebuild `staging` from scratch by resetting and re-merging active branches, `rerere` resolves recurring integration conflicts automatically.
+- **`git bisect` with a recurring build fix**: Pairing `rerere` with a temporary conflict resolution lets you replay the same patch across commits cleanly.
 
-## Pitfalls
+## Runnable Verification
 
-1. **Forgetting to enable it** before the first painful conflict — there is nothing to replay later.
-2. **Trusting autoresolve without `git diff`.** Prefer default `rerere.autoupdate=false`.
-3. **Leaving rr-cache out of backups you care about.** It lives in `.git/rr-cache` (not committed). Shared machines need shared discipline or a documented enable step.
-4. **Assuming `remaining` empty means "committed".** It means rerere has nothing left to do; you still finish the merge.
+Run this script to watch `rerere` record a resolution during a merge, abort, and automatically replay it on a subsequent rebase:
 
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-## Rebase interaction
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+cd "$TMP"
 
-The same recording that fixed a test merge fixes a later `git rebase main topic` when the conflicted hunks match. Rebase invokes rerere when it stops on a conflict; after you continue, the next identical patch may autoresolve again. If you abort a rebase, `rerere clear` runs as part of the abort path so half-finished metadata does not linger.
+git init -b main -q
+git config user.email "dev@example.com"
+git config user.name "Dev"
+git config rerere.enabled true
 
-## Minimal team policy
+echo "timeout=5s" > config.ini
+git add config.ini && git commit -qm "base"
 
-1. Document `git config --global rerere.enabled true` in the contributor guide.
-2. Leave `rerere.autoupdate` off unless everyone agrees to review staged autoresolves in CI.
-3. If someone records a bad resolution, `git rerere forget <path>` on the conflicted merge, fix the file, and re-record.
-4. Do not commit `.git/rr-cache`; it is per-clone. Shared build users each need the enable bit.
+git switch -c feature -q
+echo "timeout=15s" > config.ini
+git commit -qam "feature: 15s"
 
+git switch main -q
+echo "timeout=10s" > config.ini
+git commit -qam "main: 10s"
 
-## Summary
+echo "=== First conflict: resolve manually and commit ==="
+git switch -c test-merge main -q
+git merge feature || true
+echo "timeout=30s" > config.ini
+git add config.ini
+git commit -qm "merge feature with 30s"
+# Output during merge included: Recorded preimage for 'config.ini'
+# Output during commit included: Recorded resolution for 'config.ini'.
 
-- Turn on `rerere.enabled` for long-lived topics.
-- First resolve records preimage/postimage under `.git/rr-cache`.
-- Later identical conflicts rewrite the worktree automatically; **you** still stage and commit.
-- Use `remaining`, `diff`, and `forget` when autoresolve is wrong or incomplete.
-- Re-read every autoresolved file — marker match is not semantic proof.
+echo "=== Second conflict (rebase): rerere replays automatically ==="
+git switch feature -q
+git rebase main || true
+echo "Working tree content after rerere:"
+cat config.ini
+git status --short
+git rebase --abort
+```
 
-## Sources
+On the second conflict, `git rebase` prints `Resolved 'config.ini' using previous resolution.`, and `cat config.ini` prints `timeout=30s` with no conflict markers.
 
-- [git-rerere(1)](https://git-scm.com/docs/git-rerere)
-- [git-config: rerere.enabled](https://git-scm.com/docs/git-config#Documentation/git-config.txt-rerereenabled)
+## Failure Modes and Limitations
+
+- **Content conflicts only**: `rerere` only tracks `CONFLICT (content)` hunks. It does not record or replay `modify/delete`, `rename/delete`, `add/add` mode conflicts, or binary file conflicts.
+- **Silent semantic bugs with `rerere.autoUpdate true`**: Because `rerere` matches hunk text in isolation, a resolution that was valid yesterday might become semantically wrong if surrounding lines outside the conflict hunk changed. Leaving `rerere.autoUpdate` at `false` forces a quick `git diff` review before staging; if you enable `autoUpdate`, always run your test suite before `git rebase --continue`.
+- **Single-machine scope**: `.git/rr-cache` is local to each clone and is not pushed or fetched by `git push` / `git fetch`. Teams that want shared conflict resolutions must explicitly sync `.git/rr-cache` (for example, via a dedicated repository or CI cache), which carries the risk of sharing stale or incorrect resolutions across developers.

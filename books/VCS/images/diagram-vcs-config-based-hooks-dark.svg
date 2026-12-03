@@ -1,99 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Where Git 2.54 and later finds hooks for one event. Left: config sources in parse order, system, global, local and a file pulled in with include.path, each defining hook name blocks with event and command keys. Middle: the run list for the pre-commit event, configured hooks in the order their event keys were parsed, then the traditional hook from the hooks directory last. All of them run, and any non-zero exit aborts the commit. Right: the switches. hook name enabled false turns off one configured hook. hook event enabled false turns off configured hooks for that event, but in Git 2.56.0 the hooks-directory hook still runs. no-verify skips pre-commit and commit-msg entirely. hook event jobs greater than one runs hooks in parallel only if every configured hook for the event sets parallel true, and Git keeps commit-time hooks serial anyway. Footer: Git older than 2.54 ignores hook dot config silently." color-scheme="dark">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      /* Dark palette (Quarto dark HTML).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #9aa8b8; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .arrow { fill: #60a5fa; }
-      .canvas { fill: #1c2129; }
-      .frame { fill: none; stroke: #3a4452; stroke-width: 1; }
-      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.6; }
-      .slot { fill: #363d4a; }
-      .bubble { fill: #332a42; stroke: #8b7aa8; stroke-width: 1.2; }
-      .bay { fill: #2a3140; stroke: #5a6b7d; stroke-width: 1.2; }
-      .rack { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.4; }
-      .warn { fill: #3d2a26; stroke: #c27a62; stroke-width: 1.4; }
-      .ok { fill: #24352a; stroke: #5f9a6e; stroke-width: 1.4; }
-    </style>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="760" height="440" rx="16"/>
-  <rect x="0" y="0" width="760" height="440" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="744" height="424" rx="12"/>
-  <text x="380" y="32" text-anchor="middle" class="title">One event, many hooks: where Git 2.54+ finds them</text>
-  <text x="380" y="48" text-anchor="middle" class="muted">hook.&lt;name&gt;.event + hook.&lt;name&gt;.command in any config file · the hooks directory still counts, and runs last</text>
-
-  <!-- config sources -->
-  <rect class="rack" x="24" y="68" width="226" height="292" rx="8"/>
-  <text x="137" y="88" text-anchor="middle" class="label">Config, in parse order</text>
-  <rect class="bay" x="38" y="100" width="198" height="50" rx="4"/>
-  <text x="46" y="116" class="muted">system  /etc/gitconfig</text>
-  <text x="46" y="132" class="ip">[hook "secrets"]</text>
-  <text x="46" y="144" class="ip">  event = pre-commit</text>
-  <rect class="bay" x="38" y="158" width="198" height="62" rx="4"/>
-  <text x="46" y="174" class="muted">global  ~/.gitconfig</text>
-  <text x="46" y="190" class="ip">[hook "no-todo"]</text>
-  <text x="46" y="202" class="ip">  event = pre-commit</text>
-  <text x="46" y="214" class="ip">  command = ~/bin/no-todo</text>
-  <rect class="bay" x="38" y="228" width="198" height="50" rx="4"/>
-  <text x="46" y="244" class="muted">local  .git/config</text>
-  <text x="46" y="260" class="ip">[hook "no-todo"]</text>
-  <text x="46" y="272" class="ip">  enabled = false</text>
-  <rect class="bubble" x="38" y="284" width="198" height="68" rx="10"/>
-  <text x="46" y="300" class="muted">include.path (tracked file)</text>
-  <text x="46" y="315" class="ip">.githooks/hooks.gitconfig</text>
-  <text x="46" y="330" class="muted">runs whatever the last</text>
-  <text x="46" y="343" class="muted">pull put there</text>
-
-  <path class="link" d="M250 214 L 280 214"/>
-  <path class="arrow" d="M280 208 L 290 214 L 280 220 Z"/>
-
-  <!-- run list -->
-  <rect class="node" x="290" y="68" width="200" height="292" rx="8"/>
-  <rect class="slot" x="302" y="80" width="176" height="10" rx="2"/>
-  <text x="390" y="110" text-anchor="middle" class="label">git commit → pre-commit</text>
-  <text x="390" y="126" text-anchor="middle" class="ip">git hook list --show-scope</text>
-  <rect class="bay" x="304" y="140" width="172" height="26" rx="4"/>
-  <text x="312" y="157" class="ip">1 system  secrets</text>
-  <rect class="bay" x="304" y="172" width="172" height="26" rx="4"/>
-  <text x="312" y="189" class="ip">2 global  disabled  no-todo</text>
-  <rect class="bay" x="304" y="204" width="172" height="26" rx="4"/>
-  <text x="312" y="221" class="ip">3 local   lint (included)</text>
-  <rect class="bay" x="304" y="236" width="172" height="26" rx="4"/>
-  <text x="312" y="253" class="ip">4 hook from hookdir</text>
-  <text x="390" y="284" text-anchor="middle" class="muted">every enabled hook runs,</text>
-  <text x="390" y="298" text-anchor="middle" class="muted">even after one has failed;</text>
-  <text x="390" y="312" text-anchor="middle" class="muted">any non-zero exit aborts</text>
-  <text x="390" y="326" text-anchor="middle" class="muted">the commit</text>
-
-  <!-- switches -->
-  <rect class="ok" x="514" y="68" width="222" height="58" rx="8"/>
-  <text x="625" y="88" text-anchor="middle" class="label">hook.&lt;name&gt;.enabled = false</text>
-  <text x="625" y="104" text-anchor="middle" class="muted">one configured hook off in this repo</text>
-  <text x="625" y="118" text-anchor="middle" class="muted">list shows it as "disabled"</text>
-  <rect class="warn" x="514" y="134" width="222" height="70" rx="8"/>
-  <text x="625" y="154" text-anchor="middle" class="label">hook.&lt;event&gt;.enabled = false</text>
-  <text x="625" y="170" text-anchor="middle" class="muted">configured hooks for the event off;</text>
-  <text x="625" y="184" text-anchor="middle" class="muted">in 2.56.0 the hookdir hook</text>
-  <text x="625" y="198" text-anchor="middle" class="muted">still runs</text>
-  <rect class="ok" x="514" y="212" width="222" height="52" rx="8"/>
-  <text x="625" y="232" text-anchor="middle" class="label">git commit --no-verify</text>
-  <text x="625" y="250" text-anchor="middle" class="muted">skips all pre-commit and commit-msg hooks</text>
-  <rect class="node" x="514" y="272" width="222" height="88" rx="8"/>
-  <text x="625" y="292" text-anchor="middle" class="label">hook.&lt;event&gt;.jobs = N (2.55)</text>
-  <text x="625" y="308" text-anchor="middle" class="muted">parallel only if every configured</text>
-  <text x="625" y="322" text-anchor="middle" class="muted">hook for the event has parallel = true;</text>
-  <text x="625" y="336" text-anchor="middle" class="muted">pre-commit, commit-msg and other</text>
-  <text x="625" y="350" text-anchor="middle" class="muted">commit-time hooks always run serially</text>
-
-  <rect class="warn" x="24" y="374" width="712" height="42" rx="8"/>
-  <text x="380" y="392" text-anchor="middle" class="label">Git older than 2.54 ignores every hook.* key, without a warning</text>
-  <text x="380" y="407" text-anchor="middle" class="muted">a teammate on an older Git commits with none of these hooks; the server-side check is still the gate</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Where Git 2.54 and later finds hooks for one event. Left: config sources in parse order, system, global, local and a file pulled in with include.path, each defining hook name blocks with event and command keys. Middle: the run list for the pre-commit event, configured hooks in the order their event keys were parsed, then the traditional hook from the hooks directory last. All of them run, and any non-zero exit aborts the commit. Right: the switches. hook name enabled false turns off one configured hook. hook event enabled false turns off configured hooks for that event, but in Git 2.56.0 the hooks-directory hook still runs. no-verify skips pre-commit and commit-msg entirely. hook event jobs greater than one runs hooks in parallel only if every configured hook for the event sets parallel true, and Git keeps commit-time hooks serial anyway. Footer: Git older than 2.54 ignores hook dot config silently." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#1c2129"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Git 2.54+ Config-Based Hooks</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Parse order of hook.&lt;name&gt; blocks, pre-commit execution order, and enable/parallel switches</text>
+<path d="M 254 235 H 274" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 528 235 H 548" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="24" y="78" width="230" height="368" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
+<path d="M 24 106 L 24 88 Q 24 78 34 78 L 244 78 Q 254 78 254 88 L 254 106 Z" fill="#363d4a"/>
+<line x1="24" y1="106" x2="254" y2="106" stroke="#60a5fa" stroke-width="1.4"/>
+<text x="139.0" y="96.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">1. Config Sources (Parse Order)</text>
+<rect x="36" y="118" width="206" height="52" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.3"/>
+<text x="48" y="138" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">1. system</text>
+<text x="48" y="155" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">/etc/gitconfig</text>
+<rect x="36" y="178" width="206" height="52" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.3"/>
+<text x="48" y="198" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">2. global</text>
+<text x="48" y="215" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">~/.gitconfig</text>
+<rect x="36" y="238" width="206" height="52" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.3"/>
+<text x="48" y="258" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">3. local</text>
+<text x="48" y="275" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">.git/config</text>
+<rect x="36" y="298" width="206" height="58" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="48" y="318" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">4. include.path</text>
+<text x="48" y="335" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">shared repo hook file</text>
+<rect x="36" y="366" width="206" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.3"/>
+<text x="48" y="386" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">hook.&lt;name&gt; blocks</text>
+<text x="48" y="403" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">event = pre-commit</text>
+<text x="48" y="417" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">command = &lt;script&gt;</text>
+<rect x="276" y="78" width="252" height="368" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
+<path d="M 276 106 L 276 88 Q 276 78 286 78 L 518 78 Q 528 78 528 88 L 528 106 Z" fill="#363d4a"/>
+<line x1="276" y1="106" x2="528" y2="106" stroke="#4ade80" stroke-width="1.4"/>
+<text x="402.0" y="96.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">2. Run List (pre-commit)</text>
+<rect x="288" y="118" width="228" height="52" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="300" y="138" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">1. hook.lint</text>
+<text x="300" y="155" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">parsed 1st (event key)</text>
+<rect x="288" y="178" width="228" height="52" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="300" y="198" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">2. hook.secrets</text>
+<text x="300" y="215" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">parsed 2nd (event key)</text>
+<rect x="288" y="238" width="228" height="52" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="300" y="258" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">3. hook.format</text>
+<text x="300" y="275" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">parsed 3rd (event key)</text>
+<rect x="288" y="298" width="228" height="58" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.3"/>
+<text x="300" y="318" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">4. .git/hooks/pre-commit</text>
+<text x="300" y="335" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">traditional hooks dir</text>
+<text x="300" y="349" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">always runs LAST</text>
+<rect x="285.5" y="388.0" width="233" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="402" y="407.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">All run; non-zero exit aborts</text>
+<rect x="550" y="78" width="246" height="368" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
+<path d="M 550 106 L 550 88 Q 550 78 560 78 L 786 78 Q 796 78 796 88 L 796 106 Z" fill="#363d4a"/>
+<line x1="550" y1="106" x2="796" y2="106" stroke="#a78bfa" stroke-width="1.4"/>
+<text x="673.0" y="96.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">3. Switches &amp; Parallelism</text>
+<rect x="562" y="118" width="222" height="64" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.3"/>
+<text x="574" y="138" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">hook.&lt;name&gt;.enabled=false</text>
+<text x="574" y="155" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">turns off one</text>
+<text x="574" y="169" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">configured hook</text>
+<rect x="562" y="190" width="222" height="74" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.3"/>
+<text x="574" y="210" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">hook.&lt;event&gt;.enabled=false</text>
+<text x="574" y="227" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">disables configured hooks;</text>
+<text x="574" y="241" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">Git 2.56.0 hooks-dir</text>
+<text x="574" y="255" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">hook still runs</text>
+<rect x="562" y="272" width="222" height="64" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.3"/>
+<text x="574" y="292" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">--no-verify</text>
+<text x="574" y="309" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">skips pre-commit and</text>
+<text x="574" y="323" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">commit-msg entirely</text>
+<rect x="562" y="344" width="222" height="90" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.3"/>
+<text x="574" y="364" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">hook.&lt;event&gt;.jobs &gt; 1</text>
+<text x="574" y="381" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">parallel only if all set</text>
+<text x="574" y="395" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">parallel=true; commit-time</text>
+<text x="574" y="409" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#c5d0dc">hooks stay serial anyway</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Git older than 2.54 ignores hook.* config keys silently.</text>
 </svg>

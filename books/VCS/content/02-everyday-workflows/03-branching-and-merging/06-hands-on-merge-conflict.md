@@ -4,79 +4,158 @@ title: 'Hands-On: A Real Merge Conflict'
 
 # Hands-On: Simulate a Real Merge Conflict
 
-Two branches edit `src/ping.py` on Linux. You merge, resolve markers, and delete the feature branch.
+Reading about three-way merges is no substitute for driving a real conflict from creation through inspection, resolution, and verification. This lab builds an isolated repository in `/tmp/conflict-lab`, triggers a genuine conflict between `main` and a feature branch, inspects all three index stages, resolves the conflict cleanly, and verifies the resulting two-parent commit.
 
-## Setup
+## Step 1: Initialize the Repository and Base Commit
 
-Start from a clean `~/desk/desk-api` (chapter 3 hands-on).
-
-```bash
-cd ~/desk/desk-api
-git switch main
-git status
-```
-
-## Branch A — JSON ping
+Create a fresh directory, enable `zdiff3` locally for this repo so the common ancestor is visible, and commit an initial configuration file:
 
 ```bash
-git switch -c feat/ping-json
-cat > src/ping.py <<'EOF'
-def ping():
-    return {"status": "ok"}
+rm -rf /tmp/conflict-lab
+git init /tmp/conflict-lab && cd /tmp/conflict-lab
+git config merge.conflictStyle zdiff3
+
+cat <<'EOF' > service.yaml
+service: payments-api
+port: 8080
+timeout_ms: 1000
+max_connections: 100
+log_level: info
 EOF
-git add src/ping.py
-git commit -m "feat(ping): return a dict"
-git switch main
+
+git add service.yaml
+git commit -m "base: initial service configuration"
 ```
 
-## Branch B — string change on main
+## Step 2: Create Diverging Edits on Two Branches
+
+Create `feat/hardening`, change `timeout_ms` to `2500` and `log_level` to `warn`, and commit:
 
 ```bash
-cat > src/ping.py <<'EOF'
-def ping():
-    return "OK"
-EOF
-git add src/ping.py
-git commit -m "feat(ping): shout the status"
+git switch -c feat/hardening
+sed -i 's/timeout_ms: 1000/timeout_ms: 2500/' service.yaml
+sed -i 's/log_level: info/log_level: warn/' service.yaml
+git commit -am "feat: tighten logging and raise timeout to 2500ms"
 ```
 
-`main` and `feat/ping-json` have diverged.
+Switch back to `main`, change `timeout_ms` to `5000` (overlapping with `feat/hardening`) and `port` to `8443` (non-overlapping), and commit:
+
+```bash
+git switch main
+sed -i 's/port: 8080/port: 8443/' service.yaml
+sed -i 's/timeout_ms: 1000/timeout_ms: 5000/' service.yaml
+git commit -am "ops: switch port to 8443 and set timeout to 5000ms"
+```
+
+## Step 3: Trigger and Inspect the Conflict
+
+Merge `feat/hardening` into `main`:
+
+```bash
+git merge feat/hardening
+```
+
+Git outputs:
 
 ```text
- A ← B ← C ← shout     main          ping.py returns "OK"
-           ↖
-             dict      feat/ping-json  ping.py returns {"status": "ok"}
+Auto-merging service.yaml
+CONFLICT (content): Merge conflict in service.yaml
+Automatic merge failed; fix conflicts and then commit the result.
 ```
 
-## Merge and conflict
+Inspect the repository state with `git status` and `git ls-files -u`:
 
 ```bash
-git merge feat/ping-json
-git status
-cat src/ping.py
+git status -s
+git ls-files -u
 ```
 
-You should see markers. Open the file in `nvim` (or your editor) and make it:
-
-```python
-def ping():
-    return {"status": "OK"}
+```text
+UU service.yaml
+100644 7a3c9e... 1	service.yaml
+100644 2d91b0... 2	service.yaml
+100644 e41c8a... 3	service.yaml
 ```
 
-No marker lines left.
+Notice `UU` ("unmerged, both modified") and the three index stages (`1` = base, `2` = ours/`main`, `3` = theirs/`feat/hardening`).
+
+Now view `service.yaml`:
 
 ```bash
-git add src/ping.py
-git commit -m "merge feat/ping-json"
-git log --oneline --graph --decorate -8
-git branch -d feat/ping-json
+cat service.yaml
 ```
 
-## Done when
+```yaml
+service: payments-api
+port: 8443
+<<<<<<< HEAD
+timeout_ms: 5000
+max_connections: 100
+log_level: info
+||||||| merged common ancestors
+timeout_ms: 1000
+max_connections: 100
+log_level: info
+=======
+timeout_ms: 2500
+max_connections: 100
+log_level: warn
+>>>>>>> feat/hardening
+```
 
-- `git status` is clean on `main`
-- `src/ping.py` returns a dict with `"OK"`
-- `feat/ping-json` is deleted
-- `git log --graph` shows a merge commit (two parents)
+Look closely at what happened:
 
-If you want to retry: `git reset --hard` to the commit before the merge (only on this lab clone), or copy the repo and run the page again. Chapter 9 rebases this same divergence into a straight line instead.
+- `port: 8443` from `main` merged cleanly above the conflict block.
+- Because `timeout_ms` and `log_level` are separated by only one unchanged line (`max_connections: 100`), Git grouped the region into one conflict block.
+- The `||||||| merged common ancestors` section proves that `main` changed `timeout_ms` from `1000` to `5000`, while `feat/hardening` changed `timeout_ms` to `2500` and `log_level` from `info` to `warn`.
+
+## Step 4: Resolve, Stage, and Verify
+
+Suppose the production decision is to keep `main`'s `timeout_ms: 5000` and adopt `feat/hardening`'s `log_level: warn`. Write the resolved file:
+
+```bash
+cat <<'EOF' > service.yaml
+service: payments-api
+port: 8443
+timeout_ms: 5000
+max_connections: 100
+log_level: warn
+EOF
+```
+
+Before staging, verify no conflict markers remain with `git diff --check` (which flags leftover `<<<<<<<`, `=======`, `>>>>>>>`, and whitespace issues):
+
+```bash
+git diff --check
+```
+
+Stage the resolved file and complete the merge commit:
+
+```bash
+git add service.yaml
+git commit --no-edit
+```
+
+Verify that `main` now has a two-parent merge commit and inspect the graph:
+
+```bash
+git log --oneline --graph --decorate --all
+git show --stat HEAD
+```
+
+```text
+*   9c1d4f2 (HEAD -> main) Merge branch 'feat/hardening'
+|\  
+| * 4b82e10 (feat/hardening) feat: tighten logging and raise timeout to 2500ms
+* | 1a7e3d9 ops: switch port to 8443 and set timeout to 5000ms
+|/  
+* 8f2a0c1 base: initial service configuration
+```
+
+## Cleanup
+
+Remove the temporary lab directory when finished:
+
+```bash
+rm -rf /tmp/conflict-lab
+```

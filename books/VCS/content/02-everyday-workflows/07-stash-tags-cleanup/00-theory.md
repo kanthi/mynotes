@@ -1,38 +1,65 @@
 ---
 title: Theory
 ---
-
 # Theory: Stash is Commits; a Tag is a Name Meant to Stay Put
 
-`git stash` writes commit objects (index state + working-tree state) and points `refs/stash` at them. A **lightweight tag** is a ref. An **annotated tag** is an object (message, tagger, date) that then points at a commit.
+Stashes and tags solve opposite problems in repository lifecycle management. A **stash** is an ephemeral checkpoint for unfinished work that should not become part of permanent history. A **tag** is an immutable milestone pointer intended to stay fixed forever. Both, however, are implemented using the exact same primitives: Git objects and references.
 
-## Invariants
+## How a stash lives in the object graph
 
-1. Stash does not change `HEAD`’s commit; it makes the working tree match `HEAD` (plus options for untracked).
-2. `stash@{n}` is reflog syntax on `refs/stash`.
-3. Tags are not pushed by default (`git push origin v1.0.0`).
-4. `git clean` deletes untracked files Git never hashed; there is no Git undo.
-5. `git describe` finds the nearest reachable annotated tag and counts commits after it.
+`git stash` does not store diffs in a proprietary side-file. When you run `git stash push`, Git writes normal tree and commit objects into `.git/objects/` and updates a single reference: `refs/stash`.
+
+Specifically, a stash entry is a commit with **two or three parents**:
+1. **Parent 1 (`^1`)**: The `HEAD` commit you were on when you stashed.
+2. **Parent 2 (`^2`)**: A commit capturing the state of your **staging area (index)** at the moment you stashed.
+3. **Parent 3 (`^3`, optional)**: Present only when you pass `-u` (`--include-untracked`) or `-a` (`--all`). Its tree contains the untracked (or ignored) files that were in your working tree.
+
+The stash commit's own tree records the **working tree** state. Because `refs/stash` is a single reference, Git stores older stashes (`stash@{1}`, `stash@{2}`, ...) in the **reflog** of `refs/stash`, not as separate refs.
 
 ```text
-  stash push                     annotated tag
-
-  HEAD C  (unchanged)            refs/tags/v0.1.0 → tag object → commit C
-  WD    clean
-  refs/stash → W  (WIP commit)
-                parent C
+HEAD (commit A) <───────┐
+  ▲                     │
+  │                     │
+index commit (I) ◄── stash commit (W) ◄── refs/stash (reflog: stash@{0})
+                        │
+                        ▼ (optional, with -u / -a)
+                  untracked commit (U)
 ```
 
-## Why stash vs a branch
+This design explains two crucial properties of stashes:
+- **Stashes are local and non-transferable by default**: `git push` and `git fetch` never transfer `refs/stash`.
+- **Stashes are subject to reflog expiration**: Dropping or clearing a stash removes its reflog entry; once `gc.reflogExpire` passes, `git gc` deletes the underlying commit and blob objects permanently.
 
-A branch is a name you can push and PR. A stash is local, easy to drop, easy to lose in `stash clear`. If the WIP will survive the afternoon, `switch -c wip/…` and commit.
+## How tags work: lightweight vs annotated
 
-## What can break
+A tag in `refs/tags/` marks a specific point in history—typically a release (`v2.4.0`), a deployment snapshot, or a baseline for `git bisect`. Git supports two distinct tag types:
 
-- `stash pop` with conflicts (entry may still drop).
-- Moving a published tag (`-f`) while others have already fetched it.
-- `git clean -f -x` deleting ignored `.env`.
+| Property | Lightweight Tag (`git tag v1.0`) | Annotated Tag (`git tag -a v1.0 -m "..."`) |
+| :--- | :--- | :--- |
+| **Object created** | None (writes only a 40-hex OID file in `refs/tags/`). | Creates a full `tag` object in `.git/objects/`. |
+| **Metadata** | None. | Tagger name/email, timestamp, message, and optional GPG/SSH signature. |
+| **Verification** | Cannot be signed or verified. | Can be cryptographically verified with `git tag -v`. |
+| **Use case** | Temporary local bookmarks. | Public releases, CI/CD triggers, reproducible builds. |
 
-## How to read this chapter
+> [!IMPORTANT]
+> Always use **annotated** tags (`git tag -a` or signed `git tag -s`) for releases and shared milestones. Commands like `git describe` ignore lightweight tags by default unless `--tags` is explicitly passed.
 
-Stash, tags, cleanup, lab; then `stash branch`, `describe`, `archive`.
+## Why tags are meant to stay put
+
+Unlike branches—which advance with every new commit—tags are contracts with downstream consumers, build systems, and package managers (Go modules, Cargo, npm, container registries).
+
+If you delete and recreate a tag on a remote (`git push --force origin v2.4.0`), `git fetch` in existing clones **does not update** the local `v2.4.0` tag by default. Teammates and CI caches silently continue building the old commit while thinking they have the new `v2.4.0`. When a release tag contains a mistake, the standard practice is to leave the broken tag intact (or yank the release in the package registry) and cut a new patch tag (`v2.4.1`).
+
+## Cleanup and garbage collection
+
+Every deleted branch, dropped stash, amended commit, and rebased history leaves behind **unreachable objects** in `.git/objects/`. Git deliberately delays deleting these objects so you can recover from mistakes via the reflog.
+
+Two maintenance mechanisms control repository size over time:
+- **Reflog pruning**: `git reflog expire` removes reflog entries older than `gc.reflogExpire` (default 90 days for reachable commits, 30 days for unreachable commits).
+- **Garbage collection (`git gc` / `git maintenance`)**: Packs loose objects into packfiles, updates `commit-graph` and `packed-refs`, and deletes objects that have been unreachable longer than `gc.pruneExpire` (default 2 weeks).
+
+## Related chapters
+
+- [Stash Mechanics, Including Patch Stashes](01-stash.md)
+- [Tags](02-tags.md)
+- [Cleanup](03-cleanup.md)

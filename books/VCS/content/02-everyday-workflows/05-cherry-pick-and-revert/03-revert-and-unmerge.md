@@ -4,65 +4,164 @@ title: Revert and Unmerge
 
 # `git revert` and Unmerging Changes
 
-After this page you can undo a **published** commit by adding a new commit, including a merge.
+Once a commit is pushed to a shared branch (`main` or `release/*`), rewriting history with `git reset` breaks every collaborator's local clone and invalidates CI/CD audit trails. `git revert` undoes changes safely by appending a new commit that applies the exact inverse patch.
 
-## Revert writes history forward
+## Reverting Single and Multiple Commits
+
+Revert a single commit and open your editor to customize the commit message:
 
 ```bash
-cd ~/desk/desk-api
-git switch main
-git revert HEAD --no-edit
-git log --oneline -3
+git revert a1b2c3d
 ```
 
-The bad commit is still in the graph. A new commit applies the inverse patch. Shared clones can fast-forward. This is the safe undo on `main`.
+Revert without opening an editor (common during incident rollbacks):
+
+```bash
+git revert --no-edit a1b2c3d
+```
+
+Revert multiple commits into **one** combined rollback commit using `--no-commit` (`-n`), listing commits from newest to oldest to minimize conflicts:
+
+```bash
+git revert -n HEAD~0 HEAD~1 HEAD~2
+git commit -m "revert: roll back billing v2 migration"
+```
+
+Alternatively, pass a range (`A..B`):
+
+```bash
+git revert --no-commit A..B
+git commit -m "revert: roll back commits A..B"
+```
+
+## Unmerging a Merge Commit (`-m 1`)
+
+A merge commit has two parents:
+
+- **Parent 1 (`-m 1`):** The target branch before the merge (for example, `main`).
+- **Parent 2 (`-m 2`):** The tip of the merged feature branch (`feat/payments`).
+
+Because a merge commit has multiple parents, `git revert <merge-sha>` refuses to guess which side you want to keep:
 
 ```text
- reset --hard HEAD~1     (local only)     A ← B            main
-                                          C still in reflog
-
- revert HEAD             (shared)         A ← B ← C ← R    main
-                                          R undoes C; C remains
+error: commit 8c9d0e1 is a merge but no -m option was given.
 ```
 
-`--no-edit` keeps Git’s default message (`Revert "…"`). Edit with `git revert HEAD` if you need a `fix:` subject.
-
-## Several commits
+To undo the merged feature branch and restore `main` to its pre-merge state, pass `-m 1`:
 
 ```bash
-git revert --no-edit HEAD~2..HEAD
+git revert -m 1 8c9d0e1
 ```
 
-Reverts newest first (the range is exclusive on the left). Conflicts: `git add` and `git revert --continue`, or `git revert --abort`.
+> [!CAUTION]
+> Passing `-m 2` instead of `-m 1` treats the feature branch as the baseline and reverts all changes that were on `main`! Always verify parent order with `git show --no-patch --format="%P" <merge-sha>` or `git log --first-parent` before reverting a merge.
 
-## Revert a merge commit
+## The Re-Merge Trap After Unmerging
 
-A merge has two parents. Git needs to know which parent is “the mainline” to diff against:
+Reverting a merge commit removes the feature's **file changes** from `main`, but it does **not** remove the feature's commits from `main`'s ancestry graph:
 
-```bash
-git revert -m 1 <merge-hash>
+```text
+main:  M0 -------- M1 (merge feat) --- R1 (revert M1)
+         \        /
+feat:     F1 --- F2 --- F3 (bugfix)
 ```
 
-`-m 1` means “keep first parent’s tree; undo what the merged branch brought in.” `-m 2` is the other parent (almost never what you want on `main`).
+Suppose you fix the bug in `F3` on `feat` and merge `feat` into `main` again (`git merge feat`). Git computes the merge-base between `main` and `feat`: it is **`F2`**, not `M0`, because `F1` and `F2` are already reachable from `main` through `M1`!
 
-After reverting a merge, Git considers that feature’s commits **already merged**. Cherry-picking them back later can no-op. To re-land the feature, revert the revert, or rebase the feature into new hashes.
+As a result, Git merges **only `F3`**, silently dropping `F1` and `F2` from `main`.
 
-## Revert vs reset vs restore
+### How to Re-Introduce a Reverted Branch Safely
 
-| Goal | Command | History |
-|------|---------|---------|
-| Throw away uncommitted edits | `git restore` | Unchanged |
-| Replace last unpublished commit | `git commit --amend` / `reset` | Rewritten |
-| Undo a published commit | `git revert` | New commit |
+Choose one of two clean fixes before re-merging:
 
-`git reset --hard` on shared `main` is a force-push incident. Revert instead.
+1. **Revert the revert on `main`:**
 
-## Un-merge without `-m`
+   ```bash
+   git switch main
+   git revert --no-edit <R1-sha>
+   git merge --no-ff feat
+   ```
 
-If the merge was never pushed and is `HEAD`:
+   Reverting `R1` restores `F1` and `F2` onto `main`, and merging `feat` brings in `F3`.
+
+2. **Rebase `feat` with `--force` (`-f`) to generate fresh commit hashes:**
+
+   ```bash
+   git switch feat
+   git rebase -f main
+   ```
+
+   Rebasing with `-f` (or `git rebase --no-ff`) recreates `F1'`, `F2'`, and `F3'` with new SHA hashes that are *not* ancestors of `main`, allowing a clean future merge.
+
+## Runnable Example: The Re-Merge Trap and Its Fix
 
 ```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+workdir=$(mktemp -d)
+cd "$workdir"
+git init -b main
+git config user.name "Dev"
+git config user.email "dev@example.com"
+
+echo "base" > app.txt
+git add app.txt
+git commit -m "M0: initial"
+
+# Feature branch adds two files
+git switch -c feat
+echo "feature part 1" > part1.txt
+git add part1.txt
+git commit -m "F1: add part1"
+
+echo "broken=true" > part2.txt
+git add part2.txt
+git commit -m "F2: add part2 (buggy)"
+
+# Merge feat into main, then unmerge it
+git switch main
+git merge --no-ff feat -m "M1: merge feat"
+merge_sha=$(git rev-parse HEAD)
+
+git revert -m 1 --no-edit "$merge_sha"
+revert_sha=$(git rev-parse HEAD)
+echo "=== After unmerge, files on main ==="
+ls -1
+
+# Fix the bug on feat and re-merge WITHOUT reverting the revert
+git switch feat
+echo "broken=false" > part2.txt
+git commit -am "F3: fix part2"
+
+git switch main
+git merge --no-ff feat -m "M2: naive re-merge"
+echo "=== Files after naive re-merge (part1.txt is MISSING!) ==="
+ls -1
+
+# Undo naive re-merge, then revert the revert properly
 git reset --hard HEAD~1
+git revert --no-edit "$revert_sha"
+git merge --no-ff feat -m "M2: proper re-merge after reverting revert"
+echo "=== Files after proper re-merge (part1.txt and fixed part2.txt present) ==="
+ls -1
+cat part2.txt
 ```
 
-That moves `main` to first parent and drops the merge commit from the branch name. Only on a lab clone or an unpublished branch. Chapter 7 is reset in full. The merge commit stays in the reflog (chapter 17) until it expires.
+Running this script demonstrates `part1.txt` disappearing during the naive re-merge and returning intact once `revert_sha` is reverted first.
+
+## Failure Modes and Pitfalls
+
+### Reverting a Commit That Later Commits Depend On
+
+If commit `C1` created `utils.go` and commit `C2` added functions to `utils.go`, `git revert C1` will conflict because `C2` modified the file `C1` wants to delete. Either revert `C2` first (`git revert C2 C1`) or resolve the conflict manually.
+
+### Confusing `git revert` with `git restore`
+
+`git revert` creates a new commit undoing an entire historical commit on the branch. To discard uncommitted local edits or restore a single file from another commit without creating a rollback commit for the whole changeset, use `git restore` instead.
+
+## Related Chapters
+
+- [Theory: Cherry-Pick and Revert are Patches with New Hashes](00-theory.md)
+- [Restore vs Reset vs Revert](../02-reset-restore-checkout/02-restore-vs-reset-vs-revert.md)
+- [Real Production Emergency Scenarios](04-production-emergencies.md)

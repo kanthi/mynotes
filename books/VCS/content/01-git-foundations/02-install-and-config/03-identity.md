@@ -1,77 +1,122 @@
 ---
 title: Identity, Email, and Essential Settings
 ---
-
 # Identity, Email, and Essential Settings
 
-After this page every commit you make records a name and email you chose.
+A reliable Git setup establishes an explicit commit identity, enables cryptographic commit signing, and replaces legacy 2005-era defaults with modern 2025–2026 settings for branching, merging, diffing, and syncing.
 
-## Identity is metadata, not a login
+## Commit Identity
 
-`user.name` and `user.email` are written **into every commit**. They are not a password and not a forge account. Forges *match* the email to an account when they display history. A typo produces “unknown author” on the website. `git commit` still succeeds.
-
-```text
-~/.gitconfig
-  user.name  = Ada Desk
-  user.email = ada@example.com
-           │
-           ▼
-      commit object
-        tree    …
-        parent  …
-        author  Ada Desk <ada@example.com>  1774… +0530
-        committer Ada Desk <ada@example.com> …
-        message …
-```
+Set your name and email, and enable `user.useConfigOnly` so Git never guesses an address from your local hostname:
 
 ```bash
-git config --global user.name "Ada Desk"
-git config --global user.email "ada@example.com"
-```
-
-Use the email the forge should associate with you. For a first laptop, any address you control is fine. For work, the company address, often via `includeIf` from the previous page.
-
-Refuse to commit if identity is missing, instead of guessing `$USER@$HOSTNAME`:
-
-```bash
+git config --global user.name "Ada Lovelace"
+git config --global user.email "ada@example.org"
 git config --global user.useConfigOnly true
 ```
 
-## Check what will be recorded
+Verify what Git will stamp onto your next commit without creating one:
 
 ```bash
-git config user.name
-git config user.email
-git config --show-origin user.email
+git var GIT_AUTHOR_IDENT
+git var GIT_COMMITTER_IDENT
 ```
 
-After you have a commit (chapter 3):
+If you work across multiple organizations, combine `user.useConfigOnly = true` (with no global `user.email`) and `includeIf` blocks as shown in [Config Layers](02-config-layers.md). Any repository outside your configured directories will refuse to commit until you explicitly set `user.email` locally.
+
+## Cryptographic Signing with SSH Keys
+
+Since Git 2.34, SSH keys are the standard mechanism for signing commits and tags—eliminating GPG keyring management, pinentry prompts, and key-server expiration headaches while reusing the Ed25519 key you already use for transport.
 
 ```bash
-git log -1 --format=full
+# Configure SSH signing globally
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+
+# Configure local signature verification
+mkdir -p ~/.config/git
+echo "ada@example.org $(cat ~/.ssh/id_ed25519.pub)" >> ~/.config/git/allowed_signers
+git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
 ```
 
-`Author:` is `user.name <user.email>` from the time of the commit. Changing `~/.gitconfig` later does not rewrite old commits. Chapter 6 is amending; chapter 20 is signing.
+If your private key is managed by 1Password, a YubiKey (`ed25519-sk`), or `ssh-agent`, pointing `user.signingkey` to the `.pub` file (or literal public key string) lets Git delegate the signing operation directly to `ssh-keygen -Y sign` via your agent.
 
-## Signing is later
-
-Signed commits (SSH or GPG) prove the commit came from a key you hold. Set identity here first. Signing is chapter 20.
-
-## Author vs committer
-
-A commit has two people fields: **author** (who wrote the patch) and **committer** (who made the commit object). They match until you cherry-pick, rebase, or apply a patch from someone else. `git log` shows the author by default. You do not need to set `GIT_COMMITTER_NAME` for Part I.
-
-## Essential settings, one list
-
-If you jumped here from install, this is the whole global block this book expects:
+Verify signatures locally on any commit:
 
 ```bash
-git config --global user.name "Ada Desk"
-git config --global user.email "ada@example.com"
-git config --global user.useConfigOnly true
-git config --global init.defaultBranch main
-git config --global core.editor "nvim"
-git config --global pull.ff only
+git log -1 --show-signature
 ```
 
-Replace the name, email, and editor with yours. Then pick SSH or HTTPS on the next page.
+> [!NOTE]
+> On GitHub and GitLab, uploading an SSH key for **Authentication** does not automatically authorize it for **Signing**. You must add the public key separately as a **Signing Key** in your account settings for commits to display the `Verified` badge.
+
+## Essential Modern Defaults (2025–2026)
+
+Apply this baseline configuration for predictable merges, cleaner diffs, and safer remote synchronization:
+
+```ini
+# ~/.gitconfig
+[init]
+    defaultBranch = main
+
+[pull]
+    rebase = true
+
+[rebase]
+    autoStash = true
+    autoSquash = true
+
+[fetch]
+    prune = true
+    pruneTags = true
+
+[push]
+    default = simple
+    autoSetupRemote = true
+
+[branch]
+    sort = -committerdate
+
+[tag]
+    sort = version:refname
+
+[diff]
+    algorithm = histogram
+    colorMoved = default
+    renames = copies
+
+[merge]
+    conflictStyle = zdiff3
+
+[rerere]
+    enabled = true
+
+[help]
+    autocorrect = prompt
+```
+
+### Why These Settings Matter
+
+- **`merge.conflictStyle = zdiff3`** (Git 2.35+): Displays the common ancestor (`|||||||`) between ours and theirs, and trims lines that match on both sides—making three-way conflict resolution dramatically clearer than the default two-way markers.
+- **`diff.algorithm = histogram`**: Produces cleaner, more readable diffs around moved or repeated blocks (such as closing braces or YAML keys) than the default `myers` algorithm.
+- **`push.autoSetupRemote = true`** (Git 2.37+): Automatically sets upstream tracking on `git push` for a new local branch without requiring `-u origin <branch>` every time.
+- **`fetch.prune = true`**: Removes stale `refs/remotes/origin/*` pointers automatically when branches are deleted on the remote.
+- **`pull.rebase = true` + `rebase.autoStash = true`**: Keeps local feature history linear on `git pull` instead of creating accidental merge commits, while safely stashing and reapplying uncommitted edits.
+- **`rerere.enabled = true`**: Records how you resolved a merge or rebase conflict so identical conflicts in subsequent rebases resolve automatically.
+
+### Line Endings (`core.autocrlf`)
+
+| Platform | Recommended Setting | Reason |
+| :--- | :--- | :--- |
+| **Linux / macOS** | `core.autocrlf = input` | Converts accidental CRLF to LF on commit; never alters files on checkout |
+| **Windows (native)** | `core.autocrlf = true` (or `false` + `.gitattributes`) | Checks out CRLF for Windows tools while storing LF in Git objects |
+
+For cross-platform teams, enforce line endings per file type in a committed `.gitattributes` file (`* text=auto eol=lf`) rather than relying on every developer's `core.autocrlf`.
+
+## Common Failure Modes
+
+- **Missing `allowedSignersFile`**: Running `git log --show-signature` or `git verify-commit HEAD` prints `error: gpg.ssh.allowedSignersFile needs to be configured` even though signing succeeded. Populate `~/.config/git/allowed_signers` with `<email> <public-key>` entries for yourself and teammates.
+- **Broken `pull.rebase = true` on dirty trees**: Without `rebase.autoStash = true`, `git pull` aborts whenever you have unstaged changes in tracked files.
+- **Unintended `core.autocrlf = true` on Linux**: Setting `true` on Linux injects `\r\n` into checked-out shell scripts and breaks shebang lines (`#!/usr/bin/env bash\r`). Always use `input` on Unix systems.

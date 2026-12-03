@@ -4,208 +4,175 @@ title: 'Custom Merge Drivers: union, a Structural JSON Driver, and mergiraf'
 
 # Custom Merge Drivers: union, a Structural JSON Driver, and mergiraf
 
-## Thesis
+Git's default three-way merge operates line by line. For append-only logs, structured JSON/YAML configs, or source files with commutative edits (two branches adding different imports or struct fields at the same line), line-based diff3 produces unnecessary conflicts—or worse, silently duplicates entries. Custom merge drivers let you replace the per-path merge algorithm while keeping Git's commit graph, index stages, and `rerere` intact.
 
-Git's built-in content merge works on lines. When two branches add different keys to the same JSON object, or append different entries to the end of a changelog, the edits touch adjacent lines and Git reports a conflict, even though a human can see that nothing actually conflicts. You can't change the line merge itself, but `.gitattributes` lets you choose a different merge **per path**: the built-in `union` driver, or any program you configure as a driver. Syntax-aware tools such as mergiraf plug in through exactly this hook.
+## How Git Selects and Runs a Merge Driver
 
-## Mental model
+![How Git selects and runs a custom merge driver via gitattributes, git config, and exit status](../../../images/diagram-vcs-merge-drivers.svg)
 
-![How git chooses a merge driver per path: attributes select it, config defines it, and the driver's exit status decides clean, conflict or failure](../../../images/diagram-vcs-merge-drivers.svg)
+Two files control merge driver dispatch:
 
-The setup has two halves, and keeping them apart explains most of the confusion:
+1. **`.gitattributes`** (committed in the repository): binds a path pattern to a driver name via `merge=<driver>`.
+2. **`.git/config` or `~/.gitconfig`** (local to each clone): defines `[merge "<driver>"]` with the command template `driver = ...`.
 
-- **Attributes choose** the driver per path: `settings.json merge=json3` goes in `.gitattributes` (committed) or `.git/info/attributes` (local only).
-- **Config defines** what `json3` runs: `merge.json3.driver`. Config isn't versioned or cloned, so a committed `.gitattributes` that names a driver does nothing on a machine that hasn't defined it. Git then falls back to the built-in text merge.
+Git intentionally separates declaration (`.gitattributes`) from execution (`git config`) as a security boundary: cloning a repository cannot execute arbitrary shell commands embedded in `.gitattributes`.
 
-The [gitattributes documentation](https://git-scm.com/docs/gitattributes) defines the contract. `%O`, `%A` and `%B` are replaced with temporary files holding the common ancestor, the current version and the other branch's version. `%L` is the conflict-marker size, `%P` is the path the result will be stored at, and `%S`/`%X`/`%Y` are the conflict labels. The driver must "leave the result of the merge in the file named with %A by overwriting it, and exit with zero status if it managed to merge them cleanly, or non-zero if there were conflicts". A crash should exit with a status above 128, "and in such a case, the merge results in a failure (which is different from producing a conflict)".
+### Driver Placeholder Arguments and Exit Codes
 
-## Worked example: two branches, two false conflicts
+When a three-way merge hits a path assigned `merge=<name>`, Git writes three temporary files and invokes the configured `driver` command with positional placeholders:
 
-The base has a small `settings.json` and a changelog. `feature-a` adds `cache.size` and `retries` plus a changelog line. `feature-b` adds `cache.evict` and `timeout_ms` plus a different changelog line. Neither side touches anything the other changed.
+| Placeholder | Meaning |
+| --- | --- |
+| `%O` | Path to the common ancestor (base, stage 1) temporary file |
+| `%A` | Path to current/`ours` (stage 2) temporary file — **driver must write the merged output here** |
+| `%B` | Path to incoming/`theirs` (stage 3) temporary file |
+| `%L` | Conflict marker length (typically `7`, or `merge.conflictStyle` width) |
+| `%P` | Original repository-relative path of the file being merged |
 
-### 1. The default line merge
+Git interprets the driver's exit status as follows:
+
+- **`0`**: Merge succeeded cleanly. Git stages the contents of `%A`.
+- **`1`–`127` (non-zero)**: Merge had conflicts. Git leaves `%A` (expected to contain conflict markers) in the working tree and marks the path unmerged.
+- **`>= 128` or killed by signal**: Fatal driver error; Git aborts the merge operation.
+
+## Built-In Drivers: `text`, `binary`, and `union`
+
+Git ships three built-in drivers that require no `git config` definition—only a `.gitattributes` entry:
 
 ```text
-$ git merge feature-b -m merge
-Auto-merging CHANGELOG.md
-CONFLICT (content): Merge conflict in CHANGELOG.md
-Auto-merging settings.json
-CONFLICT (content): Merge conflict in settings.json
-Automatic merge failed; fix conflicts and then commit the result.
+# .gitattributes
+CHANGELOG.md    merge=union
+*.lock          binary
 ```
 
-```text
-{
-  "cache": {
-<<<<<<< HEAD
-    "size": 512,
-    "ttl": 60
-  },
-  "log_level": "info",
-  "retries": 3
-=======
-    "evict": "lru",
-    "ttl": 60
-  },
-  "log_level": "info",
-  "timeout_ms": 2500
->>>>>>> feature-b
-}
-```
+- **`text`** (default): Standard line-based three-way merge.
+- **`binary`**: Never attempts a text merge; always raises a conflict and leaves `ours` in the working tree.
+- **`union`**: Keeps lines from both `ours` and `theirs` on conflicting hunks without inserting conflict markers.
 
-Both conflicts are false. The JSON hunks differ only because each side added a key next to the same lines, and a trailing comma moved.
+> [!CAUTION]
+> `merge=union` is safe **only** for order-independent, append-only line lists (such as `CHANGELOG.md` entries or independent `CODEOWNERS` lines). Never apply `merge=union` to JSON, YAML, Go/Python/Rust source files, or lockfiles: concatenating both sides of a conflicting block produces invalid syntax or duplicate keys with exit status `0`, hiding the error from Git.
 
-### 2. A structural driver for JSON, and union for the changelog
+## Writing a Structural JSON Merge Driver
 
-The driver is a short Python script. It loads the three versions and merges them key by key: a key changed on only one side takes that side's value, nested objects recurse, and a key both sides changed to *different* values is a real conflict.
+Line-based diff3 flags a conflict whenever two branches add different keys at the end of the same JSON object because the trailing comma on the preceding line changes on both sides. A structural driver parses `%O`, `%A`, and `%B` as JSON dictionaries, performs a key-level three-way merge, and exits `1` only when the *same* key changed differently on both branches.
+
+Save an executable driver script (for example, at `~/.local/bin/git-merge-json`):
 
 ```python
 #!/usr/bin/env python3
-"""3-way merge driver for flat-or-nested JSON objects.
-Usage (from git): json-merge.py %O %A %B %P
-Writes the result to %A; exit 0 = clean, 1 = real conflict."""
-import json, sys
+"""Three-way structural JSON merge driver for top-level keys."""
+import json
+import sys
 
-base_p, ours_p, theirs_p, path = sys.argv[1:5]
-load = lambda p: json.load(open(p)) if open(p).read().strip() else {}
-base, ours, theirs = load(base_p), load(ours_p), load(theirs_p)
-conflicts = []
-MISSING = object()
 
-def merge(b, o, t, where):
-    out = {}
-    for k in sorted(set(b) | set(o) | set(t)):
-        bv, ov, tv = b.get(k, MISSING), o.get(k, MISSING), t.get(k, MISSING)
-        if ov == tv:            r = ov            # same on both sides
-        elif ov == bv:          r = tv            # only theirs changed
-        elif tv == bv:          r = ov            # only ours changed
-        elif all(isinstance(x, dict) for x in (ov, tv)) and (bv is MISSING or isinstance(bv, dict)):
-            r = merge({} if bv is MISSING else bv, ov, tv, where + [k])
-        else:
-            conflicts.append(".".join(where + [k]))
-            r = ov                                 # keep ours, report it
-        if r is not MISSING:
-            out[k] = r
-    return out
+def load_json(path: str) -> dict:
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
 
-result = merge(base, ours, theirs, [])
-with open(ours_p, "w") as f:
-    json.dump(result, f, indent=2, sort_keys=True); f.write("\n")
-for c in conflicts:
-    print(f"json-merge: {path}: conflicting values for {c}", file=sys.stderr)
-sys.exit(1 if conflicts else 0)
+
+def main() -> int:
+    if len(sys.argv) < 4:
+        sys.stderr.write("usage: git-merge-json <base> <ours> <theirs>\n")
+        return 128
+
+    base_path, ours_path, theirs_path = sys.argv[1:4]
+    try:
+        base = load_json(base_path)
+        ours = load_json(ours_path)
+        theirs = load_json(theirs_path)
+    except json.JSONDecodeError:
+        return 1  # Fall back to conflict if any side is invalid JSON
+
+    if not all(isinstance(d, dict) for d in (base, ours, theirs)):
+        return 1
+
+    merged = dict(ours)
+    conflict = False
+
+    all_keys = set(base) | set(ours) | set(theirs)
+    for key in sorted(all_keys):
+        in_b, in_o, in_t = key in base, key in ours, key in theirs
+        v_b, v_o, v_t = base.get(key), ours.get(key), theirs.get(key)
+
+        if in_o and in_t:
+            if v_o == v_t:
+                merged[key] = v_o
+            elif in_b and v_o == v_b:
+                merged[key] = v_t  # Only theirs changed it
+            elif in_b and v_t == v_b:
+                merged[key] = v_o  # Only ours changed it
+            else:
+                conflict = True    # Both changed the same key differently
+        elif in_t and not in_o:
+            if in_b and v_t == v_b:
+                merged.pop(key, None)  # Ours deleted it, theirs left it unchanged
+            elif not in_b:
+                merged[key] = v_t      # Theirs added a new key
+            else:
+                conflict = True        # Ours deleted, theirs modified
+        elif in_o and not in_t:
+            if in_b and v_o != v_b:
+                conflict = True        # Theirs deleted, ours modified
+
+    with open(ours_path, "w", encoding="utf-8") as fh:
+        json.dump(merged, fh, indent=2)
+        fh.write("\n")
+
+    return 1 if conflict else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 ```
 
-Wire it up. The config defines the driver, and the attributes choose it per path:
+Register it in Git config and `.gitattributes`:
 
 ```bash
-git config merge.json3.name "3-way JSON object merge"
-git config merge.json3.driver "/path/to/json-merge.py %O %A %B %P"
-printf 'settings.json merge=json3\nCHANGELOG.md merge=union\n' > .git/info/attributes
-git check-attr merge -- settings.json CHANGELOG.md
-git merge feature-b -m merge
+chmod +x ~/.local/bin/git-merge-json
+git config --global merge.json-struct.name "Structural JSON merge driver"
+git config --global merge.json-struct.driver "git-merge-json %O %A %B"
 ```
 
 ```text
-settings.json: merge: json3
-CHANGELOG.md: merge: union
-Auto-merging CHANGELOG.md
-Auto-merging settings.json
-Merge made by the 'ort' strategy.
- CHANGELOG.md  | 1 +
- settings.json | 4 +++-
- 2 files changed, 4 insertions(+), 1 deletion(-)
+# .gitattributes
+*.json    merge=json-struct
 ```
 
-```text
-{
-  "cache": {
-    "evict": "lru",
-    "size": 512,
-    "ttl": 60
-  },
-  "log_level": "info",
-  "retries": 3,
-  "timeout_ms": 2500
-}
-# Changelog
+When two branches add `"timeout": 30` and `"retries": 3` at the end of `config.json`, `git merge` completes cleanly with both keys present and valid trailing commas.
 
-## Unreleased
-- Add cache size limit
-- Add request timeout
-```
+## Syntax-Aware Merging with `mergiraf`
 
-The `union` driver is built in. Per the documentation, it takes "lines from both versions, instead of leaving conflict markers. This tends to leave the added lines in the resulting file in random order and the user should verify the result." That trade-off is fine for an append-only changelog, but wrong for code.
+For general programming languages (Go, Rust, Python, TypeScript, Java, Nix, YAML, JSON, and more), writing a custom parser per language is impractical. **Mergiraf** is a tree-sitter-based, syntax-aware three-way merge driver that parses `%O`, `%A`, and `%B` into Concrete Syntax Trees (CSTs).
 
-### 3. A real conflict still stops the merge
+Because Mergiraf understands language grammar:
 
-On another pair of branches, one sets `cache.ttl` to 120 and the other to 30:
+- Adding two different `import` statements on adjacent lines merges cleanly without conflict.
+- Adding two different fields to a struct, class, or YAML mapping merges cleanly regardless of trailing punctuation.
+- Reordering independent methods or keys does not trigger spurious conflicts.
+- When two branches edit the *same* expression incompatibly, Mergiraf falls back to standard conflict markers and exits `1`.
 
-```text
-$ git merge b -m merge
-json-merge: settings.json: conflicting values for cache.ttl
-Auto-merging settings.json
-CONFLICT (content): Merge conflict in settings.json
-Automatic merge failed; fix conflicts and then commit the result.
-$ git status --short
-UU settings.json
-```
+### Configuring `mergiraf`
 
-The driver's non-zero exit made Git mark the path unmerged (`UU`), as with any other conflict. The file contains whatever the driver wrote to `%A`, which here is "ours" (`"ttl": 120`) with no conflict markers, because Git doesn't add markers for a custom driver. If your team expects markers, the driver has to write them, using `%L` for their length and `%S`/`%X`/`%Y` for the labels.
-
-### 4. It also runs outside `git merge`
-
-Anything that does a three-way content merge consults the attribute. Cherry-picking `feature-a`'s commit onto a branch that already has `feature-b`'s:
-
-```text
-$ git cherry-pick 'feature-a^1'
-Auto-merging CHANGELOG.md
-Auto-merging settings.json
-[pick e79d6e0] a: cache size + retries
- Date: Sat Oct 31 08:00:13 2026 +0530
- 2 files changed, 3 insertions(+)
-```
-
-```text
-{"cache":{"evict":"lru","size":512,"ttl":60},"log_level":"info","retries":3,"timeout_ms":2500}
-```
-
-## Plugging in a syntax-aware driver: mergiraf
-
-Structural drivers for source code parse the three versions into syntax trees and merge those, for example two functions added at the same spot in a file. [mergiraf](https://mergiraf.org/usage.html) registers through the same hook. Its documented setup is:
+Register Mergiraf globally in `~/.gitconfig` and map supported extensions in `.gitattributes` (or `~/.config/git/attributes` for personal use without modifying the repository):
 
 ```ini
+# ~/.gitconfig
 [merge "mergiraf"]
     name = mergiraf
-    driver = mergiraf merge --git %O %A %B -s %S -x %X -y %Y -p %P -l %L
+    driver = mergiraf merge --git %O %A %B -s %A -x %X -y %Y -p %P -l %L
 ```
 
-```text
-*.py merge=mergiraf
-*.java merge=mergiraf
+Generate the `.gitattributes` lines for all languages supported by your installed version of Mergiraf:
+
+```bash
+mergiraf languages --gitattributes >> .gitattributes
 ```
 
-It passes every placeholder Git offers, so it can label its own conflict markers and pick a parser from `%P`. Its docs recommend Git 2.44.0 or newer, and `mergiraf languages --gitattributes` generates the attribute lines for every supported extension. When a file doesn't parse, it falls back to line-based merging. mergiraf isn't installed on this box, so this section comes from its documentation and wasn't run here. The contract it relies on is the one demonstrated above.
+> [!TIP]
+> If your team has not standardized on Mergiraf in the repository's `.gitattributes`, add those rules to `~/.config/git/attributes` (`git config --global core.attributesFile ~/.config/git/attributes`) so you get syntax-aware merges locally without imposing tool requirements on teammates.
 
-## Things that bite
+## Failure Modes and Portability Traps
 
-| Trap | What happens | Fix |
-|---|---|---|
-| `.gitattributes` committed, driver not configured | Git silently uses the text merge on that machine | Ship a setup script, or document the `git config` lines next to the attribute |
-| CI and servers | Forge-side merge buttons and server merges don't run your local driver | Expect conflicts there; resolve locally |
-| Driver exits 1 without writing markers | Path is `UU` but the file looks clean, so it's easy to `git add` by mistake | Write markers yourself (`%L`, `%S`/`%X`/`%Y`), or print the conflicting keys as above |
-| `union` on code | Duplicate or reordered lines, no conflict to warn you | Use it only for append-only, order-insensitive files |
-| Driver reformats the file | The JSON driver rewrites with `sort_keys`/`indent=2`, so files not already in that format produce noisy diffs | Match the repo's existing formatter, or normalise once in a separate commit |
-| Driver crashes with a normal exit code | Reported as a conflict instead of a failure | Exit >128 for crashes, as the docs ask |
-
-## Try this
-
-1. Add `merge.json3.recursive = text` and read the gitattributes docs on when the recursive driver is used (criss-cross merges with more than one merge base).
-2. Make `json-merge.py` write `<<<<<<<`/`=======`/`>>>>>>>` markers around the conflicting value, using `%L`, `%X` and `%Y`.
-3. Move the attribute lines from `.git/info/attributes` into a committed `.gitattributes`, clone the repo fresh without the config, and confirm that the merge conflicts again.
-
-## Sources
-
-- Git: [gitattributes, "Performing a three-way merge" and "Defining a custom merge driver"](https://git-scm.com/docs/gitattributes)
-- Git: [git-check-attr](https://git-scm.com/docs/git-check-attr)
-- mergiraf: [Usage, registration as a Git merge driver](https://mergiraf.org/usage.html)
+- **Missing driver on a teammate's machine**: If `.gitattributes` specifies `merge=json-struct` and a collaborator has not configured `[merge "json-struct"]` in their Git config, Git does not fail—it prints no error and silently falls back to the default `text` driver. Document required drivers in `CONTRIBUTING.md` or use `mergiraf` in personal `core.attributesFile`.
+- **Forgetting `recursive` / `ort` rename behavior**: Custom merge drivers receive `%O`, `%A`, `%B` *after* `ort` rename detection matches the files, which works seamlessly for renamed files. However, drivers are never invoked for `modify/delete` or `binary` conflicts.
+- **Non-deterministic formatting**: If a structural driver reformats the entire file (e.g., changing 2-space indent to 4-space indent or sorting keys alphabetically), every merge produces a massive unrelated diff. Preserve existing key order or match the repository's formatter.

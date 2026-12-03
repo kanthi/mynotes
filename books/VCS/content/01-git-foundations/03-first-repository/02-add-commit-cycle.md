@@ -4,111 +4,95 @@ title: The Add/Commit Cycle
 
 # The Add/Commit Cycle
 
-After this page you can take a file from the working tree to a commit on `main`.
+Recording a change in Git is a two-step operation: `git add` copies selected changes into the staging area (the Index), and `git commit` writes the staged snapshot as an immutable commit in history.
 
-## The loop
+## Step 1: Staging Changes with `git add`
+
+Create or modify files in your working tree, then stage only the paths that belong in the next commit:
+
+```bash
+printf 'print("hello")\n' > app.py
+printf '# Demo\n' > README.md
+git add app.py README.md
+```
+
+Use targeted forms of `git add` depending on what you want to include:
+
+| Command | Scope |
+| :--- | :--- |
+| `git add app.py` | Stages a single file (new, modified, or deleted) |
+| `git add src/` | Stages all non-ignored changes under `src/` |
+| `git add -u` | Stages modifications and deletions of **already tracked** files only; ignores untracked files |
+| `git add -A` | Stages all additions, modifications, and deletions across the **entire repository** |
+| `git add -p` | Interactively stages individual diff hunks within modified files |
+
+For splitting mixed edits in a single file into separate commits, see [interactive staging](07-interactive-add.md).
+
+> [!TIP]
+> Prefer `git add <path>` or `git add -u` over `git add .` or `git add -A` when working in repositories with generated files, local scripts, or `.env` files. Explicitly naming paths prevents accidental commits of untracked artifacts.
+
+### Staging Writes Objects Immediately
+
+When you run `git add app.py`, Git hashes the file contents, compresses the data, and writes a blob object into `.git/objects/` right away, updating `.git/index` to point `app.py` to that hash.
+
+If you edit `app.py` again *after* running `git add app.py`, the Index still holds the earlier version:
+
+```bash
+echo 'print("v1")' > app.py
+git add app.py
+echo 'print("v2")' > app.py
+git status -s
+```
 
 ```text
-edit files  →  git add  →  git commit  →  git status (clean)
+MM app.py
 ```
 
-That is the whole product: copy chosen files into the index, snapshot the index, name the snapshot with a message, slide `main` forward.
+The first `M` indicates `app.py` differs between `HEAD` and the Index (`v1`); the second `M` indicates it differs between the Index and the Working Tree (`v2`). Running `git commit` now records `v1`, not `v2`. Run `git add app.py` again if you want `v2` in the commit.
+
+## Step 2: Recording a Snapshot with `git commit`
+
+Once `git status` shows the exact set of staged changes you want, record the commit:
+
+```bash
+git commit -m "Add initial application entrypoint and README"
+```
 
 ```text
- working tree          index             HEAD / main
- ┌──────────┐      ┌──────────┐      ┌──────────┐
- │ README.md│ -add→│ README.md│-commit→│ commit C │
- │ ping.py  │      │          │      │ tree  T  │
- └──────────┘      └──────────┘      └──────────┘
-                                          ▲
-                                     main ─┘
+[main (root-commit) 4a9e1c2] Add initial application entrypoint and README
+ 2 files changed, 2 insertions(+)
+ create mode 100644 README.md
+ create mode 100644 app.py
 ```
 
-## One file, one commit
-
-From an initialized `desk-api` (previous page):
+For anything beyond a trivial one-line change, omit `-m` so Git opens your configured editor, or pass `-v` (`git commit -v`) to display the full staged diff below the commit message comment block while you write:
 
 ```bash
-cd ~/desk/desk-api
-
-cat > README.md <<'EOF'
-# desk-api
-
-HTTP API for the desk.
-EOF
-
-git add README.md
-git status
-git commit -m "Add README"
-git log --oneline
+git commit -v
 ```
 
-`git add` stages `README.md`. `git commit -m` writes the commit without opening an editor. `git log --oneline` prints one line: a short hash and the message.
-
-`status` is now clean. Working tree, index, and HEAD match.
-
-## A second commit
+You can also pass multiple `-m` flags to supply a subject and body from the command line:
 
 ```bash
-mkdir -p src
-cat > src/ping.py <<'EOF'
-def ping():
-    return "ok"
-EOF
-
-git add src/ping.py
-git commit -m "Add ping"
-git log --oneline
+git commit \
+  -m "Validate port range at startup" \
+  -m "Reject ports outside 1-65535 before binding the socket so invalid config fails fast."
 ```
 
-Two commits. `src/` exists in the tree object because Git stored a tree named `src` pointing at the `ping.py` blob. You did not `git add` the directory separately; adding the file is enough.
+### Commit Message Structure
 
-## What `-m` is doing
+Production teams rely on consistent commit messages for `git log --oneline`, release notes, and `git bisect`:
 
-Every commit needs a message. `-m "Add README"` is the short form. Without `-m`, Git opens `core.editor`. Multi-paragraph messages:
+- **Subject line (line 1):** Imperative mood ("Add...", "Fix...", "Remove..."), 50 characters or fewer, no trailing period.
+- **Blank line (line 2):** Separates the subject from the body (tools like `git log --oneline` and `git shortlog` depend on this blank line).
+- **Body (line 3+):** Wrapped at 72 characters; explains *why* the change was made, constraints considered, and any operational impact.
 
-```bash
-git commit -m "Add ping" -m "Returns a fixed ok string so the health check has a function to call."
-```
+> [!NOTE]
+> `git commit -a` (or `git commit -am "..."`) is a shortcut that stages all modified and deleted **tracked** files before committing. It never stages brand-new untracked files, and it bypasses careful review of what is being committed.
 
-The first `-m` is the subject. The second is the body. Chapter 6 is Conventional Commits (`feat:`, `fix:`). For Part I, a short imperative sentence is enough: **Add ping**, **Fix empty name**, **Document env vars**.
+## Common Failure Modes
 
-## `git add` shapes
-
-```bash
-git add README.md              # one file
-git add src/ping.py src/app.py # several
-git add src                    # a directory, recursively
-git add .                      # everything from here down, still respects .gitignore
-git add -p README.md           # hunk by hunk (interactive)
-```
-
-`.gitignore` is a file of patterns Git will leave untracked. Create it when you have build output or secrets to skip:
-
-```bash
-cat > .gitignore <<'EOF'
-__pycache__/
-.env
-EOF
-git add .gitignore
-git commit -m "Ignore bytecode and env files"
-```
-
-Patterns are matched from the file’s directory downward. `/build` at the repo root is only `build/` at the root; `build/` is every directory named `build`.
-
-## `commit -a`
-
-```bash
-git commit -a -m "Touch tracked files"
-```
-
-Stages **already tracked** files and commits. New files still need `git add`. Prefer explicit `git add` until that is automatic in your head.
-
-## After the cycle
-
-```bash
-git status
-git log --oneline
-```
-
-Clean status, two or three commits. Next page: how to *read* what you just did (`status`, `log`, `diff`).
+- **Identity not configured:** If `user.name` or `user.email` is unset, `git commit` aborts with `Author identity unknown`. Configure them via [Git identity settings](../02-install-and-config/03-identity.md) before committing.
+- **Committing before `.gitignore` exists:** Running `git add .` in a fresh project before creating a `.gitignore` file stages virtualenvs, `node_modules/`, build caches, and secrets. Always add [`.gitignore`](06-gitignore.md) in your first commit.
+- **Forgetting new files with `git commit -a`:** Creating `new_module.py`, editing `app.py`, and running `git commit -am "Add module"` commits `app.py` while leaving `new_module.py` untracked—often breaking CI immediately after push.
+- **Empty commit abort:** Running `git commit` with nothing staged fails with `nothing to commit`. If you intentionally need a marker commit (for example, to trigger CI), pass `--allow-empty`.

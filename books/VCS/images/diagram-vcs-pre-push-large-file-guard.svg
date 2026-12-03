@@ -1,35 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" role="img" aria-label="Timeline of git push. git push computes the refs to update and runs the pre-push hook with the remote name and URL as arguments and one line per ref on stdin. The guard hook lists new objects with git rev-list --objects remote-sha..local-sha (or --not --remotes for a new branch), sizes them with git cat-file --batch-check, refuses any blob over MAX_BYTES, and sums the size fields of Git LFS pointer files against LFS_BUDGET. Only if both checks pass does it hand stdin to git lfs pre-push, which uploads LFS objects, and then Git sends the pack. Once LFS objects are uploaded to GitHub, they cannot be deleted without deleting the repository or contacting support; rewriting history removes the pointers but not the stored objects." color-scheme="light">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker><style>.t{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#1f2933}.l{font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;fill:#1f2933}.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;fill:#1f2933}.n{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#52606d}.w{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#b42318;font-weight:600}.k{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11.5px;fill:#15803d;font-weight:600}</style></defs>
-<rect width="100%" height="100%" fill="#ffffff"/>
-<text class="t" x="20" y="28">Stop large data before it leaves the machine</text>
-<rect x="20" y="50" width="150" height="64" rx="8" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
-<text class="l" x="95.0" y="70" text-anchor="middle">git push</text>
-<text class="l" x="95.0" y="86" text-anchor="middle">refs + remote</text>
-<rect x="200" y="50" width="250" height="120" rx="8" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
-<text class="l" x="325.0" y="70" text-anchor="middle">pre-push guard (yours)</text>
-<text class="m" x="325.0" y="86" text-anchor="middle">rev-list --objects old..new</text>
-<text class="m" x="325.0" y="102" text-anchor="middle">cat-file --batch-check</text>
-<text class="l" x="325.0" y="118" text-anchor="middle">blob &gt; MAX_BYTES → refuse</text>
-<text class="l" x="325.0" y="134" text-anchor="middle">Σ LFS pointer size &gt; budget</text>
-<text class="l" x="325.0" y="150" text-anchor="middle">→ refuse</text>
-<rect x="480" y="50" width="220" height="50" rx="8" fill="#fde8e7" stroke="#b42318" stroke-width="1.4"/>
-<text class="m" x="590.0" y="70" text-anchor="middle">git lfs pre-push</text>
-<text class="l" x="590.0" y="86" text-anchor="middle">uploads LFS objects</text>
-<rect x="480" y="120" width="220" height="50" rx="8" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
-<text class="l" x="590.0" y="140" text-anchor="middle">Git sends the pack</text>
-<text class="l" x="590.0" y="156" text-anchor="middle">refs updated</text>
-<rect x="20" y="215" width="330" height="80" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
-<text class="l" x="185.0" y="235" text-anchor="middle">Reversible</text>
-<text class="l" x="185.0" y="251" text-anchor="middle">commit not pushed: amend / rm --cached</text>
-<text class="l" x="185.0" y="267" text-anchor="middle">history pushed: rewrite + force-push</text>
-<rect x="370" y="215" width="330" height="80" rx="8" fill="#fde8e7" stroke="#b42318" stroke-width="1.4"/>
-<text class="l" x="535.0" y="235" text-anchor="middle">Not reversible on GitHub</text>
-<text class="l" x="535.0" y="251" text-anchor="middle">LFS objects already uploaded:</text>
-<text class="l" x="535.0" y="267" text-anchor="middle">delete + recreate repo, or ask support</text>
-<line x1="170" y1="82" x2="198" y2="82" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="190.0" y="77.0">stdin</text>
-<line x1="450" y1="75" x2="478" y2="75" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="470.0" y="70.0">pass</text>
-<line x1="590" y1="100" x2="590" y2="118" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="20" y="325">Hooks are client-side and skippable (--no-verify): pair with server-side limits (push rulesets, receive hooks).</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 495" role="img" aria-label="Timeline of git push. git push computes the refs to update and runs the pre-push hook with the remote name and URL as arguments and one line per ref on stdin. The guard hook lists new objects with git rev-list --objects remote-sha..local-sha (or --not --remotes for a new branch), sizes them with git cat-file --batch-check, refuses any blob over MAX_BYTES, and sums the size fields of Git LFS pointer files against LFS_BUDGET. Only if both checks pass does it hand stdin to git lfs pre-push, which uploads LFS objects, and then Git sends the pack. Once LFS objects are uploaded to GitHub, they cannot be deleted without deleting the repository or contacting support; rewriting history removes the pointers but not the stored objects." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="495" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="495" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="479" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Pre-Push Large-File &amp; LFS Budget Guard</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Reversible local checks run before git lfs pre-push uploads irreversible objects to GitHub</text>
+<path d="M 186 130 H 256" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="147.5" y="67.0" width="147" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="221" y="86.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">remote + URL args</text>
+<text x="221" y="100.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">refs on stdin</text>
+<path d="M 426 130 H 496" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="398.5" y="67.0" width="125" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="461" y="86.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">both pass</text>
+<text x="461" y="100.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">hand off stdin</text>
+<path d="M 626 130 H 670" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="600.0" y="74.0" width="96" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="648" y="93.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">LFS + pack</text>
+<path d="M 341 214 V 256" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="260.5" y="211.0" width="161" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="341" y="230.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">blob &gt; MAX_BYTES</text>
+<text x="341" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">or sum &gt; LFS_BUDGET</text>
+<rect x="36" y="92" width="150" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 36 110 L 36 101 Q 36 92 45 92 L 177 92 Q 186 92 186 101 L 186 110 Z" fill="#e8eef5"/>
+<line x1="36" y1="110" x2="186" y2="110" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="48" cy="101" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="101" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="101" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="126" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ git push origin</text>
+<text x="46" y="141" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">compute ref updates</text>
+<text x="46" y="156" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">invoke pre-push</text>
+<text x="111.0" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. git push</text>
+<text x="111.0" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">local ref delta</text>
+<rect x="256" y="90" width="170" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="267.0" y="99.0" width="70.0" height="28.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="345.0" y="99.0" width="70.0" height="28.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="267.0" y="135.0" width="70.0" height="28.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="345.0" y="135.0" width="70.0" height="28.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<text x="341.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Guard Hook</text>
+<text x="341.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">rev-list + batch-check</text>
+<rect x="496" y="94" width="130" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="561.0" cy="131.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 549.0 131.0 H 573.0 M 561.0 119.0 V 143.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="510" cy="106" r="2.2" fill="#22c55e"/>
+<circle cx="518" cy="106" r="2.2" fill="#3b82f6"/>
+<text x="561.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. git lfs pre-push</text>
+<text x="561.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">uploads LFS blobs</text>
+<path d="M 697.5 154.8 H 766.1 C 779.8 154.8 787.4 143.3 787.4 130.0 C 787.4 117.6 779.8 109.0 769.1 109.0 C 765.3 96.7 753.9 91.9 741.7 95.7 C 734.0 91.0 718.8 91.9 712.7 105.2 C 699.0 101.4 686.8 111.0 686.8 126.2 C 677.6 128.1 674.6 137.6 677.6 146.2 C 680.7 152.9 688.3 154.8 697.5 154.8 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="697.0" y="125.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="722.0" y="125.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="747.0" y="125.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="731.0" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. GitHub Remote</text>
+<text x="731.0" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">LFS + Git pack</text>
+<rect x="266" y="260" width="150" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="341.0" cy="295.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="341.0" cy="295.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="350.0" y1="295.0" x2="357.0" y2="295.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="341.0" y1="304.0" x2="341.0" y2="311.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="332.0" y1="295.0" x2="325.0" y2="295.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="341.0" y1="286.0" x2="341.0" y2="279.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="341.0" y="346" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Push Aborted (Exit 1)</text>
+<text x="341.0" y="361" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">0 bytes uploaded</text>
+<rect x="36" y="372" width="756" height="92" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="50" y="361" width="183" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="141.5" y="375.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">REVERSIBILITY BOUNDARY</text>
+<text x="58" y="402" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Before git lfs pre-push: 100% reversible locally  |  After LFS upload: permanent on GitHub</text>
+<text x="58" y="420" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">git rev-list --objects &lt;remote&gt;..&lt;local&gt; | git cat-file --batch-check  (or --not --remotes)</text>
+<text x="58" y="439" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Rewriting Git history removes LFS pointer files, but stored LFS objects remain on GitHub unless deleted via support/repo delete.</text>
+<line x1="461" y1="205" x2="461" y2="364" stroke="#c53030" stroke-width="1.6" stroke-dasharray="4 4"/>
+<rect x="518.0" y="272.0" width="154" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="595" y="291.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">POINT OF NO RETURN</text>
+<text x="595" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">LFS objects stored</text>
+<text x="410.0" y="477" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Guard checks MAX_BYTES and LFS_BUDGET locally before delegating stdin to git lfs pre-push</text>
 </svg>

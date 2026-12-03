@@ -1,75 +1,123 @@
 ---
 title: Resetting Paths
 ---
-
 # Resetting Paths
 
-After this page you can change one path in the index while the branch name stays put.
+Passing a pathspec to `git reset` changes the command's behavior completely. Unlike commit-level `git reset`, path-level `git reset [<tree-ish>] [--] <pathspec>...` **never** moves `HEAD` or the current branch pointer, and it does **not** accept `--soft`, `--mixed`, or `--hard`. Instead, it copies the index entries for the matching paths from `<tree-ish>` (defaulting to `HEAD`) into the Index, leaving the Working Tree untouched.
 
-## A path means the branch stays
-
-With no path, `git reset` moves `HEAD`. With a path, `HEAD` stays and Git copies that path from a commit into the index only.
-
-```bash
-cd ~/desk/desk-api
-git switch main
-git status
-BEFORE=$(git rev-parse --short HEAD)
-echo "path lab" >> README.md
-git add README.md
-git commit -m "lab: path reset"
-git reset HEAD~1 -- README.md
-git rev-parse --short HEAD
-echo "parent was $BEFORE"
-git status
-git diff -- README.md
-git diff --staged -- README.md
-```
-
-The short hash is the commit you just made, `lab: path reset`. It is not `$BEFORE`. Status lists `README.md` in two places:
-
-- **Changes to be committed.** The index holds the parent’s blob.
-- **Changes not staged for commit.** The working tree still has the `path lab` line.
-
-That is one edit, seen from both sides. `git diff` shows the line added. `git diff --staged` shows the line removed. Git also prints `Unstaged changes after reset:`.
+## What Path-Level Reset Actually Does
 
 ```text
- HEAD stays on "lab: path reset"
- index README     ← parent blob
- worktree README  ← still has "path lab"
+[ Tree-ish (default: HEAD) ] ──(copy path entries)──▶ [ Index ]      (Worktree untouched)
 ```
 
-Older notes unstage with `git reset HEAD -- README.md`. This book unstages with `git restore --staged` (chapters 3 and 6). The path form is how you aim the index at an older blob, and how you read a script that still uses it.
-
-## Put the file back, then drop the commit
-
-`HEAD` is still the scratch commit. Copy that commit’s `README.md` into the index and the working tree:
+When you run `git add config.yaml` and realize you are not ready to commit that file, running:
 
 ```bash
-git restore --source=HEAD --staged --worktree -- README.md
-git status
+git reset HEAD -- config.yaml
+# or simply:
+git reset -- config.yaml
 ```
 
-Status is clean. The log still shows `lab: path reset`.
+replaces `config.yaml` in the Index with the version recorded in `HEAD`. Your edits to `config.yaml` on disk remain intact.
+
+> [!NOTE]
+> In modern Git (2.23 through 2.56+), `git restore --staged -- config.yaml` performs the exact same Index-only copy with clearer intent and fewer traps. `git reset [<tree-ish>] -- <path>` remains valid and common in existing scripts and muscle memory.
+
+## Modern Equivalent: `git restore --staged`
+
+| Legacy `git reset` Form | Modern `git restore` Equivalent | Effect |
+| :--- | :--- | :--- |
+| `git reset -- <file>` | `git restore --staged -- <file>` | Unstage `<file>` (copy from `HEAD` to Index). |
+| `git reset HEAD~2 -- <file>` | `git restore --source=HEAD~2 --staged -- <file>` | Stage `<file>` as it existed in `HEAD~2` without changing disk. |
+| `git reset -p -- <file>` | `git restore --staged -p -- <file>` | Interactively unstage individual hunks from the Index. |
+
+## Edge Cases with Path Reset
+
+### Unstaging a Newly Added File
+
+If `new_file.txt` does not exist in `HEAD`, `git reset -- new_file.txt` removes `new_file.txt` from the Index (turning it back into an untracked file in `git status`) while keeping the file on disk.
+
+### Unborn Branch (Repository with Zero Commits)
+
+Before the very first commit in a repository (`git init`), `HEAD` does not point to any commit object yet.
+
+- `git reset -- <file>` still works in modern Git: it removes `<file>` from the Index (treating the unborn `HEAD` as an empty tree).
+- `git reset HEAD -- <file>` **fails** with `fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree`, because `HEAD` resolves to nothing.
+- `git rm --cached -- <file>` always works in an unborn repository to unstage a file.
+
+### Pulling an Older Version into the Index Only
+
+You can pass any commit or branch as `<tree-ish>`:
 
 ```bash
-git reset --hard HEAD~1
-git log --oneline -3
+git reset v1.4.0 -- api/schema.json
 ```
 
-The scratch commit is off `main`, and `README.md` has no `path lab` line. The path reset did not do that. The last command is a branch reset from the first page of this chapter.
+This stages `v1.4.0`'s version of `api/schema.json` in the Index while keeping your current `api/schema.json` in the Working Tree. Running `git diff` afterward shows the difference between the staged `v1.4.0` file and your Working Tree file; running `git diff --cached` shows what committing right now would change relative to `HEAD`.
 
-## Whole tree versus one path
+### Interactive Hunk Unstaging (`-p`)
 
-```text
- git reset HEAD~1
-     main slides to the parent
+To unstage specific hunks of a file while leaving other hunks staged:
 
- git reset HEAD~1 -- README.md
-     main stays; the index path changes
-
- git restore --source=HEAD~1 --staged --worktree -- README.md
-     main stays; index and worktree take the old blob
+```bash
+git reset -p -- src/handler.go
+# Modern equivalent:
+git restore --staged -p -- src/handler.go
 ```
 
-The third command is how you make a file look like an older commit and then record that with a new commit. The older commit stays in history. `switch` and `restore` on the next page are the same split: names versus bytes.
+Git prompts hunk-by-hunk (`Unstage this hunk [y,n,q,a,d,e,?]?`). Answering `y` removes that hunk from the Index without modifying your Working Tree.
+
+## Failure Modes and Pitfalls
+
+- **Passing `--hard` with a path:** Fails immediately with `fatal: Cannot do hard reset with paths.` Git refuses to mix branch-level `--hard` semantics with pathspecs. If you want to overwrite a single file on disk with `HEAD`'s version, use `git restore --staged --worktree -- <file>`.
+- **Omitting `--` when a path matches a branch or tag:** If you have both a branch named `main` and a file named `main`, `git reset main` interprets `main` as a commit/branch and resets `HEAD` to `main`! Always separate pathspecs with `--`: `git reset -- main`.
+- **Expecting `git reset HEAD <file>` to discard disk changes:** Path-level `git reset` only updates the Index. Your Working Tree file still contains the edits until you run `git restore -- <file>`.
+
+## Runnable Example
+
+This script demonstrates unstaging a modified file, unstaging a newly added file, and staging an older version of a file via path-level reset.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+workdir=$(mktemp -d)
+cd "$workdir"
+git init -q -b main
+
+echo "v1" > app.txt
+git add app.txt
+git commit -q -m "c1: app v1"
+
+echo "v2" > app.txt
+git add app.txt
+git commit -q -m "c2: app v2"
+
+# Modify app.txt and create a brand-new file, stage both
+echo "v3" > app.txt
+echo "new" > extra.txt
+git add app.txt extra.txt
+
+echo "=== Both staged ==="
+git status --short
+
+# Unstage both using path-level reset
+git reset -q -- app.txt extra.txt
+echo "=== After path-level reset (Index matches HEAD, Worktree untouched) ==="
+git status --short
+echo "app.txt on disk: $(cat app.txt)"
+
+# Stage v1 of app.txt into Index only without touching disk
+git reset -q HEAD~1 -- app.txt
+echo "=== After staging HEAD~1 -- app.txt ==="
+git status --short
+echo "app.txt on disk is still: $(cat app.txt)"
+echo "app.txt in Index is: $(git show :app.txt)"
+```
+
+## Related Chapters
+
+- [Soft, Mixed, and Hard Reset](01-three-modes-of-reset.md)
+- [switch, restore, and checkout](04-switch-restore-checkout.md)
+- [Unstaging](../01-commits-and-history/04-unstaging.md)

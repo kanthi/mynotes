@@ -4,62 +4,106 @@ title: Cleanup Commands
 
 # Cleanup Commands
 
-After this page you can delete merged branches, drop stashes, and remove untracked files **on purpose**.
+A Git repository accumulates three distinct kinds of clutter over time: untracked and ignored files in the working tree, stale local and remote-tracking branches, and unreferenced objects in `.git/objects/`. Each layer has dedicated cleanup commands with different safety guarantees.
 
-## Merged branches
+## Working Tree Cleanup with `git clean`
+
+`git clean` removes untracked files from the working directory. Because untracked files are not stored in Git's object database, deleting them with `git clean` is permanent—there is no reflog entry to recover them.
+
+Always run a dry run with `-n` (`--dry-run`) before deleting anything:
 
 ```bash
-cd ~/desk/desk-api
-git switch main
-git branch --merged
-git branch -d feat/readme-note
+# Preview untracked files that would be deleted
+git clean -nd
+
+# Remove untracked files (-f) and untracked directories (-d)
+git clean -fd
 ```
 
-`--merged` lists names whose tips are reachable from `HEAD`. `-d` refuses otherwise; `-D` deletes anyway.
+| Flag | Meaning | Typical Use |
+| :--- | :--- | :--- |
+| `-n` / `--dry-run` | Show what would be removed without deleting | Mandatory first check |
+| `-f` / `--force` | Required to actually delete files (unless `clean.requireForce` is `false`) | Executing cleanup |
+| `-d` | Recurse into untracked directories | Removing generated folders |
+| `-x` | Remove ignored files as well as untracked files | Full clean-slate rebuild |
+| `-X` | Remove **only** ignored files, keeping untracked files | Resetting build artifacts without losing new source files |
 
-Remote leftovers:
+> [!CAUTION]
+> Never run `git clean -fdx` blindly in a project that stores local secrets in `.env` or IDE credentials in ignored directories. Use `git clean -ndX` first to verify whether `.env` or local configs would be wiped, or use `-e !.env` to exclude specific patterns.
+
+### Nested Repositories
+
+If an untracked directory contains its own `.git` directory (for example, a vendored clone), `git clean -fd` skips it for safety. Passing `-ff` forces deletion of nested repositories as well.
+
+## Pruning Branches and Remote-Tracking Refs
+
+When branches are merged and deleted on the remote host (GitHub, GitLab, Gitea), local remote-tracking refs (`origin/*`) and local topic branches remain behind.
+
+### Pruning Stale Remote-Tracking Refs
 
 ```bash
+# Fetch updates and delete local origin/* refs that no longer exist on origin
 git fetch --prune
-git branch -r
+
+# Enable automatic pruning on every fetch and pull
+git config --global fetch.prune true
 ```
 
-`--prune` deletes remote-tracking names that the remote no longer has.
-
-## Stashes
+To inspect what would be pruned without fetching objects:
 
 ```bash
-git stash list
-git stash drop stash@{0}
-git stash clear          # every stash
+git remote prune origin --dry-run
 ```
 
-`clear` is permanent for the stash reflog’s practical purposes. Apply first if you need the diff.
+### Removing Merged Local Branches
 
-## Untracked files: `git clean`
+List branches whose commits are already reachable from `main`, then delete them safely with `-d` (which refuses to delete unmerged branches):
 
 ```bash
-git clean -n             # dry run
-git clean -n -d          # include untracked directories
-git clean -f -d          # delete
+# Preview merged branches excluding main and the current branch
+git branch --merged main | grep -vE '^\*|^\s*(main|master)$'
+
+# Delete merged branches safely
+git branch --merged main | grep -vE '^\*|^\s*(main|master)$' | xargs -r git branch -d
 ```
 
-`-n` is mandatory the first time you run it on a tree you care about. `-f` is required (Git refuses to delete without it). `-x` also removes ignored files (build artifacts listed in `.gitignore`). That can delete `.env` if it is ignored — check `-n -x` first.
+> [!NOTE]
+> Repositories that use **Squash and Merge** on pull requests create a new commit on `main` whose history does not reference the feature branch's commits. For squash-merged branches, `git branch --merged` will not list them and `git branch -d` will refuse to delete them; verify the PR is merged and use `git branch -D <branch>`.
 
-On Linux you can recover a deleted untracked file only from backups or the editor; Git never had a blob.
+## Object Database Maintenance: `git maintenance` vs `git gc`
 
-## Garbage collection
+Git stores new objects as loose files and periodically packs them into delta-compressed packfiles. Historically, developers ran `git gc` manually or let Git trigger `git gc --auto` synchronously during commands.
+
+In modern Git (2.30+ through 2025–2026), **`git maintenance`** replaces manual `git gc` for day-to-day repositories. It schedules incremental background tasks via `systemd` timers (Linux), `launchd` (macOS), or `cron` without blocking interactive commands:
 
 ```bash
-git gc --aggressive --prune=now
+# Register the current repository for scheduled background maintenance
+git maintenance start
+
+# Run maintenance tasks immediately (prefetch, commit-graph, loose-objects, incremental-repack)
+git maintenance run
 ```
 
-Packs objects, drops unreachable ones older than the prune date. Rarely needed by hand; Git runs `gc` in the background. After a huge filter-repo (chapter 20) you will run it on purpose.
+`git maintenance` keeps `commit-graph` files up to date (accelerating `git log --graph` and `git merge-base`) and repacks loose objects incrementally without rewriting massive existing packfiles.
 
-## `git fsck` (peek)
+### Manual `git gc`
+
+Reserve `git gc` for one-off deep repacks or reclaiming disk space after rewriting history:
 
 ```bash
-git fsck --full
+# Standard garbage collection (respects the default 2-week grace period)
+git gc
+
+# Aggressive repack (high CPU/RAM cost; use rarely)
+git gc --aggressive
 ```
 
-Reports dangling objects (often old amended commits) and real corruption. Dangling is normal. Missing blobs is chapter 21.
+## Failure Modes
+
+### Premature Object Pruning (`--prune=now`)
+
+By default, Git retains unreachable objects for **14 days** (`gc.pruneExpire = 2.weeks.ago`) and keeps reflog entries for **30 to 90 days**. Running `git gc --prune=now` immediately destroys every unreachable commit, stash, and reset snapshot. If you discover an hour later that a `git reset --hard` discarded needed work, recovery via `git reflog` or `git fsck` becomes impossible.
+
+### Cleaning Working Files When You Meant `git restore`
+
+`git clean` affects **untracked** files only; it never reverts modifications to tracked files. To discard changes in tracked files, use `git restore .` (or `git restore --staged --worktree .` to clear both the index and working tree).

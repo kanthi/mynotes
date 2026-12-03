@@ -1,110 +1,111 @@
 ---
 title: SSH vs HTTPS
 ---
-
 # SSH vs HTTPS
 
-After this page you can authenticate to a forge over SSH or HTTPS and know which URL form you are looking at.
+Git supports two primary network transports for `clone`, `fetch`, and `push`: **SSH** and **HTTPS**. Both encrypt traffic in transit and offer equivalent push/pull performance over Git protocol v2; the practical difference lies in port availability, credential lifecycle, and multi-account ergonomics.
 
-## Two ways to talk to a remote
+## Transport Comparison
 
-| | SSH | HTTPS |
-|--|-----|-------|
-| URL | `git@host:owner/repo.git` | `https://host/owner/repo.git` |
-| Secret | Private key on disk | Password, personal access token, or credential helper |
-| Typical use | Daily push/fetch on a machine you own | CI, quick clone, hosts that block SSH |
+| Dimension | SSH (`git@host:org/repo.git`) | HTTPS (`https://host/org/repo.git`) |
+| :--- | :--- | :--- |
+| **Port** | TCP 22 (or 443 via `ssh.github.com`) | TCP 443 (works through almost all firewalls and HTTP proxies) |
+| **Authentication** | Ed25519 or FIDO2 (`ed25519-sk`) keypair | Fine-grained PAT, OAuth token, GCM, or OIDC workload token |
+| **Credential Expiry** | Keys do not expire unless revoked by org policy | Short-lived OAuth tokens or expiring fine-grained PATs |
+| **Multi-Account** | Explicit host aliases in `~/.ssh/config` | Scoped per-path via `credential.useHttpPath = true` |
+| **CI/CD Pipelines** | Deploy keys (read/write per repo) | Ephemeral OIDC / installation tokens (preferred in 2025–2026) |
 
-Both speak the Git smart protocol. The difference is how the server decides who you are. Part I does not require a forge. Set this up before chapter 11 so the first push is not a scavenger hunt.
+> [!TIP]
+> For interactive developer workstations, **SSH with Ed25519 (or hardware-backed `ed25519-sk`)** or **HTTPS via `gh auth setup-git` / Git Credential Manager** are both production-grade. In CI/CD, prefer ephemeral HTTPS tokens issued per job over long-lived static SSH keys.
+
+## Configuring SSH Transport
+
+Generate an Ed25519 key (or hardware-backed FIDO2 key with `ed25519-sk` if you use a YubiKey):
+
+```bash
+ssh-keygen -t ed25519 -C "ada@example.org" -f ~/.ssh/id_ed25519_personal
+```
+
+Configure `~/.ssh/config` so SSH uses the exact key intended for each host and never exhausts `MaxAuthTries` by offering unrelated keys from `ssh-agent`:
 
 ```text
-  Linux laptop                         forge
- ┌──────────────────┐                 ┌──────────────────┐
- │ ~/.ssh/id_ed25519│  SSH            │ authorized keys  │
- │   (private)      │ ──────────────► │ git@host         │
- │ id_ed25519.pub   │  or HTTPS+token │ + Git objects    │
- └──────────────────┘                 └──────────────────┘
-         git push / git fetch
+# ~/.ssh/config
+Host github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_personal
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+
+Host github-work
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_work
+    IdentitiesOnly yes
+    AddKeysToAgent yes
 ```
 
-## SSH keys
-
-Generate an **ed25519** key if you do not have one:
-
-```bash
-ssh-keygen -t ed25519 -C "ada@example.com" -f ~/.ssh/id_ed25519
-```
-
-Press Enter for no passphrase, or set one (then `ssh-agent` remembers it for the session):
-
-```bash
-eval "$(ssh-agent -s)"
-ssh-add ~/.ssh/id_ed25519
-```
-
-Public key (this is what you paste into the forge):
-
-```bash
-cat ~/.ssh/id_ed25519.pub
-```
-
-The private file `~/.ssh/id_ed25519` stays on your machine. Never commit it. Never paste it into a ticket.
-
-On the forge: account settings → SSH keys → paste the `.pub` line. GitHub, GitLab, and Forgejo all have this screen. The label can be `laptop`.
-
-Test (GitHub as an example host; use your forge’s hostname):
+Test authentication without cloning a repository:
 
 ```bash
 ssh -T git@github.com
+ssh -T git@github-work
 ```
 
-A greeting that includes your username means the key was accepted. A password prompt means the server did not see the key (`ssh -v` shows which files it tried).
+With the `github-work` alias, clone work repositories using `git clone git@github-work:acme-corp/service.git`. Alternatively, keep standard remote URLs and override the SSH command per directory using `includeIf` and `core.sshCommand`:
 
-`~/.ssh/config` for several hosts:
+```ini
+# ~/.config/git/work.inc
+[core]
+    sshCommand = ssh -i ~/.ssh/id_ed25519_work -o IdentitiesOnly=yes
+```
+
+### Bypassing Port 22 Blocks
+
+If a corporate firewall or hotel network blocks outbound TCP port 22, route GitHub SSH traffic over port 443 in `~/.ssh/config`:
 
 ```text
 Host github.com
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/id_ed25519
-
-Host forgejo.home
-  HostName 192.168.68.200
-  User git
-  Port 2222
-  IdentityFile ~/.ssh/id_ed25519
+    HostName ssh.github.com
+    Port 443
+    User git
+    IdentityFile ~/.ssh/id_ed25519_personal
+    IdentitiesOnly yes
 ```
 
-A later Forgejo lab uses a port like 2222. The `Host` alias lets you write `git@forgejo.home:ada/desk-api.git`.
+## Configuring HTTPS Transport
 
-## HTTPS and tokens
+Never store plaintext tokens in `~/.git-credentials` (`credential.helper = store`). Use an OS-backed credential helper that stores tokens encrypted in your keychain or fetches short-lived OAuth tokens:
 
 ```bash
-git clone https://github.com/example/desk-api.git
+# Option A: GitHub CLI as credential helper (Linux, macOS, Windows)
+gh auth login
+gh auth setup-git
+
+# Option B: Git Credential Manager (cross-platform, supports GitHub, GitLab, Azure DevOps, Bitbucket)
+git config --global credential.helper manager
 ```
 
-Pushing over HTTPS asks for a username and a **personal access token** (not your account password on most forges). Store it in a credential helper:
+If you use multiple accounts on the same HTTPS host (e.g., `https://github.com/personal-org` and `https://github.com/acme-corp`), enable path-scoped credentials so Git passes the repository path to the helper:
 
 ```bash
-git config --global credential.helper libsecret   # GNOME Keyring / libsecret, if installed
-# memory-only fallback (forgets at reboot or after a timeout):
-git config --global credential.helper cache
+git config --global credential.useHttpPath true
 ```
 
-CI systems often use HTTPS with a job-scoped token. Humans on a laptop usually have an easier time with SSH.
+## Transparent URL Rewriting (`insteadOf`)
 
-## Pick one default
+Build tools such as Go (`go get`), Cargo, and npm often fetch private dependencies using HTTPS URLs even when your machine is configured for SSH. Rewrite URL prefixes transparently in `~/.gitconfig`:
 
-For this book’s desk repos on a machine you own: **SSH**. Clone and remote URLs will look like:
-
-```text
-git@host:owner/desk-api.git
+```ini
+[url "git@github.com:acme-corp/"]
+    insteadOf = https://github.com/acme-corp/
 ```
 
-You can change a remote later (chapter 11):
+Scope `insteadOf` to your private organization prefix (`acme-corp/`) rather than all of `https://github.com/` so public open-source clones and CI containers without SSH keys continue to work over unauthenticated HTTPS.
 
-```bash
-git remote -v
-git remote set-url origin git@host:owner/desk-api.git
-```
+## Common Failure Modes
 
-Chapter 3 stays local: `git init` does not need SSH or HTTPS.
+- **`Permission denied (publickey)` when multiple keys exist**: `ssh-agent` offers every loaded key in sequence, and GitHub/GitLab drops the connection after a few failed attempts before reaching the right key. Always set `IdentitiesOnly yes` in `~/.ssh/config`.
+- **Blanket `insteadOf = https://github.com/` breaking builds**: Rewriting all `https://github.com/` URLs breaks Docker builds, submodules, or scripts running in environments without an SSH key. Restrict `insteadOf` to private org paths.
+- **Stale cached PAT in credential helper**: After rotating or revoking a token, `git push` keeps failing with `403` until you erase the cached entry with `git credential reject` or `gh auth refresh`.
+- **Confusing remote URL format**: `https://git@github.com/...` is invalid; SSH uses `git@github.com:org/repo.git` (SCP-like syntax) or `ssh://git@github.com/org/repo.git`.

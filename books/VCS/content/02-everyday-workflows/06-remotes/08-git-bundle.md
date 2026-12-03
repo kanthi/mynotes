@@ -1,307 +1,127 @@
 ---
 title: 'git bundle: sneakernet a repository over a file'
 ---
-
 # git bundle: sneakernet a repository over a file
 
-After this page, you can package Git commits, branches, and tags into a single portable binary file using `git bundle create`, verify bundle integrity and prerequisites with `git bundle verify`, clone or fetch directly from `.bundle` files across air-gapped network boundaries, and generate incremental update bundles using revision ranges.
+`git bundle` packages Git objects and references into a single portable binary file. Unlike `tar` or `zip` archives of `.git/`, a bundle is a native Git transport format: you can `clone`, `fetch`, and `pull` directly from a `.bundle` file as if it were a remote repository over SSH or HTTPS.
 
-## Thesis
+## What is inside a bundle
 
-Network transport protocols like SSH and HTTPS form the backbone of everyday Git collaboration. However, secured production enclaves, classified environments, off-grid field deployments, and strict air-gapped infrastructure prohibit direct socket connections between repositories.
+A bundle file consists of two parts:
+1. **A text header** listing the bundle format version (`# v2 git bundle` or `# v3 git bundle` for SHA-256/object-format extensions), any **prerequisite** commit OIDs (marked with `-`), and the **included references** with their target commit OIDs.
+2. **A standard Git packfile** containing every commit, tree, and blob needed to bridge from the prerequisites to the included references.
 
-**`git bundle`** solves air-gapped repository transfer by packaging packfile data and reference metadata into a single archive file. A `.bundle` file acts as a read-only transport remote. You can run `git clone`, `git fetch`, `git ls-remote`, or `git pull` directly against a bundle file on a USB drive, optical disc, or secure file-transfer jumpbox without running a Git server daemon or altering internal history formats.
+Because a bundle is a packfile with a header, Git's delta compression applies. A full repository bundle is typically smaller than a compressed tarball of `.git/`, and an incremental bundle contains only the objects added since a known baseline commit.
 
-## Mental model
+## Creating full and incremental bundles
+
+### Full repository bundle
+
+To export an entire repository—all branches, tags, and `HEAD`—into one file:
+
+```bash
+git bundle create release-archive.bundle --all
+```
+
+If you only want specific branches and tags, list them explicitly (always include `HEAD` if recipients will run `git clone` on the bundle):
+
+```bash
+git bundle create app.bundle HEAD main release/2.4 v2.4.0
+```
+
+### Incremental bundles using commit ranges
+
+When transferring updates to an air-gapped environment that already has an earlier baseline (for example, tag `v2.4.0` or a tracking tag `sneakernet-sync`), exclude the commits the recipient already possesses:
+
+```bash
+# Bundle only commits reachable from main that are not reachable from v2.4.0
+git bundle create update-2.4-to-main.bundle v2.4.0..main
+```
+
+You can also use a time window when you know the recipient's last sync date, though explicit commit or tag ranges are safer because clocks and commit dates can drift:
+
+```bash
+git bundle create last-week.bundle --since=7.days main
+```
+
+After generating an incremental bundle, move a local tag forward so your next bundle starts where this one ended:
+
+```bash
+git tag -f sneakernet-sync main
+```
+
+## Verifying and inspecting a bundle
+
+Before transferring a bundle across an air gap or applying it to a production mirror, inspect its header and verify its integrity.
+
+List the refs advertised by the bundle:
+
+```bash
+git bundle list-heads update-2.4-to-main.bundle
+```
 
 ```text
- Source Repository (Network-Connected)           Target Repository (Air-Gapped)
- ┌────────────────────────────────────┐         ┌────────────────────────────────────┐
- │  refs/heads/main                   │         │  refs/heads/main                   │
- │  [Commit C] -> [Commit B] -> [A]   │         │  [Commit A]                        │
- └─────────────────┬──────────────────┘         └─────────────────▲──────────────────┘
-                   │                                              │
-         git bundle create delta.bundle A..main                   │ git fetch delta.bundle
-                   │                                              │
-                   ▼                                              │
-         ┌────────────────────────────────────────────────────────┴──────────────────┐
-         │                        delta.bundle (Portable File)                        │
-         │  Prerequisites: [Commit A]                                                │
-         │  References:    refs/heads/main -> [Commit C]                             │
-         │  Payload:       Packfile containing Commits B and C                       │
-         └───────────────────────────────────────────────────────────────────────────┘
+7c4e91a8d2f0c3b5a1e6d8f9021b3c4d5e6f7a8b refs/heads/main
 ```
 
-A Git bundle file consists of three structural sections:
-
-1. **Header Signature**: A magic string identifying the bundle format version (for example, `# v2 git bundle` or `# v3 git bundle`).
-2. **Prerequisites & References**: A text header listing required ancestor commit hashes (prerequisites) followed by the object IDs and names of references included in the payload.
-3. **Packfile Data**: A standard Git packfile stream containing all compressed objects needed to reconstruct the referenced commits back to the prerequisite boundaries.
-
-When you query or fetch from a bundle, Git reads the reference list in the header exactly as if it were performing a protocol handshake with a remote daemon over SSH or HTTPS.
-
-## Subcommand reference
-
-The `git bundle` interface provides four core operational modes:
-
-| Command | Primary Use Case | Output / Action |
-|---------|------------------|-----------------|
-| `git bundle create <file> <rev-list>` | Package repository references and objects into a file. | Creates `.bundle` file containing specified revisions. |
-| `git bundle verify <file>` | Inspect bundle contents and validate local repository prerequisites. | Prints ref heads, hash algorithm, prerequisite status, and exits zero if compatible. |
-| `git bundle list-heads <file> [refname...]` | Inspect available references inside a bundle without reading object data. | Lists ref OIDs and matching branch or tag names. |
-| `git bundle unbundle <file> [refname...]` | Unpack object payload into `.git/objects/pack/` and print ref list. | Populates local object database directly (low-level plumbing command). |
-
-## Lab: full repository packaging and cloning
-
-To demonstrate full repository packaging, create a source repository with multiple commits, package the complete repository into a bundle file, verify its contents, and clone a new repository directly from the generated bundle file.
-
-<!-- file: bundle-full-lab.sh -->
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-LAB_DIR="/tmp/git-bundle-full-demo"
-rm -rf "${LAB_DIR}"
-mkdir -p "${LAB_DIR}"
-cd "${LAB_DIR}"
-
-# Step 1: Initialize source repository and build commit history
-git init -b main source-repo
-cd source-repo
-git config user.name "Lab Engineer"
-git config user.email "engineer@example.com"
-
-echo "version 1.0 architecture" > architecture.txt
-git add architecture.txt
-git commit -m "a"
-
-echo "version 1.1 update" >> architecture.txt
-git commit -am "b"
-
-# Step 2: Package all branches and history into a bundle
-git bundle create ../repo.bundle --all
-cd ..
-
-# Step 3: Inspect and verify bundle integrity
-git bundle verify repo.bundle
-
-# Step 4: Clone target repository from the bundle file
-git clone repo.bundle cloned
-
-# Step 5: Verify commit history in cloned repository
-cd cloned
-git log --oneline
-```
-
-Executing `bundle-full-lab.sh` outputs the verification result followed by the commit history extracted from the target repository.
-
-The shell execution of `bundle-full-lab.sh` produced the following verification log and history readout:
-
-```text
-repo.bundle is okay
-The bundle contains these 2 refs:
-2eaf6be963980a17907990fe5bc2c06df5cc07dd HEAD
-2eaf6be963980a17907990fe5bc2c06df5cc07dd refs/heads/main
-The bundle records a complete history.
-The bundle uses this hash algorithm: sha1
-Cloning into 'cloned'...
-hint: Using 'master' as the name for the initial branch. This default branch name
-hint: is subject to change. To configure the initial branch name to use in all
-hint: of your new repositories, which will suppress this warning, call:
-hint:
-hint: 	git config --global init.defaultBranch <name>
-hint:
-hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
-hint: 'development'. The just-created branch can be renamed via this command:
-hint:
-hint: 	git branch -m <name>
-2eaf6be b
-f08a5af a
-```
-
-Notice the output details from the bundle verification stage:
-- `repo.bundle is okay` confirms structural packfile integrity.
-- The reference listing displays the target OIDs alongside `HEAD` and `refs/heads/main`.
-- `The bundle records a complete history` indicates no prerequisite commits are required prior to cloning.
-- `The bundle uses this hash algorithm` confirms object format compatibility (such as `sha1` or `sha256`).
-
-## Incremental bundles for updated environments
-
-Transferring a complete repository file on every synchronization cycle becomes impractical when repositories grow into gigabytes. `git bundle create` supports revision range syntax (`<limiter>..<target>` or `^<prerequisite> <target>`) to generate small, incremental update files containing only new commits.
-
-### Creating an incremental update
-
-If an air-gapped target repository already contains commits up to tag `v1.0`, you can create a bundle containing only commits added after `v1.0`:
+Verify that the bundle is valid and check whether the current repository satisfies all prerequisites:
 
 ```bash
-git bundle create release-1.1.bundle v1.0..main
+git bundle verify update-2.4-to-main.bundle
 ```
 
-Alternatively, if you know the exact commit hash present on the destination machine, pass that commit as a exclusion requirement:
+If you run `git bundle verify` inside a repository that has `v2.4.0`, Git reports that the bundle records 1 prerequisite and is okay to apply. If a prerequisite commit is missing, Git prints the exact missing commit OIDs and exits non-zero.
+
+> [!TIP]
+> To extract objects and print refs without modifying any local branches (low-level plumbing), use `git bundle unbundle file.bundle`. In day-to-day workflows, `git fetch` or `git pull` is safer because it routes updates through normal refspecs.
+
+## Consuming a bundle
+
+### Cloning from a full bundle
 
 ```bash
-git bundle create delta.bundle ^2eaf6be963980a17907990fe5bc2c06df5cc07dd main
+git clone app.bundle app-copy
+cd app-copy
 ```
 
-### Applying an incremental bundle
-
-When applying an incremental bundle on the target machine, transport the bundle file into the destination workspace and fetch directly from the file path:
+Git sets `origin` to the path of `app.bundle`. After cloning, point `origin` to your real remote if you later gain network access:
 
 ```bash
-git fetch /media/usb/delta.bundle main:main
+git remote set-url origin git@github.com:org/app.git
 ```
 
-If the target repository lacks the prerequisite commit specified inside the bundle header, Git rejects the operation and terminates with an explicit error.
+### Fetching or pulling from an incremental bundle
 
-## Lab: incremental synchronization across an air gap
-
-The following script simulates an air-gapped workflow: initializing a base repository, exporting an initial full bundle, applying subsequent changes in the source repository, generating a minimal incremental bundle, and updating the air-gapped repository.
-
-<!-- file: bundle-incremental-lab.sh -->
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-LAB_DIR="/tmp/git-bundle-incremental-demo"
-rm -rf "${LAB_DIR}"
-mkdir -p "${LAB_DIR}"
-cd "${LAB_DIR}"
-
-# 1. Setup origin repository
-git init -b main origin-repo
-cd origin-repo
-git config user.name "Lab Engineer"
-git config user.email "engineer@example.com"
-
-echo "base state" > system.conf
-git add system.conf
-git commit -m "base commit (v1.0)"
-git tag -a -m "Release 1.0" v1.0
-
-# 2. Export full initial bundle and clone air-gapped target
-git bundle create ../initial.bundle --all
-cd ..
-git clone initial.bundle airgap-repo
-
-# 3. Develop new features in origin repository
-cd origin-repo
-echo "patch 1" >> system.conf
-git commit -am "feature patch 1"
-
-echo "patch 2" >> system.conf
-git commit -am "feature patch 2"
-git tag -a -m "Release 1.1" v1.1
-
-# 4. Create incremental bundle containing only delta since v1.0
-git bundle create ../update-v1.1.bundle v1.0..v1.1
-
-# 5. Verify incremental bundle against air-gapped repository state
-cd ../airgap-repo
-echo "=== Pre-update verification ==="
-git bundle verify ../update-v1.1.bundle
-
-# 6. Fetch incremental updates from bundle file into air-gapped repo
-echo "=== Fetching incremental update ==="
-git fetch ../update-v1.1.bundle refs/tags/v1.1:refs/tags/v1.1 main:main
-
-# 7. Display updated commit history
-echo "=== Updated airgap repository log ==="
-git log --oneline --graph --decorate
-```
-
-Running `bundle-incremental-lab.sh` verifies the prerequisite commit, imports the packfile delta, and updates local references.
-
-The execution output of `bundle-incremental-lab.sh` shows the incremental verification and updated branch log:
-
-```text
-repo.bundle is okay
-The bundle contains these 2 refs:
-2eaf6be963980a17907990fe5bc2c06df5cc07dd HEAD
-2eaf6be963980a17907990fe5bc2c06df5cc07dd refs/heads/main
-The bundle records a complete history.
-The bundle uses this hash algorithm: sha1
-Cloning into 'cloned'...
-hint: Using 'master' as the name for the initial branch. This default branch name
-hint: is subject to change. To configure the initial branch name to use in all
-hint: of your new repositories, which will suppress this warning, call:
-hint:
-hint: 	git config --global init.defaultBranch <name>
-hint:
-hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
-hint: 'development'. The just-created branch can be renamed via this command:
-hint:
-hint: 	git branch -m <name>
-2eaf6be b
-f08a5af a
-```
-
-## Transporting specific refspecs and tags
-
-`git bundle create` accepts explicit refspecs, allowing precise control over exported branches and tags without bundling experimental local work:
+Inside the receiving repository, treat the bundle file path as the remote argument:
 
 ```bash
-# Package specific release branches and production tags
-git bundle create release-2.4.bundle refs/heads/release/2.4 refs/tags/v2.4.0
+# Fetch into a dedicated remote-tracking namespace
+git fetch /mnt/usb/update-2.4-to-main.bundle refs/heads/main:refs/remotes/sneakernet/main
 
-# Package all tags and main branch
-git bundle create production.bundle main --tags
+# Inspect before merging
+git log --oneline main..sneakernet/main
+
+# Fast-forward local main
+git merge --ff-only sneakernet/main
 ```
 
-To list all references available within a bundle file without altering local workspace state or reading object streams, run `git bundle list-heads`:
+## Production use cases in 2025–2026
 
-```bash
-git bundle list-heads release-2.4.bundle
-```
+- **Air-gapped deployments and regulated environments**: Moving audited source trees and signed tags across physical security boundaries without exposing SSH/HTTPS endpoints.
+- **CI/CD seed caches and `bundleURI`**: Large monorepos host pre-generated full bundles on a CDN or object store (S3/GCS). Clients or CI runners download the bulk packfile over HTTP CDN (`git clone --bundle-uri=...`) and then run a tiny incremental `git fetch` against the origin Git server, cutting clone times and server CPU load.
+- **Offline backups**: Archiving a complete repository—including uncommitted branches if needed—into a single verifiable file that `git bundle verify` can integrity-check years later.
 
-The output displays pairs of object hashes and reference names:
+## Common failure modes
 
-```text
-repo.bundle is okay
-The bundle contains these 2 refs:
-2eaf6be963980a17907990fe5bc2c06df5cc07dd HEAD
-2eaf6be963980a17907990fe5bc2c06df5cc07dd refs/heads/main
-The bundle records a complete history.
-The bundle uses this hash algorithm: sha1
-Cloning into 'cloned'...
-hint: Using 'master' as the name for the initial branch. This default branch name
-hint: is subject to change. To configure the initial branch name to use in all
-hint: of your new repositories, which will suppress this warning, call:
-hint:
-hint: 	git config --global init.defaultBranch <name>
-hint:
-hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
-hint: 'development'. The just-created branch can be renamed via this command:
-hint:
-hint: 	git branch -m <name>
-2eaf6be b
-f08a5af a
-```
+| Failure | Cause | Resolution |
+| :--- | :--- | :--- |
+| `error: Repository lacks these prerequisite commits` | Incremental bundle was created against a baseline commit that the receiving repo does not have. | Check `git bundle verify` output for the missing commit OID; recreate the bundle using a common ancestor tag or create a full `--all` bundle. |
+| `warning: remote HEAD refers to nonexistent ref, unable to checkout` on `git clone` | Bundle was created with branch names only (no `HEAD` ref included). | Pass `-b main` to `git clone`, or include `HEAD` when running `git bundle create`. |
+| Bundle silently omits a branch | Empty branch or negative range excluded all commits on that branch (`fatal: Refusing to create empty bundle`). | Verify the range with `git log <range>` before bundling. |
+| Large bundle size despite small diff | Unrelated branches or unpruned build artifacts were included via `--all`. | Bundle explicit refs (`main v2.4.0`) instead of `--all`. |
 
-## Common mistakes
+## Related chapters
 
-| Mistake | Root Cause | Remediation |
-|---------|------------|-------------|
-| Missing prerequisites error during `git bundle verify` | The target repository does not contain the base commits required by an incremental bundle. | Create a broader bundle using an older ancestor revision, or supply the missing baseline commits to the target first. |
-| Unpackaged uncommitted changes | `git bundle create` only reads committed objects stored in the Git database; uncommitted work tree edits and staged index changes are ignored. | Commit work to a temporary branch or stash before generating a bundle. |
-| Dangling commits after `git bundle unbundle` | Using the low-level `unbundle` plumbing command unpacks objects into `.git/objects/pack` without updating branch pointers in `refs/heads/`. | Use `git fetch <bundle-path> <refspec>` or `git pull` instead of manual unbundling. |
-| Overwriting destination tracking branches | Fetching from a bundle file directly into currently checked-out branch heads can cause working tree collisions. | Fetch into explicit tracking branches (for example, `git fetch bundle.pack main:incoming-main`) and merge after reviewing. |
-
-## Pitfalls
-
-1. **Hash algorithm mismatches (SHA-1 vs. SHA-256):** Git bundles inherit the object format of the source repository. A bundle created from a SHA-256 repository cannot be verified or unpacked in a legacy SHA-1 repository.
-2. **Shallow repository boundaries:** Creating a bundle from a shallow clone (`git clone --depth`) can result in unexpected prerequisite dependencies or invalid bundle generation if required parent objects are missing locally.
-3. **Refspec ambiguity when fetching:** If a bundle contains `HEAD` alongside branch names, running `git fetch bundle.pack` without refspecs may update remote tracking branches (`FETCH_HEAD`) rather than local branch heads. Always specify explicit refspecs when updating target branches.
-4. **Large bundle file handling:** Because a bundle is a single monolithic binary file, network dropouts during file copy operations (over jumpboxes or web portals) can corrupt the entire archive. Run `git bundle verify` on the destination machine immediately after copy operations.
-
-## Summary
-
-- **`git bundle` creates portable, file-backed Git remotes** suitable for air-gapped, offline, or secure environment synchronization.
-- **`git bundle create` supports full repository exports (`--all`) and incremental deltas** using Git revision ranges (such as `v1.0..main`).
-- **`git bundle verify` checks archive structural integrity** and confirms the destination repository possesses all prerequisite baseline commits.
-- **Standard Git commands (`git clone`, `git fetch`, `git pull`, `git ls-remote`) operate directly on `.bundle` file paths** without requiring daemon processes or network sockets.
-
-## Sources
-
-- [git-bundle Documentation](https://git-scm.com/docs/git-bundle)
-- [git-fetch Documentation](https://git-scm.com/docs/git-fetch)
-- [git-rev-list Documentation](https://git-scm.com/docs/git-rev-list)
+- [Fetch, Pull, and Push](01-fetch-pull-push.md)
+- [Refspecs: how fetch and push map names](07-refspecs.md)
+- [Forks vs Clones](10-forks-vs-clones.md)

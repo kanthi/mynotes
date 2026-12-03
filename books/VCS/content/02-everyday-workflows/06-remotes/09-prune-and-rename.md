@@ -1,112 +1,135 @@
 ---
 title: Prune and Rename
 ---
-
 # Prune and Rename
 
-After this page you can tell a stale remote-tracking branch from a still-live server branch, prune the stale names with `git fetch --prune`, and rename a remote when "origin" is no longer the right label.
+Remote-tracking refs (`refs/remotes/origin/*`) are local snapshots of branches that existed on a remote the last time you fetched. When teammates merge pull requests and delete feature branches on the server, `git fetch` does not delete your local `origin/*` refs by default. Over months, those stale refs clutter `git branch -a`, slow down ref resolution, and obscure which branches are actually active.
 
-## Thesis
+## Pruning stale remote-tracking refs
 
-`git fetch` updates the remote-tracking refs under `refs/remotes/<remote>/` to match the server. By default it **adds and updates** those refs; it does **not** delete a local remote-tracking branch just because the server deleted the branch. The leftover name keeps looking like a real remote branch in `git branch -r` until you prune.
+### One-off pruning
 
-Renaming a remote (`git remote rename`) rewrites the remote's URL slots, the `refs/remotes/` namespace, and the upstream configuration on branches that pointed at it. Prune and rename are how you keep that map honest as remotes come and go.
+To delete local remote-tracking refs whose counterparts no longer exist on the remote:
 
-Verified with **git 2.47.3** against two local bare repositories (no network).
+```bash
+# Fetch new objects and prune deleted remote branches in one command
+git fetch --prune
 
-## Mental model
-
-```text
-  server (origin)                 your clone
-  refs/heads/main        <--fetch-->  refs/remotes/origin/main
-  refs/heads/stale  (deleted)         refs/remotes/origin/stale  <- leftover
-                                      refs/heads/stale           <- local branch, untouched by prune
+# Or prune a specific remote without fetching new objects
+git remote prune origin
 ```
 
-`git fetch --prune origin` deletes `origin/stale` once the server no longer has `stale`. It does not delete your local branch `stale`. After a rename, a local branch whose upstream vanished is reported as `[upstream/stale: gone]`.
+Preview what `git remote prune` will remove before committing to it:
 
-## Lab
-
-Two bare repos stand in for "upstream" and a "fork". The work clone starts with `origin` pointing at upstream.
-
-```text
-[main (root-commit) 312d103] initial
-To /tmp/r1112-labs/vcs/upstream.git
- * [new branch]      main -> main
-branch 'main' set up to track 'origin/main'.
-Switched to a new branch 'stale'
-[stale 0049373] stale work
-To /tmp/r1112-labs/vcs/upstream.git
- * [new branch]      stale -> stale
-branch 'stale' set up to track 'origin/stale'.
-Switched to branch 'main'
-Your branch is up to date with 'origin/main'.
-Deleted branch stale (was 0049373).
-===== remote heads after server deleted stale =====
-312d103e17b8485af0b36f4fffb4d637f7a03605	refs/heads/main
-===== local remote-tracking before fetch =====
-  origin/main
-  origin/stale
-===== fetch without prune =====
-tracking after fetch (no prune):
-  origin/main
-  origin/stale
-===== fetch --prune =====
-From /tmp/r1112-labs/vcs/upstream
- - [deleted]         (none)     -> origin/stale
-tracking after prune:
-  origin/main
-===== rename remote origin -> upstream =====
-upstream	/tmp/r1112-labs/vcs/upstream.git (fetch)
-upstream	/tmp/r1112-labs/vcs/upstream.git (push)
-* main  312d103 [upstream/main] initial
-  stale 0049373 [upstream/stale: gone] stale work
-To /tmp/r1112-labs/vcs/fork.git
- * [new branch]      main -> main
-branch 'main' set up to track 'origin/main'.
-===== remotes after adding fork as origin =====
-origin	/tmp/r1112-labs/vcs/fork.git (fetch)
-origin	/tmp/r1112-labs/vcs/fork.git (push)
-upstream	/tmp/r1112-labs/vcs/upstream.git (fetch)
-upstream	/tmp/r1112-labs/vcs/upstream.git (push)
+```bash
+git remote prune --dry-run origin
 ```
 
-The line `Deleted branch stale (was 0049373).` is the **server** deletion (`git --git-dir=upstream.git branch -D stale`). The work clone still has a local `stale` branch afterwards; prune only removed `origin/stale`. After `git remote rename origin upstream`, that local branch is still there, now tracking a missing `upstream/stale` (`gone`). Adding a new remote named `origin` that points at the fork is then safe: the old server became `upstream`.
+### Automatic pruning on every fetch
 
-A plain `git fetch origin` after the server delete printed nothing about `stale` and left `origin/stale` in place. Only `--prune` advertised the deletion.
+Enable `fetch.prune` globally so every `git fetch` and `git pull` automatically removes deleted remote-tracking refs:
 
-You can make prune the default for a remote with `git config fetch.prune true` or `git config remote.origin.prune true`. This lab used the explicit flag.
+```bash
+git config --global fetch.prune true
+```
 
-## Pitfalls
+> [!WARNING]
+> Git also offers `fetch.pruneTags = true`, which deletes **local tags** that no longer exist on the remote during `git fetch`. Only enable `fetch.pruneTags` if your workflow treats the remote as the sole source of truth for tags; otherwise, local-only release or experiment tags will be silently deleted on fetch.
 
-1. Treating `git branch -r` as a live server inventory — without prune it includes ghosts.
-2. Expecting `git fetch --prune` to delete your **local** branch of the same name. It will not. Delete that yourself when you are done (`git branch -d stale`), and only after you have decided the work is disposable.
-3. Renaming `origin` in a script that later assumes the name `origin` still points at the same host.
-4. Pruning automatically in a clone that uses unusual refspecs you have not reviewed — check `remote.<name>.fetch` first.
+### Cleaning up local branches marked `[gone]`
 
-## Worked scenarios
+Pruning removes `refs/remotes/origin/feat-x`, not your local `refs/heads/feat-x`. After pruning, `git branch -vv` marks orphaned local branches with `[gone]`.
 
-### Scenario A — a teammate deleted the branch on the server
+List all local branches whose upstream is gone:
 
-`git fetch` still shows `origin/topic`. Run `git fetch --prune` and look for `- [deleted] (none) -> origin/topic`. If you still have a local `topic`, `git branch -vv` will eventually show `[origin/topic: gone]` once the tracking name is gone or after a rename as in the lab.
+```bash
+git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads \
+  | awk '$2 == "[gone]" {print $1}'
+```
 
-### Scenario B — you forked, and "origin" should mean your fork
+To delete those local branches safely (using `-d`, which refuses to delete branches with unmerged commits):
 
-Rename the upstream remote first (`git remote rename origin upstream`), then `git remote add origin <fork-url>` and push, as the lab did. Fetch and push defaults then go to the fork; `upstream` remains available for `git fetch upstream`.
+```bash
+git fetch --prune
+git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads \
+  | awk '$2 == "[gone]" {print $1}' \
+  | xargs -r git branch -d
+```
 
-### Scenario C — dry-run before pruning
+> [!TIP]
+> If a PR was **squash-merged** or **rebased** on GitHub/GitLab, `git branch -d` will refuse to delete the local branch because the original commit OIDs are not in `main`. Verify the PR is merged, then remove the branch intentionally with `git branch -D <branch>`.
 
-`git remote prune origin --dry-run` lists what would be deleted without changing refs. Use it when you are unsure why a name is disappearing.
+## Renaming and updating remotes
 
-## Summary
+### Renaming a remote
 
-- `git fetch` does not delete stale remote-tracking branches unless you prune.
-- `git fetch --prune <remote>` drops tracking refs the server no longer has; local branches stay.
-- `git remote rename` rewrites URLs, remote-tracking names, and upstream configuration.
-- `[remote/branch: gone]` means this local branch still exists but its configured upstream ref does not.
+When you clone a fork and later add the canonical repository, you often rename `origin` to `fork` or `upstream`:
 
-## Sources
+```bash
+git remote rename origin fork
+```
 
-- [git-fetch](https://git-scm.com/docs/git-fetch)
-- [git-remote](https://git-scm.com/docs/git-remote)
-- [git-branch](https://git-scm.com/docs/git-branch)
+`git remote rename` atomically updates:
+- `[remote "origin"]` to `[remote "fork"]` in `.git/config`
+- The fetch refspec (`+refs/heads/*:refs/remotes/fork/*`)
+- All `refs/remotes/origin/*` refs to `refs/remotes/fork/*`
+- Every `branch.<name>.remote` entry pointing to `origin`
+
+### Changing a remote's URL
+
+To switch from HTTPS to SSH (or update a migrated repository URL) without re-cloning:
+
+```bash
+git remote set-url origin git@github.com:org/service.git
+git remote -v
+```
+
+If you use separate fetch and push URLs (for example, fetching from an anonymous HTTPS mirror and pushing over SSH):
+
+```bash
+git remote set-url --push origin git@github.com:org/service.git
+```
+
+## Renaming branches locally and remotely
+
+Git has no remote "rename branch" protocol command. Renaming a shared branch is a sequence of four local/remote operations:
+
+```bash
+# 1. Rename the local branch
+git branch -m old-name new-name
+
+# 2. Push the new name and update upstream tracking
+git push -u origin new-name
+
+# 3. Delete the old branch on the remote
+git push origin --delete old-name
+```
+
+### Updating `origin/HEAD` after a default-branch rename
+
+When a repository's default branch changes on the server (for example, `master` to `main`), your local `refs/remotes/origin/HEAD` may still point to the old name. Refresh it with:
+
+```bash
+git remote set-head origin --auto
+```
+
+To rename your local default branch to match and point its upstream to `origin/main`:
+
+```bash
+git branch -m master main
+git fetch origin
+git branch -u origin/main main
+git remote set-head origin --auto
+```
+
+## Common failure modes
+
+- **Deleting the currently checked-out branch**: `git branch -d` fails if `HEAD` points to the branch being deleted. Switch to `main` first (`git switch main`).
+- **`git remote rename` fails with `error: Could not rename config section`**: A remote with the target name already exists in `.git/config`. Check `git remote -v` and remove or rename the conflicting remote first.
+- **Stale `origin/HEAD` breaks scripts**: Scripts using `origin/HEAD` (such as `git log origin/HEAD..HEAD`) fail with `fatal: ambiguous argument 'origin/HEAD'` after the old default branch is pruned. Run `git remote set-head origin --auto` to repair it.
+
+## Related chapters
+
+- [Multiple Remotes](02-multiple-remotes.md)
+- [Tracking branches and upstream: -u, @{u}, and status](06-tracking-and-upstream.md)
+- [Refspecs: how fetch and push map names](07-refspecs.md)

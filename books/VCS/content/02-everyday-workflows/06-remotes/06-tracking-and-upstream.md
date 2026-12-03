@@ -1,137 +1,161 @@
 ---
 title: 'Tracking branches and upstream: -u, @{u}, and status'
 ---
-
 # Tracking branches and upstream: -u, @{u}, and status
 
-After this page you can set an upstream with `git push -u`, read the upstream tip as `@{u}`, interpret `git status -sb` ahead/behind counts, and fix a branch that has no upstream.
+A local branch in Git is an independent pointer in `refs/heads/`. It does not automatically know which remote branch it corresponds to unless you link it to an **upstream** (also called a remote-tracking branch). That link powers `git status` ahead/behind counts, parameterless `git pull` and `git push`, and revision shorthands like `@{u}`.
 
-## Thesis
+## How Git stores upstream configuration
 
-A local branch becomes useful for collaboration when it **tracks** a remote-tracking branch. Tracking stores two config keys (`branch.<name>.remote` and `branch.<name>.merge`) so `git pull`, `git push`, and `git status` know the default partner without you typing it every time.
+When a local branch `feat/auth` tracks `origin/feat/auth`, Git writes two keys in `.git/config`:
 
-Verified with **git 2.47.3**.
-
-## Mental model
-
-```text
-  local feat  ──tracks──►  origin/feat  (remote-tracking ref)
-       │                         │
-       │                         └─ updated by fetch
-       └─ your commits
+```ini
+[branch "feat/auth"]
+	remote = origin
+	merge = refs/heads/feat/auth
 ```
 
-`@{u}` means "the upstream of HEAD". `@{upstream}` is the long form.
+Notice what `merge` holds: the **remote** ref name (`refs/heads/feat/auth`), not the local remote-tracking ref (`refs/remotes/origin/feat/auth`). Git combines `branch.<name>.remote` with `branch.<name>.merge` through the remote's fetch refspec to resolve the local remote-tracking branch dynamically.
 
-## Lab
+> [!NOTE]
+> Because `branch.<name>.merge` stores the ref name on the remote, renaming the remote with `git remote rename` automatically updates `branch.<name>.remote` without breaking the `merge` path.
 
-<!-- file: upstream-lab.sh -->
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-rm -rf /tmp/up-demo && mkdir /tmp/up-demo && cd /tmp/up-demo
-git init -b main
-git config user.name t
-git config user.email t@t
-git commit --allow-empty -m a
-git init --bare bare.git
-git remote add origin "$(pwd)/bare.git"
-git push -u origin main
-git checkout -b feat
-git commit --allow-empty -m f1
-git push -u origin feat
-git status -sb
-git rev-parse --abbrev-ref '@{u}'
-git config --get-regexp 'branch\.(main|feat)\.'
-```
+## Setting, changing, and removing an upstream
 
-Verified output:
+### When pushing a new local branch
 
-```text
-## feat...origin/feat
-?? bare.git/
-?? out.txt
-origin/feat
-branch.main.remote origin
-branch.main.merge refs/heads/main
-branch.feat.remote origin
-branch.feat.merge refs/heads/feat
-```
-
-## Everyday commands
+Passing `-u` (`--set-upstream`) on your first push creates the remote branch and writes the tracking configuration in one step:
 
 ```bash
-git push -u origin HEAD          # set upstream to matching remote name
-git branch -vv                   # see tracking and ahead/behind
-git status -sb                   # ## feat...origin/feat [ahead 1]
-git log @{u}..HEAD               # commits you have not pushed
-git log HEAD..@{u}               # commits you have not merged/rebased
+git switch -c feat/rate-limit
+# ... commit changes ...
+git push -u origin feat/rate-limit
 ```
 
-Unset or change:
+In Git 2.37+, you can eliminate `-u` for same-named branches by enabling `push.autoSetupRemote`:
+
+```bash
+git config --global push.autoSetupRemote true
+```
+
+With `push.autoSetupRemote = true`, running `git push` on a branch with no upstream automatically creates the remote branch on `origin` (or `remote.pushDefault`) and sets up tracking.
+
+### Linking to an existing remote-tracking branch
+
+When you check out a branch name that exists on exactly one remote, Git automatically creates the local branch and sets its upstream:
+
+```bash
+git fetch origin
+git switch feat/rate-limit
+```
+
+To bind an already-existing local branch to a remote-tracking branch without pushing:
+
+```bash
+git branch -u origin/feat/rate-limit
+```
+
+To target a branch other than the currently checked-out one, pass its name as the second argument:
+
+```bash
+git branch -u origin/main release-prep
+```
+
+### Removing an upstream link
+
+To detach a branch from its upstream—useful before repurposing a local branch or avoiding accidental pushes to `main`:
 
 ```bash
 git branch --unset-upstream
-git branch -u origin/other
 ```
 
-`branch.autoSetupMerge` / `push.autoSetupRemote` (newer Git) can create tracking automatically on first push — know what your version defaults to.
+## The `@{u}` and `@{push}` shorthands
 
-## Pitfalls
+Once an upstream is configured, `@{upstream}` (abbreviated `@{u}`) resolves to the local remote-tracking commit for the current branch (for example, `refs/remotes/origin/feat/rate-limit`). You can also prefix it with a branch name, such as `main@{u}`.
 
-1. Pushing without `-u` then wondering why `git status` does not show ahead/behind.
-2. Tracking a remote branch that was deleted — `git fetch --prune` then fix upstream.
-3. Confusing the remote-tracking name `origin/feat` with the remote URL.
-4. Using `@{u}` when no upstream is set — Git errors; set one first.
+Common commands using `@{u}`:
 
-## Summary
-
-- `push -u` records remote + merge ref for the current branch.
-- `@{u}` is shorthand for that upstream tip.
-- Status and pull/push defaults depend on tracking — set it deliberately.
-
-
-## Worked scenarios
-
-### Scenario A — first push of a feature branch
 ```bash
-git switch -c feat/login
-# ... commits ...
-git push -u origin HEAD
-```
-
-Thereafter `git push` / `git pull` need no remote arguments.
-
-### Scenario B — see what you are about to push
-```bash
+# Inspect commits you have locally that are not yet on the remote
 git log --oneline @{u}..HEAD
+
+# Inspect commits fetched from the remote that are not yet integrated locally
+git log --oneline HEAD..@{u}
+
+# Diff your local branch against the last fetched remote state
 git diff @{u}
+
+# Rebase local commits onto the fetched upstream without running pull
+git fetch origin
+git rebase @{u}
 ```
 
-### Scenario C — recover after someone deleted the remote branch
+### Triangular workflows and `@{push}`
+
+In fork-based open-source workflows, you often fetch/pull from `upstream/main` (`@{u}`) while pushing your work to `origin/feat/x` (`@{push}`). Git separates these two targets when `remote.pushDefault` or `branch.<name>.pushRemote` is configured:
+
 ```bash
-git fetch --prune
-git branch -vv
-git branch -u origin/feat/login-v2
+git config remote.pushDefault origin
+git switch -c feat/cache --track upstream/main
 ```
 
-## Config keys
+Here:
+- `@{u}` resolves to `refs/remotes/upstream/main` (where you rebase from).
+- `@{push}` resolves to `refs/remotes/origin/feat/cache` (where `git push` sends commits).
+
+You can inspect both targets simultaneously with `git rev-parse --symbolic-full-name`:
+
+```bash
+git rev-parse --symbolic-full-name @{u} @{push}
+```
+
+## Reading tracking status
+
+### Short status (`git status -sb`)
+
+`git status -sb` prints the branch header with ahead/behind counts relative to `@{u}`:
 
 ```text
-branch.feat.remote = origin
-branch.feat.merge  = refs/heads/feat
+## feat/rate-limit...origin/feat/rate-limit [ahead 2, behind 1]
+ M internal/limiter/token_bucket.go
 ```
 
-`git rev-parse --abbrev-ref @{u}` prints `origin/feat` when tracking is healthy.
+`ahead 2` means two commits are reachable from `HEAD` but not from `origin/feat/rate-limit`. `behind 1` means one commit is reachable from `origin/feat/rate-limit` (as of your last `git fetch`) but not from `HEAD`.
 
-## Common mistakes (extended)
+> [!IMPORTANT]
+> Ahead/behind counts are strictly local comparisons against `refs/remotes/...`. They do not contact the network. Always run `git fetch` before trusting `[ahead ...]` or `[up to date]`.
 
-- Creating a local branch named `origin/feat` by accident.
-- Assuming `git pull` rebases because of tracking — pull behavior is `pull.rebase` / `--rebase`.
-- Tracking `origin/main` from a feature branch "for convenience" — status becomes meaningless.
+### Verbose branch listing and scripting
 
+`git branch -vv` lists every local branch, its tip commit, its upstream, and its divergence:
 
-## Sources
+```bash
+git branch -vv
+```
 
-- [git-push: -u](https://git-scm.com/docs/git-push#Documentation/git-push.txt--u)
-- [gitrevisions: upstream](https://git-scm.com/docs/gitrevisions)
+```text
+* feat/rate-limit 8a1f3c2 [origin/feat/rate-limit: ahead 2, behind 1] add burst cap
+  fix/typo        4c90e11 [origin/fix/typo: gone] fix README typo
+  main            b72d004 [origin/main] merge PR #412
+```
+
+For scripts and automation, avoid parsing `git branch -vv` human output. Use `git for-each-ref` instead:
+
+```bash
+git for-each-ref --format='%(refname:short) -> %(upstream:short) %(upstream:track)' refs/heads
+```
+
+## Common failure modes
+
+| Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| `fatal: The current branch X has no upstream branch.` | Branch was created locally without tracking and `push.autoSetupRemote` is `false`. | Run `git push -u origin X` or enable `git config --global push.autoSetupRemote true`. |
+| `[origin/X: gone]` in `git branch -vv` | Remote branch was deleted (for example, after merging a PR) and `git fetch --prune` removed the tracking ref. | Switch to `main`, pull, and delete the local branch with `git branch -d X`. |
+| `git pull` fails with `Need to specify how to reconcile divergent branches.` | Local and upstream diverged and `pull.rebase` / `pull.ff` is unset in modern Git. | Decide explicitly: `git pull --rebase` or `git pull --ff-only`, or set `pull.rebase` / `pull.ff`. |
+| `git push` rejects after `git branch -u upstream/main` | `push.default` is `upstream` or branch name matches `main` on a protected remote. | Check `git rev-parse --symbolic-full-name @{push}` before pushing; configure `remote.pushDefault origin` for fork workflows. |
+
+## Related chapters
+
+- [Fetch, Pull, and Push](01-fetch-pull-push.md)
+- [Refspecs: how fetch and push map names](07-refspecs.md)
+- [Prune and Rename](09-prune-and-rename.md)

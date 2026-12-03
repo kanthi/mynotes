@@ -4,75 +4,76 @@ title: 'References: Branches, Tags, and HEAD'
 
 # References: Branches, Tags, and HEAD
 
-After this page you can say what a ref is, where it lives, and how HEAD relates to a branch.
+References (refs) map human-readable names to immutable object IDs. While `.git/objects/` is append-only and content-addressed, `.git/refs/` is a mutable pointer table that tracks branch tips, release tags, remote state, and the current checkout target.
 
-## A ref is a name for a hash
+## Reference Namespaces
 
-A **ref** (reference) is a name that points at a commit (or, for annotated tags, at a tag object). Git stores them as files under `.git/refs/` and, when there are many, in `.git/packed-refs`.
+| Namespace | Purpose | Mutability |
+| :--- | :--- | :--- |
+| `refs/heads/<name>` | Local branches | Advances on commit; movable via `reset`, `rebase`, `branch -f` |
+| `refs/tags/<name>` | Tags (lightweight or pointing to annotated `tag` objects) | Intended to be static once published |
+| `refs/remotes/<remote>/<branch>` | Remote-tracking branches (cached last-seen remote state) | Updated only by `fetch`, `pull`, or `push` |
+| `refs/stash` | Most recent stash commit (with history in its reflog) | Updated by `git stash` |
+| `refs/notes/*` | Out-of-band annotations attached to commits without changing commit hashes | Updated by `git notes` |
+| `HEAD` | Symbolic ref (`ref: refs/heads/main`) or detached raw OID | Updated on `switch`, `checkout`, `commit`, `reset` |
 
-| Ref | Typical path | Meaning |
-|-----|--------------|---------|
-| Branch | `.git/refs/heads/main` | Movable name for a line of work |
-| Tag | `.git/refs/tags/v1.0` | Name meant to stay put |
-| Remote-tracking | `.git/refs/remotes/origin/main` | Last-seen tip of a branch on a remote |
-| HEAD | `.git/HEAD` | Where you are |
+## Symbolic Refs and `HEAD`
 
-```bash
-git rev-parse main
-git rev-parse HEAD
-cat .git/HEAD
-# ref: refs/heads/main
-```
-
-`git rev-parse` turns a name into a hash. Use it when a diagram and the disk disagree in your head.
-
-## Branches move, tags mostly do not
+`HEAD` normally stores a **symbolic reference** rather than a raw commit hash:
 
 ```bash
-git branch                  # local branches
-git branch feature          # new name at current HEAD
-git switch feature          # HEAD now points at feature
-git switch -c hotfix        # create and switch
+git symbolic-ref HEAD
 ```
-
-`git switch` is the modern command for changing branches (`git checkout` still works; this book uses `switch` for branches and `restore` for files).
-
-A tag is a bookmark:
-
-```bash
-git tag v0.1                # lightweight: a name at HEAD
-git tag -a v0.1 -m "first"  # annotated: a tag object
-```
-
-Moving a published tag surprises people who already fetched it. Moving a branch is normal.
-
-## HEAD is usually a pointer to a pointer
 
 ```text
-.git/HEAD          →  ref: refs/heads/main
-.git/refs/heads/main →  a1b2c3d4….
+refs/heads/main
 ```
 
-Commit while on `main`: Git writes a new commit whose parent is `a1b2c3d4…`, then overwrites `refs/heads/main` with the new hash. HEAD did not change its text; the branch it names did.
+When you run `git commit`, Git reads `HEAD`, follows the symbolic ref to `refs/heads/main`, creates a new commit whose parent is the previous value of `refs/heads/main`, and atomically updates `refs/heads/main` to the new commit ID. `HEAD` itself does not change—it still points to `refs/heads/main`.
 
-**Detached HEAD:** `.git/HEAD` contains a raw hash instead of `ref: refs/heads/…`. You get there with `git switch --detach`, or by checking out a tag. To keep work from a detached HEAD:
+## Storage Backends: Loose/Packed Refs vs. Reftable
+
+Historically, Git stored each ref as a small text file under `.git/refs/` (**loose refs**) and periodically consolidated them into a single sorted `.git/packed-refs` file. While simple, loose refs suffer from filesystem overhead in repositories with tens of thousands of branches or tags, case-sensitivity bugs on macOS/Windows, and lock contention during concurrent updates.
+
+Modern Git (2.45+) includes the **reftable** backend (`--ref-format=reftable`), an immutable binary table format stored under `.git/reftable/`:
 
 ```bash
-git switch -c keep-this
+git init --ref-format=reftable /tmp/reftable-demo
+cd /tmp/reftable-demo
+git commit --allow-empty -m "init"
+git show-ref
 ```
-
-That creates a branch at the current commit and attaches HEAD to it.
-
-## Remote-tracking names
-
-After you add a remote named `origin` and fetch (chapter 11):
 
 ```text
-refs/remotes/origin/main
+4b825dc... refs/heads/main
 ```
 
-That is *your* last photograph of `main` on that remote. It updates on fetch. You do not commit onto it. Your local `main` is a separate name you push.
+Reftable provides:
 
-## Plumbing vs porcelain
+- **Prefix compression and binary search:** $O(\log N)$ lookups even with 100,000+ refs.
+- **Atomic multi-ref transactions:** Multiple branches and tags update in a single atomic table append.
+- **Filesystem independence:** Ref names are stored inside binary tables, eliminating macOS/Windows case-folding collisions.
 
-`git branch`, `git switch`, `git tag` are **porcelain** (human commands). `git update-ref` and `git symbolic-ref` are **plumbing** (the same operations, no sugar). This book stays on porcelain until internals (chapter 16). Knowing refs are files is enough to understand why creating a branch is cheap: Git writes a 41-byte file.
+> [!TIP]
+> You can inspect or migrate an existing repository to reftable in Git 2.45+ using `git refs migrate --ref-format=reftable` (available in Git 2.46+). Verify third-party tools (such as older IDE plugins or custom hooks) do not read `.git/refs/` directly instead of calling `git show-ref` or `git for-each-ref`.
+
+## Atomic Ref Updates and Reflogs
+
+In automation and hooks, never edit ref files directly. Use `git update-ref` with an expected old OID (compare-and-swap) or transactional `--stdin` blocks to prevent race conditions:
+
+```bash
+# Atomic compare-and-swap: update only if current value matches $OLD_OID
+git update-ref refs/heads/main "$NEW_OID" "$OLD_OID"
+```
+
+Every local ref update is recorded in `.git/logs/` (**reflogs**), logging the old OID, new OID, timestamp, and action (`commit`, `rebase`, `reset`). Reflogs expire locally (default 90 days for reachable entries, 30 days for unreachable) and are never pushed to remotes.
+
+## Failure Modes
+
+> [!WARNING]
+> **Failure mode — Directory/File (D/F) ref conflicts:** In the loose-ref backend, `refs/heads/feature` is a file, while `refs/heads/feature/auth` requires `refs/heads/feature/` to be a directory. You cannot have both branches simultaneously in a loose-ref repo; `git branch feature/auth` fails with `cannot lock ref`. Reftable avoids this restriction on disk, though Git still enforces D/F rules for compatibility.
+
+> [!CAUTION]
+> **Failure mode — Case-insensitive filesystem collisions:** On macOS (APFS) and Windows (NTFS), creating both `refs/heads/Release` and `refs/heads/release` with loose refs maps both branches to the same file on disk, silently overwriting one branch's pointer. Standardize on lowercase branch names or use the `reftable` backend.
+
+Next, see how refs synchronize across repositories in [The Distributed Model](06-distributed-model.md).

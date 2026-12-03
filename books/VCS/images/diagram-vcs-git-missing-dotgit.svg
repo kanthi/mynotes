@@ -1,71 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-label="Git discovery when .git is missing. Git looks for .git/HEAD, then for bare-repo files HEAD, config, objects and refs in the current directory. With a forged config that sets core.bare=false, core.worktree='.' and core.fsmonitor='...', git status runs the fsmonitor hook as the current user. Defenses: safe.bareRepository=explicit refuses unexpected bare repositories, and safe.directory refuses to parse a config owned by another user. safe.directory=* turns that defense off." color-scheme="light">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      /* Light palette (PDF/EPUB + Quarto light).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-      .rack { fill: #dce5ef; stroke: #8fa0b3; stroke-width: 1.4; }
-      .bay { fill: #f7fafc; stroke: #a8b7c8; stroke-width: 1.2; }
-      .warn { fill: #fbe9e7; stroke: #d08770; stroke-width: 1.4; }
-      .ok { fill: #e6f4ea; stroke: #6aa57a; stroke-width: 1.4; }
-    </style>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="720" height="440" rx="16"/>
-  <rect x="0" y="0" width="720" height="440" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="704" height="424" rx="12"/>
-  <text x="360" y="32" text-anchor="middle" class="title">When .git is gone, the work tree can become the repository</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">Git 2.47+ · discovery order → forged config → fsmonitor hook</text>
-  <rect class="rack" x="30" y="70" width="220" height="160" rx="8"/>
-  <text x="140" y="90" text-anchor="middle" class="label">discovery order</text>
-  <rect class="bay" x="44" y="104" width="192" height="36" rx="4"/>
-  <text x="140" y="126" text-anchor="middle" class="ip">1. .git/HEAD ?</text>
-  <rect class="bay" x="44" y="148" width="192" height="48" rx="4"/>
-  <text x="140" y="166" text-anchor="middle" class="ip">2. ./HEAD + ./objects</text>
-  <text x="140" y="184" text-anchor="middle" class="ip">+ ./refs ?</text>
-  <text x="140" y="208" text-anchor="middle" class="muted">yes → this directory is the repo</text>
-  <path class="link" d="M250 150 L 290 150"/>
-  <path class="link" d="M282 144 L 290 150 L 282 156"/>
-  <rect class="warn" x="290" y="70" width="200" height="160" rx="8"/>
-  <text x="390" y="90" text-anchor="middle" class="label">forged files at repo root</text>
-  <text x="390" y="112" text-anchor="middle" class="ip">config:</text>
-  <text x="390" y="130" text-anchor="middle" class="ip">  bare = false</text>
-  <text x="390" y="148" text-anchor="middle" class="ip">  worktree = "."</text>
-  <text x="390" y="166" text-anchor="middle" class="ip">  fsmonitor = "…"</text>
-  <text x="390" y="190" text-anchor="middle" class="muted">HEAD · index · objects/ · refs/</text>
-  <text x="390" y="210" text-anchor="middle" class="muted">(planted before .git is deleted)</text>
-  <path class="link" d="M490 150 L 530 150"/>
-  <path class="link" d="M522 144 L 530 150 L 522 156"/>
-  <rect class="node" x="530" y="70" width="160" height="160" rx="8"/>
-  <text x="610" y="90" text-anchor="middle" class="label">git status</text>
-  <text x="610" y="114" text-anchor="middle" class="ip">reads forged</text>
-  <text x="610" y="132" text-anchor="middle" class="ip">config, then</text>
-  <text x="610" y="150" text-anchor="middle" class="ip">runs fsmonitor</text>
-  <text x="610" y="168" text-anchor="middle" class="ip">as the current</text>
-  <text x="610" y="186" text-anchor="middle" class="ip">user</text>
-  <text x="610" y="210" text-anchor="middle" class="muted">RCE in Looker</text>
-  <rect class="ok" x="30" y="250" width="330" height="120" rx="8"/>
-  <text x="195" y="270" text-anchor="middle" class="label">safe.bareRepository = explicit</text>
-  <text x="195" y="292" text-anchor="middle" class="muted">protected config only (global / system)</text>
-  <text x="195" y="314" text-anchor="middle" class="ip">refuses bare repos not named by</text>
-  <text x="195" y="332" text-anchor="middle" class="ip">--git-dir / $GIT_DIR  (Git 3.0 default)</text>
-  <rect class="ok" x="380" y="250" width="310" height="120" rx="8"/>
-  <text x="535" y="270" text-anchor="middle" class="label">safe.directory</text>
-  <text x="535" y="292" text-anchor="middle" class="muted">protected config only</text>
-  <text x="535" y="314" text-anchor="middle" class="ip">refuse config owned by someone else</text>
-  <text x="535" y="332" text-anchor="middle" class="ip">safe.directory=* turns this OFF</text>
-  <rect class="bubble" x="30" y="386" width="660" height="36" rx="8"/>
-  <text x="360" y="408" text-anchor="middle" class="ip">Looker CVE-2025-12472: delete "/" wiped .git first; a large decoy delayed the rest; git status ran fsmonitor</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Git discovery when .git is missing. Git looks for .git/HEAD, then for bare-repo files HEAD, config, objects and refs in the current directory. With a forged config that sets core.bare=false, core.worktree=&#x27;.&#x27; and core.fsmonitor=&#x27;...&#x27;, git status runs the fsmonitor hook as the current user. Defenses: safe.bareRepository=explicit refuses unexpected bare repositories, and safe.directory refuses to parse a config owned by another user. safe.directory=* turns that defense off." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Missing .git Discovery, Forged Config &amp; Defenses</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Bare-repo fallback when .git is absent, fsmonitor hook execution, and safe.* guards</text>
+<path d="M 200 121 H 350" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="209.0" y="73.0" width="132" height="46" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="275" y="92.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">looks for HEAD,</text>
+<text x="275" y="106.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">config, refs/</text>
+<path d="M 470 121 H 610" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="463.0" y="73.0" width="154" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="540" y="92.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">forged config</text>
+<text x="540" y="106.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">triggers fsmonitor</text>
+<path d="M 118 202 V 268" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<rect x="52.0" y="216.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="118" y="235.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">blocks fallback</text>
+<path d="M 410 202 V 232 H 605 V 268" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="418.5" y="216.0" width="183" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="510" y="235.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">blocks untrusted owner</text>
+<rect x="36" y="82" width="164" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 36 100 L 36 91 Q 36 82 45 82 L 191 82 Q 200 82 200 91 L 200 100 Z" fill="#e8eef5"/>
+<line x1="36" y1="100" x2="200" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="48" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ git status</text>
+<text x="46" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  no .git/HEAD found</text>
+<text x="46" y="146" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  fallback -&gt; bare</text>
+<text x="118.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Git Discovery</text>
+<text x="118.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">cwd has no .git/</text>
+<path d="M 410.0 93.0 L 438.0 107.0 L 410.0 121.0 L 382.0 107.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 382.0 107.0 L 410.0 121.0 L 410.0 149.0 L 382.0 135.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 438.0 107.0 L 410.0 121.0 L 410.0 149.0 L 438.0 135.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="410.0" cy="107.0" r="3.5" fill="#c53030"/>
+<text x="410.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Forged Repo</text>
+<text x="410.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">HEAD, config, objects/</text>
+<rect x="610" y="82" width="174" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 610 100 L 610 91 Q 610 82 619 82 L 775 82 Q 784 82 784 91 L 784 100 Z" fill="#e8eef5"/>
+<line x1="610" y1="100" x2="784" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="622" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="632" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="642" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="620" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">core.bare = false</text>
+<text x="620" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">core.worktree = .</text>
+<text x="620" y="146" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">core.fsmonitor = cmd</text>
+<text x="697.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Hook Execution</text>
+<text x="697.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">runs as current user</text>
+<rect x="42" y="268" width="346" height="128" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="56" y="257" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="121.0" y="271.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">Defense 1</text>
+<text x="64" y="298" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">safe.bareRepository=explicit</text>
+<text x="64" y="316" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">git config --global safe.bareRepository explicit</text>
+<text x="64" y="335" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Refuses implicit bare-repo discovery in cwd.</text>
+<text x="64" y="350" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Requires explicit --git-dir or GIT_DIR.</text>
+<rect x="432" y="268" width="346" height="128" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="446" y="257" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="511.0" y="271.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">Defense 2</text>
+<text x="454" y="298" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">safe.directory Ownership Check</text>
+<text x="454" y="316" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Avoid safe.directory=* (disables check)</text>
+<text x="454" y="335" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Refuses to parse config owned by another user.</text>
+<text x="454" y="350" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Prevents shared-dir / archive-unpack attacks.</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Always inspect untrusted archives for stray HEAD/config/objects/ before running git commands</text>
 </svg>

@@ -4,152 +4,122 @@ title: 'Interactive add: stage hunks with git add -p'
 
 # Interactive add: stage hunks with git add -p
 
-After reading this chapter, you can interactively stage partial file changes using `git add -p`, split large changes into smaller hunks, edit hunk diffs on the fly, and inspect staged versus unstaged work across your repository.
+During active development, a single working tree often accumulates unrelated edits: a bug fix, a refactor, and temporary debug logging in the same file. Committing everything with `git add .` bundles unrelated changes into one commit, complicating code review and breaking `git bisect` or `git revert`. `git add -p` (`--patch`) lets you inspect and stage individual diff hunks selectively.
 
-## Staging by hunk instead of file
+## Hunk Anatomy and the Three Trees
 
-Standard `git add <file>` is an all-or-nothing operation: it moves every modified line in a file directly into the staging area (the index). When working on complex tasks, developers frequently modify multiple unrelated features, fix typos, or insert temporary debug statements in the exact same file. Committing the entire file forces unrelated edits into a single commit, polluting project history and complicating code reviews.
-
-`git add -p` (short for `--patch`) opens an interactive prompt that splits file modifications into discrete visual sections called **hunks**. For each hunk, Git displays a unified diff and asks what you want to do with those specific lines. By selecting which hunks enter the index, you can craft atomic commits—commits that address exactly one logical fix or feature—without stashing or undoing work in your working directory.
-
-## Mental model
-
-When running patch mode, Git presents diff hunks sequentially, comparing your working tree against the index.
+`git add -p` compares the **index** (staging area) against the **working tree** and presents each contiguous block of changes—called a **hunk**—for approval.
 
 ```text
- working tree (local edits)
-       │
-       ├─► Hunk 1  ──► [ y ] ──► Index (Staged for commit)
-       │
-       ├─► Hunk 2  ──► [ n ] ──► Remains in Working Tree (Unstaged)
-       │
-       └─► Hunk 3  ──► [ s ] ──► Split into smaller sub-hunks
++-------------------------------------------------------+
+| @@ -12,6 +12,8 @@ def process_order(order):           |
+|  def validate(order):                                 |
+| -    if order.total < 0:                              |
+| +    if order.total <= 0:                             |
+|          raise ValueError("invalid total")            |
+| +    logger.debug("validated order %s", order.id)     |
+|      return True                                      |
++-------------------------------------------------------+
 ```
 
-Selecting `y` (yes) copies only that hunk's changes to the index. Selecting `n` (no) leaves those lines unstaged in your working directory.
+The header `@@ -12,6 +12,8 @@` means: starting at line 12 of the index version, 6 lines are shown; starting at line 12 of the working-tree version, 8 lines are shown. Lines starting with `-` exist only in the index; lines starting with `+` exist only in the working tree; lines starting with a space are unchanged context lines (3 lines before and after by default).
 
-## Interactive prompt commands
+## Interactive Prompt Commands
 
-When `git add -p` launches, Git displays the hunk header (showing line numbers) and diff body, followed by the prompt: `Stage this hunk [y,n,q,a,d,e,?]?`.
+Running `git add -p` (or `git add -p <file>`) prompts at each hunk with `Stage this hunk [y,n,q,a,d,s,e,?]?`:
 
-Entering `?` shows a help summary of all interactive options:
+| Key | Action | When to Use |
+| :--- | :--- | :--- |
+| `y` | Stage this hunk | The entire hunk belongs in the next commit |
+| `n` | Do not stage this hunk | Leave this hunk in the working tree for a later commit |
+| `q` | Quit | Stop staging; keep hunks already marked `y` |
+| `a` | Stage this and all remaining hunks in this file | Remaining hunks in the file belong together |
+| `d` | Do not stage this or any remaining hunks in this file | Skip the rest of the current file |
+| `s` | Split the hunk into smaller hunks | Two unrelated edits are separated by at least one context line |
+| `e` | Manually edit the hunk in `$EDITOR` | Unrelated edits are on adjacent lines with no context between them |
+| `j` / `k` | Jump to next / previous undecided hunk | Navigate large diffs (`J`/`K` include already-decided hunks) |
+| `/` | Search for a hunk matching a regex | Jump directly to a specific symbol or change |
+| `?` | Print help summary | Reference available keys at the prompt |
 
-| Option | Action |
-|--------|--------|
-| `y` | Stage this hunk for the next commit |
-| `n` | Do not stage this hunk; leave it unstaged in the working tree |
-| `q` | Quit interactive add; keep all decisions made so far |
-| `a` | Stage this hunk and all remaining hunks in this file |
-| `d` | Do not stage this hunk or any remaining hunks in this file |
-| `g` | Select a hunk to go to by number |
-| `/` | Search for a hunk matching the given regex |
-| `j` | Leave this hunk undecided and move to the next undecided hunk |
-| `k` | Leave this hunk undecided and move to the previous undecided hunk |
-| `s` | Split the current hunk into smaller hunks (if empty lines separate changes) |
-| `e` | Manually edit the current hunk in your default text editor |
+> [!NOTE]
+> `git add -p` only inspects **tracked** files. Newly created untracked files do not appear in `git add -p`. To stage part of a new file interactively, register its path in the index first with `git add -N <file>` (`--intent-to-add`), then run `git add -p <file>`.
 
-## Lab: staging partial changes
+## Splitting and Editing Hunks
 
-This script sets up a Git repository with a single file `f.txt`, introduces two separate edits, and uses non-interactive `git add -p` filtering (via piped response inputs) to stage only the first edit.
+### Automatic Splitting with `s`
 
-<!-- file: interactive-add-lab.sh -->
+If a hunk contains two separate changes with at least one unchanged context line between them, press `s`. Git divides the hunk at the unchanged boundary and prompts for each sub-hunk individually.
+
+### Manual Hunk Editing with `e`
+
+When a bug fix and a debug statement sit on adjacent lines, `s` is unavailable because there is no unchanged line to split on. Pressing `e` opens the hunk in your configured editor (`core.editor`).
+
+Suppose the working tree has both a boundary fix and a `print` debug line:
+
+```diff
+# Manual hunk editor
+@@ -10,4 +10,5 @@
+ def parse_port(raw):
+-    port = int(raw)
++    port = int(raw.strip())
++    print("DEBUG:", port)
+     return port
+```
+
+To stage **only** `port = int(raw.strip())` and leave `print("DEBUG:", port)` unstaged in the working tree:
+
+1. **Delete** the `+    print("DEBUG:", port)` line from the editor buffer. (Removing a `+` line tells Git not to stage that addition; it remains untouched in your working tree.)
+2. Save and close the editor.
+
+To keep an old line instead of deleting it (i.e., skip a `-` removal), replace the leading `-` with a single space (` `). Never delete a `-` line outright—deleting a `-` line removes it from the context and corrupts the patch.
+
+> [!WARNING]
+> If you alter context lines or create a mismatch between the hunk content and the patch structure, Git aborts with `error: patch failed` or `Your edited hunk does not apply. Edit again (saying "no" discards!)`. Leave leading spaces on unchanged lines intact and let Git recalculate hunk line counts automatically.
+
+## Runnable Example: Separating a Fix from Debug Code
+
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
+mkdir -p /tmp/patch-lab && cd /tmp/patch-lab
+git init -q
+cat <<'EOF' > calc.py
+def divide(a, b):
+    return a / b
 
-rm -rf /tmp/git-patch-demo && mkdir /tmp/git-patch-demo && cd /tmp/git-patch-demo
-git init -b main
-git config user.name "Demo User"
-git config user.email "user@example.com"
+def multiply(a, b):
+    return a * b
+EOF
+git add calc.py && git commit -q -m "feat: initial calc"
 
-# Create base file
-printf 'line1\nline2\nline3\n' > f.txt
-git add f.txt
-git commit -m "Initial commit"
+cat <<'EOF' > calc.py
+def divide(a, b):
+    if b == 0:
+        raise ValueError("division by zero")
+    return a / b
 
-# Make multiple edits across the file
-printf 'line1\nLINE2\nline3\nline4\n' > f.txt
-
-# Use git add -p non-interactively to answer 'y' to hunk 1 and 'n' to hunk 2
-printf "s\ny\nn\n" | git add -p f.txt
-
-# Inspect staged (cached) vs unstaged changes
-echo "=== cached ==="
-git diff --cached
-echo "=== unstaged ==="
-git diff
+def multiply(a, b):
+    print("DEBUG multiply", a, b)
+    return a * b
+EOF
 ```
 
-Execute the lab script to view the staged and unstaged diffs:
+Running `git add -p calc.py` presents two hunks (or one hunk if within 3 context lines—press `s` to split). Stage the `divide` zero-check with `y`, skip the `multiply` debug print with `n`, then verify what is staged versus unstaged:
 
-The execution of the lab script generates the diff state shown below.
-
-```text
-=== cached ===
-diff --git a/f.txt b/f.txt
-index 83db48f..534a16e 100644
---- a/f.txt
-+++ b/f.txt
-@@ -1,3 +1,3 @@
- line1
--line2
-+LINE2
- line3
-=== unstaged ===
-diff --git a/f.txt b/f.txt
-index 534a16e..f75f249 100644
---- a/f.txt
-+++ b/f.txt
-@@ -1,3 +1,4 @@
- line1
- LINE2
- line3
-+line4
+```bash
+git diff --staged    # Shows ONLY the divide() fix
+git diff             # Shows ONLY the remaining debug print
 ```
 
-Notice the result: line 2's capitalization change (`-line2` / `+LINE2`) is staged in the index (`=== cached ===`), while the addition of `line4` remains unstaged in the working tree (`=== unstaged ===`).
+## Partial Discarding and Unstaging
 
-## Splitting and editing hunks
+The same hunk-selection engine powers other Git commands:
 
-### Splitting hunks (`s`)
+- `git restore -p <file>`: Selectively discard unwanted hunks (such as leftover `print` statements) from the working tree.
+- `git restore --staged -p <file>`: Selectively unstage hunks from the index back to the working tree.
+- `git stash push -p`: Stash only specific hunks while keeping other edits in the working tree.
 
-Git automatically groups adjacent modified lines into a single hunk. If modified lines are separated by at least one unchanged context line, typing `s` at the prompt causes Git to split the hunk into smaller hunks. Git will then present each smaller hunk individually for decisions.
+## Verification Failure Mode
 
-### Editing hunks (`e`)
+A common mistake after `git add -p` is running the test suite against the **working tree**, which still contains unstaged edits, and committing a broken staged snapshot.
 
-When two changes occur on adjacent lines, Git cannot automatically split them with `s`. Typing `e` opens the current diff hunk in the editor configured by `GIT_EDITOR` or `core.editor`.
-
-Within the hunk editor, modify diff prefixes directly to control staging:
-
-- Leave unchanged context lines starting with a space `' '` intact.
-- Keep lines starting with `+` to stage them, or delete `+` lines you do not want to stage.
-- Keep lines starting with `-` to stage their deletion, or replace `-` with a leading space `' '` to leave those original lines unchanged in the index.
-
-After saving and exiting the editor, Git parses the modified diff and applies it to the index.
-
-## Verification: inspecting partial state
-
-After performing an interactive add, verify your repository state prior to committing using these three standard Git commands:
-
-1. `git status`: Displays files with both staged and unstaged changes under both "Changes to be committed" and "Changes not staged for commit".
-2. `git diff --cached`: Shows changes currently staged in the index that will go into the next commit.
-3. `git diff`: Shows remaining changes in your working tree that are not yet staged.
-
-To review working tree changes interactively without staging them, run `git diff -p` or `git checkout -p` to discard specific hunks from your working tree.
-
-## Common mistakes
-
-1. **Deleting lines starting with `-` inside `e` (edit mode).** To prevent a deletion from being staged, do not delete the line from the editor buffer; instead, change the leading `-` character to a space `' '`. Deleting a `-` line causes diff hunk context mismatches.
-2. **Confusing working tree state with staged state.** After `git add -p`, the working tree file still contains all modifications. Running automated tests against the working tree may pass even if the staged subset is missing critical lines. Always test staged code (e.g., via `git stash -k`) before committing.
-3. **Quitting (`q`) expecting unselected hunks to be staged.** Selecting `q` exits interactive mode immediately. All decisions made prior to `q` are saved to the index, but all remaining hunks are left unstaged.
-
-## Summary
-
-- `git add -p` enables hunk-level staging to ensure clean, atomic commits.
-- Use `y` to stage a hunk, `n` to skip it, and `s` to split hunks separated by unchanged context lines.
-- Use `e` to manually edit adjacent edits within a hunk when automatic splitting is impossible.
-- Always check `git diff --cached` and `git diff` after interactive staging to verify the index matches your intended commit scope.
-
-## Sources
-
-- [git-add Documentation: --patch](https://git-scm.com/docs/git-add#Documentation/git-add.txt-patch)
+> [!IMPORTANT]
+> Always inspect `git diff --staged` before committing partial changes. To test the exact snapshot that will be committed, stash unstaged work temporarily with `git stash push --keep-index`, run your test suite, commit, and then run `git stash pop`.

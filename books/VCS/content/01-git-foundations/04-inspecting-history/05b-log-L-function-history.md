@@ -4,215 +4,132 @@ title: 'git log -L: The History of One Function'
 
 # git log -L: The History of One Function
 
-## Thesis
+Whole-file logs (`git log -p -- file.py`) bury changes to a single function inside unrelated edits elsewhere in the file. `git log -L` narrows history to a specific line range or named function, dynamically adjusting the line bounds backward through every commit so you see only the patches that touched that block.
 
-`git blame` tells you who last touched each line. `git log -- file` lists every commit that touched the file. Often the real question is in between: **how did this function come to look like this?** `git log -L` answers it. You give it a line range or a function name, and it walks history *backwards*, carrying that range through every diff. It lists only the commits that changed those lines, and only the matching hunk of each. It follows lines as they shift and follows file renames.
+![Line-range and function-level history tracking with git log -L showing how line bounds shift backward across commits](../../../images/diagram-vcs-log-L-function-history.svg)
 
-It has two traps. Function names depend on Git's **funcname** rules, which don't recognise indented Python methods out of the box. And `-L` stops where code moved in from **another file**.
+## Two ways to invoke `git log -L`
 
-![git log -L: the history of a line range or a function](../../../images/diagram-vcs-log-L-function-history.svg)
+`git log -L` accepts either explicit line numbers or a function/symbol name regex:
 
-All output below is from Git 2.47.3.
+```bash
+# Track lines 45 through 70 of src/pricing.py
+git log -L 45,70:src/pricing.py
 
-## A repository with a story
+# Track a line range starting at line 45 for 25 lines (+25) or 25 lines before (-25)
+git log -L 45,+25:src/pricing.py
 
-The script builds six commits with fixed dates, so the commit IDs below are reproducible:
-
-1. Add a `Pricing` class.
-2. Insert a `TAX` constant above it, which shifts every line down, and cap discounts.
-3. Change `total`.
-4. Change `apply_discount`.
-5. Rename `pricing.py` to `billing.py`.
-6. Move `apply_discount` out into `discounts.py`.
-
-```sh
-#!/bin/sh
-# Build a small repo whose history exercises git log -L. Fixed dates and identity
-# make the commit IDs reproducible.
-set -e
-rm -rf demo && git init -q -b main demo && cd demo
-export GIT_AUTHOR_NAME=Ana GIT_AUTHOR_EMAIL=ana@example.com
-export GIT_COMMITTER_NAME=Ana GIT_COMMITTER_EMAIL=ana@example.com
-n=0
-commit() { n=$((n+1)); d="2026-10-0${n}T10:00:00+00:00"
-  git add -A
-  GIT_AUTHOR_DATE=$d GIT_COMMITTER_DATE=$d git commit -q -m "$1"; }
-
-cat > pricing.py <<'PY'
-class Pricing:
-    def total(self, items):
-        return sum(i.price for i in items)
-
-    def apply_discount(self, amount, pct):
-        return amount - amount * pct / 100
-PY
-commit "add Pricing"
-
-cat > pricing.py <<'PY'
-TAX = 0.18
-
-
-class Pricing:
-    def total(self, items):
-        return sum(i.price for i in items)
-
-    def apply_discount(self, amount, pct):
-        if pct > 50:
-            raise ValueError("discount too large")
-        return amount - amount * pct / 100
-PY
-commit "cap discounts at 50%"
-
-sed -i 's/return sum(i.price for i in items)/return sum(i.price * i.qty for i in items)/' pricing.py
-commit "total: multiply by quantity"
-
-sed -i 's|return amount - amount \* pct / 100|return round(amount * (1 - pct / 100), 2)|' pricing.py
-commit "apply_discount: round to cents"
-
-git mv pricing.py billing.py
-commit "rename pricing.py to billing.py"
-
-# Move apply_discount into its own module (a cross-file move).
-python3 - <<'PY'
-src = open("billing.py").read()
-head, sep, fn = src.partition("\n    def apply_discount")
-open("billing.py", "w").write(head.rstrip("\n") + "\n")
-body = ("def apply_discount" + fn.replace("\n        ", "\n    ")).replace("(self, ", "(")
-open("discounts.py", "w").write(body)
-PY
-commit "move apply_discount to discounts.py"
+# Track a named function or method
+git log -L :calculate_total:src/pricing.py
 ```
 
-## Asking for a function by name
+When using `-L`, do **not** pass a separate `-- <path>` pathspec at the end of the command; the file path is already embedded after the colon (`:src/pricing.py`).
 
-```sh
-#!/bin/sh
-cd demo
-echo '$ git log --oneline'; git log --oneline
-echo
-echo '$ git log -L :total:billing.py --format="%h %s"    # no diff driver yet'
-git log -L :total:billing.py --format="%h %s" 2>&1
-echo
-echo '$ echo "*.py diff=python" > .gitattributes'
-echo '*.py diff=python' > .gitattributes
-echo '$ git log -L :total:billing.py --format="%h %s"'
-git log -L :total:billing.py --format="%h %s"
+### How Git resolves `:funcname:`
+
+To locate `:calculate_total:` without a full AST parser, Git uses its built-in **xfuncname** hunk-header regexes—the same patterns that populate the `@@ ... @@ def calculate_total(...)` context in `git diff`.
+
+Git ships built-in drivers for common languages (`python`, `go`, `rust`, `java`, `cpp`, `ruby`, `php`, `bash`, `markdown`, and more), but it only activates a language-specific driver when `.gitattributes` maps the file extension to that driver:
+
+```gitattributes
+*.py   diff=python
+*.go   diff=golang
+*.rs   diff=rust
+*.ts   diff=typescript
 ```
 
-```text
-$ git log --oneline
-926db38 move apply_discount to discounts.py
-472e679 rename pricing.py to billing.py
-4f47c10 apply_discount: round to cents
-2b1702e total: multiply by quantity
-8895fe8 cap discounts at 50%
-5f8646c add Pricing
+Without a matching `diff=<lang>` attribute (or a custom `diff.<driver>.xfuncname` in `.gitconfig`), Git falls back to a generic C-like heuristic that looks for unindented lines starting with an alphabetic character, `_`, or `$`. That generic fallback works for top-level C functions and Go `func` declarations, but often fails on indented class methods, decorators, or TypeScript arrow functions.
 
-$ git log -L :total:billing.py --format="%h %s"    # no diff driver yet
-fatal: -L parameter 'total' starting at line 1: no match
+> [!TIP]
+> If `:funcname:` matches the wrong block or reports `no match`, configure `*.py diff=python` (or the appropriate language) in `.gitattributes` or `.git/info/attributes`.
 
-$ echo "*.py diff=python" > .gitattributes
-$ git log -L :total:billing.py --format="%h %s"
-2b1702e total: multiply by quantity
+## Watching line boundaries shift across commits
 
-diff --git a/pricing.py b/pricing.py
---- a/pricing.py
-+++ b/pricing.py
-@@ -5,2 +5,2 @@
-     def total(self, items):
--        return sum(i.price for i in items)
-+        return sum(i.price * i.qty for i in items)
-5f8646c add Pricing
+As `git log -L` walks backward from `HEAD`, it tracks the exact start and end line numbers of the target block through every preceding commit:
 
-diff --git a/pricing.py b/pricing.py
---- /dev/null
-+++ b/pricing.py
-@@ -0,0 +2,2 @@
-+    def total(self, items):
-+        return sum(i.price for i in items)
+1. If an unrelated commit inserts 10 lines *above* the function, Git shifts the tracked range up by 10 lines in the parent commit and **omits** that unrelated commit from the output.
+2. If a commit modifies, adds, or deletes any line *inside* the tracked range, Git prints the commit and the scoped diff for that range.
+3. If the file was renamed in an earlier commit, `git log -L` follows the rename automatically without requiring `--follow`.
+
+You can combine `-L` with standard `git log` filters to focus on recent changes or inspect multiple functions at once:
+
+```bash
+# Last 5 commits touching calculate_total
+git log -n 5 -L :calculate_total:src/pricing.py
+
+# Commits in the last 90 days touching either of two functions
+git log --since="90 days ago" \
+  -L :calculate_total:src/pricing.py \
+  -L :apply_discount:src/pricing.py
+
+# Suppress patches and show only commit headers
+git log -s -L :calculate_total:src/pricing.py
 ```
 
-The first attempt fails with `no match`, although `def total` is plainly in the file. `-L :<funcname>:<file>` searches for a line that matches the regex **and** is a "funcname line" according to the file's diff driver. That is the same rule that produces the `@@ ... @@ def foo` context in hunk headers. The default rule only accepts lines that start at column 0 with a letter, `_` or `$`, and Python methods are indented. The [built-in `python` driver](https://git-scm.com/docs/gitattributes#_defining_a_custom_hunk_header) knows about indented `def` and `class`, so a single `.gitattributes` line fixes it. Commit that file in real repositories. Git also has built-in drivers for `cpp`, `java`, `golang`, `rust`, `csharp`, `bash` and others.
+## Runnable example: tracking a function across shifts and edits
 
-Once the driver is set, the result is exactly the right two commits for `total`. Three things are worth noticing:
+This script creates a Python repository, enables the `python` diff driver, inserts unrelated code above a target function, and demonstrates how `git log -L` filters out the noise:
 
-- **Line shifts are followed.** Commit `8895fe8` inserted three lines above the class, moving `total` from lines 2–3 to 5–6. `-L` maps the range through that diff, and because that commit didn't change `total` itself, it isn't listed.
-- **Renames are followed.** We asked about `billing.py`, and the hunks are labelled `pricing.py`, the name at the time. You don't need `--follow`.
-- **Only the range's hunk is shown.** Changes elsewhere in the same commits are left out.
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-## Line numbers and regex ranges
+repo=$(mktemp -d)
+cd "$repo"
+git init -q
 
-```sh
-#!/bin/sh
-cd demo
-echo '$ git log -L 5,6:billing.py -s --format="%h %ad %s" --date=short'
-git log -L 5,6:billing.py -s --format="%h %ad %s" --date=short
-echo
-echo '$ git log -L "/def total/,+2:billing.py" -s --format="%h %ad %s" --date=short'
-git log -L "/def total/,+2:billing.py" -s --format="%h %ad %s" --date=short
-echo
-echo '$ git log -L :apply_discount:discounts.py --format="%h %s"'
-git log -L :apply_discount:discounts.py --format="%h %s"
-echo
-echo '$ git blame -w -C -C discounts.py'
-git blame -w -C -C discounts.py
-echo
-echo '$ git log -L :apply_discount:billing.py 926db38^ -s --format="%h %s"'
-git log -L :apply_discount:billing.py 926db38^ -s --format="%h %s"
+echo "*.py diff=python" > .gitattributes
+cat <<'EOF' > billing.py
+def helper_a():
+    return 1
+
+def calculate_tax(amount, rate):
+    return round(amount * rate, 2)
+EOF
+git add .gitattributes billing.py
+git commit -q -m "Add helper_a and calculate_tax"
+
+# Unrelated change above calculate_tax (shifts line numbers down)
+cat <<'EOF' > billing.py
+def helper_a():
+    return 1
+
+def helper_b():
+    return 2
+
+def calculate_tax(amount, rate):
+    return round(amount * rate, 2)
+EOF
+git add billing.py
+git commit -q -m "Add helper_b (unrelated)"
+
+# Actual logic fix inside calculate_tax
+cat <<'EOF' > billing.py
+def helper_a():
+    return 1
+
+def helper_b():
+    return 2
+
+def calculate_tax(amount, rate):
+    if amount < 0:
+        raise ValueError("negative amount")
+    return round(amount * rate, 2)
+EOF
+git add billing.py
+git commit -q -m "Guard negative amounts in calculate_tax"
+
+echo "=== Function history (helper_b commit is excluded) ==="
+git log --oneline -s -L :calculate_tax:billing.py
+
+rm -rf "$repo"
 ```
 
-```text
-$ git log -L 5,6:billing.py -s --format="%h %ad %s" --date=short
-2b1702e 2026-10-03 total: multiply by quantity
-5f8646c 2026-10-01 add Pricing
+Notice that `Add helper_b (unrelated)` does not appear in the output, even though it shifted `calculate_tax` from line 4 to line 7.
 
-$ git log -L "/def total/,+2:billing.py" -s --format="%h %ad %s" --date=short
-2b1702e 2026-10-03 total: multiply by quantity
-5f8646c 2026-10-01 add Pricing
+## Failure modes and edge cases
 
-$ git log -L :apply_discount:discounts.py --format="%h %s"
-926db38 move apply_discount to discounts.py
-
-diff --git a/discounts.py b/discounts.py
---- /dev/null
-+++ b/discounts.py
-@@ -0,0 +1,4 @@
-+def apply_discount(amount, pct):
-+    if pct > 50:
-+        raise ValueError("discount too large")
-+    return round(amount * (1 - pct / 100), 2)
-
-$ git blame -w -C -C discounts.py
-926db38f discounts.py (Ana 2026-10-06 10:00:00 +0000 1) def apply_discount(amount, pct):
-8895fe8e pricing.py   (Ana 2026-10-02 10:00:00 +0000 2)     if pct > 50:
-8895fe8e pricing.py   (Ana 2026-10-02 10:00:00 +0000 3)         raise ValueError("discount too large")
-4f47c101 pricing.py   (Ana 2026-10-04 10:00:00 +0000 4)     return round(amount * (1 - pct / 100), 2)
-
-$ git log -L :apply_discount:billing.py 926db38^ -s --format="%h %s"
-4f47c10 apply_discount: round to cents
-8895fe8 cap discounts at 50%
-5f8646c add Pricing
-```
-
-- `-L 5,6:billing.py` and `-L '/def total/,+2:billing.py'` name the same lines and produce the same history. The regex form keeps working after the file changes. `-s` (`--no-patch`) turns the output into a quick timeline.
-- **The limit:** asking about `apply_discount` in `discounts.py` gives a single commit, the move, shown as the creation of a new file. Commits `8895fe8` (the 50% cap) and `4f47c10` (rounding) are missing. `-L` follows renames of *whole files* but doesn't detect a block of lines that came from a different file. `git blame -w -C -C` does detect it ([`git-blame -C`](https://git-scm.com/docs/git-blame): "detect lines moved or copied from other files that were modified in the same commit"). It attributes lines 2–4 to their original commits in `pricing.py`, and `-w` ignores the re-indentation. To continue the history, run `-L` again on the old file, starting at the parent of the move (`926db38^`). The last command above does this and recovers the earlier three commits.
-
-## Rules worth knowing
-
-From the [`git log -L` documentation](https://git-scm.com/docs/git-log#Documentation/git-log.txt--Lfuncnamefile):
-
-- The start, end or funcname must exist in the **starting revision**, which is `HEAD` unless you give one.
-- You can't add pathspec limiters, and you can give at most one positive revision. `-L` walks from a single starting point.
-- `-L` can be given more than once, to trace several ranges or functions together.
-- `-L` implies `--patch`. Use `-s`/`--no-patch` for just the commit list.
-- A `:funcname` range runs from the matching line to the next funcname line. If the driver is wrong, the range is wrong too: it either matches nothing, as above, or swallows the following functions.
-
-## Takeaways
-
-- `git log -L :fn:file` is the answer to "how did this function evolve?" It follows line shifts and file renames and shows only the relevant hunks.
-- Set a diff driver (`*.py diff=python`, `*.go diff=golang`, …) in `.gitattributes`, or `:funcname` may fail with "no match".
-- `-L` doesn't cross a move between files. Use `git blame -w -C -C` to find where the lines came from, then restart `-L` on the old path before the move.
-
-## Sources
-
-- Git documentation: [`git log -L`](https://git-scm.com/docs/git-log#Documentation/git-log.txt--Lfuncnamefile), [`gitattributes`: defining a custom hunk-header](https://git-scm.com/docs/gitattributes#_defining_a_custom_hunk_header), [`git blame -C`](https://git-scm.com/docs/git-blame)
+1. **Function renames stop at the rename or mis-track.** `git log -L :new_name:file.py` resolves `:new_name:` at the starting commit (`HEAD`) into a concrete line range `[start, end]` and then tracks *those line bounds* backward—even if the function was originally named `old_name`. However, if the function was extracted from a larger function or split across files, the line-range heuristic can drift.
+2. **Regex matches the first occurrence in the file.** `:funcname:` is a regular expression, not an exact symbol lookup. `:init:` will match `def __init_subclass__` if that appears earlier in the file. Anchor the pattern when needed (e.g., `-L ':def init(:app.py'`).
+3. **Missing `diff=<lang>` driver breaks indented methods.** Without `*.py diff=python` or `*.ts diff=typescript` in `.gitattributes`, indented methods inside classes may not be recognized as function headers, causing `-L` to extend the range all the way to the next top-level declaration or end of file.
+4. **Performance on deep histories.** `git log -L` computes line-level diffs at every commit touching the file. On files with thousands of commits, bound the walk with `-n 20` or `--since="1 year ago"`.

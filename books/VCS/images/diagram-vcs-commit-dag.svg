@@ -1,47 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 315" role="img" aria-label="Git commit DAG showing immutable parent pointers and movable branch refs" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/>
-    </marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/>
-    </marker>
-  </defs>
-  <rect width="820" height="315" fill="#ffffff" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Git Commit Directed Acyclic Graph (DAG) and Object Pointers</text>
-  <rect x="40" y="80" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="115.0" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Commit C1</text>
-  <text x="115.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">parent: none</text>
-  <text x="115.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tree: T1</text>
-  <rect x="240" y="80" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="315.0" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Commit C2</text>
-  <text x="315.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">parent: C1</text>
-  <text x="315.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tree: T2</text>
-  <rect x="440" y="80" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="515.0" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Commit C3</text>
-  <text x="515.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">parent: C2</text>
-  <text x="515.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tree: T3</text>
-  <rect x="440" y="190" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="515.0" y="214" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Commit F1</text>
-  <text x="515.0" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">parent: C2</text>
-  <text x="515.0" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tree: TF1</text>
-  <rect x="640" y="80" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="715.0" y="104" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">HEAD -&gt; main</text>
-  <text x="715.0" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">ref: refs/heads/main</text>
-  <text x="715.0" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">points to C3</text>
-  <rect x="640" y="190" width="150" height="75" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="715.0" y="214" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">feature</text>
-  <text x="715.0" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">ref: refs/heads/feat</text>
-  <text x="715.0" y="250" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">points to F1</text>
-  <line x1="240" y1="117" x2="190" y2="117" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="215" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">parent</text>
-  <line x1="440" y1="117" x2="390" y2="117" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="415" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">parent</text>
-  <line x1="440" y1="227" x2="315" y2="155" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <text x="355" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">parent</text>
-  <line x1="640" y1="117" x2="590" y2="117" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="615" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">ref</text>
-  <line x1="640" y1="227" x2="590" y2="227" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <text x="615" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">ref</text>
-  <text x="410" y="295" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#5a6b7d">Commits point backward to parents; branches are 41-byte movable pointers to commit hashes.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Git commit DAG showing immutable parent pointers and movable branch refs" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Git Commit DAG: Immutable Objects &amp; Movable Refs</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Commits point backward to parent snapshots; branches and HEAD are movable pointers</text>
+<path d="M 188 130 H 118" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 310 130 H 232" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 454 130 H 354" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 332 204 V 154" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 434 224 H 354" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 476 152 V 204" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 588 130 H 502" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<path d="M 660 88 V 112" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<path d="M 564 224 H 478" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<circle cx="96" cy="130" r="20" fill="#ffffff" stroke="#3b82c4" stroke-width="2.4"/>
+<text x="96" y="134" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">A</text>
+<text x="96" y="165" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">root</text>
+<circle cx="210" cy="130" r="20" fill="#ffffff" stroke="#3b82c4" stroke-width="2.4"/>
+<text x="210" y="134" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">B</text>
+<text x="210" y="165" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">parent A</text>
+<circle cx="332" cy="130" r="20" fill="#ffffff" stroke="#3b82c4" stroke-width="2.4"/>
+<text x="332" y="134" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">C</text>
+<text x="332" y="165" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">2 children</text>
+<circle cx="476" cy="130" r="20" fill="#ffffff" stroke="#2f855a" stroke-width="2.4"/>
+<text x="476" y="134" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">M</text>
+<text x="476" y="165" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">merge (C, E)</text>
+<circle cx="332" cy="224" r="20" fill="#ffffff" stroke="#7c3aed" stroke-width="2.4"/>
+<text x="332" y="228" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">D</text>
+<text x="332" y="259" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">parent C</text>
+<circle cx="456" cy="224" r="20" fill="#ffffff" stroke="#7c3aed" stroke-width="2.4"/>
+<text x="456" y="228" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#2a3542">E</text>
+<text x="456" y="259" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">parent D</text>
+<rect x="622.0" y="58.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="660" y="77.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">HEAD</text>
+<rect x="594.0" y="114.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="660" y="133.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">refs/heads/main</text>
+<rect x="559.0" y="208.0" width="154" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="636" y="227.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">refs/heads/feature</text>
+<path d="M 92 315 L 92 369 A 59.0 11 0 0 0 210 369 L 210 315 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 92 333.9 A 59.0 9.35 0 0 0 210 333.9" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 92 352.8 A 59.0 9.35 0 0 0 210 352.8" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="151.0" cy="315" rx="59.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="151.0" y="396" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Immutable Objects</text>
+<text x="151.0" y="411" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">.git/objects/ (SHA)</text>
+<rect x="352" y="304" width="118" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="411.0" cy="342.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="411.0" cy="342.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="420.0" y1="342.0" x2="427.0" y2="342.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="411.0" y1="351.0" x2="411.0" y2="358.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="402.0" y1="342.0" x2="395.0" y2="342.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="411.0" y1="333.0" x2="411.0" y2="326.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="411.0" y="396" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Movable Branch Refs</text>
+<text x="411.0" y="411" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">.git/refs/heads/*</text>
+<rect x="584" y="304" width="182" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 584 322 L 584 313 Q 584 304 593 304 L 757 304 Q 766 304 766 313 L 766 322 Z" fill="#e8eef5"/>
+<line x1="584" y1="322" x2="766" y2="322" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="596" cy="313" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="606" cy="313" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="616" cy="313" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="594" y="338" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ cat .git/HEAD</text>
+<text x="594" y="353" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ref: refs/heads/main</text>
+<text x="594" y="368" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ git log --graph</text>
+<text x="675.0" y="396" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">HEAD Pointer</text>
+<text x="675.0" y="411" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">symbolic or detached</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Commits are immutable snapshots; git commit, reset, and rebase add new objects and slide branch refs.</text>
 </svg>

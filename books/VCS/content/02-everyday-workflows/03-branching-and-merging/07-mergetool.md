@@ -4,123 +4,88 @@ title: mergetool
 
 # mergetool
 
-After this page you can run `git mergetool` on a conflicted merge, configure a merge tool including a custom command when no GUI editor is installed, and understand the `LOCAL`, `REMOTE`, `MERGED`, and `BASE` files Git hands that tool.
+While small conflicts are fastest to resolve in a text editor with `zdiff3` markers, multi-hunk conflicts across large files benefit from a dedicated three-way merge tool. `git mergetool` extracts the three index stages (`BASE`, `LOCAL`, `REMOTE`) into temporary files, launches your configured visual or terminal diff/merge editor, and stages the resulting `MERGED` file once the tool exits cleanly.
 
-## Thesis
+## How `git mergetool` Works Under the Hood
 
-When a merge stops with `CONFLICT (content)`, the conflicted file in the worktree contains conflict markers. You can edit those markers by hand, or you can ask Git to launch a merge tool. `git mergetool` writes up to four temporary files, runs the configured command, and — if the tool exits successfully and you have told Git to trust that exit code — leaves the resolved `MERGED` file ready to stage.
+For each unmerged path in the index (`git ls-files -u`), `git mergetool` performs four steps:
 
-A graphical tool is convenient, not required. On this host, `git mergetool --tool-help` reported that no bundled tool (vimdiff, nvimdiff, meld, and the rest) was available. The lab therefore registered a tiny custom tool with `mergetool.<name>.cmd` and resolved the conflict non-interactively.
+1. Exports stage `1` to `<file>_BASE_<pid>`, stage `2` to `<file>_LOCAL_<pid>`, and stage `3` to `<file>_REMOTE_<pid>`.
+2. Invokes the configured tool with `$BASE`, `$LOCAL`, `$REMOTE`, and `$MERGED` (the working-tree path).
+3. Saves a backup of the pre-resolution conflicted file as `<file>.orig` (unless disabled).
+4. Checks the tool's exit code (or modification timestamp if `trustExitCode` is false) and runs `git add <file>` on success.
 
-Verified with **git 2.47.3**.
+## Configuring Modern Merge Tools
 
-## Mental model
+Git ships built-in support for common terminal and GUI tools. Pick one that fits your environment:
 
-```text
-  BASE    common ancestor of the two sides
-  LOCAL   the version in the branch you had checked out (ours)
-  REMOTE  the version being merged in (theirs)
-  MERGED  the file the tool must write the resolution into
-```
+| Tool | `merge.tool` value | Environment | Strengths |
+| :--- | :--- | :--- | :--- |
+| Neovim (`nvim -d`) | `nvimdiff` | Terminal / SSH | Four-window layout (`LOCAL`, `BASE`, `REMOTE`, `MERGED`) |
+| VS Code | `vscode` | GUI / Remote | Inline 3-way merge editor with checkboxes |
+| Meld | `meld` | Linux / macOS GUI | Side-by-side 3-pane visual diff with click-to-apply arrows |
+| KDiff3 | `kdiff3` | Cross-platform GUI | Strong auto-merge and 3-way character-level highlighting |
+| Beyond Compare | `bc` | Cross-platform GUI | Fast on huge files, directory + 3-way merge |
 
-Git sets those pathnames and expands `$LOCAL`, `$REMOTE`, `$MERGED`, and `$BASE` in `mergetool.<name>.cmd`. If `mergetool.<name>.trustExitCode` is true, a zero exit means "resolved". `mergetool.keepBackup` controls whether Git leaves a `*.orig` backup; the lab turned that off.
-
-## Lab
-
-Two topic branches, `left` and `right`, each changed the same line of `file.txt` in opposite ways. Merging `left` into `main` was a fast-forward (main had not moved). Merging `right` then conflicted.
-
-```text
-[main (root-commit) 56c4101] base
-Switched to a new branch 'left'
-[left 6b79d62] left change
-Switched to a new branch 'right'
-[right abfb576] right change
-Switched to branch 'main'
-Updating 56c4101..6b79d62
-Fast-forward (no commit created; -m option ignored)
-===== merge right (expect conflict) =====
-Auto-merging file.txt
-CONFLICT (content): Merge conflict in file.txt
-Automatic merge failed; fix conflicts and then commit the result.
-merge_exit=1
-===== mergetool --tool-help (head) =====
-No suitable tool for 'git mergetool --tool=<tool>' found.
-
-The following tools are valid, but not currently available:
-		araxis           Use Araxis Merge (requires a graphical session)
-		bc               Use Beyond Compare (requires a graphical session)
-		bc3              Use Beyond Compare (requires a graphical session)
-		bc4              Use Beyond Compare (requires a graphical session)
-		codecompare      Use Code Compare (requires a graphical session)
-===== mergetool --no-prompt --tool=faketool =====
-Merging:
-file.txt
-
-Normal merge conflict for 'file.txt':
-  {local}: modified file
-  {remote}: modified file
-mergetool_exit=0
-===== status =====
-M  file.txt
-?? fake-merge.sh
-===== file.txt =====
-line1
-LEFT+RIGHT
-line3
-===== trace =====
-LOCAL=./file_LOCAL_2703862.txt
-REMOTE=./file_REMOTE_2703862.txt
-MERGED=file.txt
-BASE=./file_BASE_2703862.txt
-[main 6880ff9] resolve conflict with custom mergetool
-6880ff9 (HEAD -> main) resolve conflict with custom mergetool
-6b79d62 (left) left change
-abfb576 (right) right change
-56c4101 base
-```
-
-The custom tool was a shell script registered like this (paths are from the throwaway lab repo; do not copy them into a real project as absolute lab paths):
+### Example: Neovim (`nvimdiff`)
 
 ```bash
-git config mergetool.faketool.cmd './fake-merge.sh "$LOCAL" "$REMOTE" "$MERGED" "$BASE"'
-git config mergetool.faketool.trustExitCode true
-git config mergetool.keepBackup false
-git mergetool --no-prompt --tool=faketool
+git config --global merge.tool nvimdiff
+git config --global mergetool.prompt false
+git config --global mergetool.keepBackup false
 ```
 
-`--no-prompt` skips the per-file "are you sure?" question. After the tool wrote `LEFT+RIGHT` into `MERGED` and exited 0, `git status` showed `file.txt` already staged (`M` in the first column). The helper script itself remained untracked (`?? fake-merge.sh`) and was not committed. The resolution commit is `6880ff9`.
+Inside `nvimdiff`, the top row shows `LOCAL` (ours), `BASE` (common ancestor), and `REMOTE` (theirs), while the bottom window shows `MERGED` (the output file). Use `:diffget LO`, `:diffget BA`, or `:diffget RE` from the bottom window to pull a hunk, then `:wqa` to save and exit.
 
-If a usable `vimdiff` or `meld` had been on `PATH`, `git mergetool --tool=vimdiff` would have been the ordinary choice. That was not run: those binaries were not installed, and this environment does not install packages for a lab.
+### Example: VS Code
 
-## Pitfalls
+```bash
+git config --global merge.tool vscode
+git config --global mergetool.vscode.cmd 'code --wait --merge $REMOTE $LOCAL $BASE $MERGED'
+git config --global mergetool.prompt false
+git config --global mergetool.keepBackup false
+```
 
-1. Running `git mergetool` with no tool installed and no custom `cmd` — you get the "No suitable tool" message from the lab.
-2. Forgetting `trustExitCode true` for a custom tool. Git may then prompt "was the merge successful?" and leave the file unresolved if you answer wrong.
-3. Leaving `*.orig` backups around when `mergetool.keepBackup` is true, then accidentally committing them.
-4. Assuming the first merge always conflicts. In this lab the merge of `left` was a fast-forward; only `right` conflicted.
+Passing `--wait` is mandatory: without it, `code` returns immediately to the shell, causing `git mergetool` to assume you finished resolving before you even edited the file.
 
-## Worked scenarios
+### Example: Meld
 
-### Scenario A — you have vimdiff on a real workstation
+```bash
+git config --global merge.tool meld
+git config --global mergetool.meld.useAutoMerge true
+git config --global mergetool.prompt false
+git config --global mergetool.keepBackup false
+```
 
-`git config merge.tool vimdiff` and `git mergetool`. The same four files are opened in a Vim layout. Save `MERGED` and quit with a zero exit.
+## Essential `mergetool` Safety Settings
 
-### Scenario B — a custom three-way tool
+- **`mergetool.keepBackup = false`**: Prevents leftover `*.orig` files from cluttering your working tree and accidentally getting committed with `git add .`. (If you keep backups enabled, add `*.orig` to your global `.gitignore`.)
+- **`mergetool.prompt = false`**: Skips the interactive `Hit return to start merge resolution tool` prompt before every conflicted file.
+- **`mergetool.writeToTemp = true`**: Writes `BASE`, `LOCAL`, and `REMOTE` temporary files in `$TMPDIR` rather than the repository directory, keeping file watchers and build tools from triggering on temporary files.
 
-Point `mergetool.<name>.cmd` at whatever command you already use (`meld`, `code --wait`, a company wrapper). Always pass `"$MERGED"` as the file that must receive the result, and set `trustExitCode` to match how that tool reports success.
+## Running and Recovering
 
-### Scenario C — you would rather edit markers
+Invoke `git mergetool` during a conflicted merge, rebase, or cherry-pick:
 
-`git mergetool` is optional. You can resolve `<<<<<<<` markers in the worktree and `git add` the file. mergetool is for when a dedicated UI or a scripted resolver is clearer.
+```bash
+# Resolve all conflicted files sequentially
+git mergetool
 
-## Summary
+# Or target a single file
+git mergetool src/router.go
+```
 
-- `git mergetool` launches a configured tool against conflicted paths, with `LOCAL` / `REMOTE` / `MERGED` / `BASE`.
-- If no bundled tool is installed, define `mergetool.<name>.cmd` and `trustExitCode`.
-- `--no-prompt` is the non-interactive form used in this lab.
-- A successful tool run stages the resolution; you still need `git commit` to finish the merge.
+If you close the merge tool without resolving or want to discard a bad edit and re-run on that file:
 
-## Sources
+```bash
+git checkout --conflict=zdiff3 src/router.go
+git mergetool src/router.go
+```
 
-- [git-mergetool](https://git-scm.com/docs/git-mergetool)
-- [git-config mergetool](https://git-scm.com/docs/git-config#Documentation/git-config.txt-mergetool)
+`git checkout --conflict=zdiff3 <file>` regenerates the original conflict state from the index stages (`1`, `2`, `3`), allowing a clean retry.
+
+## Failure Modes
+
+- **GUI tool detaches immediately (`trustExitCode` trap)**: Launching a GUI editor without `--wait` (or equivalent blocking flag) exits with status `0` immediately, causing `git mergetool` to stage unresolved conflict markers. Always test your `mergetool` command on a scratch conflict and verify `git diff --check` afterward.
+- **Committing `.orig` backups**: Leaving `mergetool.keepBackup` at its default (`true`) leaves `<file>.orig` untracked in the working tree. Set `keepBackup = false` globally.
+- **Using `mergetool` on binary files**: Visual text merge tools cannot merge binary files. Resolve binary conflicts directly with `git checkout --ours <file>` or `git checkout --theirs <file>`.
