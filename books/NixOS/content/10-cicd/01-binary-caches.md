@@ -4,156 +4,185 @@ title: Setting Up Binary Caches
 
 # Setting Up Binary Caches
 
-Compiling llvm on every laptop is not a culture. The boring default is: **a signed substituter (cache.nixos.org plus one team cache), public keys in `nix.conf`, and CI that uploads what it built**.
+Building NixOS derivations from source on every CI runner or target host wastes CPU cycles and turns routine deployments into multi-hour builds. A Nix binary cache (substituter) stores prebuilt `/nix/store` paths indexed by their output hash so any client can verify cryptographic signatures and download artifacts instead of compiling them.
 
-## Mental model
+## How a Nix binary cache works
 
-When Nix needs `/nix/store/<hash>-pkg` it:
+Every store path `/nix/store/<hash>-<name>` can be exported into two components:
 
-1. Looks in the local store.
-2. Queries each **substituter** for a `.narinfo` signed with a **trusted public key**.
-3. Downloads the NAR if the signature matches.
-4. Builds from the `.drv` only if nobody had the bytes.
+1. **`.narinfo` metadata file** (`/<hash>.narinfo`): Plaintext key-value file containing the full `StorePath`, compression type (`zstd`, `xz`), compressed/uncompressed sizes, `References` (runtime closure), `Deriver`, and one or more ed25519 `Sig:` lines.
+2. **NAR archive** (`/nar/<narhash>.nar.zst`): A deterministic, permission-normalized Nix Archive of the store path's files and symlinks.
+3. **`/nix-cache-info`**: A small root metadata file declaring `StoreDir: /nix/store`, `WantMassQuery: 1`, and `Priority: 40` (lower numbers are queried first; `cache.nixos.org` uses priority `40`).
 
-| Piece | Role |
-|---|---|
-| Substituter URL | `https://cache.nixos.org`, `https://desk.cachix.org`, `http://attic.desk.internal` |
-| Trusted public key | `cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=` |
-| Signing private key | Lives on CI / the cache host. Never in git. |
+When Nix evaluates a derivation and needs `/nix/store/<hash>-<name>`, it queries configured `substituters` in priority order:
 
-Cachix is the hosted boring choice. Attic or Harmonia is the self-hosted one. The NixOS module is the same shape: extra substituters + extra keys.
-
+```text
+Client                    Binary Cache (Priority 30)          cache.nixos.org (Priority 40)
+  │                                  │                                   │
+  ├── GET /<hash>.narinfo ──────────►│                                   │
+  │◄─ 404 Not Found ─────────────────┤                                   │
+  ├── GET /<hash>.narinfo ──────────────────────────────────────────────►│
+  │◄─ 200 OK (Sig + NAR URL) ────────────────────────────────────────────┤
+  ├── Verify Sig against trusted-public-keys                             │
+  ├── GET /nar/<narhash>.nar.zst ───────────────────────────────────────►│
+  └── Unpack into /nix/store                                             │
 ```
-laptop  --query-->  desk-cache  --miss-->  cache.nixos.org  --miss-->  build
-CI      --build-->  sign  --put-->  desk-cache
+
+> [!IMPORTANT]
+> Nix verifies signatures **before** unpacking a NAR into `/nix/store`. A cache listed in `substituters` is ignored unless at least one of its `Sig:` headers matches a key in `trusted-public-keys` (or the derivation is content-addressed with a matching hash).
+
+## Signing keys and trust boundaries
+
+Generate an ed25519 keypair for your organization or homelab cache:
+
+```bash
+# Generate secret and public keys
+nix key generate-secret --key-name cache.example.internal-1 > cache-priv-key.pem
+nix key convert-secret-to-public < cache-priv-key.pem > cache-pub-key.pem
+
+# Display the public key string for nix.conf
+cat cache-pub-key.pem
+# Example output: cache.example.internal-1:9xK3...==
 ```
 
-A substituter **without** its public key is silently skipped (or refused). You compile the world and blame the network.
-
-`nix.settings.substituters` **replaces** the default list if you assign it — keep `https://cache.nixos.org` in the list. `extra-substituters` **appends**. Same for keys: `trusted-public-keys` vs `extra-trusted-public-keys`. `require-sigs` stays true (the default). `nixConfig.extra-substituters` inside `flake.nix` only applies when the user/daemon `accept-flake-config` (or a trusted user); it is not a substitute for `/etc/nix/nix.conf`. Never put a signing secret in `nixConfig`.
-
-## Worked examples
-
-### Case 1: Consume a team cache on NixOS
-
-Save as `cache_config.nix`:
+Keep `cache-priv-key.pem` strictly on your signing host or CI secret store—never commit it to git. Distribute only the public key string in your NixOS configuration:
 
 ```nix
-# cache_config.nix
 {
   nix.settings = {
     substituters = [
       "https://cache.nixos.org"
-      "https://desk-cache.cachix.org"
+      "https://cache.example.internal"
     ];
     trusted-public-keys = [
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      "desk-cache.cachix.org-1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa="
+      "cache.example.internal-1:9xK3...=="
     ];
-    require-sigs = true;
   };
 }
 ```
 
-Replace the `desk-cache` key with the real key Cachix showed when you created the cache. A truncated key in this book is **not** trusted; Nix will ignore that substituter.
+### Understanding `trusted-users` vs `trusted-substituters`
 
-```bash
-sudo nixos-rebuild switch
-nix show-config | grep -E 'substituters|trusted-public-keys'
-```
+- **`trusted-public-keys`**: Any user on the machine can substitute paths signed by these keys.
+- **`trusted-substituters`**: Non-root users can pass `--option extra-substituters <url>` only if the URL is listed here; paths still require a signature in `trusted-public-keys`.
+- **`trusted-users`**: Grants full control over `nix-daemon` store imports, including adding arbitrary `substituters` and `trusted-public-keys` per command.
 
-On a multi-user machine the **daemon** reads `/etc/nix/nix.conf`. `~/.config/nix/nix.conf` is ignored for daemon builds.
+> [!CAUTION]
+> Adding a user to `nix.settings.trusted-users` is equivalent to granting passwordless `root` access: a trusted user can substitute a tampered `/nix/store` binary signed by an arbitrary key and trick root-owned services or `sudo` into executing it. Keep `trusted-users` limited to `root` and dedicated deployment/CI accounts.
 
-Untrusted users cannot add substituters. If a laptop must use the team cache without being root:
+## Choosing a cache backend
+
+| Backend | Architecture | Storage | Best for |
+| :--- | :--- | :--- | :--- |
+| **Attic** | Rust server + CLI (`attic push`) | Local disk or S3 + PostgreSQL/SQLite | Multi-tenant teams, CI deduplication (chunked NARs), token auth |
+| **Harmonia** | Rust HTTP daemon serving local `/nix/store` | Host's own `/nix/store` | Zero-copy cache on a dedicated builder or homelab node |
+| **S3 (`s3://`)** | Native Nix store URI (`nix copy --to s3://...`) | Any S3-compatible bucket | Serverless static cache with IAM credentials |
+| **Cachix** | Managed SaaS + `cachix` CLI | Managed | Zero-ops GitHub/GitLab CI caching for open-source or paid teams |
+
+## Deploying Harmonia on NixOS
+
+Harmonia is the simplest self-hosted binary cache when you already run a NixOS build machine. It reads directly from `/nix/store` and signs `.narinfo` responses on the fly without duplicating store paths into a separate directory.
 
 ```nix
-# extraTrusted
+{ config, ... }:
 {
-  nix.settings.trusted-users = [ "root" "deskadmin" ];
+  services.harmonia = {
+    enable = true;
+    signKeyPaths = [ config.sops.secrets."harmonia/signing-key".path ];
+    settings = {
+      bind = "127.0.0.1:5000";
+      priority = 30;
+    };
+  };
+
+  services.caddy = {
+    enable = true;
+    virtualHosts."cache.example.internal".extraConfig = ''
+      reverse_proxy 127.0.0.1:5000
+    '';
+  };
+
+  networking.firewall.allowedTCPPorts = [ 80 443 ];
 }
 ```
 
-Prefer listing the cache in the **system** `nix.settings` (Case 1) so every uid gets it. `trusted-users` is also who may import unsigned paths — keep it short.
-
-### Case 2: Push from a workstation (once)
+Verify the cache endpoint immediately after deploying:
 
 ```bash
-nix build .#desk-api
-cachix watch-exec desk-cache -- nix build .#desk-api
+curl -fsS https://cache.example.internal/nix-cache-info
 ```
 
-or:
+Expected output:
+
+```text
+StoreDir: /nix/store
+WantMassQuery: 1
+Priority: 30
+```
+
+> [!TIP]
+> On a Harmonia host, prevent `nix-collect-garbage` from deleting paths that clients still depend on by configuring `nix.gc.options = "--delete-older-than 30d"` or pinning active CI closures with `nix build --out-link /var/lib/ci-gcroots/...`.
+
+## Deploying Attic for CI and chunked storage
+
+Attic excels when multiple CI runners push build outputs to an object store. Unlike Harmonia, Attic splits NARs into content-defined chunks, deduplicating shared files across rebuilds and supporting per-cache JWT tokens.
+
+On the server side, NixOS provides `services.atticd`:
+
+```nix
+{ config, ... }:
+{
+  services.atticd = {
+    enable = true;
+    environmentFile = config.sops.secrets."attic/env".path; # ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64
+    settings = {
+      listen = "127.0.0.1:8080";
+      api-endpoint = "https://attic.example.internal/";
+      database.url = "postgres:///atticd?host=/run/postgresql";
+      storage = {
+        type = "s3";
+        region = "us-east-1";
+        bucket = "nix-attic-cache";
+        endpoint = "https://s3.example.internal";
+      };
+      chunking = {
+        nar-size-threshold = 65536; # 64 KiB
+        min-size = 16384;
+        avg-size = 65536;
+        max-size = 262144;
+      };
+    };
+  };
+}
+```
+
+From a developer workstation or CI job, log in and push a closure:
 
 ```bash
-nix build .#desk-api
-cachix push desk-cache ./result
+attic login prod https://attic.example.internal "$ATTIC_TOKEN"
+attic push prod:main ./result
 ```
 
-`CACHIX_AUTH_TOKEN` is an environment variable from the Cachix dashboard. It is a secret. It is not a flake input. Laptops pull; CI pushes. Do not require every laptop to upload.
+## Pushing directly to S3 without a daemon
 
-### Case 3: Verify a hit versus a miss
+If you want zero running cache servers, Nix supports S3 buckets natively as binary cache URIs. Upload a closure from any authorized machine:
 
 ```bash
-nix build .#desk-api --print-build-logs 2>&1 | tee /tmp/desk-build.log
-grep -E 'copying path|building' /tmp/desk-build.log | head
+# Sign locally and copy the full runtime closure to S3
+nix store sign --recursive --key-file ./cache-priv-key.pem ./result
+nix copy --to "s3://my-nix-cache?region=us-east-1&compression=zstd" ./result
 ```
 
-`copying path '…' from 'https://desk-cache.cachix.org'` is a hit. `building '…drv'` is a miss. A team that still builds llvm locally has a key mismatch or is pushing different hashes (different nixpkgs lock).
+Clients can read from `s3://my-nix-cache?region=us-east-1` if they have AWS credentials, or over HTTPS if the bucket is fronted by CloudFront/Caddy.
 
-```bash
-nix build nixpkgs#hello --max-jobs 0
-```
+## Common failure modes
 
-`--max-jobs 0` forbids a local compile. If hello errors, the substituter list is empty or unsigned.
+| Failure mode | Symptom | Fix |
+| :--- | :--- | :--- |
+| **Missing signature** | `path '/nix/store/...' is not valid` or silent fallback to building locally | Verify `nix store sign` ran or Harmonia/Attic has `signKeyPaths` configured, and public key matches `trusted-public-keys` |
+| **Negative caching after upload** | Client still says path is missing right after CI pushed it | Nix caches 404 `.narinfo` responses for `narinfo-cache-negative-ttl` (default `3600`s); pass `--narinfo-cache-negative-ttl 0` on immediate retries |
+| **GC race on Harmonia** | Client gets `404` on `/nar/...` after receiving `200` on `.narinfo` | Keep GC roots for recent builds or set `--delete-older-than` longer than max client build duration |
+| **Unauthenticated push error** | `401 Unauthorized` on `attic push` | Regenerate scoped JWT with `atticadm make-token --sub ci --push main` |
 
-```bash
-nix show-config | grep -E 'substituters|trusted-public-keys'
-curl -fsS https://desk-cache.cachix.org/nix-cache-info | head
-```
-
-`StoreDir: /nix/store` in `nix-cache-info` is a live cache. HTTP 404 here is why every laptop rebuilds llvm.
-
-### Case 4: Serve a tiny cache with `nix copy`
-
-Without Cachix, an S3 bucket or a directory works:
-
-```bash
-nix copy --to file://$PWD/desk-nar .#desk-api
-nix copy --from file://$PWD/desk-nar --to ssh://deskadmin@desk-vm .#desk-api
-```
-
-`file://` is a lab. Production is HTTP + signatures (`nix-serve`, Harmonia, Attic). Unsigned `file://` on a USB stick is fine for air-gap day; it is not a fleet cache.
-
-### Case 5: Generate a signing key for a self-hosted cache
-
-```bash
-nix key generate-secret --key-name desk-cache > /run/secrets/desk-cache.secret
-nix key convert-secret-to-public < /run/secrets/desk-cache.secret
-```
-
-Put the **public** half in `trusted-public-keys`. Put the secret on the builder only (sops). `nix copy --to 's3://desk-cache?secret-key=/run/secrets/desk-cache.secret'` signs on upload.
-
-## The trap
-
-The trap is **adding a substituter without the public key**. Nix will skip it. You will compile the world and blame the network.
-
-The other trap is putting the **private** signing key in `flake.nix` or in a GitHub Actions log (`echo $CACHIX_AUTH_TOKEN`). Rotate immediately.
-
-A third trap: `substituters` in `~/.config/nix/nix.conf` on a multi-user machine. The daemon reads `/etc/nix/nix.conf`.
-
-A fourth: assigning `substituters = [ "https://desk-cache.cachix.org" ];` and **dropping** `cache.nixos.org`. Every `hello` is now a local compile unless your team cache mirrors the world.
-
-## The boring rule
-
-- `cache.nixos.org` plus **one** team cache. Not five random community caches you do not audit. Keep cache.nixos.org in the list.
-- Public keys next to substituter URLs, in the daemon's `nix.conf`. `require-sigs = true`.
-- CI pushes. Laptops pull. Do not require every laptop to upload.
-- Never commit signing secrets. `nixConfig` in the flake is not the daemon.
-- Confirm a hit with "copying path from …" before you call the cache done.
-
-## Try this
-
-1. `nix show-config | grep -E 'substituters|trusted-public-keys'` and identify which keys match which URLs.
-2. `nix build nixpkgs#hello --max-jobs 0` (no local build). It should substitute. If it errors, your substituter list is empty.
-3. Create a `file://` cache of `hello` (Case 4) and copy it into a second store (`nix copy --from …`).
-4. Intentionally typo the public key, rebuild a package you do not have locally, and read the error. Restore the key.
+Once a binary cache is online, wire it into automated pipelines starting with [GitHub Actions with Nix](02-github-actions-with-nix.md).

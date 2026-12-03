@@ -4,156 +4,176 @@ title: SELinux, Atomic, and day-2 ops
 
 # SELinux, Atomic, and day-2 ops
 
-**Goal:** Keep Fedora’s **security and immutability** model while running Nix—without disabling SELinux—and operate the store like an adult (disk, daemon, upgrades).
+Running Nix in production on Fedora requires understanding three operational realities: SELinux mandatory access control over `/nix/store`, immutable root filesystems on Fedora Atomic (Silverblue, Kinoite, Sway Atomic, and `bootc` images), and day-2 storage/cache hygiene so `/nix` does not silently exhaust your root partition.
 
----
+## SELinux with `/nix`
 
-## SELinux: do not “fix” Nix by disabling it
+On Fedora 44+, the official `nix` RPM ships SELinux policy rules tailored for `nix-daemon` and `/nix/store`. Under **Enforcing** mode, every file in `/nix` carries a security context that determines whether `systemd`, `nix-daemon`, and confined user processes may read, execute, or memory-map it.
 
-Fedora’s packaged Nix is built to work under **enforcing** SELinux. Prefer:
+Inspect the active mode and contexts on `/nix`:
 
 ```bash
 getenforce
-sudo ausearch -m avc -ts recent 2>/dev/null | tail -20
+ls -Zd /nix /nix/store /nix/var/nix/daemon-socket
 ```
 
-If you see denials after a non-Fedora install method, **switch to the Fedora package** before opening policy holes.
+### Diagnosing SELinux denials
 
-| Do | Don't |
-|----|-------|
-| `dnf install nix` | `setenforce 0` as permanent fix |
-| Read `/usr/share/doc/nix/` | Copy random `chcon -R` from old blog posts without understanding |
-| File bugs against Fedora nix package when policy is wrong | Disable SELinux system-wide |
-
----
-
-## Atomic desktops and bootc
-
-### Problem
-
-Image-based systems often make `/usr` immutable and restrict creating `/nix` on root.
-
-### Pattern A — bind mount
+When a Nix-built binary fails with `Permission denied` or `error while loading shared libraries: cannot open shared object file: Permission denied` despite standard Unix permissions (`0755` / `0644`), check the audit log for AVC (Access Vector Cache) denials:
 
 ```bash
-sudo mkdir -p /var/nix
-# ensure /nix exists as mount point
-sudo mkdir -p /nix
+sudo ausearch -m avc -ts recent
+# Or inspect systemd/setroubleshoot summaries:
+journalctl -t setroubleshoot --since "15 minutes ago" --no-pager
 ```
 
-systemd `.mount` unit bind `/var/nix` → `/nix` (see [Install chapter](02-fedora-44-install.md)). Then install Nix packages and enable daemon **if** supported on that image.
+### Common SELinux failure modes
 
-### Pattern B — rootless / pure user Nix
-
-Fedora packaging notes mention **pure rootless** mode useful on Atomic. Follow current `README.fedora.md`—flags and subpackages change.
-
-### Pattern C — Nix in a toolbox/distrobox
-
-Some Atomic users keep the host minimal and run a **Fedora toolbox** with classic `/nix` for heavy dev. Tradeoff: another layer; still teaches Nix well.
+1. **Systemd service running a Nix binary**: A custom host unit in `/etc/systemd/system/` pointing `ExecStart=` into `/nix/store/.../bin/app` is launched in `init_t` or a confined domain. If `/nix/store` files lack executable library/binary contexts (`bin_t` / `lib_t` / `nix_store_t` depending on policy), `execve` is denied.
+   - Verify contexts with `matchpathcon /nix/store` and restore packaged defaults with `sudo restorecon -Rv /nix/var`.
+   - Avoid running `restorecon -R /nix/store` indiscriminately if you are using a rootless chroot store (see [Nix without /nix](03b-chroot-stores-without-root.md)), because modifying `xattr` security labels or timestamps on store paths outside a packaged policy can conflict with strict store verification. On a standard Fedora `dnf install nix` host, `restorecon -Rv /nix` aligns with the RPM's `file_contexts` database.
+2. **Daemon socket access after manual restore**: Restoring `/nix` from a tarball without `--selinux` (`--xattrs`) leaves `/nix/var/nix/daemon-socket/socket` with `unlabeled_t` or `var_t`, blocking unprivileged clients. Fix with:
 
 ```bash
-# illustrative
-toolbox create -i fedora-toolbox:44 nixdev
-toolbox enter nixdev
-# then dnf install nix inside toolbox if appropriate
+sudo restorecon -Rv /nix/var/nix/daemon-socket
+sudo systemctl restart nix-daemon.service
 ```
 
----
+> [!CAUTION]
+> Never disable SELinux (`SELINUX=disabled`) or leave a workstation permanently in `Permissive` mode just to silence a Nix error. Always inspect `ausearch -m avc` first; if a legitimate Fedora-packaged `nix` policy gap occurs, generate a minimal local module with `audit2allow` only after verifying the exact source/target contexts.
 
-## Day-2 operations checklist
+## Nix on Fedora Atomic and `bootc` systems
 
-### Daemon health
+Fedora Silverblue, Kinoite, Sway Atomic, and `bootc` deployments mount `/` as an immutable OSTree/composefs tree. Because `/` is read-only at runtime, `mkdir /nix` fails directly on `/`, and `/etc` is the only mutable top-level directory alongside `/var`.
 
-```bash
-systemctl status nix-daemon --no-pager
-journalctl -u nix-daemon -b --no-pager | tail -40
+### Pattern 1: Bind-mounting `/var/lib/nix` onto `/nix`
+
+OSTree systems allow creating an empty mount point or layering a minimal directory via `systemd` tmpfiles/mount units, or using `/var/lib/nix` (writable) bind-mounted to `/nix` before `nix-daemon.service` starts.
+
+```text
+/var/lib/nix  (mutable Btrfs subvolume or xfs/ext4 on /var)
+      │
+      ▼  nix.mount (systemd bind mount before nix-daemon)
+/nix          (visible at standard /nix/store path for binary cache hits)
 ```
 
-### Disk
+Why `/nix` must still appear at `/nix` (not `/var/lib/nix`): Binary cache substitutes from `cache.nixos.org` are compiled with hardcoded `/nix/store/<hash>-...` paths. A bind mount preserves `/nix/store` at the canonical path while storing actual bytes on `/var`.
+
+Example systemd mount unit `/etc/systemd/system/nix.mount` (paired with an existing `/nix` mountpoint in the image or OSTree commit):
+
+```ini
+[Unit]
+Description=Bind mount /var/lib/nix to /nix
+DefaultDependencies=no
+After=local-fs.target
+Before=nix-daemon.service nix-daemon.socket
+
+[Mount]
+What=/var/lib/nix
+Where=/nix
+Type=none
+Options=bind
+
+[Install]
+WantedBy=local-fs.target
+```
+
+And a drop-in `/etc/systemd/system/nix-daemon.service.d/override.conf` so the daemon never starts against an unmounted `/nix`:
+
+```ini
+[Unit]
+RequiresMountsFor=/nix
+```
+
+Enable and verify:
 
 ```bash
-df -h /nix
+sudo systemctl daemon-reload
+sudo systemctl enable --now nix.mount nix-daemon.service
+findmnt /nix
+```
+
+> [!NOTE]
+> Always check `/usr/share/doc/nix/README.fedora.md` on your specific Fedora Atomic release; if `/nix` is not pre-created in your base OSTree image, either use `rpm-ostree` / `bootc` Containerfile `RUN mkdir -p /nix` or fall back to rootless `--store` as covered in [Nix without /nix](03b-chroot-stores-without-root.md).
+
+## Day-2 operations and store hygiene
+
+`/nix/store` grows monotonically as you pull `devShell`s, update `flake.lock`, and switch Home Manager generations. Without scheduled maintenance, a 20–50 GB store can silently fill `/` or `/var`.
+
+### Measuring store usage and closure sizes
+
+Identify what is consuming space and which GC roots keep large closures alive:
+
+```bash
+# Total store disk usage
+df -h /nix/store
+du -sh /nix/store
+
+# Top 15 largest single store paths
+du -sh /nix/store/* 2>/dev/null | sort -hr | head -n 15
+
+# Full closure size of your active Home Manager profile
+nix path-info -Sh ~/.local/state/nix/profiles/home-manager
+
+# List all active GC roots keeping paths alive
+ls -la /nix/var/nix/gcroots/auto/
+```
+
+### Tuning `/etc/nix/nix.conf`
+
+On a multi-user Fedora workstation, tune `/etc/nix/nix.conf` (or `/etc/nix/nix.custom.conf` if included by Fedora's packaged config) for predictable builds and disk efficiency:
+
+```ini
+# Allow wheel/nix users to specify extra substituters or build options
+trusted-users = root @wheel
+
+# Use available CPU cores without starving interactive desktop responsiveness
+max-jobs = auto
+cores = 0
+
+# Hard-link identical files across /nix/store automatically
+auto-optimise-store = true
+
+# Keep free space bounds during builds (stop / trigger GC below 2 GiB)
+min-free = 2147483648
+max-free = 10737418240
+```
+
+Restart the daemon after changing `nix.conf`:
+
+```bash
+sudo systemctl restart nix-daemon.service
+```
+
+### Automated garbage collection and deduplication
+
+Schedule periodic cleanup with a systemd timer so stale `result` symlinks, old Home Manager generations, and expired `direnv` caches are pruned automatically.
+
+First, expire old Home Manager generations (example: keep the last 14 days), then run store GC and hard-link optimization:
+
+```bash
+home-manager expire-generations "-14 days"
 nix store gc
-# optional deep clean of old generations
-# nix-collect-garbage -d
+nix store optimise
 ```
 
-### Trust and config
+> [!TIP]
+> `result` symlinks created by `nix build` and `.direnv/` directories inside project folders are registered as automatic GC roots in `/nix/var/nix/gcroots/auto/`. `nix store gc` will **not** delete anything reachable from an existing `result` symlink until you delete the symlink itself.
 
-```bash
-nix show-config | rg -n 'substituter|trusted|sandbox|experimental'
-```
+### What to back up (and what not to)
 
-### Upgrade Nix itself (Fedora)
+Never back up `/nix/store` in user snapshots or Borg/Restic workstation backups—it is 100% reproducible from `flake.lock` and `cache.nixos.org`.
 
-```bash
-sudo dnf upgrade nix
-sudo systemctl restart nix-daemon
-nix --version
-```
+- **Back up**: `~/.config/home-manager/` (including `flake.lock`), project `flake.nix` + `flake.lock` files, and `/etc/nix/nix.conf`.
+- **Exclude from backups**: `/nix/store`, `/nix/var`, and `**/.direnv/`.
 
-Flake-locked **nixpkgs** upgrades are separate from upgrading the **Nix binary**.
+## Failure modes and troubleshooting
 
----
+| Failure | Cause | Resolution |
+|---------|-------|------------|
+| `nix-daemon` starts with empty store after reboot on Atomic | `nix.mount` ran after `nix-daemon.service` | Add `RequiresMountsFor=/nix` drop-in to `nix-daemon.service` and `Before=nix-daemon.service` to `nix.mount` |
+| `error: executing '/nix/store/...': Permission denied` | SELinux label mismatch after manual copy/restore | Run `sudo restorecon -Rv /nix/var` (and `/nix/store` on packaged multi-user setup) |
+| Disk full (`ENOSPC`) during `nix develop` or `nix build` | Unpruned `result` symlinks or no `min-free` limit | Remove stale `result` symlinks, run `nix store gc`, and set `min-free` in `nix.conf` |
+| `cannot connect to socket at '/nix/var/nix/daemon-socket/socket'` | `nix-daemon` stopped or user lacks group/socket access | Check `systemctl status nix-daemon` and `ausearch -m avc -ts recent` |
 
-## Networking / proxies / corporate TLS
-
-If substitutes fail:
-
-```bash
-curl -I https://cache.nixos.org
-# corporate MITM: may need custom CA trust for Nix — advanced; document carefully
-```
-
----
-
-## Backup thoughts
-
-| Path | Back up? |
-|------|----------|
-| `flake.nix` / `flake.lock` / HM repo | **Yes** — this is the real config |
-| `/nix/store` | Optional; can rebuild from locks (slow) |
-| Profile generation list | Nice; not required if flakes exist |
-
-On NixOS you will also back up **host flake** + secrets—not the entire store.
-
----
-
-## Performance tips (laptop)
-
-- Keep direnv projects few and GC occasionally
-- Use `nix-output-monitor` for readability, not speed
-- Prefer substitutes; local compiles of browsers hurt battery
-- `nix settings` / `max-jobs` and `cores` can be tuned in `nix.conf`
-
-```bash
-# example user conf — adjust to CPU
-# max-jobs = auto
-# cores = 0
-```
-
-Daemon may need matching system conf for multi-user.
-
----
-
-## Lab
-
-1. With SELinux enforcing, run `nix run nixpkgs#hello` and confirm no new AVCs.
-2. Measure `df -h /nix` before/after `nix develop` on a heavy shell; run `nix store gc`.
-3. If on Atomic, document your `/nix` strategy in the lab charter.
-
----
-
-## Checkpoint
-
-- [ ] SELinux remains enforcing
-- [ ] Daemon healthy after reboot
-- [ ] Disk budget monitored
-- [ ] Atomic path documented if applicable
-
----
-
-## Further depth
-
-- [GC hygiene (fleet part)](../07-ops-and-fleet/11-gc-hygiene.md)
-- [Troubleshooting](../08-internals/11-troubleshooting.md)
+Next: take everything you built on Fedora—flakes, `home.nix`, and store workflows—and map it directly into a full NixOS host in [Bridge to NixOS](08-bridge-to-nixos.md).

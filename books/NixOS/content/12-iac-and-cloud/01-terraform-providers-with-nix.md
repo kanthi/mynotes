@@ -4,168 +4,181 @@ title: Managing Terraform Providers with Nix
 
 # Managing Terraform Providers with Nix
 
-`terraform init` downloading whatever the registry serves this morning is a supply chain. The boring default is: **`pkgs.opentofu` or `pkgs.terraform.withPlugins` from nixpkgs 26.05 so providers are store paths**.
+Terraform separates its CLI binary from cloud provider plugins, downloading providers on demand during `terraform init` and recording cryptographic hashes in `.terraform.lock.hcl`. In multi-developer teams and CI pipelines, this model breaks down in three ways: upstream registry rate limits or outages halt builds, `.terraform.lock.hcl` generated on an `aarch64-darwin` laptop lacks `linux_amd64` checksums required by CI runners, and `terraform` CLI versions drift across workstations.
 
-OpenTofu is the next chapter; the wrapper pattern is the same. Prefer OpenTofu on a new desk. This chapter names Terraform because that is the API people google.
+Nix resolves all three problems by packaging both the Terraform binary and its provider plugins inside `/nix/store`. Using `pkgs.terraform.withPlugins`, `terraform init` resolves providers from an immutable local filesystem mirror without network access, while `terranix` optionally replaces repetitive HCL blocks with typed NixOS-style modules.
 
-## Mental model
+## Packaging Providers with `terraform.withPlugins`
 
-`withPlugins` builds a Terraform/OpenTofu **wrapper** whose plugin directory is in `/nix/store`. `init` does not need the network for providers. State still lives where you put it (S3, local) — Nix does not replace the backend.
-
-```
-nix develop  →  tofu/terraform in PATH
-                 plugins = /nix/store/…-terraform-providers
-terraform init -plugin-dir=…  →  offline providers
-```
-
-`which terraform` must be a store path. Distro `terraform` on PATH is how CI still hits the registry.
-
-## Worked examples
-
-### Case 1: Shell with pinned providers
-
-Save as `terraform-env.nix`:
+In `nixpkgs`, `pkgs.terraform.withPlugins` wraps the `terraform` binary with a generated plugin directory and `TF_CLI_CONFIG_FILE` pointing to `/nix/store`. Every developer and CI job running inside the flake `devShell` receives the exact same CLI and provider versions.
 
 ```nix
-# terraform-env.nix
-{ pkgs ? import <nixpkgs> { } }:
+{
+  description = "Reproducible Terraform environment with pinned providers";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = import nixpkgs {
+          inherit system;
+          # Required if using BSL-licensed Terraform >= 1.6
+          config.allowUnfree = true;
+        };
+
+        tf = pkgs.terraform.withPlugins (p: [
+          p.aws
+          p.cloudflare
+          p.hcloud
+          p.null
+        ]);
+      in {
+        devShells.default = pkgs.mkShell {
+          packages = [
+            tf
+            pkgs.tflint
+            pkgs.trivy
+          ];
+        };
+
+        checks.terraform-validate = pkgs.runCommand "terraform-validate" {
+          nativeBuildInputs = [ tf ];
+          src = ./infra;
+        } ''
+          cp -r "$src" work
+          chmod -R +w work
+          cd work
+          terraform init -backend=false -input=false
+          terraform validate
+          touch "$out"
+        '';
+      });
+}
+```
+
+> [!NOTE]
+> Starting with Terraform 1.6, HashiCorp switched Terraform from MPL-2.0 to the Business Source License (BSL), so `nixpkgs` marks `pkgs.terraform` as unfree (`config.allowUnfree = true`). For an MPL-2.0 open-source binary without unfree configuration, see [OpenTofu Integration](02-opentofu-integration.md).
+
+## Pinning Custom or Unlisted Providers with `mkProvider`
+
+When you need a newer provider release than the one in your `nixpkgs` revision, or a third-party provider not yet packaged in `nixpkgs`, build it from source or wrap its official release binary using `pkgs.terraform-providers.mkProvider`:
+
+```nix
+{ pkgs }:
 
 let
+  customProvider = pkgs.terraform-providers.mkProvider {
+    owner = "hetznercloud";
+    repo = "terraform-provider-hcloud";
+    rev = "v1.50.0";
+    hash = "sha256-0000000000000000000000000000000000000000000000000000000000000000";
+    vendorHash = "sha256-0000000000000000000000000000000000000000000000000000000000000000";
+    homepage = "https://registry.terraform.io/providers/hetznercloud/hcloud/latest";
+    spdx = "MIT";
+    provider-source-address = "registry.terraform.io/hetznercloud/hcloud";
+  };
+
   tf = pkgs.terraform.withPlugins (p: [
     p.aws
-    p.random
-    p.local
+    customProvider
   ]);
 in
-pkgs.mkShell {
-  packages = [ tf ];
-}
+tf
 ```
 
-```bash
-nix-shell terraform-env.nix --run "terraform version"
-which terraform
-```
+Setting `provider-source-address` to match the `source` attribute in your `required_providers` block ensures `terraform init` maps `hetznercloud/hcloud` directly to your custom derivation inside `/nix/store`.
 
-Output (shape):
+## Generating `config.tf.json` with Terranix
 
-```
-Terraform v1.x.x
-on linux_amd64
-+ provider registry.terraform.io/hashicorp/aws v…
-+ provider registry.terraform.io/hashicorp/random v…
-```
-
-Versions are whatever 26.05 pinned. To freeze harder, overlay a specific provider derivation.
-
-### Case 2: Flake devShell
-
-Save as `flake.nix`:
+HCL lacks first-class module options, conditional composition (`mkIf`), and cross-environment assertions. **Terranix** compiles NixOS-style modules directly into `config.tf.json`, which Terraform consumes natively alongside or instead of `.tf` files.
 
 ```nix
-# flake.nix
 {
-  description = "Desk Terraform (prefer OpenTofu for new work)";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    terranix.url = "github:terranix/terranix";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  outputs = { self, nixpkgs, terranix, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
 
-  outputs = { self, nixpkgs }:
-    let
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      tf = pkgs.terraform.withPlugins (p: [ p.random p.local ]);
-    in
-    {
-      devShells.x86_64-linux.default = pkgs.mkShell { packages = [ tf ]; };
-    };
+        tf = pkgs.terraform.withPlugins (p: [ p.hcloud ]);
+
+        tfConfig = terranix.lib.terranixConfiguration {
+          inherit system;
+          modules = [{
+            terraform.required_providers.hcloud.source = "hetznercloud/hcloud";
+
+            provider.hcloud = {
+              # Read from HCLOUD_TOKEN environment variable at apply time, never Nix store
+            };
+
+            resource.hcloud_network.core = {
+              name = "prod-core";
+              ip_range = "10.40.0.0/16";
+            };
+
+            resource.hcloud_network_subnet.nodes = {
+              network_id = "\${hcloud_network.core.id}";
+              type = "cloud";
+              network_zone = "eu-central";
+              ip_range = "10.40.1.0/24";
+            };
+          }];
+        };
+      in {
+        packages.tf-json = tfConfig;
+
+        apps.plan = {
+          type = "app";
+          program = toString (pkgs.writeShellScript "tf-plan" ''
+            set -euo pipefail
+            workdir=$(mktemp -d)
+            trap 'rm -rf "$workdir"' EXIT
+            cp ${tfConfig} "$workdir/config.tf.json"
+            cd "$workdir"
+            ${tf}/bin/terraform init -input=false
+            ${tf}/bin/terraform plan
+          '');
+        };
+      });
 }
 ```
 
-```bash
-nix develop --command terraform version
-```
+> [!CAUTION]
+> Never interpolate API tokens, private keys, or database passwords into `terranix` modules. Any string evaluated by Nix is written into `config.tf.json` inside `/nix/store`. Pass credentials through `TF_VAR_*` environment variables, OIDC workload identity, or Terraform `data` sources evaluated at runtime.
 
-### Case 3: Offline init
+## Failure Modes and Mitigations
 
-```bash
-nix develop --command terraform init -get=false
-# PR job: no backend credentials required
-nix develop --command terraform init -input=false -backend=false
-nix develop --command terraform validate
-```
+### `.terraform.lock.hcl` Hash Mismatches Across Platforms
 
-If providers are already in the wrapper, init should not download. If it tries the registry, the wrapper is not on `PATH` (you ran distro terraform). Commit `.terraform.lock.hcl`. `-plugin-dir` is already baked into the wrapper; do not also set `TF_PLUGIN_CACHE_DIR` in `$HOME`.
+If `.terraform.lock.hcl` is committed to Git after running `terraform init` on macOS without `-platform=linux_amd64`, CI runners on NixOS Linux fail with `provider does not match any of the checksums recorded in the dependency lock file`.
 
-```bash
-readlink -f "$(which terraform)"
-```
+- **Fix**: Either exclude `.terraform.lock.hcl` when providers are exclusively managed via `terraform.withPlugins` in a Nix flake (since `flake.lock` already pins the exact provider derivation hashes), or generate lockfiles with `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64` if non-Nix tooling also runs against the repo.
 
-Must start with `/nix/store`.
+### `terraform init` Attempting Network Access in Nix Checks
 
-### Case 4: Tiny plan
+Running `terraform init` inside `nix flake check` fails in the Nix build sandbox if a module references an external Git/registry module source or a provider missing from `withPlugins`.
 
-Save as `main.tf`:
+- **Fix**: Vendor all Terraform modules locally in the flake source tree (or fetch them via `builtins.fetchGit` / flake inputs), include every required provider in `withPlugins`, and pass `-backend=false` during offline `checks` so state backends like S3 are not contacted.
 
-```hcl
-# main.tf
-resource "random_id" "desk" {
-  byte_length = 4
-}
+### `terraform_data` / `local-exec` Provisioners Failing on Non-NixOS Assumptions
 
-output "hex" {
-  value = random_id.desk.hex
-}
-```
+Scripts invoked via `local-exec` often hardcode `/bin/bash` or `curl` and fail inside minimal CI containers or Nix sandboxes.
 
-```bash
-nix develop --command terraform init
-nix develop --command terraform plan
-nix develop --command terraform apply -auto-approve
-```
+- **Fix**: Include required CLI utilities in `pkgs.mkShell.packages` and avoid `local-exec` in favor of declarative cloud-init or post-provisioning tools such as `nixos-anywhere`.
 
-No AWS credentials required. Proves plugins execute. Add `*.tfstate*` to `.gitignore`.
+## Related Topics
 
-### Case 5: CI without `setup-terraform`
-
-Save as `.github/workflows/tf.yml`:
-
-```yaml
-# .github/workflows/tf.yml
-name: tf
-on: [pull_request]
-jobs:
-  plan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
-      - run: nix develop --command terraform fmt -check
-      - run: nix develop --command terraform init -input=false -backend=false
-      - run: nix develop --command terraform validate
-      - run: nix develop --command terraform plan -input=false
-        env:
-          TF_IN_AUTOMATION: "1"
-```
-
-Same flake as laptops. No `hashicorp/setup-terraform`. Apply is a protected job on `main`, not this PR workflow.
-
-## The trap
-
-The trap is **`terraform init` in CI with a clean `$HOME` and no `withPlugins`**. Registry outage or a yanked version becomes your outage.
-
-The other trap is wrapping Terraform **and** OpenTofu on the same PATH. State gets written by the wrong binary. One CLI.
-
-## The boring rule
-
-- Providers from nixpkgs (26.05 pin), not the registry at apply time. `withPlugins` + lockfile.
-- `which terraform` is a store path.
-- PR: `init -backend=false` + `validate`. Plan/apply need the backend.
-- State backend is still your problem (lock table, encryption). Credentials are sops / env, not Nix strings.
-- Prefer OpenTofu for new work (next chapter). One CLI on PATH.
-- Overlay only when you must pin a provider the channel does not have.
-
-## Try this
-
-1. Case 1, `which terraform`, confirm `/nix/store`.
-2. `terraform init` with network blocked (`unshare -n` if you can) to confirm no download.
-3. Add `p.null` to the plugin list, enter a new shell, `terraform version`.
-4. `git grep setup-terraform` and delete it from CI.
+- [OpenTofu Integration](02-opentofu-integration.md) for MPL-2.0 licensing, client-side state encryption, and `tofu test` workflows.
+- [Cloud Provider Configuration](04-cloud-provider-config.md) for provisioning NixOS images across AWS, GCP, and Hetzner.

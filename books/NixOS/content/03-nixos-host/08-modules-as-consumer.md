@@ -1,316 +1,197 @@
 ---
 title: Modules as a consumer
 ---
-
 # Modules as a consumer
 
-**Goal:** Use the NixOS module system **as a consumer**—read options and source for real modules, apply `mkIf` / `mkDefault` concepts correctly, and change behavior via **options** rather than forking nixpkgs.
+NixOS builds a complete operating system configuration by evaluating a set of modules with `lib.evalModules` and merging their attribute sets into a single fixed-point `config`. Every module is a Nix function (or plain attribute set) that receives `config`, `pkgs`, `lib`, and `options` as arguments and returns declarations for `imports`, `options`, and `config`.
 
-![Module merge diagram](../../images/nix-module-merge.svg)
+![NixOS module evaluation and fixed-point merging pipeline](../../images/nix-module-merge.svg)
 
-## Why this day exists
+## The module function signature
 
-Copy-pasting entire module files into your repo is a maintenance trap. Power users set options, import small local modules, and only override when necessary. That skill starts with **reading**.
-
----
-
-## Theory 1 — A module is a function (usually)
+A standard NixOS configuration module takes an attribute set of module arguments and returns an attribute set of configuration values:
 
 ```nix
-{ config, lib, pkgs, ... }: {
-  options = { /* declarations */ };
-  config = { /* implementations */ };
-}
-```
+{ config, pkgs, lib, ... }:
 
-| Argument | Role |
-|----------|------|
-| `config` | Final merged configuration (lazy) |
-| `lib` | Library + `mkOption`, `mkIf`, … |
-| `pkgs` | Package set for this system |
-| `…` | Other module args |
-
-Some files are plain attrsets; most nixpkgs modules use the function form.
-
----
-
-## Theory 2 — Options vs config
-
-| Side | Meaning |
-|------|---------|
-| **options** | Schema: what *may* be set, types, defaults, descriptions |
-| **config** | Values and implementations that produce system artifacts |
-
-As a consumer you mostly **set option values**:
-
-```nix
 {
-  services.openssh.enable = true;
-  networking.firewall.allowedTCPPorts = [ 22 ];
+  imports = [
+    ./hardware-configuration.nix
+  ];
+
+  services.nginx.enable = true;
+  environment.systemPackages = [ pkgs.curl ];
 }
 ```
 
-You are writing `config` fragments that merge into the global config.
+The ellipsis (`...`) is required whenever a module does not list every argument passed by `evalModules` (such as `options`, `modulesPath`, or `specialArgs` like `inputs`). Omitting `...` causes an evaluation error as soon as the module system passes an extra argument.
 
----
+> [!NOTE]
+> `config` inside a module always refers to the *final merged configuration* of the entire system, not just the values defined in the current file. Because Nix is lazily evaluated, one module can read `config.networking.hostName` even if another module defines it.
 
-## Theory 3 — Merge semantics (intuition)
+### Shorthand vs explicit `options` and `config`
 
-Multiple modules set the same option; the module system **merges** by type:
-
-| Type vibe | Merge idea |
-|-----------|------------|
-| Boolean | Priority rules / any true patterns depend on option |
-| List | Concatenate |
-| Attrset | Deep merge of attributes |
-| Exclusive values | Conflict error or priority |
-
-This is why shallow `//` (the language attrsets chapter) is not how NixOS config works.
-
----
-
-## Theory 4 — `lib.mkIf`
+When a file only sets option values and does not declare new `options`, NixOS lets you write those option assignments at the top level of the returned attribute set. If a module declares `options` alongside `config`, you must wrap the option assignments inside an explicit `config = { ... };` block:
 
 ```nix
-{ config, lib, ... }: {
-  config = lib.mkIf config.services.foo.enable {
-    environment.systemPackages = [ /* … */ ];
-    networking.firewall.allowedTCPPorts = [ 8080 ];
+{ config, lib, ... }:
+
+{
+  imports = [ ./base.nix ];
+
+  # Top-level shorthand is invalid once `options` or `config` is present
+  config = {
+    networking.firewall.enable = true;
   };
 }
 ```
 
-`mkIf cond value` includes `value` only when `cond` is true—**without** breaking merge when false (unlike a raw `if` that might remove structure incorrectly in some patterns).
+Mixing top-level option assignments with an explicit `options` or `config` key triggers an evaluation error because the module system treats any module containing `options` or `config` as using the explicit form.
 
-Consumer pattern: you rarely write `mkIf` until the custom modules chapter; you **benefit** from modules that use it when you set `enable = true`.
+## Lazy fixed-point evaluation and `imports`
 
----
+The module system resolves `imports` *before* it evaluates `config`. It collects the full tree of imported modules first so it knows all declared `options` and all `config` definitions before computing the fixed point.
 
-## Theory 5 — `lib.mkDefault` and priority
+```text
+imports tree ──▶ collect all options & config definitions ──▶ merge per option type ──▶ final `config`
+```
+
+Because `imports` are resolved before `config` exists, any attempt to make `imports` depend on `config` creates an infinite recursion:
 
 ```nix
-services.openssh.enable = lib.mkDefault true;
-```
-
-| Helper | Idea |
-|--------|------|
-| `mkDefault` | Low priority default; easy to override |
-| `mkForce` | High priority; stomps others |
-| `mkOverride n` | Numeric priority control |
-
-**Consumer rule:** prefer ordinary assignment first. Use `mkForce` only when you understand why a default wins.
-
-```nix
-# last resort
-networking.hostName = lib.mkForce "lab";
-```
-
----
-
-## Theory 6 — How to read a nixpkgs module
-
-### Step path
-
-1. Find option on [search.nixos.org/options](https://search.nixos.org/options)
-2. Note default and type
-3. Open “Declared in” source file
-4. Skim `options` then `config = mkIf cfg.enable`
-
-### Local source on a NixOS system
-
-```bash
-# approximate — paths vary by version
-nix eval --raw 'nixpkgs#path'
-# then browse nixos/modules/...
-```
-
-Or:
-
-```bash
-nix repl
-:lf nixpkgs
-# explore; or use ripgrep in a checkout
-```
-
-### What to extract mentally
-
-| Question | Why |
-|----------|-----|
-| What does `enable` turn on? | Side effects |
-| Which ports open? | Firewall |
-| Which user created? | Permissions |
-| What state dir? | Backup/persist |
-| Hardening defaults? | Security |
-
----
-
-## Theory 7 — Consumer anti-patterns
-
-| Anti-pattern | Prefer |
-|--------------|--------|
-| Vendor-copy whole module | Set options; small local module |
-| Patch store files | Declarative options / overlays later |
-| `mkForce` everything | Understand merge |
-| Ignore option descriptions | Read them |
-| Edit generated unit files in `/etc` | Change Nix; rebuild |
-
----
-
-## Theory 8 — `imports` as composition
-
-```nix
+# BROKEN: infinite recursion
+{ config, ... }:
 {
-  imports = [
-    ./hardware-configuration.nix
-    ./modules/ssh.nix
-    ./modules/packages.nix
+  imports = lib.optional config.services.postgresql.enable ./pg-tuning.nix;
+}
+```
+
+To conditionally apply settings from another module, import it unconditionally and gate its `config` with `lib.mkIf`:
+
+```nix
+# CORRECT: unconditional import, conditional config
+{ config, lib, ... }:
+{
+  imports = [ ./pg-tuning.nix ];
+}
+```
+
+Inside `pg-tuning.nix`, wrap the configuration in `lib.mkIf config.services.postgresql.enable { ... }`.
+
+## Priority and ordering primitives
+
+When multiple modules set the same option, `lib.evalModules` resolves conflicts using numeric priorities. Lower numbers win.
+
+| Helper | Priority | Typical use |
+| :--- | :--- | :--- |
+| `lib.mkForce` | `50` | Host-level override of a shared profile or module default |
+| Normal assignment | `100` | Standard host or role configuration |
+| `lib.mkOptionDefault` | `1500` | Module-declared `default` value |
+| `lib.mkDefault` | `1000` | Sensible baseline in a shared profile that hosts may override |
+| `lib.mkOverride n` | `n` | Custom priority tier between modules |
+
+When two definitions share the same priority for a scalar option (such as `bool`, `str`, or `port`), evaluation fails with a conflicting-definition error rather than silently picking one.
+
+```nix
+{ lib, ... }:
+
+{
+  # Shared baseline profile sets 1000; host can override without mkForce
+  services.openssh.settings.PasswordAuthentication = lib.mkDefault false;
+
+  # Host-specific override at normal priority (100) wins cleanly
+  # networking.firewall.enable = true;
+
+  # Emergency or strict override at priority 50 beats normal assignments
+  boot.loader.systemd-boot.enable = lib.mkForce true;
+}
+```
+
+### Ordering list items with `mkOrder`, `mkBefore`, and `mkAfter`
+
+Lists (`types.listOf`) and multi-line strings (`types.lines`) concatenate across modules rather than conflicting. By default, items receive order `1000` (`lib.mkOrder 1000`). Use `lib.mkBefore` (`500`) and `lib.mkAfter` (`1500`) when evaluation order matters—for example, in `networking.firewall.extraCommands` or `environment.shellInit`:
+
+```nix
+{ lib, ... }:
+
+{
+  environment.shellInit = lib.mkBefore ''
+    export EDITOR=nvim
+  '';
+
+  boot.kernelParams = lib.mkAfter [ "mitigations=off" ];
+}
+```
+
+## Conditional merging: `mkIf` and `mkMerge`
+
+Using Nix's built-in `if ... then ... else` at the top level of a `config` block forces the condition to be evaluated *before* the module system can inspect which options the module defines. If that condition reads `config`, evaluation enters infinite recursion.
+
+`lib.mkIf` defers the condition until after the option structure is known:
+
+```nix
+{ config, lib, pkgs, ... }:
+
+{
+  config = lib.mkIf (config.networking.hostName == "edge-01") {
+    services.caddy.enable = true;
+    networking.firewall.allowedTCPPorts = [ 80 443 ];
+  };
+}
+```
+
+To combine multiple independent `mkIf` blocks or unconditional blocks in one module, pass a list to `lib.mkMerge`:
+
+```nix
+{ config, lib, ... }:
+
+{
+  config = lib.mkMerge [
+    {
+      time.timeZone = "UTC";
+    }
+    (lib.mkIf config.services.postgresql.enable {
+      services.postgresql.enableTCPIP = lib.mkDefault false;
+    })
+    (lib.mkIf config.virtualisation.podman.enable {
+      virtualisation.podman.dockerCompat = lib.mkDefault true;
+    })
   ];
 }
 ```
 
-Each import is a module. Order rarely matters for merges (priorities do). the custom modules chapter authors one.
+> [!CAUTION]
+> Never use `//` (attribute set update) to combine `mkIf` or `mkMerge` blocks. The `//` operator evaluates its operands eagerly at the Nix expression level and strips or corrupts the module system's `_type = "if"` and `_type = "merge"` metadata. Always use `lib.mkMerge [ ... ]`.
 
----
+## Merging semantics by option type
 
-## Worked examples bank
+Different option types merge differently across modules:
 
-### Example A — Read openssh options
+- **Attribute sets (`types.attrsOf`)**: Keys are merged recursively. Two modules can set `users.users.alice.openssh.authorizedKeys.keys` and `users.users.alice.extraGroups` without conflict.
+- **Lists (`types.listOf`)**: Lists are concatenated in module order (adjusted by `mkOrder`). Setting `mkForce` on a list discards definitions from lower-priority modules instead of appending to them.
+- **Packages (`types.package`)**: Scalar value; two definitions at equal priority fail unless one uses `mkDefault` or `mkForce`.
+- **Lines (`types.lines`)**: Strings are joined with newlines across modules.
 
-Conceptually you will find:
+## Inspecting evaluated options and definitions
 
-```nix
-options.services.openssh.enable = mkEnableOption "…";
-config = mkIf cfg.enable { … };
-```
-
-Set as consumer:
-
-```nix
-services.openssh.enable = true;
-services.openssh.settings.PasswordAuthentication = false;
-```
-
-### Example B — Override a default carefully
-
-```nix
-# module might mkDefault some package set
-# you add:
-environment.systemPackages = [ pkgs.htop ];
-# lists merge — usually no mkForce needed
-```
-
-### Example C — When `mkForce` appears in blogs
-
-Often silencing a conflict:
-
-```nix
-boot.kernelPackages = lib.mkForce pkgs.linuxPackages_latest;
-```
-
-Use sparingly; document why.
-
----
-
-## Lab 1 — Study three modules
-
-Pick **three** from:
-
-- `services.openssh`
-- `services.timesyncd` or `time`
-- `programs.git`
-- `networking.firewall`
-- `services.nginx` (even if unused)
-
-For each, fill:
-
-| Module | enable option | 2 interesting options | One side effect |
-|--------|---------------|----------------------|-----------------|
-| | | | |
-
-Keep notes in `~/nixos-config/docs/modules-study.md`.
-
----
-
-## Lab 2 — Change behavior via options only
-
-Without forking module source:
-
-1. Tighten or loosen one SSH setting
-2. Change timezone or NTP-related option
-3. Adjust firewall ports
-
-Rebuild; verify with `systemctl` / `ss` / `ssh`.
-
----
-
-## Lab 3 — Trace an option to source
-
-Using search.nixos.org or local nixpkgs:
-
-1. Choose `networking.firewall.enable`
-2. Find declaring file
-3. Read how firewall backend is selected
-
-Write five lines on what `enable = true` actually does.
-
----
-
-## Lab 4 — Priority experiment (safe)
-
-In a throwaway module snippet:
-
-```nix
-{ lib, ... }: {
-  networking.hostName = lib.mkDefault "default-name";
-}
-```
-
-And in main config:
-
-```nix
-networking.hostName = "lab";
-```
-
-Confirm final hostname is `lab`. Then reverse priorities with `mkForce` experimentally and reset to clean state.
-
----
-
-## Lab 5 — Consumer checklist
-
-Before inventing a custom module tomorrow, ask:
-
-1. Does an option already exist?
-2. Can two options combine?
-3. Am I fighting a default that `mkDefault` set?
-
----
-
-## Common gotchas
-
-| Symptom | Theory |
-|---------|--------|
-| Option does not exist | Typos / wrong release |
-| Infinite recursion | `config` referring badly in custom modules |
-| Silent override | Priorities / mkForce elsewhere |
-| Copied outdated module | Diverges from nixpkgs |
-| `mkIf` confusion | Study enable patterns first |
-
----
-
-## Checkpoint
-
-- [ ] Three modules studied with notes
-- [ ] Behavior changed via options only
-- [ ] Can explain options vs config
-- [ ] Can explain mkIf / mkDefault roles
-- [ ] Avoided forking nixpkgs modules
-
-### Commit
+When a host configuration behaves unexpectedly, inspect the evaluated `config` and the exact files that contributed to an option using `nix eval` from your flake directory:
 
 ```bash
-cd ~/nixos-config
-git add .
-git commit -m "day18: modules as consumer mkIf mkDefault literacy"
+# Print the final evaluated value of an option
+nix eval .#nixosConfigurations.edge-01.config.services.openssh.settings
+
+# List every file that defined a given option (crucial for tracking mkForce or conflicts)
+nix eval --json .#nixosConfigurations.edge-01.options.services.openssh.settings.files
 ```
 
----
+On a running NixOS host, `nixos-option` queries the active system configuration directly:
+
+```bash
+nixos-option services.openssh.settings
+```
+
+## Common failure modes
+
+- **Infinite recursion in `config`**: Caused by using `if config.foo then { ... } else {}` instead of `lib.mkIf config.foo { ... }`, or by reading `config` inside `imports`.
+- **Unintended list replacement with `mkForce`**: Wrapping a list like `environment.systemPackages = lib.mkForce [ pkgs.git ];` wipes out all system packages added by every other module, including essential base utilities. Use `lib.mkForce` only on scalar options or when you intentionally want to discard all other definitions.
+- **Shadowing inside `lib.mkMerge`**: Putting the same scalar option at the same priority in two branches of a `lib.mkMerge` fails with a conflicting-definition error if both branches are active simultaneously. Guard mutually exclusive branches with disjoint `mkIf` conditions or assign explicit priorities.

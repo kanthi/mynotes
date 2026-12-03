@@ -4,184 +4,162 @@ title: Specialisations
 
 # Specialisations
 
-**Goal:** Ship **boot-menu alternate configurations** from one flake host using NixOS `specialisation.<name>.configuration`, know how to activate them at runtime vs reboot, and when a specialisation beats a second container or VM.
+A NixOS host often needs mutually exclusive system configurations that cannot be toggled by a single user-space command: booting with a discrete GPU bound to `vfio-pci` versus the host driver, running a hardened travel profile with restricted interfaces, or testing a new kernel alongside a known-good baseline. **Specialisations** (`specialisation.<name>`) solve this by building multiple complete NixOS system closures from a single host evaluation and linking them into both the bootloader menu and the runtime system profile.
 
-NixOS **26.05** (“Yarara”) keeps specialisations as first-class boot entries built beside the parent system. Channel Nix is typically **2.34.x**; many desks run Nix CLI **2.35+** via `nix.package` — specialisations do not depend on that split, but pin your notes to `nixos-version` / `nix --version` on the lab.
+Unlike separate flake outputs (`nixosConfigurations.laptop-vfio`), specialisations share the base system's evaluation context, rebuild in a single `nixos-rebuild` invocation, and appear as sub-entries under the active generation.
 
-## Mental model
+## How `specialisation.<name>` Evaluates and Builds
+
+Each entry under `specialisation.<name>` evaluates a child NixOS module tree and outputs a full system derivation at `/nix/var/nix/profiles/system/specialisation/<name>` (and at `/run/current-system/specialisation/<name>` when the base system is active).
+
+```nix
+{ lib, pkgs, ... }:
+{
+  specialisation = {
+    vfio-passthrough.configuration = {
+      system.nixos.tags = [ "vfio" ];
+      boot.kernelParams = [ "intel_iommu=on" "iommu=pt" "vfio-pci.ids=10de:2684,10de:22ba" ];
+      boot.blacklistedKernelModules = [ "nvidia" "nvidia_uvm" "nvidia_modeset" "nvidia_drm" ];
+      virtualisation.libvirtd.enable = true;
+    };
+
+    low-power.configuration = {
+      system.nixos.tags = [ "low-power" ];
+      powerManagement.cpuFreqGovernor = lib.mkForce "powersave";
+      services.xserver.enable = lib.mkForce false;
+    };
+  };
+}
+```
+
+By default, `specialisation.<name>.inheritParentConfig` is `true`: the child configuration imports the entire parent configuration and merges `specialisation.<name>.configuration` on top using standard NixOS module priorities. Setting `inheritParentConfig = false` creates a standalone child configuration from scratch, which requires re-declaring filesystems, bootloaders, and users.
+
+> [!NOTE]
+> `system.nixos.tags` appends a short label to the bootloader entry title and `/etc/os-release` `VARIANT_ID`. Without it, distinguishing specialisations in `systemd-boot` or GRUB relies solely on the generated entry filename.
+
+### Module Priority and Overriding the Base System
+
+Because `inheritParentConfig = true` merges the specialisation's module with the base modules at normal priority (`100`), setting an option in the base system without `lib.mkDefault` and setting a conflicting scalar value in the specialisation triggers a module-system conflict error:
 
 ```text
-nixosConfigurations.lab
-        │
-        ▼
- parent system closure  (default boot entry)
-        │
-        ├── specialisation.nvidia.configuration  →  extra closure + boot submenu entry
-        ├── specialisation.rescue.configuration →  …
-        └── …
-                │
-                ▼
- /run/current-system/specialisation/<name>/bin/switch-to-configuration
+error: The option `powerManagement.cpuFreqGovernor' has conflicting definition values:
+- In `/etc/nixos/configuration.nix': "performance"
+- In `/etc/nixos/specialisations.nix': "powersave"
 ```
 
-| Piece | Role |
-|-------|------|
-| `specialisation.<name>.configuration` | Nested NixOS module(s) for the variant |
-| `inheritParentConfig` (default `true`) | Merge on top of the parent; `false` = build from scratch |
-| Boot loader entries | Choose the specialisation at boot (kernel/initrd differences need reboot) |
-| `nixos-rebuild switch --specialisation <name>` | Activate that variant after a rebuild |
-| `/run/current-system/specialisation/<name>/…` | Switch without a full rebuild when the closure already exists |
-| Nested specialisations | **Ignored** — do not nest |
+Use `lib.mkForce` inside `specialisation.<name>.configuration` when overriding concrete values from the base configuration, or mark the base configuration's defaults with `lib.mkDefault`. For list-valued options such as `boot.kernelParams` or `networking.interfaces`, values from the base system and the specialisation are **concatenated** rather than replaced unless you wrap the specialisation list in `lib.mkForce`.
 
-Names must **not** contain `/`.
+### Avoiding Infinite Recursion
 
-## When to use vs containers / second hosts
+A specialisation cannot conditionally read its own merged `config` to decide whether to enable itself, nor can the base configuration inspect `config.specialisation.<name>.configuration` to alter the base system without risking infinite recursion.
 
-| Need | Prefer |
-|------|--------|
-| Same machine, same disks, alternate kernel / drivers / desktop / “laptop on battery vs docked GPU” | **Specialisation** |
-| Strong isolation, different OS, throwaway rootfs | **Container** or VM |
-| Long-lived second identity with different networking policy | Separate `nixosConfigurations` host or VM |
-| One-off package test | `nix shell` / vm test — not a specialisation |
-
-Specialisations still share the machine’s hardware and usually much of the store; they are **configuration variants**, not security boundaries.
-
-## Worked examples
-
-### Case 1: GPU-off by default, GPU-on specialisation
-
-Parent keeps heavy drivers off with `mkDefault` so the child can flip them:
+To guard base-only settings from bleeding into a specialisation, use `lib.mkIf (config.specialisation != { })` or define a custom option in the base module that specialisations override with `lib.mkForce`:
 
 ```nix
-# hosts/lab/specialisations-gpu.nix
-{ lib, pkgs, ... }:
-
+{ lib, config, ... }:
 {
-  # Parent desk: drivers off unless a specialisation overrides
-  hardware.nvidia.modesetting.enable = lib.mkDefault false;
+  options.hostProfile.enableGpu = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+  };
 
-  specialisation.nvidia = {
-    configuration = {
-      system.nixos.tags = [ "nvidia" ];
-      hardware.nvidia.modesetting.enable = true;
-      # Add the rest of your NVIDIA module stack here as you already do on a GPU host
+  config = {
+    hardware.nvidia.modesetting.enable = lib.mkIf config.hostProfile.enableGpu true;
+
+    specialisation.headless.configuration = {
+      hostProfile.enableGpu = lib.mkForce false;
+      system.nixos.tags = [ "headless" ];
     };
   };
 }
 ```
 
-Import that file from the host module list. Rebuild:
+## Boot-Time vs. Runtime Switching
+
+Specialisations support both reboot-based selection and live runtime switching, depending on whether the changes touch kernel parameters, initrd modules, or strictly user-space units.
+
+### Bootloader Integration
+
+When `nixos-rebuild switch` or `nixos-rebuild boot` runs, the bootloader installer (`systemd-boot-builder.py` or GRUB's `install-grub.pl`) inspects `/nix/var/nix/profiles/system-*-link/specialisation/` and emits a boot entry for each specialisation alongside every retained generation.
+
+- **Same kernel and initrd:** If the specialisation only changes user-space services or `/etc` files, `systemd-boot` reuses the base generation's kernel and initrd files on the EFI System Partition (ESP) and only adds a small `.conf` entry under `/boot/loader/entries/`.
+- **Different kernel, `boot.kernelParams`, or initrd:** If the specialisation alters `boot.kernelPackages`, `boot.initrd`, or kernel modules, Nix builds a distinct kernel/initrd pair and copies it to `/boot/EFI/nixos/`, increasing ESP consumption per generation.
+
+### Switching at Runtime
+
+When a specialisation does not require rebooting into a different kernel or initrd, switch into it live with `switch-to-configuration`:
 
 ```bash
-sudo nixos-rebuild switch --flake .#lab
-# Boot menu should offer a specialised entry tagged/named for nvidia
+sudo /run/current-system/specialisation/low-power/bin/switch-to-configuration switch
 ```
 
-Runtime activate (userspace switch — **does not reload the kernel**):
+Use `test` instead of `switch` if you want the specialisation active only until the next reboot without updating `/nix/var/nix/profiles/system` or bootloader defaults.
+
+> [!WARNING]
+> Once you run `/run/current-system/specialisation/low-power/bin/switch-to-configuration switch`, `/run/current-system` points to the `low-power` closure—which does **not** contain a `specialisation/` subdirectory (NixOS clears `specialisation` inside child closures to prevent recursive nesting).
+
+To switch back to the base system at runtime without rebooting, invoke `switch-to-configuration` from `/run/booted-system` (if you booted into the base system) or directly from the active system profile:
 
 ```bash
-sudo nixos-rebuild switch --flake .#lab --specialisation nvidia
-# Or, if already built into the current system:
-sudo /run/current-system/specialisation/nvidia/bin/switch-to-configuration switch
+# Return to the base system booted at startup
+sudo /run/booted-system/bin/switch-to-configuration switch
+
+# Or switch to a sibling specialisation via the booted base system
+sudo /run/booted-system/specialisation/vfio-passthrough/bin/switch-to-configuration switch
 ```
 
-If the specialisation changes the **kernel** or early initrd modules, reboot and pick the boot entry; a userspace switch will not magically load the other kernel.
+See [Activation, Reload, Restart, and Deprecation](12-activation-reload-restart-deprecation.md) for how `switch-to-configuration` stops, starts, and reloads systemd units during a live switch.
 
-### Case 2: Independent specialisation (`inheritParentConfig = false`)
+## Production Patterns
+
+### Travel and Airgapped Hardening
+
+Laptops and field gateways benefit from a hardened specialisation that disables wireless radios, enables stricter firewall rules, and swaps DNS resolvers without maintaining a separate host definition:
 
 ```nix
-# hosts/lab/specialisation-kiosk.nix
+{ lib, ... }:
+{
+  specialisation.travel-hardened.configuration = {
+    system.nixos.tags = [ "hardened" ];
+    networking.firewall.allowedTCPPorts = lib.mkForce [ ];
+    networking.firewall.allowedUDPPorts = lib.mkForce [ ];
+    hardware.bluetooth.enable = lib.mkForce false;
+    services.openssh.enable = lib.mkForce false;
+    services.avahi.enable = lib.mkForce false;
+  };
+}
+```
+
+### Kernel and Compositor Regression Testing
+
+When upgrading a desktop workstation or bare-metal server to a newer kernel series or Wayland compositor, keep the stable configuration as the base system and place the candidate stack in a specialisation:
+
+```nix
 { pkgs, ... }:
-
 {
-  specialisation.kiosk = {
-    inheritParentConfig = false;
-    configuration = {
-      system.nixos.tags = [ "kiosk" ];
-      imports = [ ./kiosk-baseline.nix ];
-      users.users.kiosk = {
-        isNormalUser = true;
-        extraGroups = [ "video" ];
-      };
-      services.displayManager.autoLogin = {
-        enable = true;
-        user = "kiosk";
-      };
-      environment.systemPackages = with pkgs; [ chromium ];
-    };
+  specialisation.kernel-latest.configuration = {
+    system.nixos.tags = [ "latest-kernel" ];
+    boot.kernelPackages = pkgs.linuxPackages_latest;
   };
 }
 ```
 
-Use this when the variant should **not** inherit desk services, VPN, or extra users from the parent. You own the full module closure — easy to under-specify boot/networking; test on a disposable VM first.
+If the candidate kernel fails to boot or panics under load, rebooting and choosing the default generation entry restores the stable kernel immediately.
 
-### Case 3: Parent-only config (not pulled into children)
+## Failure Modes and Diagnostics
 
-When `specialisation != {}`, you can attach options that apply to the **default** system only:
+| Symptom | Root Cause | Fix |
+| :--- | :--- | :--- |
+| `/run/current-system/specialisation` missing | Already switched into a specialisation at runtime | Use `/run/booted-system/specialisation/<name>` or `/nix/var/nix/profiles/system/specialisation/<name>` |
+| `conflicting definition values` on eval | Base option set without `lib.mkDefault` | Wrap the override in `lib.mkForce` inside `specialisation.<name>.configuration` |
+| `/boot` runs out of space unexpectedly | Specialisations with unique initrds multiply ESP usage | Cap `boot.loader.systemd-boot.configurationLimit` and share kernel/initrd where possible |
+| `vfio-pci` fails to bind GPU on live switch | GPU already bound to host driver at boot | Reboot into the `vfio-passthrough` boot entry instead of switching at runtime |
+| Missing filesystems in child system | `inheritParentConfig = false` used without importing hardware config | Keep `inheritParentConfig = true` or explicitly import `hardware-configuration.nix` |
 
-```nix
-# modules/parent-only-opengl.nix
-{ lib, config, pkgs, ... }:
-
-{
-  config = lib.mkIf (config.specialisation != { }) {
-    # Example: keep a parent-only package set out of specialised closures
-    environment.systemPackages = lib.mkBefore [ pkgs.pciutils ];
-  };
-}
-```
-
-If **no** specialisations exist, `config.specialisation != {}` is false — do not rely on this pattern to mean “always on the default host” in a config with zero specialisations.
-
-### Case 4: Inspect built specialisations
+To verify which specialisations exist in the current system profile and inspect their store paths:
 
 ```bash
-ls -la /run/current-system/specialisation/
-readlink -f /run/current-system/specialisation/nvidia
-nixos-version
-nix --version
+ls -la /nix/var/nix/profiles/system/specialisation/
 ```
 
-After `switch`, confirm tags:
-
-```bash
-cat /run/current-system/nixos-version
-# specialised systems often carry system.nixos.tags in the banner / labels you set
-```
-
-## Activation cheat sheet
-
-| Action | Command |
-|--------|---------|
-| Build parent + all specialisations | `sudo nixos-rebuild switch --flake .#lab` |
-| Switch into one by name | `sudo nixos-rebuild switch --flake .#lab --specialisation <name>` |
-| Switch using already-built path | `sudo /run/current-system/specialisation/<name>/bin/switch-to-configuration switch` |
-| Test without adding a boot generation the same way you usually `test` | Prefer `switch-to-configuration test` on that path when experimenting |
-| Kernel / initrd divergent | **Reboot** into the boot-menu entry |
-
-Plain `nixos-rebuild switch` without `--specialisation` returns you to the **parent** default — a common surprise after you had activated a child.
-
-## The trap
-
-**Trap A — treat specialisations like containers.** They do not isolate failures or untrusted workloads.
-
-**Trap B — expect `switch --specialisation` to change the running kernel.** Boot-menu reboot required for kernel/initrd.
-
-**Trap C — override parent booleans without `mkDefault` on the parent.** The merge may not let the child win; set parent defaults with `lib.mkDefault`.
-
-**Trap D — nest specialisations.** Nested entries are ignored; flatten the matrix or use separate hosts.
-
-**Trap E — huge Cartesian products.** Each specialisation is another system closure to build and store; prefer two or three named modes, not a dozen.
-
-## Try this
-
-1. Add a `specialisation.demo.configuration` that only sets `environment.variables.DEMO = "1";` and `system.nixos.tags`.
-2. `nixos-rebuild switch`, then activate with `--specialisation demo` and `echo $DEMO` in a new login.
-3. Change a kernel package in the specialisation on a **VM**, reboot into the entry, confirm `uname -r`.
-4. Document on the rollback card: how to get back to the parent (`switch` without `--specialisation` + reboot if needed).
-
-## Sources
-
-- [NixOS Wiki — Specialisation](https://wiki.nixos.org/wiki/Specialisation)
-- [nixpkgs `specialisation` option](https://search.nixos.org/options?channel=26.05&query=specialisation) (select **26.05**)
-- [nixpkgs `specialisation.nix` module](https://github.com/NixOS/nixpkgs/blob/master/nixos/modules/system/activation/specialisation.nix)
+For bootloader entry layout and generation management, see [Rebuild and Generations](03-rebuild-and-generations.md) and [Boot and Hardware](10-boot-and-hardware.md).

@@ -1,118 +1,62 @@
 ---
 title: 'Lab 0 — Overview: roles before the Why Nix exists chapter'
 ---
-
 # Lab 0 — Overview: roles before the Why Nix exists chapter
 
-**Before the Why Nix exists chapter.** Do **not** skip this if you will follow the full journey on real hardware. The curriculum assumes you can **break and rebuild** machines without fear. That only works if lab roles are clear.
+Understanding Nix concepts in isolation is slower than testing derivations, closures, and atomic rollbacks against live hosts. Separating the lab into explicit operational roles prevents mixing workstation secrets, build caches, and target host state on a single machine.
 
-## Why a lab host exists
+![Single-server KVM and container lab topology showing workstation, NixOS dev/builder VM, binary cache, and target nodes](../../images/nix-lab-single-server.svg)
 
-NixOS learning fails when:
+## Lab role separation
 
-- The only machine is your daily driver and every `nixos-rebuild` is scary
-- Disk fills because `/nix/store` and VM images share a tiny root
-- Nested “VM inside VM inside laptop on battery” becomes the whole evening
+| Role | Primary responsibility | Key tools | Network exposure |
+| :--- | :--- | :--- | :--- |
+| Operator workstation | Edits flakes, manages `git` and `flake.lock`, holds `age`/SSH keys | `git`, `nix`, `sops`, `deploy-rs` | Outbound SSH to builder and targets |
+| Hypervisor / Host | Runs KVM guests and `systemd-nspawn` containers on isolated bridge | `libvirtd`, `qemu`, `nftables` | Bridge gateway (`10.77.0.1/24`) |
+| Dev & Builder VM | Evaluates NixOS closures, builds QEMU test VMs, serves binary cache | `nix-daemon`, `harmonia`, `nom` | Listens on cache port (`5000`) and SSH (`22`) |
+| Target node(s) | Minimal NixOS hosts receiving atomic activations and rollbacks | `systemd`, `sshd`, `disko` | SSH from operator; pulls from local cache |
 
-A **single spare machine** (your case: HP Elitebook 2570p · 16 GB RAM) is enough for the entire path—if you treat it as a **lab server**, not a casual browser laptop.
+Separating the **Operator workstation** from the **Dev & Builder VM** mirrors production CI/CD pipelines: the operator commits and signs changes, the builder compiles closures and populates the cache, and target nodes fetch signed store paths without running compilers locally.
 
-## Philosophy: host is not an appliance
+## Network and storage boundaries
 
-Homelab hypervisors like Proxmox are excellent—and often **GUI-first**. You *can* automate them (CLI, API, Terraform, Ansible), but day-to-day debugging still tempts **one-off imperative fixes** that never return to git. That drift is annoying for humans and messy if an agent runs dozens of shell “fixes” that leave the machine unreproducible.
-
-This curriculum optimizes for a different contract, in the spirit of operators who moved **Proxmox → NixOS + Incus** (see [Bas Nijholt, *I’ve gone full Nix*](https://www.nijho.lt/post/proxmox-to-nixos/)):
-
-| Idea | What it means for Lab 0 |
-|------|-------------------------|
-| **Git is the source of truth** | Host networking quirks, hypervisor packages, firewall ports live in the flake—not only in shell history |
-| **Host is fully yours** | NixOS-as-host is not a locked appliance: you *may* run tools on metal, but **journey breakage stays in guests** |
-| **CLI-first ops** | Prefer `virsh` / `incus` / `nixos-rebuild` over click-only workflows so every step is copy-pasteable |
-| **Simulate before bare metal** | Prove a config in a VM that mirrors the host role *before* you reinstall the Elitebook |
-| **Hardware fixes are modules** | NIC offload bugs, firmware flags, microcode → commented Nix + systemd, not “I ran ethtool once in 2019” |
-
-Proxmox remains fine software. For **this** guide we default to **NixOS on metal** so one language describes host + guests.
-
-## Three roles (do not collapse them)
-
-| Role | What it is | Mutability |
-|------|------------|------------|
-| **Lab host (hypervisor)** | Metal OS: KVM/libvirt and/or **Incus**, storage, networking, maybe Podman | Stable; rare rebuilds; **fully declarative** |
-| **Journey guest(s)** | NixOS VMs (or Incus VMs) you rebuild, break, roll back (the installing NixOS chapter+) | **Disposable** |
-| **Dev environment** | Where you edit flakes, run `nix` CLI, commit git | Stable tools; can be host *or* a dedicated VM |
-
-![Single-server lab layout](../../images/nix-lab-single-server.svg)
-
-## Chapters in this section
-
-| Chapter | Purpose |
-|---------|---------|
-| **[Lab 0A — Journey single-server](01b-lab-journey-single-server.md)** | One metal box: **libvirt and/or Incus**, containers, storage, simulate-before-metal |
-| **[Lab 0B — NixOS dev machine](01c-lab-nixos-dev-machine.md)** | Editor, flakes, SSH, caches, drift discipline |
-| **[Lab 0C — Elitebook 2570p profile](01d-lab-elitebook-2570p.md)** | Concrete RAM/CPU/disk/BIOS plan for **your** spare HP |
-| **[Lab 0D — Ops cheatsheet](01e-lab-ops-cheatsheet.md)** | Daily commands |
-
-You can run **0A and 0B on the same laptop** (recommended for 16 GB): host = stable NixOS with hypervisor; guests = journey; host also has Nix + editor for flakes.
-
-## Recommended topology for this curriculum
+All lab nodes communicate over a dedicated virtual bridge (`virbr-nixlab`, subnet `10.77.0.0/24`) with static DHCP leases so hostnames resolve deterministically:
 
 ```text
-Elitebook 2570p (16 GB)
-├── Host OS (NixOS 26.05 preferred)     ← fully yours; flake-managed
-│   ├── Hypervisor (pick one primary)
-│   │   ├── libvirt/KVM  (default for this guide)
-│   │   └── and/or Incus (CLI-first VMs + system containers; optional)
-│   │       ├── nixlab     4–6 GB   ← primary journey machine
-│   │       ├── deploy-a   2 GB     ← deploy-rs / Colmena target
-│   │       └── (optional builder)  on demand
-│   ├── Podman (rootless)             ← OCI days
-│   ├── ~/src/nix-config              ← git = source of truth
-│   └── optional: Attic/Cachix
-└── Do NOT: run k3s multi-node + desktop + 3 heavy VMs all day
+10.77.0.1    hypervisor     Bridge gateway & host NAT
+10.77.0.10   nix-dev        NixOS dev & remote builder + Harmonia cache (:5000)
+10.77.0.20   nix-target-01  Primary NixOS target VM (disko + sops-nix)
+10.77.0.21   nix-target-02  Secondary NixOS target / container host
 ```
 
-## Decision: host OS
+> [!IMPORTANT]
+> Never mount the host's `/nix/store` read-write into a guest VM, and never share `/etc/nixos` via `virtiofs` for production-like tests. Deployments should cross the network boundary via `nix copy`, a binary cache, or `deploy-rs` over SSH.
 
-| Host choice | Pros | Cons |
-|-------------|------|------|
-| **NixOS host** | One mental model; host reclaimable via generations; great for Lab 0B | Early days need care not to smash host |
-| **Debian/Ubuntu host** | Familiar if you are not ready | Two worlds (apt host + NixOS guests); more drift risk |
+## Security and secret boundaries
 
-**Expert default:** **NixOS as host** with strong separation—host flake boring and pinned; guests are the playground.
+Flake evaluation copies the entire git-tracked repository directory into `/nix/store`, which is world-readable (`0444` / `0555`) to every local user on the machine.
 
-### Hypervisor choice (libvirt vs Incus)
+1. **Public configuration**: `flake.nix`, `flake.lock`, hardware configurations, and NixOS modules live in git.
+2. **Encrypted secrets**: Credentials, TLS keys, and API tokens are encrypted at rest with `sops` (`age` keys) or `agenix` before staging in git.
+3. **Runtime decryption**: Only the target host's SSH host key or dedicated `/var/lib/sops-nix/key.txt` decrypts secrets into a `tmpfs` mount (`/run/secrets/`) during activation.
 
-| Stack | Strength | Use when |
-|-------|----------|----------|
-| **libvirt + virt-manager** | Familiar, great snapshots, virt-install simple | **Default** for this curriculum on 16 GB |
-| **Incus** (LXD community fork) | CLI-first VMs + system containers; strong for pets + automation | After host is solid, if you want one CLI surface |
-| Both | Possible but heavy | Avoid on Elitebook unless you know why |
+> [!CAUTION]
+> Committing a plaintext `.env` file or private SSH key into a git-tracked flake repository exposes it in `/nix/store` immediately on the next `nix eval` or `nix build`, even if the file is later deleted from git history.
 
-Lab 0A documents **libvirt fully** and **Incus as an optional path** (aligned with Proxmox→NixOS+Incus style migrations).
+## Common lab setup failure modes
 
-## What “ready for the Why Nix exists chapter” means
+| Symptom | Cause | Resolution |
+| :--- | :--- | :--- |
+| `nix flake update` fails with TLS errors inside VM | Guest clock drift after host suspend/resume | Enable `services.timesyncd.enable = true` (or `chrony`) on all guests |
+| Target VM cannot reach `nix-dev:5000` cache | Host firewall (`firewalld`/`nftables`) blocks intra-bridge traffic | Allow `tcp/5000` on `virbr-nixlab` or bind Harmonia inside the guest subnet |
+| `ENOSPC` during `nixos-rebuild` | Thin-provisioned qcow2 root disk under 30 GB | Allocate at least 60 GB virtual disk for `nix-dev` and enable `nix.gc.automatic` |
+| Slow builds on target VMs | Target ignores local cache and compiles from source | Add `http://10.77.0.10:5000` to `nix.settings.substituters` and configure `trusted-public-keys` |
 
-- [ ] Spare machine boots reliably; disk has free space (see Lab 0C)
-- [ ] Virtualization enabled in BIOS; at least one NixOS VM can boot
-- [ ] You can SSH into the VM from the host (or use console)
-- [ ] You know which disk/VM you are allowed to wipe
-- [ ] Dev tools path chosen (Lab 0B): editor + `nix` + git on host or dev VM
-- [ ] Host (and guest) config lives in **git**, not only live state
+## Choosing a lab profile
 
-## Time budget
+Select the setup guide that matches your hardware:
 
-| Task | Estimate |
-|------|----------|
-| BIOS + disk + host install | 2–4 h |
-| KVM/Incus + first guest | 1–2 h |
-| Dev tooling (Lab 0B) | 1–2 h |
-| Elitebook tuning (Lab 0C) | 30–60 min |
-
-Do this **once** before the Why Nix exists chapter; revisit when Stage II and Stage VI need second VMs.
-
-## Further reading
-
-- [I’ve gone full Nix: Proxmox to NixOS + Incus](https://www.nijho.lt/post/proxmox-to-nixos/) — Bas Nijholt (why declarative host + Incus; simulate-before-metal; hardware quirks in git)
-
-## Next
-
-→ **[Lab 0A — Journey single-server](01b-lab-journey-single-server.md)**
+- [Lab 0A — Single-Server KVM and Containers](01b-lab-journey-single-server.md): Full multi-node lab on one Linux host (32 GB+ RAM recommended).
+- [Lab 0B — NixOS Development Machine](01c-lab-nixos-dev-machine.md): Workstation already running NixOS natively.
+- [Lab 0C — HP EliteBook 2570p Profile](01d-lab-elitebook-2570p.md): Resource-tuned profile for 16 GB RAM and 4-thread CPUs.
+- [Lab Operations Cheatsheet](01e-lab-ops-cheatsheet.md): Day-2 commands for snapshots, SSH, and store cleanup.

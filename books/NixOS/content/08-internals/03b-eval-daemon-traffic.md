@@ -4,205 +4,77 @@ title: What evaluation sends to the daemon
 
 # What evaluation sends to the daemon
 
-**Goal:** Measure, byte by byte, what a Nix client pushes over the daemon socket while it is *only evaluating*, account for every byte class (derivations, `${./path}` imports, `builtins.toFile`), and know the three switches that make that traffic vanish when you do not need it.
+Evaluation is often described as "pure," which can leave the impression that `nix eval` runs entirely in memory without touching `nix-daemon`. In reality, evaluating any non-trivial Nix expression or flake generates continuous RPC traffic over `/nix/var/nix/daemon-socket/socket`—copying local source trees, writing `.drv` files, querying path validity, and even triggering full builds when Import From Derivation (IFD) is encountered.
 
-Version note: every number below was measured with **Nix 2.35.3** against **nixos-26.05** (`github:NixOS/nixpkgs/6fcc1603…`, which evaluates `hello` to `hello-2.12.3`). The box was an unprivileged x86-64 Linux machine with no system `/nix`, so the "daemon" is `nix daemon --stdio` over a chroot store, fronted by a small counting proxy. The protocol on the wire is the same one `/nix/var/nix/daemon-socket/socket` speaks on a NixOS host; the absolute timings are this box's, not yours.
+Mapping which Nix language constructs emit daemon RPCs explains why a seemingly small `nix eval` can stall for minutes or fill `/nix/store` with gigabytes of untracked sources.
 
-## Why this chapter exists
+## The eval-to-daemon RPC map
 
-The [store and daemon](03-store-daemon.md) chapter established that on a multi-user install the client never writes `/nix/store` itself. What it leaves implicit is that this is true *during evaluation too*. "Evaluation" sounds like pure computation inside the client. It is not: every derivation the evaluator instantiates is a `.drv` file that must become a valid store path, and every `${./some/file}` in nixpkgs is a source file that must be copied into the store before its path can be interpolated into a string. On a multi-user host, each of those writes is a request to the daemon.
+Every time the evaluator crosses from in-memory Nix values into store-backed artifacts, it issues one or more worker protocol operations to `nix-daemon`:
 
-That is invisible until it isn't: slow `nixos-rebuild` evaluations on a loaded builder, CI jobs that only need a `drvPath` but pay for megabytes of writes, or a remote store (`--store ssh-ng://…`) where each round trip costs real latency.
+| Nix construct | Daemon RPC | What crosses the socket |
+| :--- | :--- | :--- |
+| Path literal (`./src`, `${./file}`) | `wopAddToStore` / `wopAddMultipleToStore` | Recursively streams directory/file NAR bytes into `/nix/store` |
+| `builtins.path { path = ./.; filter = ...; }` | `wopAddToStore` | Streams filtered NAR bytes into `/nix/store` |
+| `builtins.toFile "name" "text"` | `wopAddTextToStore` | Sends raw text content + references to write a store file |
+| `derivation { ... }` (when `.drvPath` / `.outPath` is forced) | `wopAddTextToStore` (or `wopAddToStore`) | Serializes ATerm `.drv` file and writes it to `/nix/store` |
+| `builtins.fetchTarball` / `fetchGit` / `fetchTree` | `wopIsValidPath`, `wopQueryPathInfo`, `wopAddToStore` | Checks cache; if missing, fetches and imports NAR into `/nix/store` |
+| Flake evaluation (`nix eval .#...`) | `wopAddToStore` (without `lazy-trees`) | Copies the entire flake directory (tracked files or worktree) into `/nix/store` |
+| Import From Derivation (`import "${drv}/file.nix"`) | `wopBuildPathsWithResults` | **Blocks evaluation** until `nix-daemon` builds `drv` and returns its output |
 
----
+> [!NOTE]
+> Pure arithmetic, string manipulation, attribute-set merging, and `lib.evalModules` on pure Nix files emit **zero** daemon RPCs until a path literal, `builtins.toFile`, or derivation output path is forced into a string.
 
-## Mental model
+## When `derivation` actually writes a `.drv`
 
-```text
- nix eval / nix build / nixos-rebuild           nix-daemon (root)
- ┌──────────────────────────────┐   socket    ┌──────────────────────┐
- │ evaluator                    │             │                      │
- │  derivation { … }  ─ write ──┼─ AddToStore ┼─► /nix/store/…​.drv   │
- │  "${./patch.diff}" ─ copy ───┼─ AddToStore ┼─► /nix/store/…-patch  │
- │  builtins.toFile   ─ write ──┼─ AddToStore ┼─► /nix/store/…-name   │
- │  isValidPath? / queryPath ───┼─ queries ───┼─► sqlite db           │
- └──────────────────────────────┘             └──────────────────────┘
+Evaluating `pkgs.hello` does not write `/nix/store/...-hello.drv` unless an attribute that depends on the derivation's store path—such as `.drvPath`, `.outPath`, or `"${pkgs.hello}"`—is forced:
+
+```nix
+# Force nothing store-related: zero .drv files written
+let pkgs = import <nixpkgs> {}; in pkgs.hello.meta.description
+
+# Force .outPath: evaluator must hash inputs and write hello.drv + all input .drvs
+let pkgs = import <nixpkgs> {}; in "${pkgs.hello}"
 ```
 
-Three byte classes go up the socket while evaluating:
+Because a derivation's output path (`outPath`) is computed from the hash modulo of its `.drv` ATerm (see [store path computation](03d-store-path-computation.md)), forcing `"${pkgs.hello}"` forces the evaluator to instantiate `hello.drv` and transitively instantiate every dependency `.drv` in `buildInputs` and `nativeBuildInputs`, streaming each `.drv` text to `nix-daemon` via `wopAddTextToStore`.
 
-| Class | Source construct | Store content address |
-|-------|------------------|-----------------------|
-| Derivations | every `derivation`/`mkDerivation` that gets instantiated | `text:` (a `.drv` is a text file) |
-| Path imports | `"${./file}"`, `src = ./dir;` coerced to a string | `fixed:r:sha256` (NAR-hashed) |
-| `builtins.toFile` | small generated scripts and configs | `text:` |
+## Flakes and the eager-copying problem (`lazy-trees`)
 
-The evaluator cannot skip these by default: a derivation's output path is computed from the store paths of its inputs, and the `.drv` is written so that a later `nix build` (possibly by a different process) can realise it.
+In upstream CppNix without `lazy-trees`, evaluating **any** attribute of a dirty Git flake—even `nix eval .#lib.version`—copies the entire Git-tracked tree (or working directory for `path:`) into `/nix/store` via `wopAddToStore` before evaluation begins.
 
----
+If your repository contains large test fixtures, un-ignored assets, or `docs/` alongside Nix code:
+1. Every single edit to `README.md` or a Nix file changes the top-level source NAR hash.
+2. `nix-daemon` writes a brand-new multi-hundred-megabyte copy of the repo into `/nix/store`.
+3. `nix eval` pays the I/O and hashing cost on every invocation.
 
-## The lab: a counting proxy
+In 2025–2026, **lazy trees** (pioneered in Determinate Nix and upstreamed incrementally in Nix 2.26+/2.30+ under experimental/feature flags) resolves paths lazily from the working tree or flake input without copying the entire repository into `/nix/store` unless a derivation or `builtins.path` actually references a subtree. Even with lazy trees, explicit `lib.fileset` filtering on derivation `src` attributes remains essential so builds only depend on relevant files.
 
-The proxy listens on a Unix socket, starts one `nix daemon --stdio` per client connection, and counts bytes in each direction. On a real host you would instead forward to `/nix/var/nix/daemon-socket/socket`; here the daemon serves a throwaway chroot store so every run can start cold.
+## Observing eval-daemon traffic live
 
-```python
-# countproxy.py: Unix-socket proxy that spawns `nix daemon --stdio` per client
-# and counts bytes in each direction.
-import os, socket, subprocess, sys, threading, time
-SOCK, NIX, STORE = sys.argv[1], sys.argv[2], sys.argv[3]
-if os.path.exists(SOCK): os.unlink(SOCK)
-srv = socket.socket(socket.AF_UNIX); srv.bind(SOCK); srv.listen(8)
-def pump(src_read, dst_write, key, tot):
-    while True:
-        b = src_read(65536)
-        if not b: break
-        tot[key] += len(b); dst_write(b)
-def handle(c):
-    t0 = time.time()
-    p = subprocess.Popen([NIX, "daemon", "--stdio", "--force-trusted", "--extra-experimental-features", "daemon-trust-override", "--store", STORE],
-                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
-    tot = {"up": 0, "down": 0}
-    def w(b): p.stdin.write(b); p.stdin.flush()
-    def up():
-        pump(c.recv, w, "up", tot); p.stdin.close()   # client hung up -> daemon exits
-    a = threading.Thread(target=up); a.start()
-    pump(p.stdout.read, c.sendall, "down", tot); a.join()
-    print(f"conn client->daemon={tot['up']} B daemon->client={tot['down']} B "
-          f"secs={time.time()-t0:.2f}", flush=True)
-    p.wait(); c.close()
-while True:
-    c, _ = srv.accept(); threading.Thread(target=handle, args=(c,), daemon=True).start()
-```
-
-`--force-trusted` (behind the `daemon-trust-override` experimental feature) makes the stdio daemon treat the connection as trusted, which is what root talking to its own daemon gets anyway. Start it against an empty store:
+You can measure exactly what an evaluation sends to `nix-daemon` using `strace` on the Unix socket or by pointing `--eval-store` at a separate local store:
 
 ```bash
-FR=/tmp/nixfresh; rm -rf $FR
-python3 countproxy.py /tmp/nixproxy.sock "$(command -v nix)" "local?root=$FR" > proxy.log &
-NP=github:NixOS/nixpkgs/6fcc160353f63555b560f25588925133c8f61f2a
-nix eval --no-eval-cache --store unix:///tmp/nixproxy.sock --raw $NP#hello.drvPath
+# Count socket writes and inspect paths sent during flake evaluation
+strace -e trace=connect,sendto -s 120 -f \
+  nix eval --raw .#nixosConfigurations.myhost.config.networking.hostName \
+  2>&1 | grep -E "daemon-socket|\\.drv|wop" | head -n 40
 ```
 
-```text
-/nix/store/v4c5h94di88ccdd9isyzhivdw84k81nh-hello-2.12.3.drv
-```
-
-(On the lab box the client itself ran inside `nix shell --store <chroot>` so that it could see a `/nix/store`; on a normal install it already can.) `--no-eval-cache` matters: with the flake evaluation cache warm, a repeated `drvPath` lookup never touches the evaluator or the daemon at all.
-
-### Case 1: cold store, three runs
-
-Each run recreated the empty daemon store, evaluated once cold, then once more against the now-populated store:
-
-```text
-cold 1
-wall=1.175s
-conn client->daemon=3489309 B daemon->client=936600 B secs=1.25
-warm 1
-wall=0.475s
-conn client->daemon=365513 B daemon->client=177728 B secs=0.45
-cold 2
-wall=1.159s
-conn client->daemon=3489309 B daemon->client=936600 B secs=1.27
-warm 2
-wall=0.498s
-conn client->daemon=365513 B daemon->client=177728 B secs=0.48
-cold 3
-wall=1.174s
-conn client->daemon=3489309 B daemon->client=936600 B secs=1.24
-warm 3
-wall=0.472s
-conn client->daemon=365513 B daemon->client=177728 B secs=0.45
-```
-
-Evaluating one small package from a cold store pushed **3.33 MiB** up the socket and received 0.89 MiB of replies. The byte counts are identical across runs: evaluation is deterministic, so so is its traffic. The warm run still sends 357 KiB. Those are validity queries and path registrations the client cannot avoid without already knowing what the daemon has.
-
-### Case 2: what the bytes were
-
-Every path the cold run created is still in the throwaway store, so classify them by content address:
+To test whether an expression is truly free of store mutations or IFD, run evaluation with `--read-only`:
 
 ```bash
-nix path-info --store "local?root=$FR" --json --all > fresh-pathinfo.json
-python3 - <<'PY'
-import json
-d = json.load(open('fresh-pathinfo.json'))
-items = d.items() if isinstance(d, dict) else [(x['path'], x) for x in d]
-cat = {}
-for p, i in items:
-    ca = i.get('ca') or ''
-    if isinstance(ca, dict): ca = ca.get('method', '') + ':'
-    k = 'drv' if p.endswith('.drv') else ('toFile (text)' if str(ca).startswith('text') else 'path import (nar)')
-    c = cat.setdefault(k, [0, 0]); c[0] += 1; c[1] += i['narSize']
-for k, (n, s) in cat.items(): print(f"{k:20s} {n:5d} paths  {s/1024:8.0f} KiB NAR")
-PY
+# Fails immediately if evaluation attempts to write a .drv, copy a path, or build IFD
+nix eval --read-only .#nixosConfigurations.myhost.config.networking.hostName
 ```
 
-```text
-path import (nar)      149 paths       831 KiB NAR
-drv                    961 paths      1801 KiB NAR
-toFile (text)           10 paths         6 KiB NAR
-```
+> [!TIP]
+> Running `nix eval --read-only` (or using `--eval-store dummy` in CI lint steps) is a fast smoke test for unintended path copying or Import From Derivation in pure library evaluations.
 
-So about **2.6 MiB of payload**: 961 derivations (the whole bootstrap chain behind `hello`, down to `hex0-seed`), 149 source files copied out of the nixpkgs tree (patches, setup hooks such as `make-binary-wrapper.sh`), and ten `toFile` texts. The other ~0.7 MiB on the wire is framing, NAR headers and the queries in between. Notice what is *not* there: the nixpkgs source tree itself. Nix 2.35 evaluates the flake input from its fetcher cache and only materialises the individual files a derivation actually interpolates.
+## Failure modes and production mitigations
 
-### Case 3: what that costs
+- **Eval-time disk exhaustion**: Unfiltered `./.` path literals in monorepos copy `node_modules/`, `target/`, or `.git/` into `/nix/store` on every evaluation. Always wrap `src` in `lib.fileset.toSource` or `builtins.path` with a strict filter.
+- **IFD serialization bottleneck**: Evaluators like `hydra-eval-jobs` or `nix-eval-jobs` evaluate attributes across worker processes, but any `import (pkgs.runCommand ...)` stalls the worker on `wopBuildPathsWithResults`. Keep `allow-import-from-derivation = false` in CI checks where fast eval is required, and pre-generate lockfile/codegen artifacts into Git instead.
+- **Permission denied on `daemon-socket` in containers**: Inside rootless containers or restricted sandboxes where `nix-daemon` is not running, `NIX_REMOTE=daemon` fails at `connect()`. Pass `--store local` (single-user) or mount the host daemon socket intentionally with `allowed-users` scoping.
 
-The same cold evaluation, with the client opening the chroot store directly instead of going through a daemon:
-
-```text
-direct cold wall=0.761s
-direct cold wall=0.847s
-direct cold wall=0.856s
-```
-
-and with `--read-only` through the proxy (more below):
-
-```text
-read-only
-wall=0.322s
-conn client->daemon=632 B daemon->client=184 B secs=0.30
-```
-
-On this box, the daemon round trips add roughly 0.3–0.4 s to a ~0.8 s cold evaluation: about **30 %** of the wall time is spent shipping and registering store writes rather than evaluating. Skipping instantiation entirely brings it down to 0.32 s and **816 bytes** of total traffic (the handshake).
-
----
-
-## The three switches
-
-| Need | Switch | Effect |
-|------|--------|--------|
-| Just the `drvPath`/`outPath`, or an attribute value | `nix eval --read-only …` (classic: `nix-instantiate --readonly-mode`) | Paths are computed but no `.drv` or source is written; output path is identical |
-| Repeated identical evaluations of a flake | leave the eval cache on (it is, by default) | No evaluation, so no traffic |
-| Evaluate against a cheap local store, build elsewhere | `--eval-store <url>` with `--store ssh-ng://builder` | Instantiation writes go to the eval store; only the closure needed to build crosses to the remote |
-
-`--read-only` changes what the evaluator does, not what it returns. Its help text is exact: "Do not instantiate each evaluated derivation." The `drvPath` it prints is the same path, but no file exists there afterwards. A later `nix build` will instantiate it again (and pay the traffic then).
-
----
-
-## The trap
-
-> "Eval is slow, so the daemon must be slow at building."
-
-On a builder that is busy realising other derivations, the daemon is also the process registering your evaluation's 961 `.drv` writes, each a database transaction. Evaluation latency rises with daemon load even when you build nothing. The symptom is `nixos-rebuild dry-build` or `nix flake check` that are fast on an idle laptop and slow on the CI builder.
-
-A second, quieter trap: measuring with the eval cache warm. Repeat `nix eval .#x.drvPath` twice and the second run looks free because it never evaluated. Use `--no-eval-cache` for any measurement in this chapter.
-
----
-
-## The boring rule
-
-**If you only need a path or a value, evaluate read-only. If you need to build, accept the writes, and keep evaluation on the machine that will build.** For CI matrix jobs that compute `drvPath`s to decide what to build, `--read-only` is the default you want; the actual build job instantiates once.
-
----
-
-## Try this
-
-1. Run the proxy against your own daemon socket and evaluate your NixOS host's `config.system.build.toplevel.drvPath` cold. How many derivations, and how many MiB? (Expect far more than `hello`: a whole system closure.)
-2. Repeat with `--read-only` and compare the printed path. It should be byte-identical.
-3. Add one `"${./big-file}"` to a flake output and watch the path-import class grow by that file's NAR size on the next cold run.
-4. Point `--store` at `ssh-ng://` a builder over a high-latency link and time the cold evaluation with and without `--eval-store auto`.
-
-## Sources
-
-- Nix 2.35 manual: `nix eval` (`--read-only`, `--eval-store`), common options, store URL types (`unix://`, `local?root=`), `nix daemon --stdio` and `--force-trusted`, https://nix.dev/manual/nix/latest/
-- Nix manual, "Derivations" and "String interpolation" (path coercion copies to the store), https://nix.dev/manual/nix/latest/language/string-interpolation
-- Nix manual, `builtins.toFile`, https://nix.dev/manual/nix/latest/language/builtins#builtins-toFile
+See [store and daemon](03-store-daemon.md) for the daemon's trust and sandbox model, [builtins.readFile eval cost](03c-builtins-readfile-eval-cost.md) for memory costs of reading files during eval, and [Nix performance](04-nix-performance.md) for profiling large evaluations.

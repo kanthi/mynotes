@@ -4,169 +4,201 @@ title: Kubernetes Manifests as Nix Modules
 
 # Kubernetes Manifests as Nix Modules
 
-Hand-written YAML that drifts from the image tag in CI is how Saturday pages start. The boring default is: **generate manifests from Nix (same pin as `.#image`), commit the generated YAML if the cluster cannot eval Nix, and skip Helm until a chart is forced on you**.
+YAML templating engines such as Helm and Kustomize treat Kubernetes manifests as untyped text or loosely patched trees. Whitespace errors, mismatched `matchLabels` selectors between a `Deployment` and its `Service`, and stale `containerPort` numbers frequently surface only after `kubectl apply` rejects the payload—or worse, silently route traffic to zero pods. Evaluating Kubernetes manifests through the NixOS module system (`lib.evalModules`) replaces string interpolation with typed options, static cross-resource references, and compile-time schema validation.
 
-## Mental model
+## Modeling Resources with `lib.evalModules`
 
-Nix can produce JSON/YAML for `kubectl apply`. Libraries (`nixidy`, `kubenix`, or a 40-line `writeText`) all do the same job: **one evaluation, one tag, one registry**.
+The NixOS module system (`pkgs.lib.evalModules`) is not tied to operating system configuration; it is a general-purpose, typed configuration merger. Defining a Kubernetes workload as a Nix module gives you:
 
-The cluster still runs kubelet. Nix does not replace Kubernetes. It replaces the YAML copypaste.
+- **Typed options**: `lib.types.port`, `lib.types.str`, `lib.types.attrsOf`, and `lib.types.submodule` catch type mismatches during `nix eval`.
+- **Single source of truth**: A `Service` reads `config.app.port` and `config.app.labels` directly from the evaluated module `config`, eliminating selector drift.
+- **Composable overrides**: Environment-specific overlays (`dev.nix`, `prod.nix`) use `lib.mkDefault`, `lib.mkForce`, and `lib.mkIf` without duplicating YAML files.
 
-```
-flake  →  image tag + digest
-       →  Deployment YAML with that digest
-       →  kubectl apply --server-side
-```
-
-If the platform already speaks Helm only, next chapter. If you own the app, raw manifests are enough. Secrets still do not belong in ConfigMaps (store-is-public).
-
-## Worked examples
-
-### Case 1: A Deployment as JSON
-
-Save as `k8s.nix`:
+### Minimal Workload Module
 
 ```nix
-# k8s.nix
-{ pkgs ? import <nixpkgs> { } }:
-
+# modules/web-service.nix
+{ lib, config, ... }:
 let
-  image = "registry.desk.internal/desk-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  deploy = {
-    apiVersion = "apps/v1";
-    kind = "Deployment";
-    metadata = { name = "desk-api"; namespace = "desk"; };
-    spec = {
-      replicas = 2;
-      selector.matchLabels.app = "desk-api";
-      template = {
-        metadata.labels.app = "desk-api";
-        spec.containers = [
-          {
-            name = "desk-api";
-            inherit image;
-            ports = [ { containerPort = 8080; } ];
-            resources.requests = { cpu = "50m"; memory = "64Mi"; };
-            resources.limits = { memory = "128Mi"; };
-            securityContext = {
-              runAsNonRoot = true;
-              runAsUser = 65534;
-              allowPrivilegeEscalation = false;
-              readOnlyRootFilesystem = true;
+  cfg = config.services.web;
+in
+{
+  options = {
+    services.web = {
+      name = lib.mkOption {
+        type = lib.types.str;
+        default = "web-api";
+        description = "Kubernetes resource name prefix.";
+      };
+
+      namespace = lib.mkOption {
+        type = lib.types.str;
+        default = "default";
+      };
+
+      image = lib.mkOption {
+        type = lib.types.str;
+        description = "OCI image reference with immutable tag or digest.";
+      };
+
+      replicas = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 2;
+      };
+
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 8080;
+      };
+    };
+
+    # Collect generated Kubernetes resource attrsets from all modules
+    kubernetes.resources = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      default = [ ];
+    };
+  };
+
+  config.kubernetes.resources =
+    let
+      labels = {
+        "app.kubernetes.io/name" = cfg.name;
+        "app.kubernetes.io/managed-by" = "nix";
+      };
+    in
+    [
+      {
+        apiVersion = "apps/v1";
+        kind = "Deployment";
+        metadata = {
+          inherit (cfg) name namespace;
+          inherit labels;
+        };
+        spec = {
+          inherit (cfg) replicas;
+          selector.matchLabels = labels;
+          template = {
+            metadata.inherit labels;
+            spec = {
+              securityContext.runAsNonRoot = true;
+              containers = [
+                {
+                  name = cfg.name;
+                  inherit (cfg) image;
+                  ports = [ { containerPort = cfg.port; } ];
+                  securityContext = {
+                    allowPrivilegeEscalation = false;
+                    readOnlyRootFilesystem = true;
+                  };
+                }
+              ];
             };
-            livenessProbe.httpGet = { path = "/healthz"; port = 8080; };
-            readinessProbe.httpGet = { path = "/healthz"; port = 8080; };
+          };
+        };
+      }
+      {
+        apiVersion = "v1";
+        kind = "Service";
+        metadata = {
+          inherit (cfg) name namespace;
+          inherit labels;
+        };
+        spec = {
+          selector = labels;
+          ports = [
+            {
+              port = 80;
+              targetPort = cfg.port;
+            }
+          ];
+        };
+      }
+    ];
+}
+```
+
+## Serializing Evaluated Modules to Multi-Document YAML
+
+Because JSON is valid YAML 1.2, Kubernetes accepts JSON directly. When human-readable multi-document YAML (`---` separated) is preferred for GitOps diffs or `kubectl apply -f`, serialize `evaluated.config.kubernetes.resources` with `pkgs.runCommand` and `remarshal` or `yj` / `yq-go`:
+
+```nix
+# flake.nix (excerpt)
+{
+  outputs = { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+      lib = pkgs.lib;
+
+      evaluated = lib.evalModules {
+        modules = [
+          ./modules/web-service.nix
+          {
+            services.web = {
+              image = "registry.internal/platform/api-server:v1.4.0";
+              replicas = 3;
+              port = 9090;
+            };
           }
         ];
       };
-    };
-  };
-  svc = {
-    apiVersion = "v1";
-    kind = "Service";
-    metadata = { name = "desk-api"; namespace = "desk"; };
-    spec = {
-      selector.app = "desk-api";
-      ports = [ { port = 8080; targetPort = 8080; } ];
-    };
-  };
-in
-pkgs.writers.writeJSON "desk-api.json" [ deploy svc ]
-```
 
-```bash
-nix-build k8s.nix
-python3 -m json.tool result | head
-```
-
-`writers.writeJSON` is the 26.05 helper (pretty JSON, one derivation). Pin **digest**, not `:latest`. `image: registry/desk-api:1.0.0@sha256:…` (tag + digest) is accepted by kubelet and still human-readable. Every node may otherwise run a different blob.
-
-`runAsUser = 65534` must match the image (`fakeNss` nobody). A probe on `/healthz` that the binary does not serve is a permanent `NotReady`.
-
-### Case 2: Same flake as the image
-
-Save as `flake.nix`:
-
-```nix
-# flake.nix
-{
-  description = "desk-api image + manifests";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }:
-    let
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      manifestsJson = pkgs.writeText "manifests.json"
+        (builtins.toJSON evaluated.config.kubernetes.resources);
     in
     {
-      packages.x86_64-linux.manifests = pkgs.callPackage ./k8s.nix { };
+      packages.${system}.manifests = pkgs.runCommand "k8s-manifests" {
+        nativeBuildInputs = [ pkgs.yq-go ];
+      } ''
+        mkdir -p $out
+        yq -p json -o yaml '.[] | split_doc' ${manifestsJson} > $out/all.yaml
+      '';
     };
 }
 ```
 
-```bash
-nix build .#manifests
-```
+Running `nix build .#manifests` produces `./result/all.yaml` with deterministic key ordering and zero templating ambiguity.
 
-Bump the digest in **one** place and rebuild image + manifests together.
+## Schema Validation in CI with `kubeconform`
 
-### Case 3: Apply
-
-```bash
-kubectl apply --server-side --dry-run=server -f result
-kubectl apply --server-side -f result
-kubectl -n desk rollout status deploy/desk-api
-```
-
-`--server-side` plays nicer with fields you do not own (HPA replicas, kubectl last-applied). Dry-run first on a shared cluster. `--force-conflicts` is for when you **mean** to take a field back from another manager — not a default.
-
-### Case 4: ConfigMap from Nix, not from kubectl create
+Nix type-checking verifies your custom module options, but it does not validate that `spec.template.spec` conforms to a specific Kubernetes API version (such as `1.31.0`). Integrating `kubeconform` as a flake check closes that gap offline inside the Nix sandbox:
 
 ```nix
-# configmap.nix
-{ pkgs ? import <nixpkgs> { } }:
-
-pkgs.writeText "desk-cm.json" (builtins.toJSON {
-  apiVersion = "v1";
-  kind = "ConfigMap";
-  metadata = { name = "desk-api"; namespace = "desk"; };
-  data.WINDOW = "A";
-})
+# flake.nix (excerpt)
+checks.${system}.k8s-schema = pkgs.runCommand "check-k8s-schema" {
+  nativeBuildInputs = [ pkgs.kubeconform ];
+} ''
+  kubeconform \
+    -strict \
+    -summary \
+    -kubernetes-version 1.31.0 \
+    -skip CustomResourceDefinition \
+    ${self.packages.${system}.manifests}/all.yaml
+  touch $out
+'';
 ```
 
-`WINDOW` is not a password. Use External Secrets / sealed-secrets / CSI for those — or do not put the password in git, same rule as the Nix store.
+> [!TIP]
+> For clusters with Custom Resource Definitions (CRDs) such as Prometheus `ServiceMonitor` or Istio `VirtualService`, fetch the JSON schemas as a fixed-output derivation (`fetchFromGitHub` on `datreeio/CRDs-catalog`) and pass `-schema-location` to `kubeconform` so CRD validation also runs offline inside the Nix sandbox.
 
-### Case 5: When the cluster cannot run Nix
+## Ecosystem Frameworks: `kubenix` and `nixidy`
 
-```bash
-nix build .#manifests
-cp --no-preserve=mode "$(readlink -f result)" generated/desk-api.json
-git add generated/desk-api.json
-git diff --exit-code generated/
-```
+While hand-rolled `lib.evalModules` works well for small teams, two mature ecosystem frameworks extend this pattern:
 
-CI diffs `generated/` so humans cannot `kubectl edit` without updating the flake. GitOps (Argo/Flux) applies the committed JSON.
+- **`kubenix`**: Generates full NixOS module options directly from Kubernetes OpenAPI specifications (and custom CRDs), giving you type-checked `kubernetes.resources.deployments.<name>` options out of the box alongside built-in Docker image wiring.
+- **`nixidy`**: Built specifically for Argo CD and GitOps workflows, providing typed Kubernetes options, Helm chart rendering via `nixhelm`, and per-application output trees ready for Argo CD `Application` syncs.
 
-## The trap
+> [!CAUTION]
+> Never emit `kind: Secret` resources containing plaintext `data` or `stringData` from Nix modules. Anything evaluated into `manifests.json` or `all.yaml` is stored world-readable in `/nix/store`. Use `ExternalSecret` (External Secrets Operator) or `SealedSecret` references inside Nix-generated manifests instead.
 
-The trap is **templating the image as `latest`**. Every node may run a different digest. Pin tag **and** digest (`image: repo:tag@sha256:…`) when the registry supports it.
+## Failure-Mode Analysis
 
-The other trap is a Secret manifest with `data: { password: hunter2 }` in the flake. That is Case 1 of the secrets chapter, in YAML.
+| Failure Mode | Symptom | Root Cause | Remediation |
+| :--- | :--- | :--- | :--- |
+| `infinite recursion encountered` | `nix eval` aborts with stack overflow | Module `config` reads an attribute that depends unconditionally on the same `config` path | Wrap conditional blocks with `lib.mkIf` or separate `options` from `config` cleanly |
+| Kubernetes rejects `null` fields | `kubectl apply` or `kubeconform` fails on `null` value for optional string/int | Nix attrset includes `foo = null;` instead of omitting the key | Filter nulls with `lib.filterAttrs (_: v: v != null)` before serialization |
+| CRD validation fails offline | `kubeconform` errors with `could not find schema` in Nix sandbox | Sandbox blocks network access to remote schema registries | Pre-fetch CRD JSON schemas via `fetchFromGitHub` and pass `-schema-location` |
+| Plaintext secret in `/nix/store` | CI security scanner flags base64 credentials in `result/all.yaml` | `Secret` manifest generated with `stringData` inside Nix | Generate `ExternalSecret` or `SealedSecret` manifests referencing external secret stores |
+| List merging overwrites entries | Override module replaces `containers` list instead of patching one field | Nix `listOf attrs` concatenates lists rather than merging items by name | Model named items as `lib.types.attrsOf (lib.types.submodule ...)` and convert with `lib.attrValues` at serialization |
 
-A third: `runAsNonRoot` on an image that still runs as uid 0 and has no `fakeNss` — the pod is `CreateContainerConfigError`. Build the image and the manifest from the **same** flake.
-
-## The boring rule
-
-- Manifests and image from one flake pin (nixpkgs 26.05). `writers.writeJSON`.
-- Digest (and a tag), not `latest`. Probes and `runAsNonRoot` match the image.
-- Apply `--server-side`. Dry-run first.
-- No passwords in ConfigMaps or Secret YAML in git.
-- Generate-and-commit if GitOps tools cannot eval Nix.
-- Helm next chapter, only when the vendor ships a chart.
-
-## Try this
-
-1. Case 1, `jq '.[0].spec.replicas' result`.
-2. Change replicas to 3, rebuild, `diff` the JSON.
-3. Put `image: …:latest` in a lab, list why you will not ship it.
-4. Add the Service (already in Case 1) and `kubectl apply --dry-run=server`.
+For rendering existing upstream Helm charts through Nix, see [Helm Charts from Nix](03-helm-charts-from-nix.md), and for wiring these generated manifests into Argo CD or Flux, see [GitOps with Argo CD and Flux](04-gitops-argo-flux.md).

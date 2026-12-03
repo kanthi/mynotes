@@ -4,165 +4,145 @@ title: GitLab CI Integration
 
 # GitLab CI Integration
 
-GitLab jobs are containers. The boring default is: **a Nix image (or a runner that already has Nix), flakes enabled, `nix flake check` / `nix build`, and a cache that is not `GIT_STRATEGY: none` plus hope**.
+GitLab CI pairs naturally with Nix because every job runs inside an explicit container image or a dedicated NixOS runner. However, container-based GitLab runners differ from full NixOS hosts in one critical respect: unprivileged Docker containers do not run `nix-daemon` or kernel user-namespace sandboxing by default, which requires deliberate configuration in `.gitlab-ci.yml`.
 
-## Mental model
+## Choosing a GitLab Runner executor
 
-| Runner kind | How Nix appears |
-|---|---|
-| Shared SaaS runner | Job image `nixos/nix` (or `gitpod/workspace-nix`) |
-| Self-hosted with Nix | `image:` optional; use the host store + a mounted `/nix` |
-| Kubernetes executor | Persistent `/nix` volume or you download the world every job |
+Select the runner executor based on whether your pipeline builds standard packages or full `nixosTest` VMs:
 
-`NIX_CONFIG` in `variables:` is the reliable way to turn on flakes inside `nixos/nix` images that ship a conservative `nix.conf`.
+| Executor | Image / Host | Sandbox & `nix-daemon` | KVM (`nixosTest`) | Best for |
+| :--- | :--- | :--- | :--- | :--- |
+| **Docker (unprivileged)** | `nixos/nix:latest` | Single-user (`sandbox = false` unless configured) | No (unless `/dev/kvm` mounted) | Fast package builds, `nix flake check` without VMs |
+| **NixOS Shell / Instance** | Dedicated NixOS VM | Full `nix-daemon` + strict Linux sandbox | Yes | Full fleet builds, `nixosTest`, persistent local `/nix/store` |
+| **Kubernetes** | `nixos/nix` pod | Single-user unless sidecar/privileged | Rare | Elastic cloud CI backed by Attic or S3 cache |
 
-The same binary cache as GitHub Actions applies. Cachix works from GitLab. `CACHIX_AUTH_TOKEN` is a GitLab CI/CD variable, masked, protected if it can write.
+> [!WARNING]
+> Never mount a single shared host `/nix/store` into multiple concurrent **single-user** Docker jobs (`build-users-group =`). Without `nix-daemon` mediating locks and SQLite store metadata, concurrent builds corrupt `/nix/var/nix/db/db.sqlite`. Use a shared `nix-daemon` socket or keep each Docker container's `/nix/store` ephemeral and share artifacts via a binary cache.
 
-## Worked examples
+## Configuring `.gitlab-ci.yml` for flakes
 
-### Case 1: Official Nix image, flakes on
-
-Save as `.gitlab-ci.yml`:
+The official `nixos/nix` container image ships with classic Nix defaults. Enable `nix-command` and `flakes` via `NIX_CONFIG` (supported natively by Nix 2.4+ without editing `/etc/nix/nix.conf`), and configure `GIT_STRATEGY` so flake evaluation sees the full git tree:
 
 ```yaml
-# .gitlab-ci.yml
-image: nixos/nix:2.35.2
+stages:
+  - check
+  - build
+  - deploy
 
 variables:
-  NIX_CONFIG: "experimental-features = nix-command flakes"
+  NIX_CONFIG: |
+    experimental-features = nix-command flakes
+    extra-substituters = https://attic.example.internal/prod
+    extra-trusted-public-keys = prod:9xK3...==
+    accept-flake-config = false
+  GIT_DEPTH: "0"
 
-stages:
-  - test
-  - build
+default:
+  image: nixos/nix:2.24.11
+  before_script:
+    - nix --version
 
-test-job:
-  stage: test
+flake-check:
+  stage: check
   script:
-    - nix flake check
+    - nix flake check --no-build --print-build-logs
+    - nix build .#checks.x86_64-linux.lint --print-build-logs
 
-build-job:
+build-hosts:
   stage: build
   script:
-    - nix build --print-build-logs
-    - nix path-info -Shr ./result
-```
-
-Pin the image tag (`2.35.2`), not `latest`.
-
-### Case 2: Cachix from GitLab
-
-```yaml
-# .gitlab-ci.yml
-image: nixos/nix:2.35.2
-
-variables:
-  NIX_CONFIG: "experimental-features = nix-command flakes"
-
-before_script:
-  - nix-env -iA nixpkgs.cachix
-  - cachix use desk-cache
-  - echo "$CACHIX_AUTH_TOKEN" | cachix authtoken --stdin
-
-build:
-  script:
-    - nix flake check
-    - nix build
-    - cachix push desk-cache ./result
-```
-
-`nix-env -iA` for **cachix the client** on a throwaway image is acceptable. Do not use it to install the application under test.
-
-A cleaner variant: `nix run github:NixOS/nixpkgs/nixos-26.05#cachix -- use desk-cache`.
-
-Pin the image by digest when the runner can pull it:
-
-```yaml
-image: nixos/nix:2.35.2@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-```
-
-`GIT_STRATEGY: clone` plus a shallow clone is fine. `GIT_STRATEGY: none` plus a mystery workspace is how you test last week's `flake.lock`.
-
-### Case 3: Cache `/nix` on a self-hosted runner
-
-On a runner VM that keeps its disk:
-
-```yaml
-# .gitlab-ci.yml
-default:
-  tags: [nix-runner]
-  image: nixos/nix:2.35.2
-  cache:
-    key: nix-store
-    paths:
-      - /nix/store
-```
-
-GitLab's `cache: paths` on `/nix/store` is **slow and incomplete** (no `db.sqlite`). Prefer a **persistent runner** with Nix installed on the host and:
-
-```yaml
-# .gitlab-ci.yml
-default:
-  tags: [nix-host]
-  # no image: — job runs on the host
-variables:
-  NIX_CONFIG: "experimental-features = nix-command flakes"
-build:
-  script:
-    - nix flake check
-    - nix build
-```
-
-The host store **is** the cache. GC with `--delete-older-than 7d` in a nightly cron.
-
-### Case 4: `rules` so forks do not push
-
-```yaml
-# .gitlab-ci.yml
-push-cache:
-  script:
-    - nix build
-    - cachix push desk-cache ./result
+    - nix build .#nixosConfigurations.edge-01.config.system.build.toplevel -o result-edge-01
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && [ -n "${ATTIC_TOKEN:-}" ]; then
+        nix profile install nixpkgs#attic-client
+        attic login prod https://attic.example.internal "$ATTIC_TOKEN"
+        attic push prod:main ./result-edge-01
+      fi
   rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 ```
 
-Write tokens stay on the default branch.
+> [!IMPORTANT]
+> Set `accept-flake-config = false` in CI unless you explicitly audit every `nixConfig` attribute in `flake.nix`. Enabling `accept-flake-config = true` allows a merge request that modifies `flake.nix` to inject arbitrary `substituters` or `plugin-files` into the CI runner.
 
-### Case 5: Show what you shipped
+## Persistent NixOS runners with `nix-daemon`
 
-```yaml
-# .gitlab-ci.yml
-build:
-  script:
-    - nix build
-    - nix path-info -Shr ./result
-    - nix-store -q --tree ./result | head -40
-  artifacts:
-    paths:
-      - result
-    expire_in: 1 day
+For organizations running self-hosted GitLab Runners on NixOS, provisioning a dedicated NixOS VM as a `shell` or `docker` (with `nix-daemon` socket bind-mounted) runner eliminates cold `/nix/store` downloads on every job.
+
+Declare the runner service directly in NixOS:
+
+```nix
+{ config, pkgs, ... }:
+{
+  services.gitlab-runner = {
+    enable = true;
+    settings = {
+      concurrent = 4;
+      check_interval = 3;
+    };
+    services.nixos-builder = {
+      authenticationTokenConfigFile = config.sops.secrets."gitlab/runner-token".path;
+      executor = "shell";
+      tagList = [ "nixos" "kvm" ];
+      registrationFlags = [ "--run-untagged=false" ];
+    };
+  };
+
+  # Allow the gitlab-runner user to run nixosTest VMs via KVM
+  users.users.gitlab-runner.extraGroups = [ "kvm" ];
+
+  # Periodic garbage collection to keep runner disk bounded
+  nix.gc = {
+    automatic = true;
+    dates = "daily";
+    options = "--delete-older-than 14d";
+  };
+}
 ```
 
-The `result` symlink as an artifact is **not** a closure. It is a pointer that will not work on a machine without `/nix`. Use `nix copy --to file://$PWD/nar` and artifact `nar/` if humans must download.
+Jobs targeting this runner inherit the host's `nix-daemon`, strict build sandbox, `/dev/kvm`, and warm `/nix/store`:
 
-## The trap
+```yaml
+vm-integration-tests:
+  stage: check
+  tags:
+    - nixos
+    - kvm
+  script:
+    - nix flake check --print-build-logs
+```
 
-The trap is **`image: ubuntu:24.04` plus `curl | sh` the Nix installer on every job**. You pay minutes and get a different Nix version than last week. Use a Nix image or a Nix-equipped runner.
+## Automated deployment stage
 
-The other trap is caching only `result` in GitLab artifacts and calling it a binary cache. Artifacts are not signed NARs.
+Gate production deployments on protected branches (`main`) and use GitLab CI protected/masked variables or OIDC tokens for SSH/deploy credentials. Using `deploy-rs` with `magicRollback`:
 
-## The boring rule
+```yaml
+deploy-edge:
+  stage: deploy
+  tags:
+    - nixos
+  environment:
+    name: production/edge-01
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  before_script:
+    - eval $(ssh-agent -s)
+    - echo "$DEPLOY_SSH_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+  script:
+    - nix run github:serokell/deploy-rs -- .#edge-01
+```
 
-- Pin `nixos/nix:<version>` (digest if you can) or use a self-hosted runner that already has Nix.
-- `nix run nixpkgs#cachix`, not `nix-env` for the app under test.
-- `NIX_CONFIG` enables flakes inside the job.
-- Same team cache as GitHub Actions and laptops.
-- Write tokens only on the default branch.
-- `nix path-info -Shr` in the log so a fat closure is visible in review.
+## Common failure modes
 
-## Try this
+| Failure mode | Cause | Resolution |
+| :--- | :--- | :--- |
+| **`Git tree is dirty` or missing commits** | GitLab shallow clone (`GIT_DEPTH: 20`) breaks flakes reading git history or `revCount` | Set `GIT_DEPTH: "0"` in `variables:` |
+| **`sandbox` error in Docker runner** | `nixos/nix` image tries to use Linux namespaces without `CAP_SYS_ADMIN` | Use `NIX_CONFIG` without `sandbox = true` on unprivileged Docker, or switch to a NixOS shell runner |
+| **SQLite `database is locked` in `/nix/var/nix/db`** | Multiple jobs sharing a host `/nix/store` volume without `nix-daemon` | Never share `/nix/store` across single-user containers; use a binary cache instead |
+| **Masked variable breaks `ssh-add`** | GitLab masking rejects multi-line SSH private keys | Base64-encode the key in GitLab CI variables and decode with `base64 -d \| ssh-add -` |
 
-1. Run Case 1 against a flake that builds `hello`. Confirm the job log contains `Hello` or a store path for hello.
-2. Pin the image digest (`nixos/nix:2.35.2@sha256:…`) and record why that is stricter than a moving tag.
-3. Add `nix path-info -Shr ./result` and paste the closure size into the merge request template once.
-4. On a self-hosted runner, run `nix-collect-garbage --delete-older-than 7d` after a week and note `df -h /nix`.
+Even with CI runners wired to a binary cache, poorly structured derivations will still trigger full rebuilds on trivial edits. Next, see [Build Caching Strategies](04-build-caching-strategies.md) to eliminate unnecessary invalidations.

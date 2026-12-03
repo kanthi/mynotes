@@ -4,157 +4,184 @@ title: Testing Strategies for Nix Configurations
 
 # Testing Strategies for Nix Configurations
 
-`nixos-rebuild switch` on prod is not a test. The boring default is: **`nix flake check` on every PR, `pkgs.testers.runNixOSTest` for services that listen, and a VM that is not the laptop**.
+Because NixOS configurations are declarative functions from inputs to bootable systems, regressions can be caught deterministically before any packet reaches production. A complete testing strategy layers fast evaluation checks, pure Nix unit tests, and full multi-node QEMU integration tests (`testers.runNixOSTest`) into CI.
 
-## Mental model
+## The Nix Testing Pyramid
 
-| Level | Command | What it proves |
-|---|---|---|
-| Eval | `nix eval`, module types | The expression is a value |
-| Build | `nix build .#desk-api` | The derivation realises |
-| NixOS VM | `runNixOSTest` | A unit actually listens |
-| Full gate | `nix flake check` | Every `checks.*` attr |
+Each testing tier trades execution speed for runtime fidelity:
 
-A module that is `mkIf false` evals forever. A VM test that `curl`s the port catches the empty `wantedBy`.
+| Tier | Mechanism | Typical Runtime | What It Catches |
+| :--- | :--- | :--- | :--- |
+| Static & Eval | `nix-eval-jobs`, `statix`, `deadnix` | Seconds | Syntax errors, dead bindings, module option type mismatches, broken `assertions` |
+| Pure Unit Tests | `lib.debug.runTests` | Sub-second | Custom helper functions, overlay logic, port/IP calculation helpers |
+| Package Checks | `doCheck = true`, `checks.<sys>` | Seconds–Minutes | Application unit tests, linters, reproducible build regressions |
+| VM Integration | `testers.runNixOSTest` | 1–5 Minutes | Systemd unit startup, firewall rules, TLS handshakes, multi-node clustering |
 
-VM tests need `kvm` (and usually `nixos-test`) on the builder. Darwin laptops offload them to a Linux remote builder. `checkPhase` inside a derivation cannot hit the network — mock or vendor fixtures.
+## Static Analysis and Fleet-Wide Evaluation
 
-Keep PR tests under a few minutes. Nightly runs the farm.
+Before booting a single VM, verify that every host in `nixosConfigurations` evaluates cleanly and satisfies all NixOS `assertions`. Evaluating `system.build.toplevel.drvPath` forces the module system to resolve every option and check every assertion without compiling packages:
 
-## Worked examples
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-### Case 1: Cheap flake checks
+# Evaluate every NixOS host configuration in parallel
+nix-eval-jobs --flake .#nixosConfigurations --workers 4 \
+  | jq -e 'select(.error != null) | error(.error)'
+```
 
-Save as `flake.nix`:
+Pair evaluation checks with formatting and static linting in `checks.<system>`:
 
 ```nix
-# flake.nix
+# nix/dev/checks.nix
+{ ... }:
 {
-  description = "Desk checks";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }:
-    let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
-    in
-    {
-      packages.${system}.desk-api = pkgs.hello;
-
-      checks.${system}.fmt = pkgs.runCommand "desk-fmt" { } ''
-        echo ok > $out
+  perSystem = { pkgs, self', ... }: {
+    checks = {
+      formatting = pkgs.runCommand "check-nixfmt" {
+        nativeBuildInputs = [ pkgs.nixfmt-rfc-style ];
+      } ''
+        nixfmt --check ${../..}
+        touch $out
       '';
 
-      checks.${system}.api = self.packages.${system}.desk-api;
+      statix = pkgs.runCommand "check-statix" {
+        nativeBuildInputs = [ pkgs.statix ];
+      } ''
+        statix check ${../..}
+        touch $out
+      '';
     };
+  };
 }
 ```
 
-```bash
-nix flake check -L
-```
+### Pure Nix Unit Tests
 
-`-L` prints logs. Failures must be visible without SSH to the runner. Replace `hello` with the real `desk-api` package.
-
-### Case 2: NixOS VM test
-
-Save as `test-desk.nix`:
+For custom library functions (for example, CIDR allocators or module helpers), use `lib.debug.runTests` inside a `runCommand` check:
 
 ```nix
-# test-desk.nix
-{ pkgs ? import <nixpkgs> { } }:
+# lib/tests.nix
+{ pkgs }:
+let
+  lib = pkgs.lib;
+  myLib = import ./default.nix { inherit lib; };
+
+  results = lib.debug.runTests {
+    testPortOffset = {
+      expr = myLib.servicePort 8000 3;
+      expected = 8003;
+    };
+  };
+in
+pkgs.runCommand "lib-unit-tests" { } ''
+  ${if results == [] then "touch $out" else ''
+    echo "Failed tests: ${builtins.toJSON results}"
+    exit 1
+  ''}
+''
+```
+
+`lib.debug.runTests` returns an empty list `[]` when all assertions pass, or a list of `{ name, expected, result }` records on failure.
+
+## Multi-Node VM Integration Tests
+
+`pkgs.testers.runNixOSTest` boots one or more complete NixOS virtual machines inside the Nix sandbox over an isolated virtual Ethernet network (`vlans`), orchestrated by a Python test driver.
+
+```nix
+# tests/auth-proxy.nix
+{ pkgs, self }:
 
 pkgs.testers.runNixOSTest {
-  name = "desk-nginx";
-  nodes.server = {
-    services.nginx.enable = true;
-    networking.firewall.allowedTCPPorts = [ 80 ];
-    system.stateVersion = "26.05";
+  name = "auth-proxy-integration";
+
+  nodes = {
+    backend = { ... }: {
+      imports = [ self.nixosModules.auth-api ];
+      services.auth-api = {
+        enable = true;
+        port = 8080;
+      };
+      networking.firewall.allowedTCPPorts = [ 8080 ];
+    };
+
+    proxy = { ... }: {
+      services.nginx = {
+        enable = true;
+        virtualHosts."auth.internal" = {
+          locations."/" = {
+            proxyPass = "http://backend:8080";
+          };
+        };
+      };
+      networking.firewall.allowedTCPPorts = [ 80 ];
+    };
+
+    client = { pkgs, ... }: {
+      environment.systemPackages = [ pkgs.curl ];
+    };
   };
-  nodes.client = {
-    system.stateVersion = "26.05";
-  };
+
   testScript = ''
     start_all()
-    server.wait_for_unit("nginx.service")
-    client.succeed("curl -f http://server/")
+
+    backend.wait_for_unit("auth-api.service")
+    backend.wait_for_open_port(8080)
+
+    proxy.wait_for_unit("nginx.service")
+    proxy.wait_for_open_port(80)
+
+    with subtest("Client reaches backend through nginx proxy"):
+        out = client.succeed("curl -sf http://proxy/healthz")
+        assert "ok" in out, f"Unexpected healthz body: {out}"
+
+    with subtest("Firewall blocks direct unexposed port"):
+        client.fail("curl -sf --connect-timeout 2 http://backend:9090/metrics")
   '';
 }
 ```
+
+### Interactive Test Debugging
+
+When a VM test fails in CI or locally, guessing at timeouts slows down iteration. Build the `.driverInteractive` attribute and step through the Python `testScript` interactively:
 
 ```bash
-nix-build test-desk.nix
+# Build and launch the interactive QEMU test runner
+nix run .#checks.x86_64-linux.auth-proxy-integration.driverInteractive
 ```
 
-Needs KVM. Wire the same attr into `checks.${system}.nginx` so `nix flake check` runs it in CI.
+Inside the Python REPL:
 
-A failing assertion:
-
-```
-error: client failed: curl -f http://server/
-```
-
-Non-zero exit. That is the gate.
-
-### Case 3: CI job
-
-Save as `.github/workflows/check.yml` (shape):
-
-```yaml
-# .github/workflows/check.yml
-name: check
-on: [pull_request]
-jobs:
-  flake:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: nix flake check -L
+```python
+>>> start_all()
+>>> backend.wait_for_unit("auth-api.service")
+>>> backend.shell_interact()   # Drops directly into a root shell inside the backend VM
 ```
 
-The runner must have Nix and, for Case 2, KVM (self-hosted Linux builder with `supportedFeatures = [ "kvm" "nixos-test" ]`). GitHub-hosted ubuntu without nested virt skips the VM check or offloads it.
+> [!TIP]
+> Set `interactive.nodes.backend.virtualisation.memorySize = 2048;` or use `test_script()` to run the full script and pause on failure so you can inspect `journalctl` inside the live VM.
 
-### Case 4: Hermetic `checkPhase`
+## Running NixOS Tests in CI
 
-```nix
-# desk-api.nix fragment
-{
-  doCheck = true;
-  checkPhase = ''
-    # no curl to api.desk.internal
-    go test ./...
-  '';
-}
+VM tests require `/dev/kvm` for near-native speed. In CI environments without nested virtualization, QEMU falls back to TCG software emulation, which is 10–20x slower and can trigger default systemd unit timeouts.
+
+To keep CI reliable across both KVM and non-KVM runners:
+
+1. **Require `kvm` feature tags** on builders that run VM tests (`supported-features = [ "kvm" "nixos-test" ]`) so Nix schedules them onto bare-metal or nested-virt runners.
+2. **Disable graphical overhead** inside test nodes (`virtualisation.graphics = false;` is the default in modern `runNixOSTest`, but verify custom desktop modules do not enable X11/Wayland unless testing a GUI).
+3. **Orchestrate parallel test runs with `nix-fast-build`**:
+
+```bash
+nix-fast-build \
+  --flake .#checks.x86_64-linux \
+  --no-nom \
+  --skip-cached
 ```
 
-If the test needs a fixture, vendor it in `src`. A check that needs prod credentials is not a check — it is a smoke probe you run from `ops-01` after deploy.
+`nix-fast-build` combines `nix-eval-jobs` with parallel `nix build` execution, caching, and clean per-check failure reporting.
 
-### Case 5: What not to run on every PR
+## Common Failure Modes
 
-A 20-node mesh test on every docs typo is how people skip CI. Split:
-
-| When | What |
-|---|---|
-| Every PR | `fmt`, `.#desk-api`, one small `runNixOSTest` |
-| Nightly | `linkFarm` of images, multi-node mesh |
-| After Colmena | live `curl` from `ops-01` |
-
-## The trap
-
-The trap is **eval-only CI**. `nix flake check` that only type-checks modules never sees `wantedBy = [ ]`. Pair eval with at least one VM test per listening service, or you will discover the empty unit on prod.
-
-## The boring rule
-
-- `flake check -L` on every PR. VM tests when a unit listens.
-- KVM on the Linux builder. 26.05 `runNixOSTest`.
-- No network in `checkPhase`.
-- Small PR tests; big nightly.
-- A test that needs prod credentials is a probe, not a check.
-
-## Try this
-
-1. `nix flake check -L` on the desk flake.
-2. Run Case 2 (needs KVM). Confirm `curl` succeeds.
-3. Add `client.succeed("false")` and confirm non-zero exit.
-4. Add a `checks` attr that is just `self.packages.${system}.desk-api` so a broken Go build fails the PR without a VM.
+- **Forgetting firewall rules in `nodes`**: NixOS enables `networking.firewall.enable = true` by default inside test VMs just as on production hosts. Multi-node tests frequently hang on `wait_until_succeeds("curl ...")` until `networking.firewall.allowedTCPPorts` is opened on the target node.
+- **External network assumptions**: The Nix build sandbox has no internet access (`lo` and virtual `vlans` only). Any service in a VM test that attempts to query public DNS, pull container images, or reach `acme` Let's Encrypt endpoints will fail. Mock external dependencies with a local test node (for example, `pebble` for ACME or a local `nginx` static file server).
+- **Fixed `time.sleep()` in `testScript`**: Sleeping for arbitrary durations causes flaky failures under load. Always replace `time.sleep` with `node.wait_for_unit(...)`, `node.wait_for_open_port(...)`, or `node.wait_until_succeeds(...)`.

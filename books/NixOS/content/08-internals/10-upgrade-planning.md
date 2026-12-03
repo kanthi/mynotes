@@ -4,342 +4,102 @@ title: Upgrade planning
 
 # Upgrade planning
 
-**Goal:** Produce a complete **dry-run** upgrade runbook from 26.05 → 26.11 (next cadence release): input bumps, test gates, staged rollout, rollback, and risk register—**without** requiring a production upgrade today.
+Production NixOS upgrades succeed or fail before `switch-to-configuration` ever runs. Unlike imperative distributions where package managers mutate `/usr` in place, NixOS builds an entire target closure alongside the running system and swaps `/run/current-system` atomically. The risk in NixOS upgrades is rarely a half-unpacked binary; it is unhandled state migration, unexpected service restarts, kernel/initrd ABI skew, or silent option semantic changes between release branches.
 
-> [!NOTE]
-> NixOS releases target roughly **May/November** cadence (`.05` / `.11`). As of 13 November 2026, 26.11 “Zokor” is scheduled for 30 November 2026 and is not released. The deliverable is the **plan**; execute only on lab when the release exists.
+## Pinning `system.stateVersion` vs. upgrading releases
 
+A common operational mistake is incrementing `system.stateVersion` when moving from NixOS 24.11 to 25.05 or 25.11. These two concepts are orthogonal:
 
-## Why this chapter exists
+- **Release branch (`nixpkgs` input)**: Controls package versions, systemd, the Linux kernel, and module implementations. Updating `nixpkgs` in `flake.lock` upgrades the system.
+- **`system.stateVersion`**: Records the NixOS release on which the host's stateful data directories (such as `/var/lib/postgresql`, UID/GID allocations, or default firewall/networking behaviors) were first initialized.
 
-Release-note literacy without a runbook still produces Friday-night lock bumps. Upgrades are projects: branch, gates, lab first, rollback written cold.
+Modules inspect `config.system.stateVersion` with `lib.versionOlder` to preserve backward-compatible on-disk layouts. Changing `system.stateVersion` on a live host can silently switch a database data directory path or alter default daemon settings, causing data loss or boot failures.
 
----
+> [!CAUTION]
+> Never bump `system.stateVersion` as part of a routine NixOS release upgrade. Only change it after manually migrating every affected stateful service and verifying each `stateVersion`-gated option in `nixpkgs`.
 
-## Theory 1 — What actually changes in a flake upgrade
-
-```text
-flake.nix inputs (nixpkgs url/ref)
-    ↓
-flake.lock (revs, narHashes)
-    ↓
-eval modules against new nixpkgs
-    ↓
-realize new toplevel
-    ↓
-switch / reboot if kernel
-    ↓
-stateful service migrations (stateVersion-aware)
-```
-
-| Step | Failure mode |
-|------|--------------|
-| Lock bump | Unrelated input moves (HM, sops, deploy-rs) break together |
-| Eval | Option removed/renamed; type errors |
-| Build | Package broken; FODs; your overlay |
-| Switch | Service fails activation |
-| Runtime | Data migration, socket changes, API versions |
-| Reboot | Bootloader/kernel/initrd issues |
-
----
-
-## Theory 2 — Staging strategy
-
-### Environments
-
-| Stage | Purpose |
-|-------|---------|
-| **Dev laptop / lab VM** | First eval/build/test |
-| **CI on branch** | Checks + cache populate |
-| **Non-prod server** | Real networking/secrets |
-| **Prod** | Last; maybe canary host |
-
-### Git strategy
-
-```text
-main (26.05 pin)
-  └─ branch upgrade/26.11
-       ├─ bump nixpkgs only
-       ├─ fix eval
-       ├─ bump companion inputs (HM, etc.)
-       └─ PR with checklist
-```
-
-Avoid one commit that bumps six inputs and refactors modules.
-
-### Companion inputs
-
-Home Manager, sops-nix, deploy-rs, disko, agenix—each has branches/tags tracking nixpkgs. Read their upgrade notes. Mismatched HM vs nixpkgs is a classic footgun.
-
----
-
-## Theory 3 — Tests-first gate
-
-Minimum gates before `switch` on anything important:
+To audit which modules in your active configuration branch on `stateVersion`, evaluate or search `nixpkgs` for `stateVersion` references:
 
 ```bash
-nix flake check
-nix build .#nixosConfigurations.<host>.config.system.build.toplevel
-nix build .#checks.<system>.<integration>
-# deploy to lab only:
-# deploy .#lab -- or colmena apply --on lab
+nix eval --raw .#nixosConfigurations.prod-web-01.config.system.stateVersion
 ```
 
-Optional: `nixos-rebuild build-vm` / smoke VM.
+## Pre-flight closure diffing
 
-**Policy:** red checks ⇒ no promote.
+Before touching a live node, build the target system closure on a CI runner or build host and inspect the exact delta against the currently booted or active system.
 
----
+### Updating lockfiles deterministically
 
-## Theory 4 — Rollback is part of the plan
-
-| Layer | Mechanism |
-|-------|-----------|
-| Boot | Previous generation in bootloader |
-| Runtime | `nixos-rebuild switch --rollback` / `rollback` generation |
-| Git | Revert lock on branch |
-| Secrets | Keys unchanged; ciphertext may need re-encrypt only if tooling changes |
-| Data | DB dumps / zfs snapshots **before** upgrade |
-
-Document **RTO** goals for lab vs prod. Capstone disaster recovery practices wipe/rebuild and rollback drills.
-
-### Concrete rollback commands (fill for your path)
+Update `nixpkgs` and related inputs in an isolated branch and commit the lockfile so every evaluation is auditable:
 
 ```bash
-# local rebuild host
-sudo nixos-rebuild switch --rollback
-# list generations
-sudo nix-env -p /nix/var/nix/profiles/system --list-generations
-# deploy-rs / colmena: redeploy previous known-good commit
-git revert <lock-bump-commit>
-# then redeploy
+git checkout -b upgrade/nixos-25.11
+nix flake update nixpkgs
+git add flake.lock
+git commit -m "flake.lock: bump nixpkgs to nixos-25.11"
 ```
 
----
+If your flake pulls multiple inputs that each declare their own `nixpkgs`, verify that `inputs.<name>.inputs.nixpkgs.follows = "nixpkgs"` is set consistently. Duplicate `nixpkgs` instances in `flake.lock` multiply evaluation memory and can cause subtle library mismatches across modules.
 
-## Theory 5 — `stateVersion` and stateful services
+### Inspecting derivation and closure deltas
 
-Upgrading nixpkgs ≠ automatically bumping `stateVersion`.
-
-Plan section required:
-
-- Current `stateVersion`
-- Whether next release notes require migration
-- Snapshot/backup steps for PostgreSQL, Vaultwarden, etc. you actually run
-- Who verifies app-level health post-switch
-
----
-
-## Theory 6 — Communication & windows
-
-Even for homelab:
-
-- Maintenance window
-- What breaks for family/users
-- Where logs live
-- Abort criteria (e.g. “if proxy down >15m, rollback”)
-
-### Abort criteria template
-
-| Signal | Action |
-|--------|--------|
-| Eval/build red on CI | Do not deploy |
-| `systemctl --failed` non-empty after switch | Investigate ≤15m then rollback |
-| Proxy healthcheck fail | Rollback |
-| No console / no SSH | Prefer prevention; fix access before upgrade |
-
----
-
-## Theory 7 — Elitebook / small-lab constraints
-
-| Constraint | Plan adjustment |
-|------------|-----------------|
-| 16 GB RAM | Lower `max-jobs` during upgrade builds |
-| Limited disk | GC old generations **after** successful upgrade, not mid-build; ensure free space for two closures |
-| Single physical host | Prefer guest upgrade first; snapshot VM |
-| Nested virt | Confirm KVM still works after kernel bump |
-
----
-
-## Runbook template (you will fill this)
-
-Create `UPGRADE-26.11.md` with these sections:
-
-### 0. Metadata
-
-- Author, date, target hosts
-- Current pins (`flake.lock` nixpkgs rev)
-- Target ref (`github:NixOS/nixpkgs/nixos-26.11` or unstable interim)
-
-### 1. Preconditions
-
-- [ ] Backups verified restorable
-- [ ] CI green on main
-- [ ] Disk space for two closures
-- [ ] Access to console/IPMI if remote
-- [ ] sops/age keys available offline
-
-### 2. Release notes
-
-- Links to 26.11 notes (when published) + diff against your 26.05 `IMPACT.md` method
-- ACTION items list
-
-### 3. Technical steps (lab first)
+Build the target `toplevel` derivation without activating it, then compare it with `/run/current-system`:
 
 ```bash
-git checkout -b upgrade/26.11
-# edit flake.nix input for nixpkgs
-nix flake lock --update-input nixpkgs
-# then carefully update HM / sops / etc.
-nix flake check
-nix build .#nixosConfigurations.lab.config.system.build.toplevel -L
-# deploy lab
-# health checks
+nix build .#nixosConfigurations.prod-web-01.config.system.build.toplevel -o result-upgrade
+nix store diff-closures /run/current-system ./result-upgrade
 ```
 
-### 4. Health verification
-
-- HTTP endpoints
-- `systemctl --failed`
-- Specific app probes
-- Logs
-
-### 5. Rollback
-
-Exact commands for your deploy path (deploy-rs/colmena/rebuild).
-
-### 6. Risks
-
-| Risk | Likelihood | Impact | Mitigation |
-|------|------------|--------|------------|
-| … | | | |
-
-### 7. Decision
-
-Go / no-go criteria for prod.
-
----
-
-## Lab 0 — Workspace
+`nix store diff-closures` prints every added, removed, or version-changed package in the runtime closure, along with the net closure size delta. For a human-readable package summary grouped by version bump, `nvd` (Nix Version Diff) highlights major version jumps that require manual migration:
 
 ```bash
-mkdir -p ~/lab/nixos/internals/upgrade
-cd ~/lab/nixos/internals/upgrade
+nix run nixpkgs#nvd -- diff /run/current-system ./result-upgrade
 ```
 
----
+Pay close attention to:
 
-## Lab 1 — Inventory pins
+| Component | Upgrade Risk | Required Action |
+| :--- | :--- | :--- |
+| `linux-*` / `systemd` | Requires reboot; stage-1 initrd changes | Schedule maintenance window; verify `/boot` free space |
+| `postgresql-*` | On-disk cluster format incompatibility | Dump/restore or run `pg_upgrade` before switching |
+| `openssh` / `openssl` | Deprecated ciphers or host key algorithms | Test SSH login in a VM test before fleet rollout |
+| `iptables` / `nftables` | Firewall rule syntax or table changes | Verify `networking.nftables.enable` and open ports |
+
+## Dry-activating and reboot detection
+
+Even when `toplevel` builds cleanly, activation scripts and systemd unit transitions can fail at runtime. Use `dry-activate` on a staging clone or target host to see which systemd units NixOS plans to stop, restart, or reload:
 
 ```bash
-cd /path/to/flake
-nix flake metadata --json > ~/lab/nixos/internals/upgrade/metadata.json
-cp flake.lock ~/lab/nixos/internals/upgrade/flake.lock.baseline
+sudo ./result-upgrade/bin/switch-to-configuration dry-activate
 ```
 
-List every input and its tracking branch/tag in `INPUTS.md`.
+Review the output for unexpected restarts of stateful daemons (`postgresql.service`, `docker.service`, `tailscaled.service`) or network-critical units (`systemd-networkd.service`). For details on how NixOS decides between reload and restart, see [Activation, reload, restart, and deprecation](../03-nixos-host/12-activation-reload-restart-deprecation.md).
 
----
+### Staging with `boot` vs. `test` vs. `switch`
 
-## Lab 2 — Write the full runbook
+1. **`nixos-rebuild test --flake .#prod-web-01`**: Activates the new configuration immediately without adding a bootloader entry. If a firewall or SSH regression locks you out, a power cycle reverts to the previous working generation.
+2. **`nixos-rebuild boot --flake .#prod-web-01`**: Writes the new bootloader entry and updates `/nix/var/nix/profiles/system`, but leaves the running kernel and services untouched until reboot. This is the safest path for kernel, `systemd`, or `glibc` major upgrades.
+3. **`nixos-rebuild switch --flake .#prod-web-01`**: Both updates the bootloader entry and activates immediately.
 
-Complete `UPGRADE-26.11.md` from the template. Mark unknown 26.11 specifics as `TBD when notes ship` but keep the **structure** solid. Reuse the release notes method for notes intake.
-
-**Acceptance:** All seven template sections present; rollback commands are copy-pasteable for *your* path.
-
----
-
-## Lab 3 — Dry-run mechanics on lab (optional execution)
-
-If 26.11 exists and you have time:
-
-1. Branch
-2. Update nixpkgs **only**
-3. Eval and fix until `toplevel` builds
-4. **Do not** require prod switch
-
-If 26.11 is not out: dry-run against `nixos-unstable` **on a disposable branch/VM only**, or stop at lock-file rehearsal:
+To determine programmatically whether a host requires a reboot after `switch` or `boot`, compare the booted kernel and initrd store paths against the current system profile:
 
 ```bash
-# rehearsal of commands without pushing
-nix flake lock --update-input nixpkgs --output-lock-file /tmp/test.lock
+if [ "$(readlink /run/booted-system/kernel)" != "$(readlink /run/current-system/kernel)" ] || \
+   [ "$(readlink /run/booted-system/initrd)" != "$(readlink /run/current-system/initrd)" ]; then
+  echo "Reboot required: kernel or initrd changed"
+fi
 ```
 
-Document what you did / skipped.
+## Fleet rollout and rollback gates
 
----
+For multi-node fleets, pair NixOS generations with an automated watchdog so a broken network configuration cannot permanently strand a remote host:
 
-## Lab 4 — Test plan matrix
+- **Canary first**: Promote the new `flake.lock` to a single non-critical canary node (or staging VM built from the exact same NixOS module profile) and run `nixosTests` integration suites in CI.
+- **ESP capacity check**: Before `nixos-rebuild boot`, verify `/boot` has at least 150–250 MB free; full `/boot` partitions abort activation mid-way when copying kernels and initrds (see [Boot partition full](../03-nixos-host/19-boot-partition-full.md)).
+- **Magic rollback**: Tools such as `deploy-rs` activate the new profile and wait for a confirmation heartbeat over SSH; if the SSH check fails within the timeout window, the target automatically reverts to the prior generation.
 
-`TEST-PLAN.md`:
+## Failure modes during major upgrades
 
-| Check | Command | Blocks promote? |
-|-------|---------|-----------------|
-| flake check | `nix flake check` | Yes |
-| host toplevel | `nix build …` | Yes |
-| nixosTest X | … | Yes |
-| manual proxy curl | … | Yes for edge host |
-| backup restore drill | … | Prod only |
-
----
-
-## Lab 5 — Abort & rollback tabletop
-
-Without breaking prod, write the exact rollback commands for:
-
-1. Failed switch, system still booting old generation
-2. Booted new generation, services bad
-3. Git revert of lock after partial deploy
-
-**Acceptance:** Three scenarios with commands; no “I’ll figure it out live.”
-
----
-
-## Lab 6 — Disk space math
-
-```bash
-df -h /nix
-nix path-info -S /run/current-system 2>/dev/null || true
-```
-
-Record free space and estimated second closure headroom in the runbook preconditions.
-
----
-
-## Common gotchas
-
-| Mistake | Fix |
-|---------|-----|
-| Big-bang all inputs | Stage nixpkgs first |
-| No backup verification | Test restore once |
-| Forgetting companion inputs | HM/sops/disko matrix |
-| Upgrading prod first | Lab → CI → prod |
-| No abort criteria | Write them cold |
-| Bumping stateVersion with release | Separate decision |
-| GC mid-upgrade | Free space first; GC after success |
-
----
-
-## Checkpoint
-
-- [ ] `INPUTS.md` + lock baseline
-- [ ] Complete `UPGRADE-26.11.md` runbook
-- [ ] `TEST-PLAN.md` with blockers
-- [ ] Rollback tabletop written
-- [ ] Explicit statement: prod upgraded or **not** (expected: not required)
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "lab(nixos): 26.05 to 26.11 upgrade runbook dry-run"
-```
-
-Write three personal gotchas before continuing.
-
----
-
-## Next
-
-→ **[Troubleshooting drills](11-troubleshooting.md)** — inject, recover, playbook.
+- **Removed or renamed options**: `nixpkgs` removes deprecated options across releases via `mkRemovedOptionModule`. Evaluation fails immediately with an explicit migration error—resolve these in a dedicated PR before testing runtime behavior.
+- **Database major version jumps**: Upgrading `services.postgresql.package` from 16 to 17 without migrating `/var/lib/postgresql` causes `postgresql.service` to fail on startup because the `PG_VERSION` file on disk does not match the binary. Pin `services.postgresql.package` explicitly during OS upgrades and perform database major-version upgrades as a separate, rehearsed maintenance step.
+- **Overlay breakage**: Custom overlays that patch upstream derivations (`overrideAttrs`) often fail to apply when upstream patches or build systems (e.g., Meson or CMake flags) change between releases. Keep overlays minimal and test them with `nix flake check`.

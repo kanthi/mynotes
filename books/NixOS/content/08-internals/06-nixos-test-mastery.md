@@ -4,344 +4,159 @@ title: nixosTest mastery
 
 # nixosTest mastery
 
-**Goal:** Harden a real `nixosTest` (or flake `checks`) suite: replace brittle `sleep` waits, use `waitForUnit` / port / file helpers correctly, handle multi-node networking, and leave CI-ready tests for Capstone.
+`nixosTest` (`pkgs.testers.runNixOSTest`) spins up one or more ephemeral QEMU/KVM NixOS virtual machines, boots them with real `systemd`, real kernel networking, and a read-only `/nix/store` shared from the host over 9p/virtiofs, and drives them from a Python test script. Because it runs the actual NixOS module system and systemd units rather than mocks, it is the primary integration test tool for NixOS services, firewalls, boot stages, and multi-node topologies.
 
-## Why this chapter exists
+## Test runner architecture
 
-Ops chapters introduced nixosTest. Capstone A **requires** at least one test that catches a real regression. Flaky tests train you to ignore CI—worse than no tests. This chapter is production hygiene for the test layer.
+When you build a `runNixOSTest` derivation, Nix:
 
----
+1. Evaluates each declared node (`nodes.server`, `nodes.client`, etc.) as a stripped-down NixOS system tailored for QEMU.
+2. Generates a Python driver script containing a `Machine` object per node, backed by a QEMU monitor socket, serial console, and a `backdoor` systemd service inside the guest.
+3. Connects all nodes to one or more virtual VDE Ethernet switches (`vlans`) so `server` and `client` resolve each other by hostname and exchange real TCP/UDP traffic.
+4. Executes `testScript` inside the sandbox (no external internet access), failing the derivation build if any assertion raises or a command returns non-zero.
 
-## Theory 1 — What nixosTest really runs
+## Multi-node integration test example
 
-`pkgs.nixosTest` / `testers.runNixOSTest` (names vary by nixpkgs era) builds QEMU VMs from NixOS configs, wires a Python test driver, and runs scripted interactions.
+The following runnable flake defines a two-node test (`server` running `nginx` behind the NixOS firewall, `client` verifying HTTP responses and TLS/header behavior) and exposes it under `checks.x86_64-linux.web-integration`.
 
 ```nix
-# sketch — adjust to your nixpkgs helpers
-pkgs.nixosTest {
-  name = "lab-proxy";
-  nodes.machine = { config, pkgs, ... }: {
-    imports = [ ../modules/proxy.nix ];
-    my.proxy.enable = true;
-    # …
+# flake.nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+
+  outputs = { nixpkgs, ... }: let
+    system = "x86_64-linux";
+    pkgs = nixpkgs.legacyPackages.${system};
+  in {
+    checks.${system}.web-integration = pkgs.testers.runNixOSTest {
+      name = "web-integration";
+
+      # Share the already-evaluated pkgs across all nodes to avoid double eval
+      node.pkgs = pkgs;
+
+      nodes = {
+        server = { ... }: {
+          services.nginx = {
+            enable = true;
+            virtualHosts."server" = {
+              locations."/health".return = "200 'ok\n'";
+            };
+          };
+          networking.firewall.allowedTCPPorts = [ 80 ];
+        };
+
+        client = { pkgs, ... }: {
+          environment.systemPackages = [ pkgs.curl ];
+        };
+      };
+
+      testScript = ''
+        start_all()
+
+        server.wait_for_unit("nginx.service")
+        server.wait_for_open_port(80)
+
+        with subtest("client reaches server health endpoint"):
+            out = client.succeed("curl -fsS http://server/health")
+            assert out.strip() == "ok", f"unexpected body: {out!r}"
+
+        with subtest("service survives abrupt reboot"):
+            server.crash()
+            server.start()
+            server.wait_for_unit("nginx.service")
+            server.wait_for_open_port(80)
+            client.succeed("curl -fsS http://server/health")
+      '';
+    };
   };
-  testScript = ''
-    machine.start()
-    machine.wait_for_unit("multi-user.target")
-    machine.wait_for_unit("nginx.service")
-    machine.succeed("curl -f http://127.0.0.1/")
-  '';
 }
 ```
 
-Wire into flakes:
+Run the test headlessly:
+
+```bash
+nix build -L .#checks.x86_64-linux.web-integration
+```
+
+### Essential Python driver primitives
+
+| Method | Behavior | When to use |
+| :--- | :--- | :--- |
+| `start_all()` | Boots all declared VMs concurrently | First line of almost every `testScript` |
+| `node.wait_for_unit("foo.service")` | Blocks until systemd reports `active (running)` | Waiting for daemons before sending traffic |
+| `node.wait_for_open_port(5432)` | Polls localhost TCP socket until listening | Ensuring a daemon is accepting connections, not just started |
+| `node.wait_until_succeeds(cmd)` | Retries shell command until exit code 0 | Waiting for eventual consistency, DB readiness, or DNS |
+| `node.succeed(cmd)` / `fail(cmd)` | Runs command via backdoor shell; asserts exit 0 / non-0 | Verifying client requests, CLI output, or firewall blocks |
+| `node.crash()` / `shutdown()` / `start()` | Simulates power loss or clean ACPI shutdown, then boots | Testing state persistence, filesystem recovery, and boot units |
+| `subtest("label")` | Groups assertions in structured test logs | Separating setup, happy path, and failure-injection phases |
+
+## Interactive debugging
+
+Debugging a failing `nixosTest` by editing `testScript` and re-running `nix build` wastes minutes per iteration. Instead, build the `.driverInteractive` attribute and drop into the Python REPL:
+
+```bash
+nix build .#checks.x86_64-linux.web-integration.driverInteractive
+./result/bin/nixos-test-driver --interactive
+```
+
+Inside the interactive prompt:
+
+```python
+>>> start_all()
+>>> server.wait_for_unit("nginx.service")
+>>> server.succeed("systemctl status nginx")
+>>> server.shell_interact()   # Drops you into an interactive root shell inside the VM
+>>> test_script()             # Re-runs the full testScript against live or fresh VMs
+```
+
+If you need to inspect logs after a headless failure without entering interactive mode, pass `-L` to `nix build` or inspect `journalctl` inside the `testScript` on exception:
+
+```python
+try:
+    server.wait_for_unit("my-app.service", timeout=30)
+except Exception:
+    print(server.succeed("journalctl -u my-app.service --no-pager -n 100"))
+    raise
+```
+
+## Performance and CI reliability
+
+### Sharing `pkgs` and avoiding extra evaluations
+
+By default, each node in `nodes` evaluates `nixpkgs` with its own `nixpkgs.config` and `overlays`. For a 3-node test, that triples evaluation memory and time. Setting `node.pkgs = pkgs;` (or `node.pkgsReadOnly = true;` when nodes do not need custom `nixpkgs.config` overrides) cuts evaluation time dramatically.
+
+### Sizing VM memory and cores
+
+The default VM memory (`1024` MiB) is tight for JVM, Rust, or database-heavy services, causing silent OOM kills inside the guest. Increase it per node when needed:
 
 ```nix
-checks = {
-  lab-proxy = pkgs.nixosTest (import ./tests/lab-proxy.nix { inherit pkgs; });
+nodes.db = { ... }: {
+  virtualisation = {
+    memorySize = 2048;
+    cores = 2;
+  };
 };
 ```
 
-```bash
-nix build .#checks.x86_64-linux.lab-proxy -L
-nix flake check
-```
+### Testing `nixos-rebuild` or mutable `/nix/store`
 
-> [!NOTE]
-> nixpkgs has migrated helpers (`pkgs.testers.runNixOSTest`, `lib.nixos.runTest`, classic `nixosTest`). Use whatever your **26.05** pin documents; the **shape** (nodes + testScript) remains the skill.
-
-
----
-
-## Theory 2 — Flake (flaky) sources
-
-| Cause | Symptom | Fix |
-|-------|---------|-----|
-| Fixed `sleep 10` | Passes on fast hosts, fails on CI | Wait on unit/port/log |
-| Race before network | DNS/curl fail intermittently | `wait_for_open_port`, `wait_until_succeeds` |
-| Wall-clock timeouts too tight | CI under load fails | Budget timeouts; retry patterns in driver |
-| Shared mutable state | Order-dependent | Independent nodes; pure configs |
-| Missing `kvm` | Slow TCG or fail | Ensure nested virt / `supportedFeatures` |
-| Non-determinism in app | Intermittent HTTP 500 | Fix app or assert eventually |
-
----
-
-## Theory 3 — Driver API patterns (Python DSL)
-
-Exact methods evolve; concepts stable. Prefer:
-
-```python
-machine.start()
-machine.wait_for_unit("network-online.target")  # if appropriate
-machine.wait_for_unit("myapp.service")
-machine.wait_for_open_port(8080)
-machine.wait_until_succeeds("curl -f http://127.0.0.1:8080/health")
-machine.succeed("systemctl is-active myapp.service")
-machine.fail("curl -f http://127.0.0.1:8080/admin")  # expect fail
-machine.copy_from_vm("/var/log/myapp.log", "out")
-print(machine.succeed("journalctl -u myapp -n 50 --no-pager"))
-```
-
-### Anti-pattern
-
-```python
-machine.succeed("sleep 30")
-machine.succeed("curl …")  # still racy if app slower than 30s under load
-```
-
-`sleep` as a **backoff inside** `wait_until_succeeds` is different from a single blind sleep—prefer the wait helpers.
-
-### Multi-node
+Because the host `/nix/store` is mounted read-only inside the VM, commands that write to `/nix/store` (such as `nix build` or `nixos-rebuild switch` inside the guest) fail unless you enable an overlay:
 
 ```nix
-nodes = {
-  server = { … };
-  client = { … };
+nodes.target = { ... }: {
+  virtualisation.writableStore = true;
 };
 ```
 
-```python
-server.wait_for_unit("myapp.service")
-client.wait_until_succeeds("curl -f http://server/health")
-```
-
-Hostname resolution between nodes is provided by the test network—use node names as hostnames per driver docs.
-
----
-
-## Theory 4 — Systemd-aware testing
-
-Good services for tests:
-
-- `Type=notify` when possible (ready = really ready)
-- Explicit `After=`/`Wants=` for network
-- Health endpoint or `ExecStartPost` readiness
-
-If a unit is `active` but still binding ports, wait on **port** not only unit.
-
-```python
-machine.wait_for_unit("nginx.service")
-machine.wait_for_open_port(80)
-```
-
----
-
-## Theory 5 — Secrets and tests
-
-Never require production sops keys for unit tests. Patterns:
-
-| Pattern | Use |
-|---------|-----|
-| Test-only plaintext in VM | OK for non-sensitive lab secrets |
-| `sops-nix` with age key generated in test | Heavier; sometimes worth it |
-| Mock module `mkIf config.my.testMode` | Injects dummy secrets |
-| Skip TLS in test, test TLS in one dedicated check | Split concerns |
-
-Capstone should have **at least one** test without human interactive decryption.
-
----
-
-## Theory 6 — CI integration
-
-```yaml
-# sketch GitHub Actions
-- uses: cachix/install-nix-action@…
-- run: nix build .#checks.x86_64-linux.lab-proxy -L
-```
-
-Needs:
-
-- KVM available **or** accept TCG slowness with longer timeouts
-- Binary cache for nixpkgs to avoid rebuilding QEMU world every time
-- Artifacts: fail logs on failure
-
-```bash
-nix log .#checks.x86_64-linux.lab-proxy
-```
-
-### Elitebook / KVM lab acceptance
-
-| Check | Command / note |
-|-------|----------------|
-| KVM usable | `/dev/kvm` exists; user in `kvm` group if required |
-| Nested virt if host is VM | BIOS + hypervisor CPU flags |
-| Test finishes | `nix build .#checks… -L` exits 0 twice |
-| Disk headroom | Leave space for VM images under store |
-
-```bash
-ls -l /dev/kvm || echo "no kvm"
-# groups | tr ' ' '\n' | grep -E 'kvm|libvirt' || true
-```
-
----
-
-## Theory 7 — Machine objects and multi-node patterns
-
-```python
-# conceptual multi-node
-start_all()
-server.wait_for_unit("nginx.service")
-client.wait_until_succeeds("ping -c1 server")
-client.succeed("curl -sf http://server | grep -q ok")
-```
-
-Node names become hostnames in the test network. Use them deliberately; avoid hard-coded IPs unless the test network docs say so.
-
----
-
-## Theory 8 — Snapshotting vs rebuild cost
-
-Long tests that rebuild the world each run train you to skip them. Techniques:
-
-| Technique | Effect |
-|-----------|--------|
-| Smaller module under test | Faster eval/build |
-| Shared fixture attrs | Less duplication |
-| Separate `checks.slow-*` | CI nightly vs PR |
-
-Mastery is green **and** runnable.
-
----
-
-## Worked example — systemd journal assertion
-
-```python
-machine.wait_for_unit("lab-tick.service")
-machine.succeed("journalctl -u lab-tick.service -n 20 | grep -q tick")
-```
-
-### Worked example — regression that fails when firewall wrong
-
-```python
-machine.wait_for_open_port(443)
-# backend should not be world-open if design is proxy-only
-machine.fail("curl -f --max-time 2 http://127.0.0.1:8080/")
-```
-
-Adjust ports to your design; the skill is asserting **policy**, not only liveness.
-
----
-
-## Lab 0 — Workspace
-
-```bash
-mkdir -p ~/lab/nixos/internals/tests
-cd ~/lab/nixos/internals/tests
-```
-
-Prefer extending your **real** flake checks; if missing, create a minimal test module now.
-
----
-
-## Lab 1 — Inventory existing tests
-
-```bash
-nix flake show
-# list checks
-rg -n "nixosTest|runNixOSTest|testScript" -g '*.nix' /path/to/flake
-```
-
-In `SUITE.md`, list each check: purpose, flake attribute, known flakes.
-
----
-
-## Lab 2 — Eliminate sleep-only waits
-
-Find `sleep` in test scripts:
-
-```bash
-rg -n "sleep" -g '*test*' /path/to/flake
-```
-
-Replace with `wait_for_unit` / `wait_for_open_port` / `wait_until_succeeds`. Re-run:
-
-```bash
-nix build .#checks.<system>.<name> -L
-```
-
-Run **twice** consecutively—tests that pass once and fail once are not done.
-
-**Acceptance:** Critical path has no blind `sleep` as sole wait; two consecutive greens.
-
----
-
-## Lab 3 — Add one regression that would have bitten you
-
-Pick a real past bug (wrong firewall port, typo in upstream, module `mkIf` inverted). Write a test that fails if that bug returns.
-
----
-
-## Lab 4 — Multi-node or client/server (stretch)
-
-If single-node only so far, add a second node that curls the first **or** document why single-node is enough for Capstone A and add a second assertion class instead (journal + HTTP).
-
----
-
-## Lab 5 — Failure UX
-
-Break the test on purpose (wrong unit name). Confirm the log shows journal excerpts. Add `machine.succeed("journalctl -u …")` on failure paths if helpful. Record debugging time in `SUITE.md`.
-
----
-
-## Lab 6 — Flake check wiring audit
-
-```bash
-nix flake show
-nix build .#checks.$(nix eval --raw --impure --expr 'builtins.currentSystem') -L 2>/dev/null || \
-  nix flake check -L
-```
-
-List every check attr and its purpose in one table.
-
----
-
-## Lab 7 — Failure screenshot discipline
-
-When a test fails, save:
-
-1. Full command
-2. Last 50 log lines
-3. Whether rerun without change flakes
-
-Flaky → fix waits; deterministic → fix system under test.
-
----
-
-## Common gotchas
-
-| Symptom | What to do |
-|---------|------------|
-| `error: unable to start guest` | KVM permissions, nested virt off |
-| Hangs at `wait_for_unit` | Unit failed; print `systemctl status` / journal |
-| Works interactively, fails CI | Timeouts; resource; sandbox/kvm |
-| TLS/ACME tests fail offline | Don’t use real ACME in VM; use self-signed or http-only mode |
-| Eval of test is huge | Share modules carefully; don’t import desktop profiles |
-| Flake check runs *all* checks | Tag slow tests; `nix build` specific attr in iteration |
-| Secrets block CI | Dummy secrets / testMode |
-
----
-
-## Checkpoint
-
-- [ ] Suite inventory in `SUITE.md`
-- [ ] No critical path depends on blind `sleep` alone
-- [ ] Test run twice green
-- [ ] At least one regression-oriented assertion
-- [ ] Notes on secrets strategy in tests
-- [ ] KVM/lab acceptance noted
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "lab(nixos): harden nixosTest suite for capstone"
-```
-
-Write three personal gotchas before continuing.
-
----
-
-## Next
-
-→ **[Ecosystem map](07-ecosystem-map.md)** — try one adjacent tool; keep/drop without Capstone rewrite.
+> [!WARNING]
+> Running `nixosTest` on CI runners without `/dev/kvm` falls back to software emulation (QEMU TCG), which is 10x–30x slower and frequently hits default systemd and `wait_for_unit` timeouts. Enable nested virtualization or route `nixos-test` derivations to KVM-capable builders via `requiredSystemFeatures = [ "kvm" ]`.
+
+## Failure-mode analysis
+
+| Symptom | Root cause | Fix |
+| :--- | :--- | :--- |
+| Intermittent connection refused in `client.succeed` | Used `time.sleep(2)` instead of readiness polling, or checked `wait_for_unit` for a non-`notify` service | Always pair `wait_for_unit` with `wait_for_open_port` or `wait_until_succeeds` |
+| `Machine` killed mid-test with no clear error | Guest kernel OOM killer terminated the service under default 1024 MiB RAM | Increase `virtualisation.memorySize`; check `dmesg` in failure handler |
+| `Read-only file system` when modifying `/nix/store` in guest | Guest `/nix/store` is a read-only virtiofs/9p mount | Set `virtualisation.writableStore = true` on that node |
+| Test passes locally, times out in CI | CI runner lacks `/dev/kvm` and fell back to TCG | Ensure KVM is exposed to the Nix build sandbox or require `kvm` system feature |
+| Evaluation OOMs on multi-node test | Every node re-evaluates `nixpkgs` independently | Set `node.pkgs = pkgs;` at the top level of `runNixOSTest` |

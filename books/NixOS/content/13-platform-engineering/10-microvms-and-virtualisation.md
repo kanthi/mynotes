@@ -4,153 +4,196 @@ title: Lightweight MicroVMs with microvm.nix
 
 # Lightweight MicroVMs with microvm.nix
 
-Full libvirt guests take minutes to iterate. The boring default for **local** multi-node tests is: **microvm.nix (or `runNixOSTest`) on nixpkgs 26.05; production still gets real machines or the capstone VMs**.
+`microvm.nix` turns standard NixOS configurations into hardware-isolated KVM virtual machines that boot in under a second and share the host's `/nix/store` read-only. Unlike Linux containers, which share the host kernel and rely on namespaces and cgroups for isolation, MicroVMs run an independent guest kernel inside a minimal Virtual Machine Monitor (VMM), eliminating container-escape attack surfaces while avoiding the disk bloat of traditional VM images.
 
-## Mental model
+## Hypervisor Selection and Trade-Offs
 
-`microvm.nix` is a NixOS module that boots a guest in hundreds of milliseconds, often sharing the host store via virtiofs. It is a **lab accelerator**, not a tenant isolator. Do not put untrusted workloads there without reading the project's trust model.
+`microvm.nix` abstracts over multiple VMM backends via `microvm.hypervisor`. Selecting the right hypervisor depends on whether you need `virtiofs` store sharing, live memory ballooning, or minimal VMM attack surface.
 
-```
-host flake
-  nixosConfigurations.desk-micro
-    microvm.hypervisor = "qemu"   # or cloud-hypervisor
-    microvm.mem / vcpu
-    volumes you listed — nothing else persists
-```
+| Hypervisor | Startup Latency | `/nix/store` Sharing | Typical Use Case |
+| :--- | :--- | :--- | :--- |
+| `cloud-hypervisor` | ~300–600 ms | `virtiofs` (via `virtiofsd`) | General-purpose production workloads, hotplug, memory ballooning |
+| `firecracker` | ~150–300 ms | Disk image (`squashfs`/`erofs`) | Multi-tenant untrusted code execution; minimal Rust VMM attack surface |
+| `qemu` | ~800–1500 ms | `virtiofs` or `9p` | Debugging, PCI/GPU passthrough, legacy device emulation |
+| `crosvm` | ~300–500 ms | `virtiofs` | Sandboxed workloads with strict seccomp-jailed devices |
 
-`runNixOSTest` is the CI twin: headless, assertions, no SSH session. Keep both only when they answer different questions (human poke vs PR gate).
+> [!NOTE]
+> `firecracker` intentionally omits `virtiofs` support to keep its device model minimal. When using `firecracker`, `microvm.nix` packs the guest's `/nix/store` closure into a read-only `squashfs` or `erofs` image instead of sharing the host store live.
 
-`/dev/kvm` must exist on the host. Nested virt on a cloud VM is often off — that is a missing feature, not a Nix bug.
+## Host and Guest Flake Configuration
 
-## Worked examples
-
-### Case 1: Guest in the flake
-
-Save as `flake.nix`:
+A declarative host configuration imports `microvm.nixosModules.host` and declares each guest under `microvm.vms.<name>`. Each guest is a full NixOS system evaluated with `microvm.nixosModules.microvm`.
 
 ```nix
 # flake.nix
 {
-  description = "Desk microVM lab";
-
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    microvm.url = "github:astro/microvm.nix";
-    microvm.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    microvm = {
+      url = "github:astro/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, microvm }: {
-    nixosConfigurations.desk-micro = nixpkgs.lib.nixosSystem {
+  outputs = { self, nixpkgs, microvm, ... }: {
+    nixosConfigurations.vm-host-01 = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        microvm.nixosModules.microvm
-        {
-          microvm.hypervisor = "qemu";
-          microvm.mem = 1024;
-          microvm.vcpu = 2;
-          networking.hostName = "desk-micro";
-          services.openssh.enable = true;
-          services.openssh.settings.PasswordAuthentication = false;
-          users.users.root.openssh.authorizedKeys.keys = [
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI… deskadmin@ops-01"
-          ];
-          system.stateVersion = "26.05";
-        }
+        microvm.nixosModules.host
+        ./host-networking.nix
+        ({ pkgs, ... }: {
+          networking.hostName = "vm-host-01";
+          microvm.vms.ingress-proxy = {
+            autostart = true;
+            config = {
+              imports = [ microvm.nixosModules.microvm ];
+
+              networking.hostName = "ingress-proxy";
+              microvm = {
+                hypervisor = "cloud-hypervisor";
+                vcpu = 2;
+                mem = 1024; # MiB
+
+                # Share host /nix/store read-only via virtiofs
+                shares = [
+                  {
+                    proto = "virtiofs";
+                    tag = "ro-store";
+                    source = "/nix/store";
+                    mountPoint = "/nix/.ro-store";
+                  }
+                  {
+                    proto = "virtiofs";
+                    tag = "proxy-state";
+                    source = "/var/lib/microvms/ingress-proxy/state";
+                    mountPoint = "/var/lib/caddy";
+                  }
+                ];
+
+                # Optional writable overlay on top of /nix/.ro-store
+                writableStoreOverlay = "/nix/.rw-store";
+
+                interfaces = [
+                  {
+                    type = "tap";
+                    id = "vm-ingress0";
+                    mac = "02:00:00:00:01:01";
+                  }
+                ];
+              };
+
+              # Guest networking via systemd-networkd
+              systemd.network = {
+                enable = true;
+                networks."10-eth0" = {
+                  matchConfig.Name = "e*";
+                  address = [ "10.88.0.10/24" ];
+                  gateway = [ "10.88.0.1" ];
+                  dns = [ "10.88.0.1" ];
+                };
+              };
+
+              services.caddy = {
+                enable = true;
+                virtualHosts."app.internal".extraConfig = ''
+                  respond "hello from microvm"
+                '';
+              };
+
+              system.stateVersion = "25.05";
+            };
+          };
+        })
       ];
     };
   };
 }
 ```
 
-`follows` keeps the guest on the same 26.05 as the host flake.
+## Host Bridge and TAP Networking
 
-### Case 2: Run the declared runner
-
-```bash
-nix run .#nixosConfigurations.desk-micro.config.microvm.declaredRunner
-```
-
-(The exact run attr is in microvm.nix docs for your pin.) You should get a console. Log in, then:
-
-```bash
-hostname
-systemctl is-system-running
-systemctl status sshd --no-pager
-halt
-```
-
-If QEMU exits immediately, check `ls -l /dev/kvm` and that your user is in `kvm`.
-
-```bash
-ls -l /dev/kvm
-id -nG | tr ' ' '\n' | grep -x kvm || echo 'not in kvm group — log out after extraGroups'
-```
-
-Nested virt on a cloud workstation: the hypervisor UI must enable it. `ls /dev/kvm` missing is not a Nix eval error.
-
-### Case 3: Persist nothing unless listed
-
-A default microVM is as ephemeral as a tmpfs root. If a test needs `/persist`, declare a volume in the module:
+On the host, attach guest TAP interfaces to a `systemd-networkd` bridge so MicroVMs get isolated L2 connectivity and explicit firewalling at the host boundary:
 
 ```nix
-# volumes.nix
+# host-networking.nix
+{ ... }: {
+  systemd.network = {
+    enable = true;
+    netdevs."10-vmbr0".netdevConfig = {
+      Kind = "bridge";
+      Name = "vmbr0";
+    };
+    networks."10-vmbr0" = {
+      matchConfig.Name = "vmbr0";
+      address = [ "10.88.0.1/24" ];
+      networkConfig = {
+        ConfigureWithoutCarrier = true;
+      };
+    };
+    networks."20-vm-taps" = {
+      matchConfig.Name = "vm-*";
+      networkConfig.Bridge = "vmbr0";
+    };
+  };
+
+  networking.nat = {
+    enable = true;
+    internalInterfaces = [ "vmbr0" ];
+    externalInterface = "eth0";
+  };
+
+  networking.firewall.trustedInterfaces = [ "vmbr0" ];
+}
+```
+
+> [!TIP]
+> Keep `networking.firewall.trustedInterfaces` unset for `vmbr0` in zero-trust environments. Instead, write explicit `networking.nftables.ruleset` rules permitting only DNS, NTP, and specific upstream ports from `10.88.0.0/24` so a compromised guest cannot probe host management services.
+
+## Storage Patterns and Persistence
+
+MicroVMs work best with an ephemeral root filesystem (`tmpfs`) and explicit persistence only for stateful directories:
+
+- **Shared `virtiofs` directory**: Fast, requires no fixed disk pre-allocation, and makes host-side backups (`restic`, ZFS snapshots) trivial. Ensure host directory ownership matches the guest UID/GID.
+- **Raw or QCOW2 block volumes**: Declared via `microvm.volumes`:
+
+```nix
 {
   microvm.volumes = [
     {
-      image = "persist.img";
-      mountPoint = "/persist";
-      size = 1024;
+      image = "/var/lib/microvms/db-01/pgdata.img";
+      mountPoint = "/var/lib/postgresql";
+      size = 20480; # MiB
+      fsType = "ext4";
+      autoCreate = true;
     }
   ];
 }
 ```
 
-Otherwise the next `nix run` starts clean — which is what you want for a lab.
+Block volumes isolate guest filesystem metadata from the host kernel, which is safer for untrusted guests and avoids `virtiofsd` file-descriptor pressure on database workloads.
 
-### Case 4: Host virtualisation (workstation)
+## Lifecycle Management on the Host
 
-Save as `hosts/ops-lab.nix` (fragment of the workstation):
-
-```nix
-# hosts/ops-lab.nix
-{
-  virtualisation.libvirtd.enable = true;
-  users.users.deskadmin.extraGroups = [ "libvirtd" "kvm" ];
-}
-```
+`microvm.nix` registers each declared VM as a systemd service (`microvm@<name>.service`) and registers its closure as a host GC root so host garbage collection never deletes paths needed by a running VM.
 
 ```bash
-ls -l /dev/kvm
-groups
+# Inspect all declared MicroVMs and their state
+microvm -l
+
+# Start, stop, or inspect logs for a specific MicroVM
+sudo systemctl status microvm@ingress-proxy.service
+sudo journalctl -u microvm@ingress-proxy.service -f
+
+# Attach to the serial console (use Ctrl-] or hypervisor-specific escape)
+sudo microvm -c ingress-proxy
 ```
 
-`kvm` in the group list, `crw-rw----` on `/dev/kvm`. Nested virt on a cloud workstation: enable it in the hypervisor UI or pick a metal builder.
+## Failure-Mode Analysis
 
-### Case 5: microVM vs `runNixOSTest`
-
-| Need | Tool |
-|---|---|
-| SSH in, poke Caddy, read journals | microVM on the laptop |
-| PR must fail if nginx does not listen | `pkgs.testers.runNixOSTest` in `checks` |
-| Production desk-api | Colmena to real hosts |
-
-Do not maintain both for the same scenario without a reason. CI does not SSH into your laptop guest.
-
-## The trap
-
-The trap is **running production `desk-api` in a microVM on someone's laptop**. Prod is Colmena to real hosts (or the capstone VMs). microVMs die when the lid closes.
-
-## The boring rule
-
-- 26.05 + `microvm.inputs.nixpkgs.follows`.
-- QEMU/KVM for labs. `runNixOSTest` for CI.
-- No production tenants on a laptop hypervisor.
-- `stateVersion = "26.05"` on new guests.
-- Share the store only when you understand the trust model. Volumes you did not list do not exist.
-
-## Try this
-
-1. Enable KVM, run Case 1, `hostname` inside the guest.
-2. `systemctl status sshd` inside it, then `halt`.
-3. Compare wall-clock boot to a libvirt NixOS guest on the same box.
-4. Add a `checks.x86_64-linux` `runNixOSTest` that covers the same `sshd` enablement so CI does not need the laptop.
+| Failure Mode | Root Cause | Symptom | Resolution |
+| :--- | :--- | :--- | :--- |
+| Guest fails to boot with `virtiofsd` `EMFILE` | Guest workload opens more files than `virtiofsd`'s default `RLIMIT_NOFILE` | I/O errors inside guest `/nix/store` or shared state directory | Increase `LimitNOFILE` on `microvm-virtiofsd@<name>.service` or switch heavy I/O to a block `volume` |
+| Host GC breaks a running MicroVM | Imperatively started VM (`microvm -r`) without an active GC root on its store paths | Guest hits missing shared library or binary in `/nix/.ro-store` | Declare VMs in the host's NixOS config (`microvm.vms.<name>`) so `microvm.nix` maintains GC roots |
+| TAP interface fails to enslave to `vmbr0` | Interface ID exceeds Linux's 15-character `IFNAMSIZ` limit | `systemd-networkd` or VMM fails creating TAP device | Keep `microvm.interfaces.*.id` under 15 characters (e.g., `vm-api01`) |
+| `cloud-hypervisor` refuses to start | Host `/dev/kvm` missing or host user lacks `kvm` group access | `KVM_CREATE_VM` permission denied in unit logs | Enable nested virtualization (`kvm_intel`/`kvm_amd`) and verify `/dev/kvm` permissions |
+| Guest hangs during shutdown | Guest lacks ACPI poweroff handler or systemd-shutdown stalls on network mount | `systemctl stop microvm@<name>` waits until `TimeoutStopSec` and sends `SIGKILL` | Ensure `microvm.nix` guest module is imported (configures `acpid`/poweroff) and avoid hung NFS mounts |

@@ -4,177 +4,119 @@ title: 'Determinate Nix: Wasm in Expressions and Flake Schemas'
 
 # Determinate Nix: Wasm in Expressions and Flake Schemas
 
-**Goal:** Use two Determinate Nix features that ordinary Nix lacks (or lacks in usable form): **`builtins.wasm`** to call WebAssembly from the evaluator, and **flake schemas** so `nix flake show` / `nix flake check` understand *your* custom outputs. Neither replaces overlays, flakes, or modules — they extend evaluation and flake UX. Keep this chapter next to flake layout and checks; do not confuse it with the light overlays chapter.
+Determinate Nix (the downstream Nix distribution maintained by Determinate Systems) ships two features aimed at long-standing pain points in upstream Nix: `builtins.wasm` for running sandboxed WebAssembly modules during expression evaluation, and **Flake Schemas** for typing and inspecting custom flake outputs beyond the hardcoded list in the upstream `nix` CLI. Both features preserve Nix's evaluation purity while removing the need for Import From Derivation (IFD) hacks and rigid output conventions.
 
-Version note: the book tracks **NixOS 26.05** ("Yarara") and **Nix 2.35+** (re-verified 2026-10-09: 26.05 remains the current stable branch). **`builtins.wasm`** ships in **Determinate Nix ≥ 3.17.0** behind `extra-experimental-features = wasm-builtin`. Flake schemas are documented in the **Determinate Nix 3.23.1** reference manual; stock Nix understands a *built-in* schema set, while Determinate adds the extensible `schemas` / `exportedSchemas` protocol. This box does not run Determinate Nix, so listings below are checked against upstream docs and the public examples — run them on a Determinate host to confirm.
+## `builtins.wasm`: deterministic compute at evaluation time
 
-## Mental model
+The Nix expression language is intentionally minimal—it excels at manipulating attribute sets and strings, but lacks native parsers for complex binary formats, fast cryptographic hashing beyond basic builtins, or domain-specific lockfile resolvers (such as `Cargo.lock`, `uv.lock`, or `go.sum` dependency graphs). Historically, projects solved this in one of two ways:
 
-```text
-┌─ Nix expression ─────────────────────────────────────────────┐
-│  builtins.wasm { path = ./fn.wasm; function = "fib"; } 33    │
-│         │                                                    │
-│         ▼  Wasmtime (pure host interface; fresh instance)    │
-│      fib.wasm  ──►  Nix value (int / list / attrset / …)     │
-└──────────────────────────────────────────────────────────────┘
+1. Writing fragile regex-based parsers in pure Nix, which are slow and blow up evaluator memory.
+2. Using **Import From Derivation (IFD)**: running a native tool inside a derivation to emit a `.nix` or `.json` file, then calling `builtins.import` on the result—which blocks parallel evaluation, breaks `nix flake show` in restricted mode, and fails completely when IFD is disallowed.
 
-┌─ flake outputs ──────────────────────────────────────────────┐
-│  packages / devShells / nixosConfigurations / YOUR OUTPUTS   │
-│         │                                                    │
-│         ▼  schemas.<outputName> = { version = 1; inventory…} │
-│  nix flake show | check   enumerates & validates generically │
-└──────────────────────────────────────────────────────────────┘
-```
+`builtins.wasm` eliminates both workarounds by letting the Nix evaluator execute a compiled `.wasm` module directly during evaluation.
 
-| Piece | What it means |
-|-------|----------------|
-| `builtins.wasm` | Primop: load a `.wasm` module, call one export, pass **one** Nix value in, get one Nix value out |
-| `wasm-builtin` | Experimental feature flag required before the primop exists |
-| Fresh Wasm instance per call | No ambient mutable state across calls — preserves evaluation purity |
-| `schemas` output | Attrset of schema defs for *this* flake's outputs |
-| `inventory` | Function: flake output → tree of nodes (`children` / leaf `what` / `evalChecks` / …) |
-| `roles` | Declare which CLI verbs apply (`nix-build`, `nix-run`, …) without hard-coding output names |
-| Built-in fallback | If a flake has no `schemas`, Nix uses Determinate's default schema set for known outputs |
+### How `builtins.wasm` works
 
-**When to reach for Wasm.** Parsing formats Nix lacks (YAML), heavy pure computation, or tree walks that would otherwise force IFD. Prefer a real derivation when the work belongs in the build plan; prefer Wasm when you need the *answer during evaluation* without IFD.
-
-**When to reach for schemas.** Custom flake outputs (`myTeam.services`, lab topologies, internal bundlers) that `nix flake show` should list and `nix flake check` should validate — without teaching every tool a new special case.
-
-## Worked examples
-
-### Case 1: Enable and probe `builtins.wasm`
-
-On a machine with Determinate Nix 3.17+:
-
-```bash
-# /etc/nix/nix.custom.conf  (or equivalent Determinate drop-in)
-# extra-experimental-features = wasm-builtin
-```
-
-```bash
-nix eval --extra-experimental-features wasm-builtin --expr 'builtins.wasm'
-```
-
-```text
-«primop wasm»
-```
-
-Call shape:
+`builtins.wasm` takes a path to a WebAssembly module and an entry function name (plus an argument value serialized as JSON or passed via standard Wasm conventions depending on the plugin interface), runs the module in an embedded Wasm runtime with **zero host I/O**, and returns the result as a Nix value.
 
 ```nix
-builtins.wasm {
-  path = ./nix_wasm_plugin_fib.wasm;  # or builtins.fetchurl / flake `file` input
-  function = "fib";
-} 33
-# → 5702887
-```
-
-Public examples live in `DeterminateSystems/nix-wasm-rust` (Fibonacci, Mandelbrot, YAML, …). A documented smoke test:
-
-```bash
-nix build github:DeterminateSystems/nix-wasm-rust
-nix eval --extra-experimental-features wasm-builtin --impure --raw --expr \
-  'builtins.wasm { path = ./result/nix_wasm_plugin_mandelbrot.wasm; function = "mandelbrot"; } { width = 60; }'
-```
-
-Performance intuition from Determinate's measurements: naive `fib 40` in Nix ~tens of seconds and multi-GB RSS; the Wasm port returns in well under a second with tens of MB. Per-call overhead is still higher than a native Nix function call — batch work inside one Wasm invocation.
-
-### Case 2: YAML without IFD (sketch)
-
-Rust side (via `nix-wasm-rust` host crate) exports `fromYAML`; Nix side becomes:
-
-```nix
-# yaml.nix — evaluation-time YAML → Nix values (requires wasm-builtin)
-{ wasmModule }:
 let
-  fromYAML = text:
-    builtins.wasm {
-      path = wasmModule;
-      function = "fromYAML";
-    } text;
+  # Compiled wasm32-unknown-unknown module checked into the repo or fetched purely
+  parserWasm = ./wasm/parse-manifest.wasm;
+
+  parseManifest = builtins.wasm parserWasm "parse_manifest";
+  parsed = parseManifest {
+    raw = builtins.readFile ./Cargo.toml;
+  };
 in
-fromYAML ''
-  service:
-    replicas: 3
-    image: ghcr.io/example/app:1.2.3
-''
+{
+  pname = parsed.package.name;
+  version = parsed.package.version;
+}
 ```
 
-Compared to IFD (`runCommand` + `builtins.fromJSON`), this keeps `nix flake show` / eval-only CI from spawning builders just to read config. Compared to a C++ plugin, the `.wasm` can live in-tree or as a `file` flake input — flakes stay self-contained.
+Because the Wasm sandbox has no filesystem, network, clock, or random-number access, two evaluations with the same `.wasm` binary and the same input always produce the exact same Nix value. Evaluation remains 100% pure and cacheable.
 
-### Case 3: A minimal custom flake schema
+> [!IMPORTANT]
+> `builtins.wasm` is a Determinate Nix extension (enabled via `extra-experimental-features = wasm-builtin` or enabled by default in Determinate Nix distributions). Upstream CppNix and Lix do not implement `builtins.wasm` by default; flakes that call it unconditionally will fail to evaluate on machines running stock upstream Nix.
 
-From the Determinate 3.23.1 manual — teach `nix flake show` about `nixosConfigurations`-shaped output without special-casing in the CLI:
+### When to use `builtins.wasm` vs. generators
+
+- **Use `builtins.wasm`** when you maintain a language-to-Nix translator (e.g., parsing `package-lock.json`, `Cargo.lock`, or Kubernetes manifests into Nix derivations) where IFD is unacceptable and pure-Nix string parsing is too slow.
+- **Avoid `builtins.wasm`** for trivial parsing (`builtins.fromJSON` and `builtins.fromTOML` are already built into all Nix implementations) or when your flake must evaluate out of the box on unconfigured upstream Nix installations without a fallback.
+
+## Flake Schemas: extensible, typed flake outputs
+
+Upstream `nix flake show` and `nix flake check` hardcode a fixed set of known output attributes: `packages`, `apps`, `checks`, `devShells`, `nixosConfigurations`, `nixosModules`, `overlays`, and `templates`. Any custom output—such as `homeConfigurations`, `darwinConfigurations`, `deploy`, `ociImages`, or `schemas` itself—causes `nix flake show` to print `unknown` and prevents `nix flake check` from validating its structure.
+
+**Flake Schemas** (via `DeterminateSystems/flake-schemas`) solve this by letting flakes declare a `schemas` output that describes how custom outputs are structured, how `nix flake show` should display them, and how `nix flake check` should validate them.
+
+### Defining and consuming flake schemas
+
+A flake includes `flake-schemas` as an input and exposes `schemas` in `outputs`—or relies on the default schemas for standard outputs like `homeConfigurations` and `darwinConfigurations`:
 
 ```nix
-# flake.nix — schemas output (excerpt)
 {
-  outputs = { self, ... }: {
-    nixosConfigurations.edge = { /* … */ };
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    home-manager.url = "github:nix-community/home-manager/release-25.11";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    flake-schemas.url = "https://flakehub.com/f/DeterminateSystems/flake-schemas/*";
+  };
 
-    schemas.nixosConfigurations = {
-      version = 1;
-      doc = ''
-        The `nixosConfigurations` flake output defines NixOS system configurations.
-      '';
-      inventory = output: {
-        children = builtins.mapAttrs (configName: machine: {
-          what = "NixOS configuration";
-          derivationAttrPath = [ "config" "system" "build" "toplevel" ];
-        }) output;
+  outputs = { self, nixpkgs, home-manager, flake-schemas, ... }: {
+    # Inherit standard schemas and add custom ones
+    schemas = flake-schemas.schemas // {
+      homeConfigurations = {
+        version = 1;
+        doc = ''
+          Home Manager configurations keyed by user@host.
+        '';
+        inventory = output:
+          nixpkgs.lib.mapAttrs (name: cfg: {
+            what = "Home Manager configuration";
+            derivation = cfg.activationPackage;
+          }) output;
       };
     };
+
+    homeConfigurations."alice@workstation" =
+      home-manager.lib.homeManagerConfiguration {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        modules = [ ./home/alice.nix ];
+      };
   };
 }
 ```
 
-Leaf nodes may also set `evalChecks` (attrset of booleans for `nix flake check`), `shortDescription`, `forSystems`, `isLegacy`, and `isFlakeCheck`. Non-leaves nest via `children`.
+With this `schemas` attribute present, running `nix flake show` on Determinate Nix inspects `homeConfigurations` cleanly instead of reporting `unknown`:
 
-### Case 4: Roles — teach `nix build` about a custom output
-
-```nix
-schemas.labImages = {
-  version = 1;
-  doc = "Disk images for the teaching lab.";
-  roles.nix-build = { };   # nix build / nix shell / nix develop may consume these
-  inventory = output: {
-    children = builtins.mapAttrs (_: drv: {
-      what = "lab disk image";
-      derivationAttrPath = [ ];  # leaf is the derivation itself
-    }) output;
-  };
-};
+```text
+├───homeConfigurations
+│   └───alice@workstation: Home Manager configuration
+└───schemas
+    └───homeConfigurations: flake schema
 ```
 
-Stock roles include `nix-build`, `nix-run`, `nix-develop`, `nix-fmt`, `nix-bundler`, `nix-search`, `nix-template`. Tools may define more (for example a future `nixos-configuration` role instead of hard-coding `nixosConfigurations`).
+And `nix flake check` validates that every `homeConfigurations.<name>` evaluates and exposes a valid `activationPackage` derivation.
 
-### Case 5: Exporting schemas for other flakes
+## Portability and adoption strategy
 
-Determinate's later schema revision distinguishes schemas you consume locally from schemas you **export** for others to import (`exportedSchemas`). Prefer documenting shared schemas in one flake and importing them, rather than copy-pasting `inventory` functions into every repo. Check the current [flake schemas protocol](https://manual.determinate.systems/protocols/flake-schemas.html) and the "interface change" blog post before pinning a team convention — the attribute names moved once already.
+If your team standardizes on Determinate Nix across developer workstations and CI runners (for example, via the Determinate Nix Installer and `DeterminateSystems/nix-installer-action`), you can adopt both Flake Schemas and `builtins.wasm` directly.
 
-## The trap
+If external contributors may run upstream Nix:
 
-1. **Expecting `builtins.wasm` on upstream Nix.** As of this writing it is Determinate-first (with an upstream PR in flight). Flakes that *require* it are not portable to stock `nix` without a feature flag and binary that provide the primop.
-2. **Using Wasm for impure work.** No RNG, no ambient FS writes: that is the point. If you punch host functions that read the ambient machine, you break evaluation reproducibility.
-3. **Chatty per-item Wasm calls.** Instance setup dominates tiny calls. Parse a whole file once; do not call Wasm once per list element in a tight eval loop.
-4. **IFD-building the `.wasm` on every eval.** Fetch or vendor the module; compiling it via IFD reintroduces the cost Wasm was meant to avoid.
-5. **Schemas that lie.** An `inventory` that always returns `evalChecks = { ok = true; }` makes `nix flake check` green while hiding broken outputs. Put real predicates in `evalChecks`.
-6. **Confusing schemas with overlays.** Overlays rewrite `pkgs`. Schemas only describe flake *outputs* for tooling. Different layer (see the overlays chapter for the fixed-point story).
+1. **Flake Schemas are safe to add unconditionally**: Upstream Nix simply ignores the `schemas` output attribute (it prints `schemas: unknown` in `nix flake show`), so adding `schemas` never breaks builds or evaluations for upstream Nix users.
+2. **Guard `builtins.wasm` behind `builtins ? wasm`**: If you use `builtins.wasm` as an optimization, check `if builtins ? wasm then ... else ...` and fall back to a pre-generated JSON file or pure-Nix path for upstream Nix users.
 
-## The boring rule
+## Common failure modes
 
-On Determinate Nix: enable `wasm-builtin` only when evaluation-time pure compute beats IFD; vendor or `file`-input the `.wasm`; keep flakes that must stay upstream-Nix-portable free of `builtins.wasm`. Add a `schemas` (and, when sharing, `exportedSchemas`) entry for every custom output you expect humans and CI to `show`/`check`, with an honest `inventory`.
+- **Unbounded memory or stack in Wasm modules**: Compiling a heavy Rust parser with large heap allocations to `wasm32-unknown-unknown` can hit the evaluator's Wasm memory limits or slow down every `nix eval` invocation. Keep Wasm modules small, compiled with `opt-level = "z"` or `"s"`, and strip debug symbols (`wasm-strip`).
+- **Schema `inventory` forcing premature builds**: If a schema's `inventory` function reads a derivation output (`builtins.readFile`) instead of returning `{ derivation = ...; }` lazily, `nix flake show` will trigger builds or fail in pure evaluation mode. Only reference derivation attributes, never their store contents, inside `inventory`.
+- **Version mismatch between `flake-schemas` and Nix**: Older versions of upstream Nix do not understand `schemas` during `nix flake check` and may emit warnings if `schemas` contains functions rather than attrsets at top level. Pin `flake-schemas` in `flake.lock` and test `nix flake check` on both your target Determinate Nix version and any fallback Nix version your contributors use.
 
-## Try this
+## Related chapters
 
-1. On a Determinate host, `nix eval --extra-experimental-features wasm-builtin --expr 'builtins.wasm'` and run the Mandelbrot example from `nix-wasm-rust`.
-2. Add a `schemas` stub for one custom output in a lab flake; compare `nix flake show` before and after.
-3. Time an IFD YAML parse vs a Wasm `fromYAML` on a multi-thousand-line file; keep the winner, delete the loser.
-
-## Sources
-
-- [WebAssembly | Determinate Nix docs](https://docs.determinate.systems/determinate-nix/wasm/) (Wasm since 3.17.0; docs updated 2026-09-21)
-- [A new chapter for the Nix language, courtesy of WebAssembly](https://determinate.systems/blog/builtins-wasm/) — Eelco Dolstra, 2026-03-05
-- [Flake Schemas — Determinate Nix 3.23.1 Reference Manual](https://manual.determinate.systems/protocols/flake-schemas.html)
-- [Extensible flake outputs with flake schemas](https://determinate.systems/blog/introducing-flake-schemas/); [An interface change for flake schemas](https://determinate.systems/blog/flake-schemas-change/)
-- NixOS 26.05 release notes / channel (stable as of 2026-10-09)
+- [Flake layout](01-flake-layout.md) for standard flake output conventions.
+- [Flake checks](08-flake-checks.md) for how `nix flake check` validates outputs.
+- [Flake parts](07-flake-parts.md) for modularizing large flake outputs.

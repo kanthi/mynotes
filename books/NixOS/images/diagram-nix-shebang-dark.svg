@@ -1,79 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 470" role="img" aria-label="How a nix-shell shebang script starts. The kernel reads only the first shebang line, up to 256 bytes, and hands the script path to /usr/bin/env. env finds nix-shell on PATH. nix-shell then reopens the script, reads every #! nix-shell line as its options, builds the declared packages, and execs the real interpreter with -i. The modern form replaces env nix-shell with env nix and #! nix shell ... --command. Below: a floating channel is a different journal every day; a pinned commit or a flake with a lock is the same every day." color-scheme="dark">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      /* Dark palette (Quarto dark HTML).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #9aa8b8; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .canvas { fill: #1c2129; }
-      .frame { fill: none; stroke: #3a4452; stroke-width: 1; }
-      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.6; }
-      .slot { fill: #363d4a; }
-      .bubble { fill: #332a42; stroke: #8b7aa8; stroke-width: 1.2; }
-      .rack { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.4; }
-      .bay { fill: #363d4a; stroke: #5a6b7d; stroke-width: 1.2; }
-      .warn { fill: #3d2a26; stroke: #c27a62; stroke-width: 1.4; }
-      .ok { fill: #24352a; stroke: #5f9a6e; stroke-width: 1.4; }
-    </style>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="720" height="470" rx="16"/>
-  <rect x="0" y="0" width="720" height="470" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="704" height="454" rx="12"/>
-  <text x="360" y="32" text-anchor="middle" class="title">#! nix-shell / #! nix · how a self-contained script starts</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">Nix 2.35 · NixOS 26.05 · kernel BINPRM_BUF_SIZE = 256 · env -S for multi-arg shebangs</text>
-  <rect class="warn" x="-15" y="70" width="110" height="100" rx="8"/>
-  <text x="40" y="92" text-anchor="middle" class="label">kernel</text>
-  <text x="40" y="114" text-anchor="middle" class="ip">reads first #! line only</text>
-  <text x="40" y="130" text-anchor="middle" class="ip">(BINPRM_BUF_SIZE 256)</text>
-  <rect class="bay" x="130" y="70" width="110" height="100" rx="8"/>
-  <text x="185" y="92" text-anchor="middle" class="label">env</text>
-  <text x="185" y="114" text-anchor="middle" class="ip">finds nix-shell / nix</text>
-  <text x="185" y="130" text-anchor="middle" class="ip">on $PATH</text>
-  <rect class="node" x="275" y="70" width="110" height="100" rx="8"/>
-  <text x="330" y="92" text-anchor="middle" class="label">nix-shell</text>
-  <text x="330" y="114" text-anchor="middle" class="ip">re-reads #! nix-shell lines</text>
-  <text x="330" y="130" text-anchor="middle" class="ip">builds -p / flake pkgs</text>
-  <rect class="bay" x="420" y="70" width="110" height="100" rx="8"/>
-  <text x="475" y="92" text-anchor="middle" class="label">-i / --command</text>
-  <text x="475" y="114" text-anchor="middle" class="ip">execs the real</text>
-  <text x="475" y="130" text-anchor="middle" class="ip">interpreter</text>
-  <rect class="ok" x="565" y="70" width="110" height="100" rx="8"/>
-  <text x="620" y="92" text-anchor="middle" class="label">script</text>
-  <text x="620" y="114" text-anchor="middle" class="ip">runs with declared</text>
-  <text x="620" y="130" text-anchor="middle" class="ip">deps on PATH</text>
-  <path class="link" d="M95 120 L 130 120"/>
-  <path class="link" d="M122 114 L 130 120 L 122 126"/>
-  <path class="link" d="M240 120 L 275 120"/>
-  <path class="link" d="M267 114 L 275 120 L 267 126"/>
-  <path class="link" d="M385 120 L 420 120"/>
-  <path class="link" d="M412 114 L 420 120 L 412 126"/>
-  <path class="link" d="M530 120 L 565 120"/>
-  <path class="link" d="M557 114 L 565 120 L 557 126"/>
-  <rect class="node" x="40" y="190" width="310" height="150" rx="8"/>
-  <text x="195" y="210" text-anchor="middle" class="label">classic (anywhere with nix-shell)</text>
-  <text x="56" y="236" text-anchor="start" class="ip">#!/usr/bin/env nix-shell</text>
-  <text x="56" y="254" text-anchor="start" class="ip">#! nix-shell -i bash --pure</text>
-  <text x="56" y="272" text-anchor="start" class="ip">#! nix-shell -p bash jq curl cacert</text>
-  <text x="56" y="290" text-anchor="start" class="ip">#! nix-shell -I nixpkgs=https://.../&lt;rev&gt;.tar.gz</text>
-  <text x="56" y="316" text-anchor="start" class="muted">more #! nix-shell lines merge into one argv</text>
-  <rect class="ok" x="370" y="190" width="310" height="150" rx="8"/>
-  <text x="525" y="210" text-anchor="middle" class="label">modern (Nix 2.19+, flakes recommended)</text>
-  <text x="386" y="236" text-anchor="start" class="ip">#!/usr/bin/env nix</text>
-  <text x="386" y="254" text-anchor="start" class="ip">#! nix shell nixpkgs#bash nixpkgs#jq \</text>
-  <text x="386" y="272" text-anchor="start" class="ip">#! nix      --command bash</text>
-  <text x="386" y="290" text-anchor="start" class="ip"># pin with a flake + flake.lock, or</text>
-  <text x="386" y="308" text-anchor="start" class="ip"># --override-input nixpkgs github:.../&lt;rev&gt;</text>
-  <text x="386" y="326" text-anchor="start" class="muted">#! nix lines merge; `` quotes for exprs</text>
-  <rect class="warn" x="40" y="360" width="640" height="90" rx="8"/>
-  <text x="360" y="380" text-anchor="middle" class="label">traps</text>
-  <text x="56" y="400" text-anchor="start" class="ip">#!/usr/bin/env nix-shell -i bash -p jq  -&gt; env looks up one filename with spaces</text>
-  <text x="56" y="416" text-anchor="start" class="muted">   (use a second #! nix-shell line, or env -S)</text>
-  <text x="56" y="436" text-anchor="start" class="ip">floating &lt;nixpkgs&gt; / nixpkgs#foo without a lock  -&gt; tomorrow's packages, not today's</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 485" role="img" aria-label="How a nix-shell shebang script starts. The kernel reads only the first shebang line, up to 256 bytes, and hands the script path to /usr/bin/env. env finds nix-shell on PATH. nix-shell then reopens the script, reads every #! nix-shell line as its options, builds the declared packages, and execs the real interpreter with -i. The modern form replaces env nix-shell with env nix and #! nix shell ... --command. Below: a floating channel is a different journal every day; a pinned commit or a flake with a lock is the same every day." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="485" rx="16" fill="#1c2129"/>
+<rect width="820" height="485" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="469" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">How a #! nix-shell / #! nix Shebang Starts</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Kernel 256-byte first-line handoff, env lookup, package build, and interpreter exec</text>
+<path d="M 183 116 H 228" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 393 116 H 438" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 603 116 H 648" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="28" y="78" width="155" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="39.0" y="87.0" width="62.5" height="25.0" rx="4" fill="#363d4a" stroke="#9aa8b8" stroke-width="1.1"/>
+<rect x="109.5" y="87.0" width="62.5" height="25.0" rx="4" fill="#363d4a" stroke="#9aa8b8" stroke-width="1.1"/>
+<rect x="39.0" y="120.0" width="62.5" height="25.0" rx="4" fill="#363d4a" stroke="#9aa8b8" stroke-width="1.1"/>
+<rect x="109.5" y="120.0" width="62.5" height="25.0" rx="4" fill="#363d4a" stroke="#9aa8b8" stroke-width="1.1"/>
+<text x="105.5" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">1. Linux Kernel</text>
+<text x="105.5" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Reads line 1 (&lt;=256 B)</text>
+<rect x="228" y="78" width="165" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 228 96 L 228 87 Q 228 78 237 78 L 384 78 Q 393 78 393 87 L 393 96 Z" fill="#363d4a"/>
+<line x1="228" y1="96" x2="393" y2="96" stroke="#475569" stroke-width="0.9"/>
+<circle cx="240" cy="87" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="250" cy="87" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="260" cy="87" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="238" y="112" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">#!/usr/bin/env nix-shell</text>
+<text x="238" y="127" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">#! /usr/bin/env nix</text>
+<text x="238" y="142" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">Finds binary on PATH</text>
+<text x="310.5" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">2. /usr/bin/env</text>
+<text x="310.5" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Resolves nix-shell / nix</text>
+<path d="M 520.5 88.0 L 548.5 102.0 L 520.5 116.0 L 492.5 102.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 492.5 102.0 L 520.5 116.0 L 520.5 144.0 L 492.5 130.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 548.5 102.0 L 520.5 116.0 L 520.5 144.0 L 548.5 130.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="520.5" cy="102.0" r="3.5" fill="#a78bfa"/>
+<text x="520.5" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">3. nix-shell / nix</text>
+<text x="520.5" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Parses all #! lines</text>
+<rect x="648" y="78" width="145" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 648 96 L 648 87 Q 648 78 657 78 L 784 78 Q 793 78 793 87 L 793 96 Z" fill="#363d4a"/>
+<line x1="648" y1="96" x2="793" y2="96" stroke="#475569" stroke-width="0.9"/>
+<circle cx="660" cy="87" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="670" cy="87" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="680" cy="87" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="658" y="112" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">exec -i python3</text>
+<text x="658" y="127" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc"># or --command</text>
+<text x="658" y="142" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">Runs with deps</text>
+<text x="720.5" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">4. Interpreter</text>
+<text x="720.5" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Execs real runtime</text>
+<rect x="40" y="255" width="355" height="145" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="54" y="244" width="140" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="124.0" y="258.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">FLOATING CHANNEL</text>
+<text x="62" y="285" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Unpinned: Drifts Every Day</text>
+<text x="62" y="303" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">#! nix-shell -p python3</text>
+<text x="62" y="322" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Resolves &lt;nixpkgs&gt; from host channel.</text>
+<text x="62" y="337" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Different day = different package versions.</text>
+<text x="62" y="352" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Like a different journal every morning.</text>
+<rect x="425" y="255" width="355" height="145" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="439" y="244" width="161" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="519.5" y="258.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">PINNED / FLAKE LOCK</text>
+<text x="447" y="285" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Reproducible Every Run</text>
+<text x="447" y="303" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">#! nix shell nixpkgs/&lt;rev&gt;#python3</text>
+<text x="447" y="322" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Pins exact nixpkgs commit or flake.lock.</text>
+<text x="447" y="337" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Builds identical closure on any machine,</text>
+<text x="447" y="352" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">today or years from now.</text>
+<text x="410.0" y="467" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Kernel sees only line 1; nix-shell / nix reopens the file, builds packages, and execs -i</text>
 </svg>

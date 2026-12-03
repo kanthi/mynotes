@@ -1,186 +1,314 @@
 # NixOS Router: the typed BIRD module
 
-**Goal:** Use the [stepbrobd/router](https://github.com/stepbrobd/router) flake to write BIRD 3 configuration as typed Nix, and understand how the options are generated so you can debug them.
+Writing `services.bird.config` as a monolithic raw string works for a single BGP peer, but it breaks down in production multi-homed routers. Raw strings cannot compose across NixOS modules, cannot derive matching `nftables` rules from peer definitions, and risk leaking BGP MD5/TCP-AO secrets into the world-readable `/nix/store`. Wrapping `services.bird` in a typed NixOS module using `lib.types.submodule` turns routing policy into validated, composable data.
 
-> [!NOTE]
-> This is the project behind the NixCon 2025 talk covered in [Internet-scale routing with BIRD and BGP](05b-internet-routing-bird-bgp.md). It is described from the project's README. The project is young: check the repository for current option names before you copy anything.
+## Designing the typed option schema
 
-## What it is
+A clean router module models the control plane as structured Nix attributes and compiles them into BIRD configuration, kernel sysctls, and firewall rules in a single pass. Every field gets a strict type so invalid ASNs, malformed CIDRs, or unsupported peer roles fail at Nix evaluation time rather than at `birdc configure`.
 
-NixOS Router compiles the **source grammar of a routing daemon** into a NixOS module. It generates configuration only. The daemon, its package, secrets and host networking stay in your own NixOS configuration.
-
-| Fact | Detail |
-|------|--------|
-| Supported daemon | **BIRD** only, at the moment |
-| Module | `nixosModules.bird` adds `services.bird.settings` |
-| Version | In theory any BIRD 3 release; a build from another commit may lack a setting that the generated options contain |
-| Recommended | Keep `services.bird.checkConfig` on (the upstream default): it runs `bird -p` on the generated file at build time |
-| Licence | Compiler and runtime MIT; the generated inventory records provenance of BIRD's GPL-2.0-or-later grammar |
-| Repository layout | `modules/` (`nixos`, `flake`), `lib/router/bird` (runtime), `registry/bird.toml`, `generated/`, `examples/bird`, `checks/bird` |
+Create a module at `modules/router-bgp.nix`:
 
 ```nix
-{ inputs, ... }:
-{
-  imports = [ inputs.router.nixosModules.bird ];
+{ config, lib, pkgs, ... }:
 
-  services.bird = {
-    enable = true;
-    settings = {
-      router-id = "192.0.2.1";
-      protocol.device.device0 = { };
+let
+  cfg = config.services.routerBgp;
+
+  peerOpts = { name, ... }: {
+    options = {
+      description = lib.mkOption {
+        type = lib.types.str;
+        default = name;
+        description = "Human-readable peer description.";
+      };
+
+      neighborIp = lib.mkOption {
+        type = lib.types.str;
+        example = "192.0.2.1";
+        description = "Neighbor IPv4 or IPv6 address.";
+      };
+
+      remoteAsn = lib.mkOption {
+        type = lib.types.ints.u32;
+        example = 64496;
+        description = "Remote 32-bit Autonomous System Number.";
+      };
+
+      family = lib.mkOption {
+        type = lib.types.enum [ "ipv4" "ipv6" ];
+        default = "ipv4";
+        description = "Address family for this BGP session.";
+      };
+
+      role = lib.mkOption {
+        type = lib.types.enum [ "transit" "ixp" "customer" "ibgp" ];
+        description = "Routing policy role controlling import/export filters.";
+      };
+
+      bfd = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Enable Bidirectional Forwarding Detection for sub-second failover.";
+      };
+
+      maxPrefixes = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1000;
+        description = "Maximum accepted prefixes before triggering restart.";
+      };
+
+      passwordFile = lib.mkOption {
+        type = lib.types.nullOr lib.types.path;
+        default = null;
+        description = "Path to a runtime secret file containing the BGP MD5 password.";
+      };
     };
   };
+in
+{
+  options.services.routerBgp = {
+    enable = lib.mkEnableOption "typed BIRD BGP router";
+
+    localAsn = lib.mkOption {
+      type = lib.types.ints.u32;
+      description = "Local 32-bit ASN.";
+    };
+
+    routerId = lib.mkOption {
+      type = lib.types.str;
+      example = "198.51.100.1";
+      description = "32-bit BGP router ID (typically loopback IPv4).";
+    };
+
+    announcedPrefixesV4 = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "198.51.100.0/24" ];
+      description = "Owned IPv4 prefixes originated via static blackhole routes.";
+    };
+
+    rpkiServer = lib.mkOption {
+      type = lib.types.nullOr (lib.types.submodule {
+        options = {
+          host = lib.mkOption {
+            type = lib.types.str;
+            default = "127.0.0.1";
+          };
+          port = lib.mkOption {
+            type = lib.types.port;
+            default = 3323;
+          };
+        };
+      });
+      default = null;
+      description = "Optional local RTR server for RPKI Route Origin Validation.";
+    };
+
+    peers = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule peerOpts);
+      default = { };
+      description = "Declarative map of BGP neighbors.";
+    };
+  };
+```
+
+## Compiling Nix options into BIRD config and nftables
+
+With the schema defined, the `config` block of the module translates `cfg` into three coordinated outputs:
+1. A base BIRD configuration file in `/nix/store` (without secrets).
+2. Per-peer `nftables` ingress rules allowing TCP/179 only from declared `neighborIp` addresses.
+3. A `systemd` `ExecStartPre` step that substitutes `passwordFile` placeholders into `/run/bird/bird.conf` with `0600` permissions.
+
+```nix
+  config = lib.mkIf cfg.enable (
+    let
+      renderPeer = name: p:
+        let
+          familyBlock = if p.family == "ipv4" then "ipv4" else "ipv6";
+          importFilter =
+            if p.role == "ibgp" then "accept;"
+            else "if roa_check(${if p.family == "ipv4" then "r4" else "r6"}, net, bgp_path.last) = ROA_INVALID then reject; accept;";
+          exportFilter =
+            if p.role == "ibgp" then "accept;"
+            else if p.role == "transit" || p.role == "ixp" then "if source = RTS_STATIC then accept; reject;"
+            else "accept;";
+          pwLine = lib.optionalString (p.passwordFile != null) ''password "@SECRET_${name}@";'';
+        in
+        ''
+          protocol bgp ${name} {
+            description "${p.description}";
+            local as ${toString cfg.localAsn};
+            neighbor ${p.neighborIp} as ${toString p.remoteAsn};
+            ${lib.optionalString (p.role != "ibgp") "ttl security on;"}
+            ${lib.optionalString p.bfd "bfd on;"}
+            ${pwLine}
+            graceful restart on;
+            ${familyBlock} {
+              import filter { ${importFilter} };
+              import limit ${toString p.maxPrefixes} action restart;
+              export filter { ${exportFilter} };
+              next hop self;
+            };
+          }
+        '';
+
+      staticRoutesV4 = lib.concatMapStringsSep "\n" (pfx: "  route ${pfx} blackhole;") cfg.announcedPrefixesV4;
+
+      rawBirdTemplate = pkgs.writeText "bird-template.conf" ''
+        router id ${cfg.routerId};
+
+        roa4 table r4;
+        roa6 table r6;
+
+        protocol device { scan time 10; }
+
+        protocol kernel {
+          ipv4 { import none; export all; };
+          merge paths on;
+          graceful restart;
+        }
+
+        protocol kernel {
+          ipv6 { import none; export all; };
+          merge paths on;
+          graceful restart;
+        }
+
+        ${lib.optionalString (cfg.rpkiServer != null) ''
+          protocol rpki {
+            roa4 { table r4; };
+            roa6 { table r6; };
+            remote ${cfg.rpkiServer.host} port ${toString cfg.rpkiServer.port};
+          }
+        ''}
+
+        ${lib.optionalString (cfg.announcedPrefixesV4 != [ ]) ''
+          protocol static {
+            ipv4;
+          ${staticRoutesV4}
+          }
+        ''}
+
+        protocol bfd {}
+
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList renderPeer cfg.peers)}
+      '';
+
+      v4PeerIps = lib.mapAttrsToList (_: p: p.neighborIp)
+        (lib.filterAttrs (_: p: p.family == "ipv4") cfg.peers);
+      v6PeerIps = lib.mapAttrsToList (_: p: p.neighborIp)
+        (lib.filterAttrs (_: p: p.family == "ipv6") cfg.peers);
+    in
+    {
+      services.bird = {
+        enable = true;
+        # Point BIRD at the runtime-rendered config containing secrets
+        config = lib.mkForce "";
+      };
+
+      # Override ExecStart/ExecStartPre to render secrets into /run/bird/bird.conf
+      systemd.services.bird.serviceConfig =
+        let
+          substCmds = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: p:
+            lib.optionalString (p.passwordFile != null) ''
+              pw_${name}=$(tr -d '\n' < ${lib.escapeShellArg (toString p.passwordFile)})
+              sed -i "s|@SECRET_${name}@|$pw_${name}|g" /run/bird/bird.conf
+            ''
+          ) cfg.peers);
+          renderScript = pkgs.writeShellScript "render-bird-conf" ''
+            set -euo pipefail
+            install -d -m 0750 -o bird -g bird /run/bird
+            cp ${rawBirdTemplate} /run/bird/bird.conf
+            chmod 0600 /run/bird/bird.conf
+            chown bird:bird /run/bird/bird.conf
+            ${substCmds}
+            ${pkgs.bird2}/bin/bird -p -c /run/bird/bird.conf
+          '';
+        in
+        {
+          ExecStartPre = [ "+${renderScript}" ];
+          ExecStart = lib.mkForce "${pkgs.bird2}/bin/bird -f -u bird -g bird -c /run/bird/bird.conf";
+          ExecReload = lib.mkForce "+${renderScript} && ${pkgs.bird2}/bin/birdc -s /run/bird/bird.ctl configure";
+        };
+
+      networking.nftables.tables.bgp-peers = {
+        family = "inet";
+        content = ''
+          chain input {
+            type filter hook input priority filter - 5; policy accept;
+            ${lib.optionalString (v4PeerIps != [ ]) "ip saddr { ${lib.concatStringsSep ", " v4PeerIps} } tcp dport 179 accept"}
+            ${lib.optionalString (v6PeerIps != [ ]) "ip6 saddr { ${lib.concatStringsSep ", " v6PeerIps} } tcp dport 179 accept"}
+          }
+        '';
+      };
+    }
+  );
 }
 ```
 
-## Naming rules
+> [!IMPORTANT]
+> Never place BGP MD5 or TCP-AO passwords inside `services.bird.config` directly. Everything evaluated into `pkgs.writeText` or `/etc/bird/bird.conf` via Nix is copied into `/nix/store` with world-readable `0444` permissions. Using `ExecStartPre` with `+` (root privileges) to read `sops-nix` or `agenix` files from `/run/secrets/` into a `0600` runtime file keeps credentials out of the Nix store.
 
-- Each setting has **one path**. Multiword directives are dashed: `router-id`, `hold-time`, `peer-table`.
-- Declarations are namespaced: `protocol.bgp.peer`.
-- Records and blocks nest.
-- **Keyword paths such as `hold.time` are rejected**, and the error tells you the canonical spelling (`hold-time`).
-- Repeated entries are **ordered lists**.
-- Executable bodies are native BIRD text.
+## Build-time validation and NixOS VM tests
 
-## Functions and filters
+A typed module enables two layers of automated verification before touching a live router:
 
-Functions and filters are named records with native BIRD code in `body`.
+1. **Syntax check in `flake.checks`**: Verify the generated template (with dummy placeholders) passes `bird -p` during `nix flake check`.
+2. **Multi-VM BGP peering test**: Boot two NixOS VMs connected over a virtual Ethernet segment using `pkgs.testers.runNixOSTest` and assert that BGP reaches `Established` and routes propagate between kernel FIBs.
 
 ```nix
-{
-  function.owned = {
-    args = [{ name = "candidate"; type = "prefix"; }];
-    return = "bool";
-    variables = "int x;";            # optional locals before the body braces
-    body = ''
-      return candidate ~ [ 203.0.113.0/24 ];
-    '';
+{ pkgs }:
+pkgs.testers.runNixOSTest {
+  name = "router-bgp-peering";
+  nodes = {
+    router1 = { ... }: {
+      imports = [ ./modules/router-bgp.nix ];
+      virtualisation.vlans = [ 1 ];
+      networking.interfaces.eth1.ipv4.addresses = [{ address = "192.0.2.1"; prefixLength = 30; }];
+      services.routerBgp = {
+        enable = true;
+        localAsn = 65001;
+        routerId = "198.51.100.1";
+        announcedPrefixesV4 = [ "198.51.100.0/24" ];
+        peers.r2 = {
+          neighborIp = "192.0.2.2";
+          remoteAsn = 65002;
+          role = "customer";
+        };
+      };
+    };
+
+    router2 = { ... }: {
+      imports = [ ./modules/router-bgp.nix ];
+      virtualisation.vlans = [ 1 ];
+      networking.interfaces.eth1.ipv4.addresses = [{ address = "192.0.2.2"; prefixLength = 30; }];
+      services.routerBgp = {
+        enable = true;
+        localAsn = 65002;
+        routerId = "203.0.113.1";
+        peers.r1 = {
+          neighborIp = "192.0.2.1";
+          remoteAsn = 65001;
+          role = "transit";
+        };
+      };
+    };
   };
 
-  filter.export_owned.body = ''
-    if owned(net) then accept;
-    reject;
+  testScript = ''
+    start_all()
+    router1.wait_for_unit("bird.service")
+    router2.wait_for_unit("bird.service")
+    router2.wait_until_succeeds("birdc show protocols r1 | grep -q Established")
+    router2.wait_until_succeeds("ip route show 198.51.100.0/24 | grep -q 'via 192.0.2.1'")
   '';
 }
 ```
 
-| Rule | Detail |
-|------|--------|
-| `args` | Ordered list of `{ name, type }`; empty or omitted for `()` |
-| `body` and `variables` | Merge as Nix lines. Put `mkBefore` and `mkAfter` on these fields, not on the declaration record |
-| Other scalars | Ordinary module priorities and conflicts |
-| Inline filter | `import.filter.body = "accept;";` |
-| Named filter | `import.filter = "export_owned";` names an existing one |
-| `where` clauses | Remain BIRD text |
+## Failure-mode analysis
 
-## Typed literals
+1. **Infinite recursion on module evaluation**: Referencing `config.networking.nftables` conditionally inside a module that also sets `services.bird` can trigger infinite recursion if you inspect `config.networking.firewall` inside `mkIf`. Keep the `mkIf cfg.enable` condition strictly dependent on `cfg` options, never on output options it produces.
+2. **Unescaped sed delimiters in secret substitution**: If a generated BGP password contains `|` or `&`, `sed -i "s|...|...|g"` will fail or corrupt the password. Restrict BGP passwords to alphanumeric characters or perform substitution with `python3` / `jq` string replacement instead of `sed`.
+3. **Reload vs. restart mismatch**: When `services.bird.config` is set to `lib.mkForce ""` so a custom `ExecStart` can use `/run/bird/bird.conf`, `nixos-rebuild switch` only triggers `bird.service` reload if the unit file itself changed. Include the hash of `rawBirdTemplate` in the `ExecStartPre` script (which already happens because `${rawBirdTemplate}` embeds the store path!) so systemd detects unit changes on every routing policy edit.
 
-Arguments are typed data, not BIRD clauses. Text is quoted for you, and a plain string in an expression position is a string literal. Other literals need constructors:
-
-| Constructor | Produces |
-|-------------|----------|
-| `bird.ip "192.0.2.1"` | An IP address |
-| `bird.prefix "203.0.113.0/24"` | A prefix |
-| `bird.tuple [ 65000 100 ]` | A tuple |
-| `bird.ec [ "rt" 65000 100 ]` | An extended community (`rt`, with range and wildcard forms for EVPN and L3VPN) |
-| `bird.symbol "NAME"` | A reference to a symbol |
-| `bird.expr "A_VALUE + 1"` | Native expression code, passed through |
-
-These also disambiguate slots that accept both text and addresses, such as a static route's `via`. Durations are `{ value = 100; unit = "ms"; }`.
-
-## More shapes
-
-```nix
-{
-  # keyword-led values are records
-  ipv4.table.main4.cork-threshold = { low = 1000; high = 2000; };
-
-  protocol.ospf.ospf0 = {
-    ecmp = { enabled = true; limit = 8; };
-    area."0.0.0.1" = {
-      networks = [
-        { prefix = "172.16.1.0/24"; }
-        { prefix = "172.16.2.0/24"; hidden = true; }
-      ];
-      interface = [{
-        pattern = "eth1";
-        type = "nbma";
-        neighbors = [
-          { address = "192.168.120.1"; eligible = true; }
-          { address = "192.168.120.2"; }
-        ];
-      }];
-    };
-  };
-
-  # static routes: single next hop, multipath, MPLS label stack
-  protocol.static.routes.route = [
-    { prefix = "198.51.100.0/24"; via = bird.ip "192.0.2.2"; weight = 2; bfd = true; }
-    { prefix = "10.0.0.0/8"; via = bird.ip "192.0.2.2"; mpls = [ 16 17 ]; }
-    {
-      prefix = "203.0.113.0/24";
-      via = [
-        { address = bird.ip "192.0.2.2"; weight = 1; }
-        { address = bird.ip "192.0.2.3"; weight = 3; onlink = true; }
-      ];
-    }
-  ];
-}
-```
-
-Notes from the README:
-
-- Values with no keyword before them (for example the two thresholds of `cork-threshold`) take their names from the `[[labels]]` table in `registry/bird.toml`.
-- Interface statements and static routes are **ordered lists that keep duplicate prefixes**. An `exclude` applies within its own statement only, so an exclusion and its wildcard go in one `patterns` list.
-- A pattern that is a constant or expression is `expression`, as in `interface = [{ expression = bird.expr "UPLINKS"; }]`.
-- A flowspec prefix is a record under `flow4` or `flow6` keyed by component (`dst`, `proto`, `dport`, `tcp-flags`). BIRD sorts the components, so attribute order does not matter.
-- `bird.ec` accepts BIRD's three forms: exact (`[ "rt" 65000 1 ]`), range (`[ "rt" 65000 2 10 ]`) and wildcard (`[ "rt" 65001 ]`).
-
-> [!TIP]
-> If the generator cannot disambiguate a setting, write the exact production node `{ _rule; _production; _args; }`. Prefer the normal paths first.
-
-## How the options are generated
-
-The compiler turns a BIRD source tree into `generated/bird/grammar.json` in four passes.
-
-```text
- BIRD source tree
-   1 assembly      configure.ac + Makefiles + .Y fragments, run BIRD's own m4
-                   generators, add cf-lex.l keywords, SHA-256 fingerprint inputs
-   2 Bison parse   %union, %token, %type, rules, mid-rule actions, $$ and $n
-   3 registry      bind rules to ids and storage roles from registry/bird.toml,
-                   name unlabeled values, drop rules no config needs
-   4 surface       expand forms per scope: braces -> nested scope,
-                   comma recursion -> list, keyword alternatives -> enum
- grammar.json  ->  lib/router/bird loads it with lib.importJSON
-```
-
-| Stage | Why it matters |
-|-------|----------------|
-| Grammar taken from BIRD itself | The options track BIRD's real syntax instead of a hand-written subset |
-| Source fingerprint | Records exactly which BIRD files produced the inventory |
-| Verification against defining files | Each registry entry is checked against its file, `%union` tag and referenced symbols |
-| Fail-fast generation | Generation fails if a form lacks an attribute form, a field lacks a name, or a label matches no setting |
-
-The **runtime** interprets the inventory in Nix: the option type merges by schema (statement lists concatenate, `body` and `variables` merge as `types.lines`, blocks and records recurse, scalars must agree after priorities). Rendering selects the forms whose path prefixes the attribute path, scores candidates by specificity, and requires **exactly one** rendered text. Root declarations follow the registry's `declaration_order`. BIRD's `bird -p` still performs the semantic check.
-
-## Using it in a fleet
-
-1. Pin the flake input and the BIRD package version together.
-2. Put per-host values (router-id, local AS, neighbours) in host modules and shared policy (functions, filters) in one common module. See [Shared modules](../07-ops-and-fleet/05-shared-modules.md).
-3. Add a [NixOS test](../07-ops-and-fleet/08-nixos-tests.md) with two VMs that peer over a virtual link and assert the expected routes. The NixCon 2026 talk [Peering Declaratively](../16-misc/11-nixcon-2026-operations-security-and-platforms.md) takes this approach before reaching a live upstream.
-4. Keep BGP passwords out of the store with [sops-nix](02-sops-nix.md).
-
-## Related material in the repository
-
-The `docs/` folder holds the slide material (anycast, an Internet routing primer, and a Typst source), and `examples/bird` plus `checks/bird` hold working configurations and checks you can read as templates.
-
-## Pitfalls
-
-| Pitfall | Mitigation |
-|---------|------------|
-| Option missing for your BIRD build | Match the BIRD package to a release the options target |
-| Keyword-style path rejected | Use the dashed canonical name from the error |
-| Ambiguous string vs address | Use `bird.ip`, `bird.prefix` or `bird.expr` |
-| Long exclusion lists misbehave | Keep exclusion and wildcard in one `patterns` list |
-| Untested policy | Run `bird -p` via `checkConfig`, then a NixOS test |
+For the underlying BGP, BFD, and RPKI protocol mechanics, see [Internet-scale routing with BIRD and BGP](05b-internet-routing-bird-bgp.md). For general module authoring patterns, see [custom modules](../03-nixos-host/09-custom-modules.md), and for secret provisioning, see [sops-nix](02-sops-nix.md) and [flake checks](../04-home-and-flake-layout/08-flake-checks.md).

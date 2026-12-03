@@ -4,570 +4,195 @@ title: Language ecosystems (part A)
 
 # Language ecosystems (part A)
 
-**Goal:** Package a real tool in **your primary language** using the nixpkgs language builder (`buildGoModule`, `buildRustPackage`, `buildPythonApplication`, …)—not raw `stdenv` unless the ecosystem forces it.
+Compiled language toolchains like Cargo and Go manage their own dependency resolution and network downloads. Inside a Nix build sandbox, `cargo build` and `go build` cannot reach `crates.io` or `proxy.golang.org`. Nixpkgs solves this with a two-stage pattern:
 
-> [!TIP]
-> Pick **one** primary ecosystem in this chapter. Part B is a second, smaller transfer exercise. Depth beats collecting half-broken scaffolds for five languages.
+1. **A Fixed-Output Derivation (FOD)** reads the upstream lockfile (`Cargo.lock` or `go.mod` + `go.sum`), fetches all dependencies with network access, and writes an offline vendor directory to `/nix/store`.
+2. **The main derivation** runs offline inside the standard sandbox, pointing Cargo or Go at that vendored `/nix/store` path.
 
+## Rust with `rustPlatform.buildRustPackage`
 
-## Why it matters
+`rustPlatform.buildRustPackage` wraps `stdenv.mkDerivation` with `cargoSetupHook`, `cargoBuildHook`, `cargoCheckHook`, and `cargoInstallHook`.
 
-`stdenv` taught phases. Production packaging is almost always **ecosystem helpers**: they know how to vendor deps, set `LDFLAGS`, wrap interpreters, and place modules. Mastering one helper end-to-end is how packaging craft becomes useful at work.
-
-Raw `stdenv` for a Go module graph is possible and miserable. Use the builder; understand that it is still phases + FODs underneath.
-
----
-
-## Theory 1 — How language builders relate to stdenv
-
-```text
-buildGoModule / buildRustPackage / buildPythonApplication / …
-        │
-        ▼
-  stdenv.mkDerivation (+ setup hooks)
-        │
-        ▼
-  phases + FODs (module vendor hashes, cargoLock, …)
-```
-
-You still have `pname`, `version`, `meta`, patches, and hooks—but **fetching language deps** is specialized.
-
-| Ecosystem | Primary builder (nixpkgs) | Extra hash / lock concept |
-|-----------|---------------------------|---------------------------|
-| Go | `buildGoModule` | `vendorHash` |
-| Rust | `rustPlatform.buildRustPackage` | `cargoHash` / `cargoLock` |
-| Python | `buildPythonApplication` / `buildPythonPackage` | `pyproject` / `fetchPypi` / overrides |
-| Node | `buildNpmPackage` / `importNpmLock` | `npmDepsHash` |
-| Zig | `buildZigPackage` (where available) / stdenv | Fetch deps carefully |
-| C/C++ | `stdenv` + cmake/meson | Usually no vendor hash |
-
-### Shared skeleton
-
-```text
-src FOD → language-dep FOD → build/install hooks → $out/bin → meta
-```
-
-When stuck, ask first: **which hash is wrong—source or language deps?**
-
----
-
-## Theory 2 — Go path (`buildGoModule`)
+### Complete `buildRustPackage` example
 
 ```nix
-{ lib, buildGoModule, fetchFromGitHub }:
-buildGoModule rec {
-  pname = "hello-go";
-  version = "0.1.0";
+{
+  lib,
+  rustPlatform,
+  fetchFromGitHub,
+  pkg-config,
+  openssl,
+}:
+
+rustPlatform.buildRustPackage (finalAttrs: {
+  pname = "example-rs";
+  version = "1.2.0";
 
   src = fetchFromGitHub {
-    owner = "you";
-    repo = "hello-go";
-    rev = "v${version}";
-    hash = "sha256-…";
+    owner = "example";
+    repo = "example-rs";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   };
 
-  vendorHash = "sha256-…"; # FOD of the vendored module graph
+  cargoHash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+
+  nativeBuildInputs = [
+    pkg-config
+  ];
+
+  buildInputs = [
+    openssl
+  ];
+
+  # Force openssl-sys to link against nixpkgs' OpenSSL instead of building vendored C sources
+  env = {
+    OPENSSL_NO_VENDOR = 1;
+  };
+
+  meta = {
+    description = "Example Rust CLI";
+    license = lib.licenses.mit;
+    mainProgram = "example-rs";
+  };
+})
+```
+
+### How `cargoHash` and `fetchCargoVendor` work
+
+In current nixpkgs (25.05/26.05), `cargoHash` invokes `fetchCargoVendor` (replacing the older `cargoSha256` and `fetchCargoTarball` pipeline). `fetchCargoVendor` parses `Cargo.lock`, downloads every crate into a deterministic vendor directory, and generates a `.cargo/config.toml` that redirects `crates.io` and git sources to the vendored directory.
+
+To compute `cargoHash`:
+
+1. Set `cargoHash = lib.fakeHash;`.
+2. Run `nix build`. The FOD will fetch the crates and fail with the actual `got: sha256-...` hash.
+3. Replace `lib.fakeHash` with the reported hash.
+
+### Handling missing `Cargo.lock` or git dependencies
+
+- **Upstream omitted `Cargo.lock`**: Generate a `Cargo.lock` locally from the pinned source, place it alongside `package.nix`, and inject it in `postPatch`:
+
+```nix
+  postPatch = ''
+    cp ${./Cargo.lock} Cargo.lock
+  '';
+
+  cargoLock = {
+    lockFile = ./Cargo.lock;
+  };
+```
+
+- **Git dependencies in `Cargo.lock`**: If `Cargo.lock` references a `git+https://...` crate without a crates.io checksum, `fetchCargoVendor` handles standard git dependencies automatically via `cargoHash`. When using `cargoLock.lockFile` directly, supply `cargoLock.outputHashes` mapping `"<crate>-<version>"` to its SRI hash.
+
+### Workspace crates, features, and tests
+
+For multi-crate workspaces or optional features:
+
+```nix
+  cargoBuildFlags = [ "--package" "my-cli" ];
+  cargoTestFlags = [ "--package" "my-cli" ];
+
+  buildNoDefaultFeatures = true;
+  buildFeatures = [ "tls" "json" ];
+
+  # Skip specific integration tests that require network or root
+  checkFlags = [
+    "--skip=net::tests::live_dns"
+  ];
+```
+
+## Go with `buildGoModule`
+
+`buildGoModule` wraps `stdenv.mkDerivation` with Go's module proxy/vendor hooks (`goBuildHook`, `goCheckHook`, `goInstallHook`).
+
+### Complete `buildGoModule` example
+
+```nix
+{
+  lib,
+  buildGoModule,
+  fetchFromGitHub,
+}:
+
+buildGoModule (finalAttrs: {
+  pname = "example-go";
+  version = "2.4.1";
+
+  src = fetchFromGitHub {
+    owner = "example";
+    repo = "example-go";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  };
+
+  vendorHash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+
+  subPackages = [ "cmd/example-go" ];
 
   ldflags = [
-    "-s" "-w"
-    "-X main.version=${version}"
+    "-s"
+    "-w"
+    "-X main.version=v${finalAttrs.version}"
   ];
 
   meta = {
-    description = "Tiny Go greeter";
-    license = lib.licenses.mit;
-    mainProgram = "hello-go";
+    description = "Example Go service";
+    license = lib.licenses.asl20;
+    mainProgram = "example-go";
   };
-}
+})
 ```
 
-### Local module (lab-friendly)
+### `vendorHash`, `vendorHash = null`, and `proxyVendor`
+
+- **`vendorHash = "sha256-..."`**: `buildGoModule` creates a `goModules` FOD that runs `go mod download` and `go mod vendor` using `go.mod` and `go.sum`.
+- **`vendorHash = null`**: Use when the upstream repository already commits a `vendor/` directory. No `goModules` FOD is created.
+- **`proxyVendor = true`**: Instead of running `go mod vendor` (which strips non-Go files and can change output layout across Go major versions), `proxyVendor = true` populates a local `GOPROXY=file://...` directory cache. Prefer `proxyVendor = true` when upstream uses `//go:embed` on non-Go files outside standard packages, or when `go mod vendor` hashes drift across Go toolchain updates.
+
+### Cgo vs pure Go builds
+
+By default, `buildGoModule` enables Cgo (`CGO_ENABLED=1` on native Linux) so packages wrapping C libraries work automatically.
+
+- For a **pure Go** binary that should not link against `glibc` or C libraries, set `CGO_ENABLED = 0;` inside `env = { CGO_ENABLED = 0; };`.
+- For **Cgo** packages (for example `mattn/go-sqlite3` or `libpcap` bindings), add `pkg-config` to `nativeBuildInputs` and the C libraries to `buildInputs`.
+
+### Skipping flaky or network tests in `checkPhase`
+
+`goCheckHook` runs `go test` on `subPackages` (or `./...` if `subPackages` is unset). Filter tests with `checkFlags`:
 
 ```nix
-{ lib, buildGoModule }:
-buildGoModule {
-  pname = "hello-go";
-  version = "0.1.0";
-  src = ../src/hello-go;
-  vendorHash = null; # only if no external modules
-  meta = {
-    mainProgram = "hello-go";
-    license = lib.licenses.mit;
-  };
-}
+  checkFlags = [
+    "-skip"
+    "TestNetworkIntegration|TestFlakyTimer"
+  ];
 ```
 
-If you import modules, use a real `vendorHash`.
+## Failure modes and diagnostics
 
-### `vendorHash` workflow
+### Rust: `Cargo.lock` out of sync with `Cargo.toml`
 
-1. Set `vendorHash = lib.fakeHash;` (or `null` only if truly module-free).
-2. Build; read `got:` hash.
-3. Paste; rebuild.
-4. When `go.mod` / `go.sum` change, **vendorHash changes**.
-
-```bash
-nix build .#hello-go -L
-```
-
-### Useful knobs
-
-| Attr | Purpose |
-|------|---------|
-| `subPackages` | Build only `./cmd/foo` |
-| `proxyVendor` | Vendor via module proxy inside FOD |
-| `doCheck = false` | Skip tests if network-bound (prefer fixing tests) |
-| `env.CGO_ENABLED = "0"` | Pure Go when appropriate |
-| `ldflags` | Version injection, strip |
-| `tags` | Build tags |
-| `modRoot` | Multi-module monorepos |
-
-### Example `src/hello-go`
-
-```go
-// src/hello-go/main.go
-package main
-
-import (
-  "fmt"
-  "os"
-)
-
-var version = "dev"
-
-func main() {
-  if len(os.Args) > 1 && os.Args[1] == "--version" {
-    fmt.Println(version)
-    return
-  }
-  fmt.Println("hello-go")
-}
-```
+`cargoBuildHook` passes `--frozen` (and `--offline`) to `cargo`. If upstream tagged a release without updating `Cargo.lock`, the build fails immediately with:
 
 ```text
-// src/hello-go/go.mod
-module example.com/hello-go
-
-go 1.22
+error: the lock file /build/source/Cargo.lock needs to be updated but --frozen was passed to prevent this
 ```
 
----
+Fix this by patching `Cargo.lock` or regenerating it locally and copying it in `postPatch` rather than disabling `--frozen`.
 
-## Theory 3 — Rust path (`buildRustPackage`)
+### Rust: `-sys` crate tries to compile bundled C sources
 
-```nix
-{ lib, rustPlatform, fetchFromGitHub }:
-rustPlatform.buildRustPackage rec {
-  pname = "hello-rs";
-  version = "0.1.0";
+Crates like `openssl-sys`, `libgit2-sys`, or `zstd-sys` fall back to compiling vendored C code (often failing for missing `cc`/`cmake` or missing system headers) if `pkg-config` is not in `nativeBuildInputs` or the corresponding `-sys` environment variable is unset. Always put `pkg-config` in `nativeBuildInputs`, the C library in `buildInputs`, and set `OPENSSL_NO_VENDOR = 1` or `LIBZSTD_SYS_USE_PKG_CONFIG = 1` where required.
 
-  src = fetchFromGitHub {
-    owner = "you";
-    repo = "hello-rs";
-    rev = "v${version}";
-    hash = "sha256-…";
-  };
+### Go: `vendorHash` mismatch after Go toolchain bump
 
-  cargoHash = "sha256-…";
+When nixpkgs updates Go (for example from Go 1.25 to Go 1.26), `go mod vendor` output can change slightly, causing `vendorHash` mismatches on existing packages. Recomputing `vendorHash` fixes the immediate mismatch; switching to `proxyVendor = true` reduces sensitivity to `go mod vendor` formatting changes.
 
-  meta = {
-    description = "Tiny Rust greeter";
-    license = lib.licenses.mit;
-    mainProgram = "hello-rs";
-  };
-}
-```
+### Go: `subPackages` omits auxiliary binaries or tests
 
-Alternatively lock from a committed `Cargo.lock`:
+Setting `subPackages = [ "cmd/server" ];` speeds up builds and avoids building internal example binaries, **and** restricts `go test` to `cmd/server`. If the core unit tests live in `./pkg/...`, either leave `subPackages` unset and remove unwanted binaries in `postInstall`, or override `checkPhase` / `preCheck` to test `./...`.
 
-```nix
-cargoLock = {
-  lockFile = ./Cargo.lock;
-  # outputHashes = { "foo-0.1.0" = "sha256-…"; }; # for git deps
-};
-```
+## Cross-references
 
-Follow current nixpkgs examples for **26.05** if `cargoHash` vs git deps bit you.
-
-### Git dependencies in Cargo
-
-Vendoring git crates often needs `cargoLock.outputHashes` for each git source. Expect deep debugging the first time—same skills as the debug builds chapter.
-
-### Useful knobs
-
-| Attr | Purpose |
-|------|---------|
-| `cargoBuildFlags` | Extra flags |
-| `cargoTestFlags` | Test control |
-| `buildAndTestSubdir` | Workspace member |
-| `doCheck` | Run tests |
-| `auditable` | Supply-chain related (when available) |
-
----
-
-## Theory 4 — Python path (application vs library)
-
-```nix
-{ lib, python3Packages, fetchPypi }:
-python3Packages.buildPythonApplication rec {
-  pname = "hello-py";
-  version = "0.1.0";
-  pyproject = true;
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-…";
-  };
-
-  build-system = with python3Packages; [ setuptools ];
-  dependencies = with python3Packages; [ click ];
-
-  meta = {
-    description = "Tiny Click CLI";
-    license = lib.licenses.mit;
-    mainProgram = "hello-py";
-  };
-}
-```
-
-Local app:
-
-```nix
-{ lib, python3Packages }:
-python3Packages.buildPythonApplication {
-  pname = "hello-py";
-  version = "0.1.0";
-  pyproject = true;
-  src = ../src/hello-py;
-  build-system = with python3Packages; [ setuptools ];
-  meta = {
-    mainProgram = "hello-py";
-    license = lib.licenses.mit;
-  };
-}
-```
-
-| Builder | When |
-|---------|------|
-| `buildPythonApplication` | CLI / end-user tool on PATH |
-| `buildPythonPackage` | Library for others to depend on |
-
-Prefer **existing** `python3Packages.*` deps over vendoring wheels by hand. Align interpreters (`python311` vs `python312`) across the graph.
-
-### Standalone scripts with `pkgs.writers.writePython3Bin`
-
-Not every Python tool warrants a full project tree with `pyproject.toml`, `setup.py`, and `buildPythonApplication`. For single-file utilities, scrapers, audio processing scripts, or maintenance glue, creating a packaging boilerplate adds friction.
-
-Moreover, real-world scripts frequently have **two distinct layers of dependencies**:
-
-1. **Python packages:** e.g., `requests`, `trafilatura`.
-2. **System/host CLI utilities:** external binaries invoked via subprocesses, e.g. `aplay` (from `alsa-utils`), `ffmpeg`, or `ripgrep`.
-
-Traditional Python tools (`pip`, `venv`, `pipx`, `uv`) only manage the first layer. They cannot manage host binaries like `aplay`, leaving scripts broken when run on systems lacking the underlying package. Furthermore, virtualenvs are notoriously fragile across system Python upgrades.
-
-`pkgs.writers.writePython3Bin` solves both layers hermetically in a single Nix derivation:
-
-```nix
-# flake.nix (standalone Python script with Python and system dependencies)
-{
-  description = "Read articles aloud with Python and aplay";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs, ... }:
-    let
-      forAllSystems = f: nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (system:
-        f nixpkgs.legacyPackages.${system}
-      );
-    in {
-      packages = forAllSystems (pkgs: {
-        default = pkgs.writers.writePython3Bin "readarticle" {
-          # Prefix PATH with system dependencies needed by subprocesses
-          makeWrapperArgs = [
-            "--prefix" "PATH" ":" (pkgs.lib.makeBinPath [ pkgs.alsa-utils ])
-          ];
-
-          # Python library dependencies made available to the interpreter
-          libraries = with pkgs.python3Packages; [
-            requests
-            trafilatura
-          ];
-        } (builtins.readFile ./readarticle.py);
-      });
-    };
-}
-```
-
-What makes `pkgs.writers.writePython3Bin` powerful:
-
-- **Dual-layer closure:** `libraries` adds the Python packages to the script's `sys.path`. `makeWrapperArgs` wraps the resulting executable with `wrapProgram`, prefixing `PATH` with the exact Nix store paths for `alsa-utils` (`aplay`).
-- **Unaware script code:** Inside `readarticle.py`, code calls `subprocess.run(["aplay", ...])` and `import trafilatura` as if running in a globally configured machine. No Nix-specific paths need to be hardcoded in Python.
-- **Build-time linting:** `writePython3Bin` executes a linting pass (`pyflakes`) over the script during the build. If there are syntax errors or undefined variables, the derivation fails to build before anyone runs it. (Similarly, `writeBashBin` runs `shellcheck`).
-- **Zero-install portability:** Anyone on Linux (NixOS, Fedora, Ubuntu, Arch) with Nix can run the script instantly without setting up a virtualenv or installing `alsa-utils`:
-  ```bash
-  nix run . -- https://example.com/article
-  ```
-
-### pytest pattern (sketch)
-
-```nix
-nativeCheckInputs = with python3Packages; [ pytestCheckHook ];
-# or pytest in checkPhase via hooks the builder provides
-```
-
----
-
-## Theory 5 — Node (`buildNpmPackage`) sketch
-
-```nix
-{ lib, buildNpmPackage, fetchFromGitHub }:
-buildNpmPackage rec {
-  pname = "hello-node";
-  version = "0.1.0";
-  src = fetchFromGitHub {
-    owner = "you";
-    repo = "hello-node";
-    rev = "v${version}";
-    hash = "sha256-…";
-  };
-  npmDepsHash = "sha256-…";
-  meta = {
-    mainProgram = "hello-node";
-    license = lib.licenses.mit;
-  };
-}
-```
-
-`package-lock.json` (or supported lock) must exist; hash tracks the npm dependency FOD. Lock format churn changes hashes—commit the lockfile.
-
----
-
-## Theory 6 — Version injection and `meta.mainProgram`
-
-| Ecosystem | Version injection idea |
-|-----------|------------------------|
-| Go | `ldflags = [ "-X main.version=${version}" ];` |
-| Rust | `env.VERGEN_*` or `clap` long_version via build.rs / env |
-| Python | single-source version in package metadata |
-| Node | `package.json` version; avoid drift with Nix `version` |
-
-Always set:
-
-```nix
-meta.mainProgram = "hello-go";
-```
-
-so `nix run` finds the binary without guessing.
-
----
-
-## Theory 7 — Tests and purity
-
-| Situation | Approach |
-|-----------|----------|
-| Unit tests offline | Keep `doCheck = true` |
-| Tests need network | Patch, mock, or disable with a **comment** |
-| Tests need golden files with timestamps | Fix tests, don’t disable sandbox |
-| Integration tests need services | Prefer `nixosTest` later; not every unit suite |
-
-Disabling checks forever without a ticket is how bitrot lands in production images.
-
----
-
-## Theory 8 — How language builders actually work under the hood
-
-Every major Nixpkgs language builder solves the same core problem: **standard builds run without network access**, yet Go, Rust, Python, and Node all expect a package manager to download transitive dependencies. Nixpkgs bridges this gap with a **two-derivation pipeline**:
-
-```text
-  Stage 1 (FOD, network allowed)         Stage 2 (normal drv, no network)
-  ┌──────────────────────────────┐       ┌──────────────────────────────┐
-  │ Fetch & vendor dependencies  │──────►│ Compile against vendored     │
-  │ (goModules / cargoDeps /     │       │ store path (offline sandbox) │
-  │  npmDeps) -> verified hash   │       │ -> install + wrap -> $out    │
-  └──────────────────────────────┘       └──────────────────────────────┘
-```
-
-### Deep knobs per ecosystem (26.05 patterns)
-
-| Ecosystem | Modern Nixpkgs idiom | Key internals to know |
-|-----------|----------------------|-----------------------|
-| **Go** (`buildGoModule`) | `vendorHash = "sha256-...";` (or `vendorHash = null;` if `vendor/` is committed in git) | Set `proxyVendor = true;` when a module has non-Go files or complex replace directives (`go mod download` cache format instead of `go mod vendor`). Use `subPackages = [ "cmd/mycli" ];` to avoid building internal test/example binaries. |
-| **Rust** (`rustPlatform.buildRustPackage`) | `cargoHash = "sha256-...";` (backed by `fetchCargoVendor`) or `cargoLock.lockFile = ./Cargo.lock;` | `cargoLock.lockFile` uses `importCargoLock` to fetch each crate individually without a single monolithic `cargoHash`—great for local/private repos, though git crates require `cargoLock.outputHashes`. Set `useFetchCargoVendor = true;` (default in 26.05) for reproducible vendor layouts. |
-| **Python** (`buildPythonApplication` / `buildPythonPackage`) | `pyproject = true;` + `build-system = [ setuptools ];` + `dependencies = [ ... ];` | Legacy `format = "setuptools"` is deprecated in favor of `pyproject = true`. Always add `pythonImportsCheck = [ "mypkg" ];` to catch missing runtime imports even when unit tests are disabled. `wrapPythonPrograms` injects `PYTHONPATH` into `$out/bin/*` during `fixupPhase`. |
-| **Node** (`buildNpmPackage`) | `npmDepsHash = "sha256-...";` (backed by `fetchNpmDeps` + `npmConfigHook`) | Set `makeCacheWritable = true;` if tools try to write into the npm cache during build. Set `dontNpmBuild = true;` for pure-JS packages without a `build` script. For monorepos or `pnpm`/`yarn`, use `pnpm.fetchDeps` + `pnpm.configHook` or `fetchYarnDeps`. |
-
-### When to reach beyond Nixpkgs built-in builders
-
-Built-in Nixpkgs builders (`buildGoModule`, `buildRustPackage`, `buildNpmPackage`) are ideal for **single-artifact packaging** and upstream Nixpkgs PRs. For **fast inner-loop CI** on large private monorepos where recompiling all dependencies on every single-line code edit is too slow, teams often layer specialized flake frameworks:
-
-- **Rust:** `crane` (splits dependency compilation into a cached `buildDepsOnly` derivation so incremental app builds take seconds).
-- **Python:** `uv2nix` / `pyproject.nix` (turns `uv.lock` directly into fine-grained Nix derivations when your app needs exact PyPI versions not matching Nixpkgs's single `python3Packages` set).
-- **Go:** `gomod2nix` (generates per-module FODs from `go.sum` so adding one dependency doesn't re-download the entire vendor tree).
-
----
-
-## Worked example — flake with Go tool + check
-
-```nix
-{
-  description = "language ecosystem A lab";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }:
-    let
-      systems = [ "x86_64-linux" "aarch64-linux" ];
-      forAllSystems = nixpkgs.lib.genAttrs systems;
-    in {
-      packages = forAllSystems (system:
-        let pkgs = import nixpkgs { inherit system; }; in {
-          default = pkgs.callPackage ./pkgs/hello-go.nix { };
-          hello-go = pkgs.callPackage ./pkgs/hello-go.nix { };
-        });
-
-      apps = forAllSystems (system: {
-        default = {
-          type = "app";
-          program = "${self.packages.${system}.default}/bin/hello-go";
-        };
-      });
-
-      checks = forAllSystems (system:
-        let pkgs = import nixpkgs { inherit system; }; in {
-          hello-go-version = pkgs.runCommand "hello-go-version" {
-            nativeBuildInputs = [ self.packages.${system}.default ];
-          } ''
-            hello-go --version | tee "$out"
-          '';
-        });
-
-      devShells = forAllSystems (system:
-        let pkgs = import nixpkgs { inherit system; }; in {
-          default = pkgs.mkShell {
-            packages = [
-              pkgs.go
-              pkgs.gopls
-              self.packages.${system}.default
-            ];
-          };
-        });
-    };
-}
-```
-
-Adapt builders and binary names if your primary language is not Go.
-
----
-
-## Lab — multi-step
-
-Suggested workspace: `~/lab/nixos/packaging/eco-a`
-
-### Step 1 — Choose primary language
-
-Write the choice in `NOTES.md`: Go / Rust / Python / Node / other. Stick to it for all steps.
-
-### Step 2 — Minimal upstream project
-
-Either:
-
-- Create a tiny local project under `src/`, **or**
-- Fetch a small tagged tool you actually use.
-
-Requirements: builds offline once vendored; one CLI entrypoint; license known.
-
-### Step 3 — First package expression
-
-Use the matching builder. Start with `lib.fakeHash` / fake vendor hashes as appropriate.
-
-```bash
-nix build .#default -L
-```
-
-Iterate until green.
-
-### Step 4 — Wire `meta.mainProgram` and run
-
-```bash
-nix run .#
-# or
-./result/bin/<name> --help
-```
-
-### Step 5 — Version injection
-
-Pass version via `ldflags` (Go), env/build.rs (Rust), or package metadata (Python/Node). Prove `tool --version` matches derivation `version` where feasible.
-
-### Step 6 — Tests
-
-Enable package checks if feasible. If tests need network, patch or disable **with a comment** explaining why—not silence.
-
-### Step 7 — Consume from a devShell
-
-```bash
-nix develop
-which <tool>
-```
-
-Optional: add to a NixOS `environment.systemPackages` via flake package output.
-
-### Step 8 — Break the vendor/cargo/npm hash
-
-Edit a dependency version or lock line; rebuild; observe hash mismatch; restore or update intentionally.
-
-### Step 9 — Closure glance
-
-```bash
-nix path-info -rS ./result | sort -k2 -n | tail
-nix path-info -Sh ./result
-```
-
-Note interpreter vs pure binary closure differences.
-
----
-
-## Exercises
-
-1. Map your builder’s phases back to stdenv names in a table.
-2. Produce a second output binary with `subPackages` or workspace members (if applicable).
-3. Add a `passthru.tests` or flake `checks` that fails if `--version` drifts.
-4. Cross-compile awareness: read whether your builder sets `GOOS`/`CARGO_BUILD_TARGET`—document only.
-5. Find the same tool in nixpkgs (`nix edit nixpkgs#…`) and list three techniques they use that you skipped.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| `vendorHash` / `cargoHash` / `npmDepsHash` mismatch | Update after intentional lock change; never ignore silently |
-| Go build tries network in buildPhase | Modules must be vendored via FOD; check `proxyVendor` / vendor dir |
-| Rust git dependency hash missing | Add `outputHashes` for the git crate |
-| Python module import works in tests but CLI missing | Use `buildPythonApplication` + `meta.mainProgram` |
-| Node package missing lockfile | Generate supported lock; don’t hand-wave `node_modules` |
-| `mainProgram` wrong | Fix meta; `nix run` depends on it for default bin |
-| CGO / shared libs surprise | Set `CGO_ENABLED`, add `buildInputs` for libs |
-| Building entire monorepo | `subPackages` / workspace members / flags |
-| Mixed python3 versions | Align package sets |
-| Disabled checks permanently | Ticket + comment or fix |
-
----
-
-## Checkpoint
-
-- [ ] Primary language chosen and recorded
-- [ ] Package builds with official language helper
-- [ ] Vendor/cargo/npm hash workflow demonstrated
-- [ ] `nix run` or `./result/bin` works
-- [ ] Version string controlled from Nix where possible
-- [ ] Notes on how this maps back to stdenv phases
-- [ ] At least one check or test story
-- [ ] Closure size noted
-
-### Commit
-
-```bash
-git add .
-git commit -m "packaging: language ecosystem A package"
-```
-
-Write three personal gotchas before part B.
+- How FODs hash directories and files: [Fetchers and fixed-output derivations](02-fetchers-fod.md)
+- Python and Node.js builders: [Language ecosystems (part B)](04-language-ecosystems-b.md)
+- Overriding `cargoHash` and `vendorHash` safely: [Patching and overrides](05-patching-overrides.md)

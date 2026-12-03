@@ -4,210 +4,151 @@ title: HashiCorp Vault Integration
 
 # HashiCorp Vault Integration
 
-**Goal:** Integrate HashiCorp Vault with NixOS to inject dynamic secrets, short-lived database credentials, and rotated TLS certificates into systemd services at runtime without ever exposing plaintext secrets to `/nix/store` or git history.
+Static secrets encrypted with `sops-nix` or `agenix` share a fundamental operational limit: rotating a credential requires committing to Git and running `nixos-rebuild` across every host that consumes it. HashiCorp Vault replaces static, long-lived secrets with **dynamic, lease-bound credentials**—short-lived PostgreSQL roles, ephemeral TLS certificates, and centralized audit trails—fetched at runtime by the host without rebuilding the NixOS closure.
 
-> [!NOTE]
-> This chapter complements `02-sops-nix.md` and `03-agenix.md`. While SOPS and Agenix excel at repository-committed static secrets (bootstrapping SSH keys, WireGuard preshared keys), enterprise platforms require centralized audit logs, ephemeral credentials, and automated rotation provided by HashiCorp Vault.
+## The Bootstrap Problem: Static Root, Dynamic Leaves
 
+A NixOS host still needs an initial identity to authenticate to Vault before it can request dynamic secrets. Avoid baking long-lived Vault root or AppRole tokens into `/nix/store`. Instead, pair a static secret manager ([sops-nix](02-sops-nix.md) or [agenix](03-agenix.md)) with Vault's **AppRole** (or cloud IAM / OIDC / TPM attestation) to bootstrap authentication:
 
-## The Enterprise Secret Boundary
+1. **Static Bootstrap:** `sops-nix` or `agenix` decrypts the host's AppRole `role_id` and `secret_id` into `/run/secrets/vault/` (`tmpfs`).
+2. **Dynamic Exchange:** `vault-agent` reads those bootstrap files, authenticates to Vault, obtains a short-lived client token, and continuously renews it in memory.
+3. **Runtime Rendering:** `vault-agent` templates dynamic database credentials and PKI certificates into `/run/vault/` (`tmpfs`) and triggers `systemctl reload` on dependent services when leases rotate.
 
-In small homelabs or single-node servers, static encrypted secrets stored in git (`sops-nix` or `agenix`) are often sufficient. However, at enterprise scale, static repository secrets hit severe operational boundaries:
+> [!IMPORTANT]
+> Never store a Vault `VAULT_TOKEN` in `environment.variables` or `/etc/vault.d/token` inside `/nix/store`. Every user and process on the host can read `/nix/store` and `/proc/*/environ` if permissions are not strictly isolated.
 
-1. **No Ephemeral Leases:** A compromised database password remains valid indefinitely until an engineer manually re-encrypts the secret file and triggers a full fleet rebuild.
-2. **Absence of Centralized Auditing:** Statically decrypted secrets at boot cannot produce audit logs answering *"Which service queried the Stripe API key at 14:02:11 UTC?"*
-3. **No Automatic PKI Rotation:** Internal mTLS certificates expire, requiring manual renewals and deployment coordination.
-4. **Static Credentials vs Dynamic Credentials:** Modern security compliance (SOC 2, ISO 27001) mandates that applications never share a static master database credential; each service instance must request a unique, short-lived database role that auto-revokes when the container or service dies.
+## Configuring Vault Agent on NixOS
 
-```text
-Static Secrets (sops-nix / agenix):
-[Git Repository] ──> Encrypted File ──> Host Private Key ──> Decrypted into /run/secrets at Boot
-
-Dynamic Secrets (HashiCorp Vault):
-[NixOS Host] ──> AppRole Auth ──> [Vault Server] ──> Issues Short-Lived Token (1 hr lease)
-                                         │
-                                         ▼
-                               Generates Unique Database User (auto-expires)
-                               Renders into volatile RAM (/run/vault/db.env)
-                               Auto-renews & triggers systemd reload on rotation
-```
-
----
-
-## Vault Architecture on NixOS
-
-To maintain pure declarative reproducibility while consuming dynamic secrets, NixOS separates **infrastructure definition** from **runtime secret resolution**:
-
-1. **NixOS declares the system state:** It installs the `vault-agent` daemon, provisions systemd units, defines authentication parameters, and sets up template rendering directives.
-2. **Vault Agent manages runtime tokens:** Running as an unprivileged service, `vault-agent` authenticates to the remote Vault cluster using the **AppRole** method (or AWS/GCP instance identity), auto-renews leases, and writes decrypted secrets to an in-memory `tmpfs` directory (`/run/vault/`).
-3. **systemd isolates service access:** Target application services read secrets either via systemd `LoadCredential` directives or via protected environment files in `/run/vault/`.
-
----
-
-## Declarative Vault Agent Configuration
-
-NixOS provides a first-class module for Vault Agent via `services.vault-agent`. Here is a complete production configuration:
+NixOS does not require custom wrapper scripts to run Vault Agent; declare a dedicated `vault-agent` systemd unit (or configure `services.vault-agent` if using `nixpkgs` module options) with strict `tmpfs` output under `/run/vault`:
 
 ```nix
-# modules/security/vault-agent.nix
-{ config, pkgs, ... }: {
-  # 1. Ensure Vault client tools are available
-  environment.systemPackages = [ pkgs.vault ];
+{ config, pkgs, ... }:
+let
+  vaultAgentConfig = pkgs.writeText "vault-agent.hcl" ''
+    pid_file = "/run/vault/agent.pid"
 
-  # 2. Vault Agent systemd service
-  services.vault-agent = {
-    enable = true;
-    settings = {
-      vault = {
-        address = "https://vault.internal.corp:8200";
-        ca_cert = "/etc/ssl/certs/internal-ca.pem";
-      };
+    vault {
+      address = "https://vault.internal.example.com:8200"
+    }
 
-      auto_auth = {
-        method = {
-          type = "approle";
-          config = {
-            role_id_file_path = "/var/lib/vault/role-id";
-            secret_id_file_path = "/var/lib/vault/secret-id"; # Bootstrap secret ID
-            remove_secret_id_file_after_reading = false;
-          };
-        };
-
-        sink = {
-          type = "file";
-          config = {
-            path = "/run/vault/vault-token";
-            mode = 384; # 0600
-          };
-        };
-      };
-
-      # Templates render dynamic secrets to volatile tmpfs
-      template = [
-        {
-          destination = "/run/vault/app-db.env";
-          perms = "0400";
-          # Template written in Consul/Vault template syntax
-          contents = ''
-            {{ with secret "database/creds/backend-role" }}
-            DATABASE_USER="{{ .Data.username }}"
-            DATABASE_PASSWORD="{{ .Data.password }}"
-            DATABASE_URL="postgres://{{ .Data.username }}:{{ .Data.password }}@db.internal.corp:5432/production"
-            {{ end }}
-          '';
-          # Command executed by systemd when secrets rotate
-          command = "${pkgs.systemd}/bin/systemctl reload-or-restart backend-api.service";
+    auto_auth {
+      method "approle" {
+        mount_path = "auth/approle"
+        config = {
+          role_id_file_path                   = "${config.sops.secrets."vault/role_id".path}"
+          secret_id_file_path                 = "${config.sops.secrets."vault/secret_id".path}"
+          remove_secret_id_file_after_reading = false
         }
-      ];
-    };
-  };
+      }
 
-  # 3. Create volatile runtime directory in tmpfs (RAM only)
-  systemd.services.vault-agent.serviceConfig = {
-    RuntimeDirectory = "vault";
-    RuntimeDirectoryMode = "0750";
-    StateDirectory = "vault";
-    StateDirectoryMode = "0700";
-    User = "vault";
-    Group = "vault";
-    Restart = "always";
-    RestartSec = "5s";
-  };
+      sink "file" {
+        config = {
+          path = "/run/vault/token"
+          mode = 0400
+        }
+      }
+    }
 
-  # Define system user and group for vault agent
-  users.users.vault = {
-    isSystemUser = true;
-    group = "vault";
-  };
-  users.groups.vault = {};
-}
-```
+    cache {
+      use_auto_auth_token = true
+    }
 
----
+    template {
+      source      = "${pkgs.writeText "db-creds.ctmpl" ''
+        {{- with secret "database/creds/app-readwrite" -}}
+        DATABASE_URL=postgres://{{ .Data.username }}:{{ .Data.password }}@db01.internal:5432/app?sslmode=require
+        {{- end -}}
+      ''}"
+      destination = "/run/vault/app-db.env"
+      perms       = "0400"
+      exec = {
+        command = [ "${pkgs.systemd}/bin/systemctl" "reload-or-restart" "myapp.service" ]
+      }
+    }
+  '';
+in
+{
+  sops.secrets."vault/role_id" = { mode = "0400"; };
+  sops.secrets."vault/secret_id" = { mode = "0400"; };
 
-## Consuming Dynamic Secrets in systemd Services
-
-Once Vault Agent renders dynamic secrets into `/run/vault/app-db.env`, the consumer service must read them securely without creating world-readable files:
-
-### Pattern A: `EnvironmentFile` with File ACLs
-
-```nix
-# modules/services/backend-api.nix
-{ config, pkgs, ... }: {
-  # Add backend user to vault group to read rendered secrets
-  users.users.backend = {
-    isSystemUser = true;
-    group = "backend";
-    extraGroups = [ "vault" ];
-  };
-  users.groups.backend = {};
-
-  systemd.services.backend-api = {
-    description = "Production Backend API";
-    after = [ "network.target" "vault-agent.service" ];
-    wants = [ "vault-agent.service" ];
+  systemd.services.vault-agent = {
+    description = "HashiCorp Vault Agent";
+    after = [ "network-online.target" "sops-nix.service" ];
+    wants = [ "network-online.target" ];
     wantedBy = [ "multi-user.target" ];
 
     serviceConfig = {
-      Type = "notify";
-      User = "backend";
-      Group = "backend";
-      ExecStart = "${pkgs.backend-api}/bin/server";
-
-      # Load dynamic credentials rendered by Vault Agent
-      EnvironmentFile = "/run/vault/app-db.env";
-
-      # Security Hardening
-      ProtectSystem = "strict";
-      ProtectHome = true;
-      PrivateTmp = true;
-      NoNewPrivileges = true;
-      Restart = "on-failure";
-      RestartSec = "3s";
+      ExecStart = "${pkgs.vault-bin}/bin/vault agent -config=${vaultAgentConfig}";
+      Restart = "always";
+      RestartSec = "5s";
+      RuntimeDirectory = "vault";
+      RuntimeDirectoryMode = "0750";
     };
   };
 }
 ```
 
-### Pattern B: Modern systemd `LoadCredential`
+> [!NOTE]
+> `pkgs.vault-bin` (or `pkgs.vault` depending on license policy in `nixpkgs`) provides the official binary. When `exec.command` runs `systemctl reload-or-restart`, either keep `vault-agent` running as `root` or grant a narrow polkit rule if running as an unprivileged `vault-agent` user.
 
-For maximum isolation, use systemd's built-in credential management. systemd mounts credentials into a private, encrypted directory per service under `$CREDENTIALS_DIRECTORY`:
+## Dynamic Secrets Workflows
+
+### Dynamic PostgreSQL Credentials
+
+Configure Vault's `database` secrets engine on the server side so each host receives unique, time-bounded credentials (`ttl=1h`, `max_ttl=24h`). When `vault-agent` reaches 2/3 of the lease TTL, it requests a fresh username/password pair, atomically rewrites `/run/vault/app-db.env`, and reloads `myapp.service`. Compromising one host only exposes a temporary role that Vault automatically drops from PostgreSQL when the lease expires.
+
+### Short-Lived PKI Certificates for Internal mTLS
+
+Instead of managing static internal TLS keys in Git, mount Vault's `pki_int` engine and render leaf certificates directly into `/run/vault/tls/`:
+
+```hcl
+template {
+  contents = <<EOH
+{{- with pkiCert "pki_int/issue/internal-service" "common_name=edge01.internal" "ttl=24h" -}}
+{{ .Cert }}
+{{ .CA }}
+{{- .Key | writeToFile "/run/vault/tls/edge01.key" "nginx" "nginx" "0400" -}}
+{{- end -}}
+EOH
+  destination = "/run/vault/tls/edge01.crt"
+  perms       = "0444"
+  exec = {
+    command = [ "systemctl", "reload", "nginx.service" ]
+  }
+}
+```
+
+With a `24h` TTL, `vault-agent` rotates both the private key and certificate every ~16 hours without human intervention or `nixos-rebuild`.
+
+## Ordering Dependent Services
+
+If `myapp.service` starts before `vault-agent` writes `/run/vault/app-db.env`, `myapp` will fail with a missing `EnvironmentFile` error. Enforce ordering and wait for the rendered file in `systemd`:
 
 ```nix
-systemd.services.backend-api.serviceConfig = {
-  # systemd safely provisions the credential into the service namespace
-  LoadCredential = [
-    "db_password:/run/vault/db_password.txt"
-    "api_token:/run/vault/api_token.txt"
-  ];
-  ExecStart = "${pkgs.backend-api}/bin/server --credentials-dir=\${CREDENTIALS_DIRECTORY}";
+systemd.services.myapp = {
+  after = [ "vault-agent.service" ];
+  requires = [ "vault-agent.service" ];
+  unitConfig = {
+    # Wait until vault-agent has rendered the initial secret file
+    ConditionPathExists = "/run/vault/app-db.env";
+  };
+  serviceConfig = {
+    EnvironmentFile = "/run/vault/app-db.env";
+    Restart = "on-failure";
+    RestartSec = "3s";
+  };
 };
 ```
 
----
+> [!WARNING]
+> `ConditionPathExists` skips starting the unit if the file does not exist yet—it does not block and wait. For services that must block until Vault Agent finishes its first render, use `ExecStartPre=${pkgs.bash}/bin/bash -c 'until [ -s /run/vault/app-db.env ]; do sleep 1; done'` (with a bounded timeout) or configure `vault-agent` with `exit_after_auth = true` in a oneshot pre-start unit before starting the persistent agent.
 
-## Architectural Comparison: SOPS vs Agenix vs Vault
+## Failure Modes and Resilience
 
-| Feature | `sops-nix` | `agenix` | HashiCorp Vault |
-|---------|------------|----------|-----------------|
-| **Storage Location** | Git repository (Encrypted) | Git repository (Encrypted) | Centralized External Cluster |
-| **Decryption Key** | Host Age/SSH Key or KMS | Host SSH Key | AppRole / Cloud Instance Identity |
-| **Decryption Timing** | NixOS System Activation | NixOS System Activation | Continuous runtime daemon |
-| **Secret Lifetime** | Static (until manual re-key) | Static (until manual re-key) | **Dynamic leases (minutes to hours)** |
-| **Audit Trails** | Git commit logs only | Git commit logs only | **Comprehensive real-time API logs** |
-| **Auto-Rotation** | Manual rebuild required | Manual rebuild required | **Automated zero-downtime reloads** |
-| **Primary Use Case** | Node bootstrapping, static tokens | Node bootstrapping, lightweight setups | **Multi-tenant platforms, enterprise compliance** |
-
-## Best Practice: The Hybrid Vault + SOPS Pattern
-
-In production architectures, combine SOPS and Vault:
-1. Use **`sops-nix`** to store the **bootstrap AppRole Secret ID** in git.
-2. When the NixOS machine boots, `sops-nix` decrypts the Secret ID into `/var/lib/vault/secret-id`.
-3. `vault-agent` reads the Secret ID, authenticates to HashiCorp Vault, and manages all dynamic database passwords, cloud API tokens, and TLS certificates dynamically.
-
-## Checkpoint
-
-- [ ] Vault Agent is declared as a managed systemd service.
-- [ ] Secrets are written only to volatile `tmpfs` (`/run/vault/`) and never touch `/nix/store` or persistent disks.
-- [ ] Application services depend on `vault-agent.service` and read credentials via `EnvironmentFile` or `LoadCredential`.
-- [ ] Dynamic database leases auto-renew and trigger automatic service reloads on expiration.
+| Failure Mode | Impact | Mitigation |
+| :--- | :--- | :--- |
+| **Vault server sealed or unreachable at boot** | `vault-agent` cannot authenticate; `/run/vault/*` files remain empty | Configure `Restart = "always"` on `vault-agent`, monitor `ConditionPathExists`/healthchecks, and decouple non-Vault host services (SSH, firewall) from `vault-agent.service` |
+| **`remove_secret_id_file_after_reading = true` on `tmpfs`** | After a `systemctl restart vault-agent`, `/run/secrets/vault/secret_id` is gone and re-auth fails until `sops-nix` re-runs | Keep `remove_secret_id_file_after_reading = false` when reading from `tmpfs`, or use CIDR-bound AppRole `secret_id`s with `secret_id_num_uses = 0` |
+| **Lease expires before service reloads** | Application keeps using revoked DB password and fails queries | Ensure `exec.command` uses `reload` (if the app re-reads env/config on `SIGHUP`) or `restart` (if the app only reads env vars at process startup) |
+| **Ownership mismatch on `/run/vault/`** | `vault-agent` writes `0400 root:root`, blocking unprivileged app user | Set `perms = "0440"` and `group` on the template, or use `LoadCredential` in the consuming systemd unit |
+| **Clock skew on bare-metal hosts** | TLS certificate validation or JWT/OIDC token `nbf`/`exp` checks fail against Vault | Enable `services.chrony.enable = true` (or `systemd-timesyncd`) and order `vault-agent.service` after `time-sync.target` |

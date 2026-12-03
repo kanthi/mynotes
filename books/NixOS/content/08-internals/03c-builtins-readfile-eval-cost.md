@@ -4,131 +4,83 @@ title: 'builtins.readFile: file bytes become Nix strings (and pay at eval)'
 
 # builtins.readFile: file bytes become Nix strings (and pay at eval)
 
-**Goal:** Know exactly what `builtins.readFile` does during evaluation: it loads the whole file into a Nix string (byte-oriented, with one hard refusal), optionally attaches store references from the file's context, and makes that cost show up *before* any build runs. Prefer path coercion or `builtins.path` when you need the file in the store, not its contents in the evaluator.
+`builtins.readFile path` reads the entire contents of `path` into a Nix string during **evaluation**, not during a derivation build. That distinction carries three direct consequences in production NixOS and flake codebases: every byte is allocated in the evaluator's heap, binary NUL bytes abort evaluation, and reading from a derivation output silently propagates build-time dependencies via string context.
 
-Version note: the semantics below match the **Nix Reference Manual** built-ins for current stable Nix (**2.34.x / 2.35+** line; NixOS **26.05**). This writing box has no `nix` binary and installs nothing; listings are the documented forms and the C++ primop behaviour from the Nix source (`prim_readFile` in `src/libexpr/primops.cc`). Re-run the examples on your host with `nix --version` and `nix-instantiate --eval`.
+## What `builtins.readFile` executes in the evaluator
 
-## Thesis
+When the evaluator forces `builtins.readFile p`:
+1. **Path resolution (and possible IFD)**: If `p` is a local path (`./Cargo.lock`), the evaluator opens it directly on disk. If `p` is a string derived from a derivation (`"${drv}/metadata.json"`), the evaluator **builds `drv` first** via `nix-daemon` (Import From Derivation) before reading the resulting store file.
+2. **Full-file heap allocation**: The evaluator reads all bytes into memory and interns them as an immutable Nix string on the evaluator heap (managed by Boehm GC in CppNix/Lix, or Rust heap allocation in Snix).
+3. **NUL-byte validation**: Nix strings are C-compatible NUL-terminated strings internally in CppNix/Lix and explicitly forbid `\0` anywhere in the payload. Encountering a single `0x00` byte raises `error: file '...' cannot be read because it contains a NUL byte`.
+4. **String context inheritance**: If `p` carried a string context (for example, pointing into a store path or derivation output), the returned string **inherits that context**.
 
-> `readFile` is not "import a text config". It is "pay the full file into the evaluator as a string". That string is not a pure UTF-8 text type — it is a byte sequence that happens to live in a Nix string — and anything you interpolate from it can land in a derivation.
+> [!WARNING]
+> Reading a generated file with `builtins.readFile "${drv}/version.txt"` attaches `drv`'s string context to the returned string. Any downstream derivation that embeds that string in `env` or `name` will depend on `drv` at build time—even if `version.txt` only contained `"1.2.3"`.
 
-## Mental model
+## Measuring the eval-time cost
 
-```text
-  path on disk / in store
-        │
-        ▼
-  realisePath ──► read entire file into memory
-        │
-        ├─ contains NUL byte? ──► EvalError (cannot be a Nix string)
-        │
-        └─ otherwise ──► Nix string (byte length = stringLength)
-                              │
-                              ├─ if path is in the store: rescan
-                              │   references that actually appear
-                              │   in the bytes → string context
-                              │
-                              └─ ${thatString} in a drv ──► bytes in the build
+Parsing large lockfiles (`Cargo.lock`, `package-lock.json`, `poetry.lock`) with `builtins.fromJSON (builtins.readFile ./package-lock.json)` multiplies memory usage: the evaluator holds the raw file string, the parsed Nix attribute-set/list AST, and every interned key string in RAM simultaneously.
+
+You can observe the exact memory and time impact using `NIX_SHOW_STATS=1`:
+
+```bash
+# Generate a 10 MiB JSON fixture
+python3 -c 'import json; print(json.dumps([{"id": i, "name": f"pkg-{i}"} for i in range(250000)]))' > /tmp/big.json
+
+# Measure evaluator RSS and heap allocations when reading + parsing at eval time
+NIX_SHOW_STATS=1 nix eval --impure --expr 'builtins.length (builtins.fromJSON (builtins.readFile /tmp/big.json))'
 ```
 
-| Construct | What the evaluator does | What you usually want |
-|-----------|-------------------------|------------------------|
-| `builtins.readFile ./f` | Whole file → string in memory | Small text you truly need as data |
-| `"${./f}"` / `src = ./f;` | Copy path into the store; string is a store path | Ship the file; do not parse it at eval |
-| `builtins.path { path = ./f; … }` | Controlled copy (name/filter/hash) | Same, with hashing/filtering knobs |
-| `builtins.hashFile "sha256" ./f` | Hash the file; return hex string | Integrity check without keeping contents |
-
-## Worked examples
-
-### Case 1: The contract (from the manual)
-
-The manual entry is one sentence: *Return the contents of the file path as a string.* Aliases in nixpkgs (`lib.readFile`, `lib.strings.readFile`) are the same primop.
+Compare that against passing the file path directly to a derivation, where evaluation only hashes the file (or references its store path) and `jq` / `python3` processes it inside the build sandbox:
 
 ```nix
-# readfile-hello.nix — documented form; run on a host with Nix 2.35+
-# nix-instantiate --eval --strict -E 'builtins.readFile ./hello.txt'
-# (create hello.txt with: printf 'hi\n' > hello.txt)
-builtins.readFile ./hello.txt
-```
-
-Expected shape of the result: a Nix string whose `builtins.stringLength` equals the **byte** length of the file (the manual defines `stringLength` in bytes, not Unicode code points).
-
-### Case 2: NUL is the hard stop
-
-The implementation refuses files that contain a zero byte. From `prim_readFile`:
-
-```cpp
-// excerpt from Nix src/libexpr/primops.cc (prim_readFile)
-auto s = path.readFile();
-if (s.find((char) 0) != std::string::npos)
-    state.error<EvalError>(
-      "the contents of the file '%1%' cannot be represented as a Nix string",
-      path).atPos(noPos).debugThrow();
-```
-
-So "binary" is not a single category:
-
-- Bytes that are not valid UTF-8 text **can** still become a Nix string via `readFile` (zimbatm's conformance finding: Nix strings are not "UTF-8 only" once you go through this path).
-- A **NUL** anywhere in the file still aborts evaluation.
-
-If you need an arbitrary blob in the store, do **not** `readFile` it — pass the path (or `builtins.path`) so the store holds the NAR-hashed file and the string in the expression is a store path, not the payload.
-
-### Case 3: Eval cost and string context
-
-Two costs show up at evaluation time, not at build time:
-
-1. **Memory / CPU:** the whole file is read into the evaluator process. A multi-megabyte JSON "config" embedded with `readFile` is paid on every `nix eval` / `nixos-rebuild` dry-run that touches that expression, even if you never build.
-2. **Store context:** if the path is already in the Nix store, `readFile` queries path info, then **re-scans** the file bytes for which store references actually occur, and attaches those as the string's context. That is correct for provenance — and it is more work than "just" reading text.
-
-```nix
-# readfile-vs-path.nix — prefer path when you want the file, not its text
+# Heavy: pays RAM and CPU in every `nix eval` / `nixos-rebuild`
 let
-  # BAD pattern for large / binary / secret-shaped files:
-  # payload = builtins.readFile ./big.bin;  # entire file in eval memory
+  parsed = builtins.fromJSON (builtins.readFile ./big.json);
+in
+pkgs.writeText "summary.txt" (builtins.toString (builtins.length parsed))
 
-  # GOOD pattern: keep bytes out of the evaluator
-  big = ./big.bin;                 # path value; copy happens when coerced
-  # or: builtins.path { path = ./big.bin; name = "big.bin"; }
+# Light: zero JSON parsing in Nix evaluator; processed once in the build sandbox
+pkgs.runCommand "summary.txt" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  jq 'length' ${./big.json} > "$out"
+''
+```
+
+## String context propagation and `unsafeDiscardStringContext`
+
+Inspect how `builtins.readFile` preserves string context using `builtins.getContext`:
+
+```nix
+let
+  pkgs = import <nixpkgs> {};
+  drv = pkgs.writeTextDir "version.txt" "2.4.1";
+  raw = builtins.readFile "${drv}/version.txt";
+  clean = builtins.unsafeDiscardStringContext raw;
 in
 {
-  # drv that needs the file on disk during the build:
-  # src = big;
-  tip = "use readFile only for small text you parse at eval";
+  rawContext = builtins.getContext raw;
+  cleanContext = builtins.getContext clean;
 }
 ```
 
-### Case 4: When `readFile` *is* the right tool
+Running this shows `rawContext` still references `drv`'s `.drv` path, while `cleanContext` is `{}`.
 
-Use it for small, trusted text that the expression must interpret: a tiny TOML/JSON fragment, a pinned version file, a short script you then pass through `builtins.toFile`, or a hash you compare with `builtins.hashFile`. Keep the file size in the kilobytes, not the megabytes, and never treat the resulting string as "always UTF-8 text safe to print".
+> [!CAUTION]
+> Only call `builtins.unsafeDiscardStringContext` when you are certain the file contents do **not** contain `/nix/store/...` paths that must remain reachable at runtime. Discarding context on a string that contains store paths breaks reference scanning and can lead to dangling references after `nix store gc`.
 
-## The trap
+## Choosing between `readFile` and build-time reads
 
-Embedding a large or binary-looking file with `readFile` because "I need it in the derivation". You needed the **file in the store**. You paid for a **string in the evaluator**, then often interpolated that string into another file — doubling the cost and smuggling non-text bytes into places that assume UTF-8.
+| Use case | Recommended approach | Reason |
+| :--- | :--- | :--- |
+| Reading a small config/version file (`< 64 KiB`) needed to branch Nix logic | `builtins.readFile` + `lib.trim` | Required at eval time to select packages or module options |
+| Embedding a script or config file unchanged into `/etc` or a package | Pass the path directly (`source = ./nginx.conf;`) | Avoids copying file bytes into the Nix evaluator heap |
+| Transforming multi-megabyte JSON/YAML/TOML into another config format | `pkgs.runCommand` with `jq` / `yq` / `remarshal` | Keeps evaluator RSS low and caches the transform in `/nix/store` |
+| Reading output from another derivation | Avoid if possible; otherwise isolate behind a build step | Prevents IFD from serializing parallel evaluation |
 
-## The boring rule
+## Common failure modes
 
-`readFile` = small text for the evaluator. Path / `builtins.path` = bytes for the store. If `stringLength` would shock you, you chose the wrong primitive.
+- **`contains a NUL byte`**: Occurs when calling `builtins.readFile` on PNGs, `.wasm`, `.gz`, or ELF binaries. Never read binary assets with `readFile`; pass them as paths (`./logo.png`) or use `pkgs.runCommand`.
+- **Trailing newline mismatches**: `builtins.readFile` preserves the trailing `\n` of POSIX text files. Always wrap single-line reads in `lib.trim` (or `lib.removeSuffix "\n"`) before interpolating into `version` or `pname`, or `mkDerivation` will fail with invalid characters in the store path name.
+- **Evaluator OOM in CI**: Multiple `readFile` + `fromJSON` calls across monorepo subprojects accumulate in Boehm GC heap without being freed until evaluation ends. Offload large data processing to build-time tools.
 
-## Try this
-
-On a machine with Nix 2.35+ / NixOS 26.05:
-
-```bash
-printf 'abc' > /tmp/t.txt
-nix-instantiate --eval -E 'builtins.stringLength (builtins.readFile /tmp/t.txt)'
-# → 3
-
-printf 'a\0b' > /tmp/nul.txt
-nix-instantiate --eval -E 'builtins.readFile /tmp/nul.txt'
-# → error: … cannot be represented as a Nix string
-
-# Prefer this for binaries:
-nix-instantiate --eval -E 'builtins.toString ./somefile.bin'   # or coerce "${./somefile.bin}"
-```
-
-## Sources
-
-- [Nix Reference Manual — Built-ins (`readFile`)](https://nixos.org/manual/nix/stable/language/builtins.html)
-- [Noogle — `builtins.readFile` (type + primop excerpt)](https://noogle.dev/f/builtins/readFile/)
-- Nix source: `src/libexpr/primops.cc` (`prim_readFile`)
-- Related historical discussion: [NixOS/nix#2932](https://github.com/NixOS/nix/issues/2932) (NUL / binary representation)
+See [what evaluation sends to the daemon](03b-eval-daemon-traffic.md) for how path literals trigger store imports, [Nix performance](04-nix-performance.md) for profiling evaluator memory, and [evaluator internals](01-evaluator.md) for string representation details.

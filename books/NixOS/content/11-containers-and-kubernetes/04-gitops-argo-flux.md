@@ -4,172 +4,269 @@ title: GitOps with Argo CD and Flux
 
 # GitOps with Argo CD and Flux
 
-SSH-from-laptop `kubectl apply` does not scale and does not audit. The boring default is: **the cluster pulls generated YAML from git (Flux or Argo), and Nix only runs in CI to refresh that YAML**.
+GitOps controllers such as Argo CD and Flux continuously reconcile cluster state against declarative manifests stored in Git or OCI registries. Integrating Nix into a GitOps workflow requires deciding where Nix evaluation happens: inside the CI pipeline before artifacts reach the cluster, or inside the cluster's reconciliation controller itself.
 
-## Mental model
+Running Nix evaluation inside a cluster control plane introduces significant operational overhead—large `nixpkgs` evaluations can exhaust `argocd-repo-server` memory, and uncached builds stall reconciliation loops. Conversely, pre-rendering manifests in CI and publishing signed OCI artifacts or rendered Git branches keeps the cluster control plane minimal, fast, and auditable while preserving full Nix reproducibility.
 
-| Tool | Pull model |
-|---|---|
-| Flux | controllers reconcile `GitRepository` + `Kustomization` |
-| Argo CD | Application CR points at a git path |
+## Choosing the Reconciliation Boundary
 
-Both want **plain YAML** in the repo (or a Helm release they render). They do not eval your flake on the control plane. CI:
+| Architecture | Evaluation Location | Cluster Footprint | Typical Latency | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| CI Pre-Rendered Git Branch | CI Runner | Zero Nix binaries in cluster | Seconds (plain YAML sync) | Most production clusters with Argo CD or Flux |
+| CI Signed OCI Artifacts | CI Runner | Zero Nix binaries; Cosign verify in Flux | Seconds (OCI pull) | Air-gapped or supply-chain-hardened Flux clusters |
+| Argo CD CMP v2 Sidecar | `argocd-repo-server` pod | Nix + remote store cache in cluster | 10–90s per eval (cached) | Self-service monorepos requiring live PR previews without CI pushback |
 
+> [!IMPORTANT]
+> Never embed plaintext secrets into Nix derivations that generate GitOps manifests. Everything evaluated by Nix is written to `/nix/store`, which is world-readable on build hosts and caches. Reference `ExternalSecret`, `SealedSecret`, or SOPS-encrypted resources instead.
+
+## Architecture 1: CI Pre-Rendering for Argo CD and Flux
+
+In the pre-rendered pattern, your source repository holds `flake.nix` and typed Nix modules, while CI builds each environment's manifest tree (`nix build .#manifests-prod`), validates schemas and policies (`kubeconform`, `kyverno`), and publishes the resulting YAML.
+
+### Flake Outputs for Multi-Environment Manifests
+
+A clean flake exposes one output package per cluster environment and a matching `checks` target so `nix flake check` catches invalid Kubernetes resources before any manifest is published:
+
+```nix
+{
+  description = "GitOps manifest generator with policy validation";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    flake-utils.url = "github:numtide/flake-utils";
+  };
+
+  outputs = { self, nixpkgs, flake-utils }:
+    flake-utils.lib.eachDefaultSystem (system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
+        yamlFormat = pkgs.formats.yaml { };
+
+        mkEnvironment = { name, namespace, replicas, imageTag }:
+          let
+            deployment = yamlFormat.generate "deployment.yaml" {
+              apiVersion = "apps/v1";
+              kind = "Deployment";
+              metadata = {
+                name = "payments-api";
+                inherit namespace;
+                labels."app.kubernetes.io/name" = "payments-api";
+              };
+              spec = {
+                inherit replicas;
+                selector.matchLabels."app.kubernetes.io/name" = "payments-api";
+                template = {
+                  metadata.labels."app.kubernetes.io/name" = "payments-api";
+                  spec.containers = [{
+                    name = "payments-api";
+                    image = "ghcr.io/example/payments-api:${imageTag}";
+                    securityContext = {
+                      allowPrivilegeEscalation = false;
+                      readOnlyRootFilesystem = true;
+                      runAsNonRoot = true;
+                    };
+                  }];
+                };
+              };
+            };
+          in
+          pkgs.runCommand "manifests-${name}" { } ''
+            mkdir -p "$out"
+            cp ${deployment} "$out/deployment.yaml"
+          '';
+
+        prodManifests = mkEnvironment {
+          name = "prod";
+          namespace = "payments-prod";
+          replicas = 4;
+          imageTag = "sha256-9f86d081884c7d659a2feaa0c55ad015";
+        };
+      in {
+        packages.manifests-prod = prodManifests;
+
+        checks.kubeconform-prod = pkgs.runCommand "kubeconform-prod" {
+          nativeBuildInputs = [ pkgs.kubeconform ];
+        } ''
+          kubeconform -strict -kubernetes-version 1.32.0 ${prodManifests}/*.yaml
+          touch "$out"
+        '';
+      });
+}
 ```
-nix build .#manifests  →  commit generated/  →  Flux applies
-```
 
-Pick **one**. Running Argo and Flux on the same cluster is a fight.
+### Delivering Signed OCI Artifacts to Flux
 
-## Worked examples
-
-### Case 1: Generated tree layout
-
-```
-generated/
-  desk/
-    namespace.yaml
-    deploy.yaml
-    svc.yaml
-```
+Flux v2 natively reconciles `OCIRepository` resources and verifies Cosign signatures before applying manifests. In CI, build the Nix output, push it as an OCI artifact with `flux push artifact`, and sign it:
 
 ```bash
-nix build .#manifests
-rsync -a --delete result/ generated/desk/
-git add generated && git diff --cached
+nix flake check
+nix build .#manifests-prod -o result-prod
+
+flux push artifact oci://ghcr.io/example/cluster-manifests:prod-"${GITHUB_SHA}" \
+  --path=./result-prod \
+  --source="$(git config --get remote.origin.url)" \
+  --revision="$(git branch --show-current)@sha1:${GITHUB_SHA}"
+
+cosign sign --yes "ghcr.io/example/cluster-manifests:prod-${GITHUB_SHA}"
 ```
 
-Human reviews the YAML, not the Nix, at merge time — or reviews both.
-
-### Case 2: Flux GitRepository (illustrative)
-
-Save as `generated/flux/gitrepo.yaml`:
+On the cluster, configure Flux to verify the keyless OIDC signature from your CI identity before reconciling the `Kustomization`:
 
 ```yaml
-# gitrepo.yaml
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: GitRepository
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
 metadata:
-  name: desk
+  name: prod-manifests
   namespace: flux-system
 spec:
   interval: 1m
-  url: https://git.desk.internal/platform/desk.git
+  url: oci://ghcr.io/example/cluster-manifests
   ref:
-    branch: main
-```
-
-The URL is your repo. Auth is a Secret Flux already knows, not a token in Nix.
-
-### Case 3: Kustomization pointing at generated YAML
-
-```yaml
-# kustomization-flux.yaml
+    semver: "*"
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: "^https://token.actions.githubusercontent.com$"
+        subject: "^https://github.com/example/infra/\\.github/workflows/release\\.yml@refs/heads/main$"
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: desk-api
+  name: prod-workloads
   namespace: flux-system
 spec:
   interval: 5m
-  sourceRef:
-    kind: GitRepository
-    name: desk
-  path: ./generated/desk
+  path: ./
   prune: true
-  wait: true
-  timeout: 5m
-  targetNamespace: desk
+  sourceRef:
+    kind: OCIRepository
+    name: prod-manifests
 ```
 
-`prune: true` deletes objects you removed from git. That is the point. Test in **staging** first: delete `deploy.yaml` in a branch that Flux watches on the staging cluster, `flux reconcile kustomization desk-api --with-source`, confirm the Deployment is gone, then merge the same prune policy to prod.
+> [!TIP]
+> Because Flux pulls the OCI artifact directly, you do not need to commit generated YAML back into Git, eliminating merge conflicts on automated PRs and keeping Git history focused on Nix source changes.
 
-`wait: true` blocks the Kustomization until health checks pass. Without it, Flux marks the apply done while pods are still `CrashLoop`. `targetNamespace` keeps generated namespaced objects out of `flux-system`.
+## Architecture 2: Argo CD Config Management Plugin (CMP v2)
 
-```bash
-flux diff kustomization desk-api --path generated/desk
+When teams want Argo CD to evaluate `flake.nix` directly on repository changes, Argo CD requires a **CMP v2 sidecar container** attached to `argocd-repo-server` (legacy `configManagementPlugins` entries in `argocd-cm` were removed in Argo CD v2.x/v3.x).
+
+### Building the Nix CMP Sidecar Image
+
+Build a minimal container image containing `nix`, `git`, `cacert`, and the CMP entrypoint using `pkgs.dockerTools.buildLayeredImage`:
+
+```nix
+{ pkgs, argocdCmpBinary }:
+
+pkgs.dockerTools.buildLayeredImage {
+  name = "ghcr.io/example/argocd-nix-cmp";
+  tag = "latest";
+  contents = [
+    pkgs.nix
+    pkgs.git
+    pkgs.cacert
+    pkgs.coreutils
+    pkgs.bash
+    argocdCmpBinary
+  ];
+  config = {
+    Entrypoint = [ "/bin/argocd-cmp-server" ];
+    Env = [
+      "NIX_CONFIG=experimental-features = nix-command flakes\nsandbox = false\nsubstituters = https://cache.nixos.org https://cache.internal.example\ntrusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= cache.internal.example:AAAA..."
+      "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
+    ];
+  };
+}
 ```
 
-That diff is what on-call reads. If it wants to delete a CRD or a Namespace you still need, `prune` is too wide — split those objects into a Kustomization with `prune: false`.
+### Plugin Definition and Sidecar Patch
 
-### Case 4: CI gate
+Mount the `plugin.yaml` ConfigMap into the sidecar at `/home/argocd/cmp-server/config/plugin.yaml` and share `/var/run/argocd` and `/home/argocd/cmp-server/plugins` with `argocd-repo-server`:
 
 ```yaml
-# .github/workflows/manifests.yml
-name: manifests
-on: [pull_request]
-jobs:
-  gen:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
-      - run: nix build .#manifests
-      - run: diff -ru generated/desk result
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nix-cmp-plugin
+  namespace: argocd
+data:
+  plugin.yaml: |
+    apiVersion: argoproj.io/v1alpha1
+    kind: ConfigManagementPlugin
+    metadata:
+      name: nix-flake
+    spec:
+      version: v1.0
+      discover:
+        fileName: "flake.nix"
+      generate:
+        command: ["bash", "-c"]
+        args:
+          - |
+            set -euo pipefail
+            out=$(nix build --no-link --print-out-paths ".#${ARGOCD_ENV_NIX_ATTR:-manifests}")
+            find "$out" -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) -exec cat {} + -exec printf '\n---\n' \;
 ```
 
-If someone edited YAML by hand, the PR fails. Edit Nix, regenerate, commit both. `diff` against `result/` (the store path), not against a dirty working tree. Empty diff on a no-op commit is the contract.
-
-Optional: `kubeconform` / `kubectl --dry-run=server apply -f` against staging as a second job. Nix generating YAML does not prove the API server will accept it.
-
-### Case 5: Argo Application (if the org standardised on Argo)
+In the `Application` manifest, pass `NIX_ATTR` via `spec.source.plugin.env`:
 
 ```yaml
-# application.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: desk-api
+  name: payments-prod
   namespace: argocd
 spec:
   project: default
   source:
-    repoURL: https://git.desk.internal/platform/desk.git
+    repoURL: https://github.com/example/infra.git
     targetRevision: main
-    path: generated/desk
+    path: clusters/prod
+    plugin:
+      name: nix-flake
+      env:
+        - name: NIX_ATTR
+          value: manifests-prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: desk
+    namespace: payments-prod
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
 ```
 
-Same generated path. Do not point Argo at `helm/` with unpinned deps. `selfHeal: true` reverts `kubectl edit` on the cluster — that is the GitOps contract, not a bug. Pin `targetRevision` to a **tag** for production if you need a freeze; `main` is a moving apply.
+## Synchronizing Container Digests with `flake.lock`
 
-Turn prune on in the staging Application first. Argo's prune of a shared `Namespace` or a CRD is the same footgun as Flux.
+A common GitOps gap occurs when container images are built in one pipeline and Kubernetes manifests are updated in another, leaving a window where manifests reference tags that do not yet exist in the registry. When both the container image derivation ([Container Images Built with Nix](01-container-images-with-nix.md)) and the manifest generator live in the same flake or are linked as flake inputs, the manifest references `${image.imageName}:${image.imageTag}` directly from the Nix evaluation. Updating `flake.lock` atomically updates both the binary inside the container and the tag inside the Kubernetes `Deployment`.
 
-Secrets in that tree stay encrypted. If you use KSOPS / Flux `sops-secrets`, the **cipher** is in git; the controller decrypts in-cluster. Plain `Secret` YAML in `generated/` is the store-is-public bug again.
+## Failure Modes and Mitigations
 
-```yaml
-# do not
-apiVersion: v1
-kind: Secret
-stringData:
-  password: hunter2
-```
+### `argocd-repo-server` OOMKills During `nix eval`
 
-## The trap
+Evaluating `nixpkgs` inside a sidecar container with a 512Mi memory limit routinely triggers Linux OOMKills, especially when multiple `Application` resources reconcile concurrently.
 
-The trap is **the laptop as GitOps**: `flux reconcile` after `kubectl apply` after `nix build` that never got pushed. Git is the desired state. If it is not in `main`, the cluster should not have it.
+- **Fix**: Prefer Architecture 1 (CI pre-rendering) for production clusters. If you must use a CMP v2 sidecar, allocate at least 4Gi memory to the sidecar, configure a dedicated Harmonia or Attic binary cache on the cluster network, and set `ARGOCD_EXEC_TIMEOUT` to `180s`.
 
-The other trap is **`prune: true` first applied in production**. A deleted YAML is a deleted Deployment. Staging cluster, then prod. A third: committing plaintext `Secret` YAML (Case 5). A fourth: skipping the CI `diff` so generated/ and Nix drift.
+### Infinite `OutOfSync` Flapping from Impure Evaluation
 
-## The boring rule
+If a Nix expression uses `builtins.currentTime`, `builtins.getEnv`, or an unpinned flake input, every CMP `generate` run produces different annotations or timestamps, causing Argo CD to report `OutOfSync` continuously.
 
-- One GitOps controller. Generated YAML in git. Nix in CI.
-- `diff -ru generated/ result` on every PR. Empty on no-ops.
-- `prune` + `wait` in **staging** before production. Split CRDs/namespaces if prune would eat them.
-- Secrets still not in that YAML (sops + KSOPS / External Secrets).
-- Pin git `targetRevision` to a tag for prod if you need freeze.
+- **Fix**: Never pass `--impure` in `plugin.yaml`. Run `nix flake check` in CI to verify pure evaluation, and strip dynamic timestamps from any wrapped Helm charts.
 
-## Try this
+### Sandbox Failures Inside Unprivileged Pods
 
-1. `diff -ru` two `nix build .#manifests` trees with no edits — empty.
-2. Change a replica count in Nix, regenerate, read the YAML diff as if you were on-call.
-3. Write a one-page "we use Flux xor Argo" note in the desk repo.
-4. Confirm `kubectl` on your laptop is **read** against prod, not write (RBAC).
-5. On a lab cluster, enable prune, delete one generated manifest, reconcile, confirm the object is gone. Then restore it from git.
+Inside Kubernetes pods without `SYS_ADMIN` capabilities or user namespaces, Nix's Linux build sandbox (`sandbox = true`) fails with `clone: Operation not permitted`.
+
+- **Fix**: Set `sandbox = false` in the sidecar's `NIX_CONFIG` only when the sidecar exclusively evaluates pure manifest derivations from trusted internal repositories, or delegate actual builds to an external remote Nix builder over SSH and fetch only pre-built paths from an internal binary cache.
+
+### Unpruned `/nix/store` Exhausting Ephemeral Storage
+
+Repeated `nix build` invocations inside an `emptyDir` or PVC mounted at `/nix/store` fill node ephemeral storage and evict the `argocd-repo-server` pod.
+
+- **Fix**: Mount `/nix/store` on a dedicated PVC with a periodic `nix-collect-garbage --delete-older-than 3d` CronJob or sidecar loop, and set `max-free` / `min-free` thresholds in `NIX_CONFIG`.
+
+## Related Topics
+
+- [Container Images Built with Nix](01-container-images-with-nix.md) for deterministic image tags consumed by GitOps manifests.
+- [Helm Charts Generated from Nix](03-helm-charts-from-nix.md) for rendering upstream Helm charts inside GitOps pipelines.
+- [Service Mesh and Observability](05-service-mesh-observability.md) for validating Gateway API, Cilium, and telemetry manifests before GitOps sync.

@@ -1,34 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="Nix evaluation versus realization">
-  <style>
-    .t { font-family: ui-sans-serif, system-ui, sans-serif; fill: #7a8fa6; }
-    .title { font-size: 15px; font-weight: 700; }
-    .label { font-size: 12px; font-weight: 600; }
-    .small { font-size: 11px; opacity: 0.85; }
-    .box { fill: none; stroke: #7a8fa6; stroke-width: 1.6; }
-    .edge { fill: none; stroke: #7a8fa6; stroke-width: 1.4; opacity: 0.8; marker-end: url(#n2); }
-  </style>
-  <defs>
-    <marker id="n2" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#7a8fa6" opacity="0.8"/>
-    </marker>
-  </defs>
-  <text x="360" y="26" text-anchor="middle" class="t title">Two phases people collapse into “building”</text>
-
-  <rect class="box" x="40" y="60" width="180" height="90" rx="10"/>
-  <text x="130" y="95" text-anchor="middle" class="t label">Nix expression</text>
-  <text x="130" y="118" text-anchor="middle" class="t small">.nix / flake outputs</text>
-
-  <rect class="box" x="270" y="60" width="180" height="90" rx="10"/>
-  <text x="360" y="95" text-anchor="middle" class="t label">evaluate</text>
-  <text x="360" y="118" text-anchor="middle" class="t small">compute plan / .drv</text>
-
-  <rect class="box" x="500" y="60" width="180" height="90" rx="10"/>
-  <text x="590" y="95" text-anchor="middle" class="t label">realize</text>
-  <text x="590" y="118" text-anchor="middle" class="t small">download or compile</text>
-
-  <path class="edge" d="M220,105 H270"/>
-  <path class="edge" d="M450,105 H500"/>
-
-  <text x="360" y="185" text-anchor="middle" class="t small">Substituters short-circuit realize when a trusted cache has the path.</text>
-  <text x="360" y="206" text-anchor="middle" class="t small">Errors can be eval-time (language/types) or build-time (compile/test).</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Nix evaluation versus realization" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Nix Evaluation vs Realization</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Phase 1 evaluates Nix expressions into .drv plans; Phase 2 realizes outputs into /nix/store</text>
+<path d="M 218 150 H 318" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="230.0" y="108.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="268" y="127.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">eval</text>
+<path d="M 482 150 H 586" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="482.0" y="108.0" width="104" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="534" y="127.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">instantiate</text>
+<path d="M 668 234 V 286" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="630.0" y="242.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="668" y="261.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">realize</text>
+<path d="M 586 326 H 424" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="449.5" y="286.0" width="111" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="505" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">write output</text>
+<path d="M 192 326 H 260" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="178.0" y="286.0" width="96" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="226" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">substitute</text>
+<rect x="42" y="110" width="176" height="80" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 128 L 42 119 Q 42 110 51 110 L 209 110 Q 218 110 218 119 L 218 128 Z" fill="#e8eef5"/>
+<line x1="42" y1="128" x2="218" y2="128" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="119" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="119" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="119" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">{ pkgs }: pkgs.hello</text>
+<text x="52" y="159" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  flake.nix / .nix</text>
+<text x="52" y="174" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  pure expression</text>
+<text x="130.0" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Nix Expression</text>
+<text x="130.0" y="221" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">inputs + .nix files</text>
+<rect x="318" y="110" width="164" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="329.0" y="119.0" width="67.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="404.0" y="119.0" width="67.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="329.0" y="154.0" width="67.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="404.0" y="154.0" width="67.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="400.0" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Evaluate (nix eval)</text>
+<text x="400.0" y="221" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">produces .drv build plan</text>
+<path d="M 668.0 122.0 L 696.0 136.0 L 668.0 150.0 L 640.0 136.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 640.0 136.0 L 668.0 150.0 L 668.0 178.0 L 640.0 164.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 696.0 136.0 L 668.0 150.0 L 668.0 178.0 L 696.0 164.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="668.0" cy="136.0" r="3.5" fill="#7c3aed"/>
+<text x="668.0" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Derivation (.drv)</text>
+<text x="668.0" y="221" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/nix/store/...-hello.drv</text>
+<path d="M 75.8 350.8 H 160.1 C 177.0 350.8 186.4 339.3 186.4 326.0 C 186.4 313.6 177.0 305.0 163.9 305.0 C 159.2 292.7 145.1 287.9 130.1 291.7 C 120.8 287.0 102.0 287.9 94.5 301.2 C 77.6 297.4 62.6 307.0 62.6 322.2 C 51.4 324.1 47.6 333.6 51.4 342.2 C 55.1 348.9 64.5 350.8 75.8 350.8 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="83.0" y="321.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="108.0" y="321.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="133.0" y="321.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="117.0" y="382" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Binary Cache</text>
+<text x="117.0" y="397" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">cache.nixos.org</text>
+<path d="M 260 297 L 260 355 A 82.0 11 0 0 0 424 355 L 424 297 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 260 317.3 A 82.0 9.35 0 0 0 424 317.3" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 260 337.6 A 82.0 9.35 0 0 0 424 337.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="342.0" cy="297" rx="82.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="342.0" y="382" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">5. Store Output</text>
+<text x="342.0" y="397" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/nix/store/...-hello</text>
+<rect x="586" y="286" width="164" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="598" y="297" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="603" y1="300" x2="603" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="608" y1="300" x2="608" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="613" y1="300" x2="613" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="618" y1="300" x2="618" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="628" y="299.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="732" cy="303" r="2.3" fill="#22c55e"/>
+<rect x="598" y="315" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="603" y1="318" x2="603" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="608" y1="318" x2="608" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="613" y1="318" x2="613" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="618" y1="318" x2="618" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="628" y="317.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="732" cy="321" r="2.3" fill="#3b82f6"/>
+<rect x="598" y="333" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="603" y1="336" x2="603" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="608" y1="336" x2="608" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="613" y1="336" x2="613" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="618" y1="336" x2="618" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="628" y="335.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="732" cy="339" r="2.3" fill="#2f855a"/>
+<text x="668.0" y="382" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. Realize (Builder)</text>
+<text x="668.0" y="397" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">sandbox build or cache hit</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Evaluation is fast and pure; realization either downloads from cache or runs a sandboxed build</text>
 </svg>

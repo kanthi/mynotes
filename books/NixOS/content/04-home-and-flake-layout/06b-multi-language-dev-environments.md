@@ -4,215 +4,181 @@ title: Multi-Language Development Environments
 
 # Multi-Language Development Environments
 
-**Goal:** Construct complex, polyglot developer shells (`devShells`) that unify Go, Rust, Python, Node.js, and C native dependencies within a single hermetic flake, isolating compiler toolchains and managing environment variables (`PKG_CONFIG_PATH`, `LD_LIBRARY_PATH`) cleanly.
+Polyglot repositories—a Rust backend with a TypeScript frontend, Python ML tooling calling C++ shared libraries, or a Go CLI embedding CGO dependencies—expose subtle linking and `PATH` issues on NixOS. Because `/nix/store` isolates libraries rather than placing them in `/usr/lib`, a polyglot `devShell` must explicitly wire compilers, `pkg-config`, dynamic library paths, and language-specific package managers.
 
-> [!NOTE]
-> This chapter extends the foundations of `01-concepts/08-flakes-devshell.md` and `06-direnv-devshell.md`. Rather than examining single-language hello-world shells, we tackle modern production projects where microservices, frontend applications, and native C bindings coexist in a single monorepo.
+## `mkShell` vs. `mkShellNoCC`
 
+`pkgs.mkShell` includes `stdenv` (GCC/Clang, `binutils`, `coreutils`, `gnugrep`). `pkgs.mkShellNoCC` omits the C compiler toolchain, keeping closure size smaller for pure TypeScript, Go (`CGO_ENABLED=0`), or pure Python projects.
 
-## The Polyglot Monorepo Reality
+Use `pkgs.mkShell` whenever any language ecosystem compiles native extensions:
 
-Modern software projects are rarely monoglot. A typical enterprise stack often consists of:
-- A high-performance core engine written in **Rust** or **C++**.
-- A network API layer written in **Go**.
-- Machine learning or data analytics pipelines written in **Python**.
-- An administrative dashboard built with **TypeScript / Node.js**.
-- Shared native libraries requiring system dependencies like `openssl`, `libpq`, `sqlite`, or `zlib`.
+- **Rust**: crates using `cc`, `bindgen`, or `openssl-sys`
+- **Python**: `uv` or `pip` building wheels from source (`cffi`, `cryptography`, `numpy`)
+- **Node.js**: native addons built via `node-gyp`
+- **Go**: `CGO_ENABLED=1` (SQLite drivers, RocksDB bindings, eBPF/pcap wrappers)
 
-In traditional setups, developers install version managers for every tool: `nvm`, `rustup`, `pyenv`, `asdf`, and `gvm`. These tools mutate the user's home directory, conflict with system package managers, and fail to provide non-language native C libraries.
+## Native Dependencies and Dynamic Linking
 
-Nix eliminates this fragmentation. A single `flake.nix` provides every compiler, runtime, package manager, and C header file in a reproducible sandbox.
-
----
-
-## The Anatomy of a Polyglot `devShell`
-
-In Nix, `pkgs.mkShell` constructs an environment containing compilers, tools, environment variables, and shell startup hooks. When you enter this shell with `nix develop`, the environment is populated without polluting global `$PATH`.
-
-```text
-┌────────────────────────────────────────────────────────┐
-│                   mkShell Environment                  │
-│                                                        │
-│  Compilers & Tools:                                    │
-│  ├── Go 1.23, Rust 1.80, Python 3.12, Node.js 22       │
-│  └── CMake, pkg-config, protobuf, sqlc, golangci-lint  │
-│                                                        │
-│  Native Libraries & Headers:                           │
-│  ├── openssl, postgresql, libffi, zlib                 │
-│  └── PKG_CONFIG_PATH, LD_LIBRARY_PATH exported         │
-│                                                        │
-│  Hooks & Runtime Isolation:                            │
-│  ├── Python venv bootstrap in .direnv/python-venv      │
-│  ├── Isolated GOPATH & GOBIN in .direnv/go             │
-│  └── CARGO_HOME & npm cache mapped to project root     │
-└────────────────────────────────────────────────────────┘
-```
-
----
-
-## Production Multi-Language Flake
-
-Here is a complete, production-grade `flake.nix` for a polyglot repository:
+In `mkShell`, `packages` (an alias for `nativeBuildInputs`) puts binaries on `PATH` and runs setup hooks such as `pkg-config`. Libraries needed by `pkg-config` or C linkers (headers and `.so` files) belong in `buildInputs` or `packages` when `pkg-config` is present, so the `pkg-config` setup hook populates `PKG_CONFIG_PATH` automatically:
 
 ```nix
+pkgs.mkShell {
+  nativeBuildInputs = with pkgs; [
+    pkg-config
+    cmake
+  ];
+  buildInputs = with pkgs; [
+    openssl
+    postgresql.lib
+    zlib
+  ];
+}
+```
+
+### Handling Prebuilt Python Wheels and Native Binaries
+
+Prebuilt Python wheels installed via `uv` or `pip` often link against `libstdc++.so.6`, `zlib`, or `libgcc_s.so.1` expecting them on the dynamic linker search path. On NixOS, `NIX_LD` (when `programs.nix-ld.enable = true` is set on the host) or `LD_LIBRARY_PATH` inside the `devShell` supplies those shared objects:
+
+```nix
+# Inside mkShell
+env = {
+  LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+    pkgs.stdenv.cc.cc.lib
+    pkgs.zlib
+    pkgs.openssl
+  ];
+};
+```
+
+> [!WARNING]
+> Setting `LD_LIBRARY_PATH` globally in `home.sessionVariables` can break system binaries built against different library versions. Scope `LD_LIBRARY_PATH` strictly to the project `devShell` where prebuilt third-party binaries require it.
+
+## Polyglot Flake Example: Rust + TypeScript + Python
+
+The following `flake.nix` combines a Rust API, a `pnpm` TypeScript frontend, and a `uv`-managed Python data pipeline in one reproducible `devShell`:
+
+```nix
+# flake.nix
 {
-  description = "Production Polyglot Development Environment";
+  description = "Polyglot workspace: Rust + TypeScript + Python";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    flake-utils.url = "github:numtide/flake-utils";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, flake-utils, rust-overlay }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
-        overlays = [ (import rust-overlay) ];
-        pkgs = import nixpkgs {
-          inherit system overlays;
-          config.allowUnfree = true;
-        };
+  outputs = { self, nixpkgs, rust-overlay }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
+        f (import nixpkgs {
+          inherit system;
+          overlays = [ rust-overlay.overlays.default ];
+        })
+      );
+    in
+    {
+      devShells = forAllSystems (pkgs:
+        let
+          rustToolchain = pkgs.rust-bin.stable.latest.default.override {
+            extensions = [ "rust-src" "rust-analyzer" "clippy" ];
+          };
+        in
+        {
+          default = pkgs.mkShell {
+            nativeBuildInputs = with pkgs; [
+              pkg-config
+              clang
+              mold
+            ];
 
-        # Pinned Rust toolchain with components
-        rustToolchain = pkgs.rust-bin.stable."1.80.0".default.override {
-          extensions = [ "rust-src" "rust-analyzer" "clippy" ];
-        };
+            buildInputs = with pkgs; [
+              openssl
+              sqlite
+            ];
 
-        # Python environment with native dependencies
-        pythonEnv = pkgs.python312.withPackages (ps: with ps; [
-          pip
-          virtualenv
-          setuptools
-          wheel
-          pytest
-          black
-          numpy
-          psycopg2
-        ]);
+            packages = with pkgs; [
+              # Rust
+              rustToolchain
+              cargo-nextest
 
-        # Shared native C libraries
-        nativeLibs = with pkgs; [
-          openssl
-          postgresql
-          sqlite
-          zlib
-          libffi
-        ];
+              # TypeScript / Node
+              nodejs_22
+              pnpm
 
-      in {
-        devShells.default = pkgs.mkShell {
-          name = "polyglot-dev-shell";
+              # Python
+              python313
+              uv
+              ruff
 
-          # Build tools and compilers (run on the build machine)
-          nativeBuildInputs = with pkgs; [
-            # Compilers & Toolchains
-            rustToolchain
-            go_1_23
-            pythonEnv
-            nodejs_22
-            corepack # pnpm, yarn
+              # Shared tooling
+              just
+              jq
+            ];
 
-            # Native Build Systems
-            pkg-config
-            cmake
-            gnumake
-            gcc
+            env = {
+              RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
+              UV_PYTHON = "${pkgs.python313}/bin/python3";
+              UV_PYTHON_DOWNLOADS = "never";
+              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+                pkgs.stdenv.cc.cc.lib
+                pkgs.zlib
+              ];
+            };
 
-            # Code Generators & Linters
-            protobuf
-            protoc-gen-go
-            protoc-gen-go-grpc
-            golangci-lint
-            sqlc
-            cargo-edit
-            cargo-watch
-          ];
-
-          # Libraries that programs will link against
-          buildInputs = nativeLibs;
-
-          # Environment variables required by compilers and runtime linkers
-          shellHook = ''
-            # 1. Protect project root from home pollution
-            export PROJECT_ROOT="$(pwd)"
-            export WORKSPACE_DIR="$PROJECT_ROOT/.direnv/workspace"
-            mkdir -p "$WORKSPACE_DIR"
-
-            # 2. Go Isolation
-            export GOPATH="$WORKSPACE_DIR/go"
-            export GOBIN="$GOPATH/bin"
-            export PATH="$GOBIN:$PATH"
-
-            # 3. Rust Isolation
-            export CARGO_HOME="$WORKSPACE_DIR/cargo"
-            export PATH="$CARGO_HOME/bin:$PATH"
-
-            # 4. Node.js & Corepack
-            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-            export PATH="$PROJECT_ROOT/node_modules/.bin:$PATH"
-
-            # 5. Dynamic Linker & C Library Discovery
-            export PKG_CONFIG_PATH="${pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" nativeLibs}"
-            ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''
-              export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath nativeLibs}:$LD_LIBRARY_PATH"
-            ''}
-            ${pkgs.lib.optionalString pkgs.stdenv.isDarwin ''
-              export DYLD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath nativeLibs}:$DYLD_LIBRARY_PATH"
-            ''}
-
-            # 6. Python Virtual Environment Bootstrap
-            VENV_DIR="$WORKSPACE_DIR/venv"
-            if [ ! -d "$VENV_DIR" ]; then
-              python -m venv "$VENV_DIR"
-            fi
-            source "$VENV_DIR/bin/activate"
-
-            echo "🚀 Polyglot shell active (Go $(go version | awk '{print $3}'), Rust $(rustc --version | awk '{print $2}'), Python $(python --version | awk '{print $2}'), Node $(node --version))"
-          '';
-        };
-      }
-    );
+            shellHook = ''
+              export PATH="$PWD/frontend/node_modules/.bin:$PATH"
+            '';
+          };
+        });
+    };
 }
 ```
 
----
+Key design choices in this configuration:
 
-## Overcoming Native Library Traps
+1. **`UV_PYTHON_DOWNLOADS = "never"` and `UV_PYTHON`**: forces `uv` to use the Nix-pinned Python interpreter instead of downloading an unpatched FHS Python binary into `~/.local/share/uv`.
+2. **`rust-overlay` with `nixpkgs.follows`**: pins the exact Rust toolchain version and includes `rust-src` so `rust-analyzer` resolves standard library definitions without `rustup`.
+3. **`mold` linker**: dramatically speeds up incremental Rust debug builds on Linux; activate it in `.cargo/config.toml` (`linker = "clang"`, `rustflags = ["-C", "link-arg=-fuse-ld=mold"]`).
 
-When building polyglot applications, the most common failures stem from native C dependencies (`cgo`, Python wheel compilation, or Rust crates linking to C libraries):
+## Composing Separate Language Shells
 
-### 1. The `pkg-config` Resolution Trap
-Many tools (e.g. `go-sqlite3` or `cargo build` for `openssl-sys`) query `pkg-config` to locate C headers (`.h`) and libraries (`.so` / `.dylib`). In Nix, headers are stored in the `dev` output of a derivation.
-- **Solution:** Use `pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" [ pkgs.openssl pkgs.sqlite ]`.
+In larger monorepos, loading Rust, Python, and Node toolchains for every contributor slows shell startup and increases closure size. Expose per-service shells and compose a `default` shell from them using `inputsFrom`:
 
-### 2. The `patchelf` and `LD_LIBRARY_PATH` Dilemma
-On Linux, dynamically linked binaries built via `go build` or `cargo build` look for shared libraries in standard global paths (`/lib64`, `/usr/lib`). On NixOS, these global paths do not exist.
-- **Solution:** Export `LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath nativeLibs` inside the `shellHook`. For packaged derivations, use `rpath` or `patchelf` (covered in Part 6).
-
----
-
-## Automated Activation with `direnv`
-
-Entering `nix develop` manually every time you switch terminal tabs interrupts developer flow. By pairing your multi-language flake with `direnv` and `nix-direnv`, your entire multi-language toolchain loads automatically upon entering the directory.
-
-Create an `.envrc` file in the repository root:
-
-```bash
-# .envrc
-use flake
+```nix
+# Inside forAllSystems
+let
+  backendShell = pkgs.mkShell {
+    packages = with pkgs; [ go gopls golangci-lint ];
+  };
+  frontendShell = pkgs.mkShellNoCC {
+    packages = with pkgs; [ nodejs_22 pnpm typescript-language-server ];
+  };
+in
+{
+  backend = backendShell;
+  frontend = frontendShell;
+  default = pkgs.mkShell {
+    inputsFrom = [ backendShell frontendShell ];
+    packages = with pkgs; [ just ];
+  };
+}
 ```
 
-Run `direnv allow`. Now, when you `cd` into the project:
-1. `nix-direnv` evaluates the flake and caches the environment closure.
-2. Compilers, native paths, and virtualenvs are loaded in under 50 milliseconds.
-3. When leaving the directory, all variables and paths are cleanly unloaded from your shell.
+Developers working only on the frontend can put `use flake .#frontend` in `frontend/.envrc` (or their local `.envrc`), while CI and full-stack developers use `.#default`.
 
-## Checkpoint
+> [!TIP]
+> Avoid `inputsFrom` when two sub-shells define conflicting `shellHook` or `env` values where order matters; `inputsFrom` merges `nativeBuildInputs` and `buildInputs` cleanly, whereas `env` and `shellHook` from referenced derivations are not always combined identically across all Nix versions. Use `flake-parts` or `lib.mergeAttrsList` when composing complex hooks.
 
-- [ ] All required compilers (Go, Rust, Python, Node) are pinned to exact versions in `flake.lock`.
-- [ ] Native C libraries (`openssl`, `libpq`) are resolved via `PKG_CONFIG_PATH` and `LD_LIBRARY_PATH`.
-- [ ] Tool-specific storage directories (`GOPATH`, `CARGO_HOME`, Python venv) are contained inside `.direnv/` to prevent host pollution.
-- [ ] Developers on different laptops execute identical builds without needing language version managers.
+## Common Failure Modes
+
+| Symptom | Root Cause | Resolution |
+|---|---|---|
+| `uv` or `pip` wheel fails with `libstdc++.so.6: cannot open shared object file` | Native C++ extension in wheel cannot locate GCC runtime library | Add `pkgs.stdenv.cc.cc.lib` to `LD_LIBRARY_PATH` via `pkgs.lib.makeLibraryPath` |
+| `openssl-sys` or `pkg-config` fails with `Could not find directory of OpenSSL` | `pkg-config` missing from `nativeBuildInputs`, or `openssl.dev` headers absent | Include `pkg-config` in `nativeBuildInputs` and `openssl` in `buildInputs` |
+| `rust-analyzer` fails to index `std` | `RUST_SRC_PATH` unset or `rust-src` extension omitted | Add `"rust-src"` to `rustToolchain` extensions and export `RUST_SRC_PATH` |
+| `uv` downloads a standalone Python binary that fails with `ENOENT` | `uv` defaults to downloading `python-build-standalone` binaries | Set `UV_PYTHON_DOWNLOADS = "never"` and `UV_PYTHON = "${pkgs.python313}/bin/python3"` |
+| `cargo` or `npm` writes caches outside the repo and fills `$HOME` | Shared `CARGO_HOME` or `npm_config_cache` across incompatible toolchains | Scope `CARGO_HOME` or `UV_CACHE_DIR` if toolchain isolation is required |

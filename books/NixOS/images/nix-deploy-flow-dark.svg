@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="NixOS flake deploy flow" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">NixOS Flake Deploy Flow (deploy-rs)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Local evaluation, closure copy over SSH, profile activation, and magic rollback</text>
+<path d="M 204 160 H 320" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="221.0" y="116.0" width="82" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="262" y="135.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">nix copy</text>
+<path d="M 476 160 H 584" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="489.0" y="116.0" width="82" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="530" y="135.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">activate</text>
+<path d="M 664 244 V 290" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="626.0" y="248.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="664" y="267.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">canary</text>
+<path d="M 584 331 H 380" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="394.0" y="292.0" width="176" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="482" y="311.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">auto-revert if no ack</text>
+<rect x="40" y="120" width="164" height="80" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 40 138 L 40 129 Q 40 120 49 120 L 195 120 Q 204 120 204 129 L 204 138 Z" fill="#363d4a"/>
+<line x1="40" y1="138" x2="204" y2="138" stroke="#475569" stroke-width="0.9"/>
+<circle cx="52" cy="129" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="129" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="129" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="154" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ deploy .#web-01</text>
+<text x="50" y="169" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  nix build .#...</text>
+<text x="50" y="184" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  eval + closure</text>
+<text x="122.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">1. Workstation</text>
+<text x="122.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">flake eval + build</text>
+<path d="M 355.1 184.8 H 442.9 C 460.4 184.8 470.1 173.3 470.1 160.0 C 470.1 147.6 460.4 139.0 446.8 139.0 C 441.9 126.7 427.2 121.9 411.6 125.7 C 401.9 121.0 382.4 121.9 374.6 135.2 C 357.1 131.4 341.4 141.0 341.4 156.2 C 329.8 158.1 325.9 167.6 329.8 176.2 C 333.6 182.9 343.4 184.8 355.1 184.8 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="364.0" y="155.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="389.0" y="155.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="414.0" y="155.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="398.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">2. SSH / Nix Copy</text>
+<text x="398.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">push closure + cache</text>
+<rect x="584" y="120" width="160" height="80" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="596" y="131" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="134" x2="601" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="134" x2="606" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="134" x2="611" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="134" x2="616" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="133.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="726" cy="137" r="2.3" fill="#4ade80"/>
+<rect x="596" y="149" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="152" x2="601" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="152" x2="606" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="152" x2="611" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="152" x2="616" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="151.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="726" cy="155" r="2.3" fill="#60a5fa"/>
+<rect x="596" y="167" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="170" x2="601" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="170" x2="606" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="170" x2="611" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="170" x2="616" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="169.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="726" cy="173" r="2.3" fill="#4ade80"/>
+<text x="664.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">3. Target Host</text>
+<text x="664.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">switch-to-configuration</text>
+<rect x="40" y="290" width="340" height="104" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="54" y="279" width="154" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="131.0" y="293.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">PROFILE ACTIVATION</text>
+<text x="62" y="320" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">System Profile &amp; Boot Entry</text>
+<text x="62" y="338" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">/nix/var/nix/profiles/system</text>
+<text x="62" y="357" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Updates current-system symlink</text>
+<text x="62" y="372" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Keeps previous generations for rollback</text>
+<rect x="584" y="290" width="160" height="82" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="664.0" cy="331.0" r="22" fill="#363d4a" stroke="#6b7c90" stroke-width="1.4"/>
+<circle cx="664.0" cy="331.0" r="9" fill="#2a3140" stroke="#fbbf24" stroke-width="1.8"/>
+<line x1="673.0" y1="331.0" x2="680.0" y2="331.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="664.0" y1="340.0" x2="664.0" y2="347.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="655.0" y1="331.0" x2="648.0" y2="331.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="664.0" y1="322.0" x2="664.0" y2="315.0" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="664.0" y="388" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">4. Magic Rollback</text>
+<text x="664.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">confirm within timeout</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">If SSH connectivity drops after activation, magic rollback reverts to the prior generation</text>
+</svg>

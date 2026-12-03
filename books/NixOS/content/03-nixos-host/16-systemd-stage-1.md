@@ -4,215 +4,127 @@ title: 'systemd in Stage 1: the 26.05 Initrd Default'
 
 # systemd in Stage 1: the 26.05 Initrd Default
 
-**Goal:** Know what changed when NixOS 26.05 made the **systemd-based initrd** the default for stage 1. Move old `boot.initrd.*Commands` shell hooks into real initrd units, and catch the two migration traps that evaluation *cannot* catch for you (`/dev/root` and LUKS device timeouts). The scripted stage 1 still exists behind `boot.initrd.systemd.enable = false`, but it is deprecated and **scheduled for removal in 26.11**. Treat this chapter as an upgrade item for this release cycle, not a someday item.
+Every Linux boot passes through two user-space stages: **Stage 1** (the initial ramdisk, or initrd, responsible for loading storage/network drivers, decrypting disks, and mounting the real root filesystem) and **Stage 2** (the full OS init). Historically, NixOS Stage 1 was a custom monolithic shell script (`stage-1-init.sh`) backed by BusyBox. With `boot.initrd.systemd.enable = true`—available as an opt-in since 22.11 and the **default in NixOS 26.05**—Stage 1 runs `systemd` itself as PID 1 inside the initramfs before calling `systemctl switch-root` into Stage 2.
 
-Version note: everything below was evaluated against **nixos-26.05** (`26.05.20261010.6fcc160`) with **Nix 2.35.3**. All evaluation output is pasted from those runs. The initrd's systemd is **260.5** on this channel.
+## Scripted Stage 1 vs. systemd Stage 1
 
-## Mental model
+Replacing the scripted initrd with `systemd` changes Stage 1 from an imperative sequential script into a dependency-driven unit graph:
 
-Stage 1 is the small root filesystem the kernel unpacks from the initrd. It has one job: find the real root, mount it at `/sysroot`, and hand over to stage 2 (the system you log into). NixOS has had two implementations of that job:
+| Aspect | Scripted Stage 1 (`enable = false`) | systemd Stage 1 (`enable = true`, 26.05 default) |
+| :--- | :--- | :--- |
+| PID 1 in initrd | `/init` (bash script + BusyBox) | `systemd` (`initrd.target`) |
+| Device & disk ordering | Fixed phases (`preLVMCommands`, `postDeviceCommands`) | Event-driven udev + unit dependencies (`sysroot.mount`) |
+| LUKS / TPM2 / FIDO2 | Custom `cryptsetup` loops and `clevis` scripts | Native `systemd-cryptsetup@.service` and `systemd-cryptenroll` |
+| Initrd networking | `ip=` kernel arg + `udhcpc` | `systemd-networkd` (`boot.initrd.systemd.network`) |
+| Logs across `switch-root` | Lost or redirected to `/dev/kmsg` | Preserved seamlessly in Stage 2 `journalctl -b` |
+| Emergency shell | Automatic drop to `ash` on mount failure | Controlled by `boot.initrd.systemd.emergencyAccess` |
 
-```text
-scripted stage 1 (≤ 25.11 default)          systemd stage 1 (26.05 default)
-───────────────────────────────────         ─────────────────────────────────────────
-/init = one generated bash script           /init = systemd, PID 1 in the initrd
-  preLVMCommands                              units ordered by bootup(7):
-  preDeviceCommands                             systemd-udevd → cryptsetup → *.device
-  postDeviceCommands      ◀── your hooks        → sysroot.mount → initrd-fs.target
-  postMountCommands           are spliced       → initrd-nixos-activation
-  (switch_root by hand)       into the script   → initrd-switch-root
-                                              your code = boot.initrd.systemd.services.*
+Because Stage 1 `systemd` uses the same unit semantics as Stage 2, parallel device probing, timeouts, socket activation, and cgroup isolation work identically during early boot.
+
+## Boot Flow in systemd Stage 1
+
+1. The kernel unpacks the initramfs (compressed with `zstd` by default) and executes `/init`, which is `systemd`.
+2. `systemd` activates `initrd-udevadm-trigger.service` and `systemd-udevd`, discovering block devices, NVMe namespaces, RAID arrays, and network interfaces.
+3. Storage and decryption units (`systemd-cryptsetup@<name>.service`, `lvm2-activation`, ZFS pool imports) run in parallel as their backing devices appear.
+4. `sysroot.mount` mounts the real root filesystem at `/sysroot`, and `initrd-root-fs.target` is reached.
+5. `initrd-switch-root.service` executes `systemctl switch-root /sysroot /nix/store/...-init`, handing PID 1 over to Stage 2 `systemd` without losing the journal ring buffer.
+
+```bash
+# Inspect Stage 1 unit timings from a booted system
+systemd-analyze
+journalctl -b -u initrd-switch-root.service
 ```
 
-The scripted initrd ran your strings *in sequence* inside one script. The systemd initrd has no sequence. It has a **dependency graph**, and your code becomes a unit with `Before=` / `After=` edges inside that graph. Most migration work is choosing the right edge.
+Look at the `initrd` segment reported by `systemd-analyze` (`Startup finished in 1.2s (kernel) + 2.4s (initrd) + 3.1s (userspace)`). Every Stage 1 service log entry appears in `journalctl -b` before the `Switching root.` marker.
 
-## Worked examples
+## Configuring systemd Stage 1
 
-The lab is one flake with several host variants. None of them is booted. Every case is proved at evaluation time, which is where NixOS reports most of its stage-1 decisions.
+In NixOS 26.05, `boot.initrd.systemd.enable` defaults to `true`. On earlier releases, enable it explicitly alongside `systemd-networkd` if you need early-boot networking:
 
 ```nix
-# flake.nix — minimal host to inspect the stage-1 initrd that nixos-26.05 builds
+{ pkgs, ... }:
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  outputs = { nixpkgs, ... }: {
-    nixosConfigurations.box = nixpkgs.lib.nixosSystem {
-      modules = [ ./host.nix ];
-    };
-    nixosConfigurations.trap = nixpkgs.lib.nixosSystem { modules = [ ./host.nix ./trap-scripted.nix ]; };
-    nixosConfigurations.fixed = nixpkgs.lib.nixosSystem { modules = [ ./host.nix ./initrd-service.nix ]; };
-    nixosConfigurations.devroot = nixpkgs.lib.nixosSystem { modules = [ ./host.nix ./trap-devroot.nix ]; };
-    nixosConfigurations.scripted = nixpkgs.lib.nixosSystem { modules = [ ./host.nix ./opt-out.nix ]; };
+  boot.initrd.systemd = {
+    enable = true;
+
+    # Allow root rescue shell on Stage 1 failure without a password
+    # In production, set this to a hashed password or false
+    emergencyAccess = true;
+
+    # Include extra CLI tools in the initrd PATH for debugging or custom units
+    initrdBin = [ pkgs.nvme-cli pkgs.smartmontools ];
   };
 }
 ```
 
-```nix
-# host.nix — the smallest bootable-looking host; nothing about initrd is set here
-{ ... }: {
-  nixpkgs.hostPlatform = "x86_64-linux";
-  boot.loader.systemd-boot.enable = true;
-  fileSystems."/" = { device = "/dev/disk/by-label/nixos"; fsType = "ext4"; };
-  system.stateVersion = "26.05";
-}
-```
+### Custom Stage 1 Units
 
-### Case 1: Confirm what you are running
-
-Do not assume the default from memory. Ask the configuration:
-
-```console
-$ nix eval .#nixosConfigurations.box.config.system.nixos.label
-"26.05.20261010.6fcc160"
-$ nix eval .#nixosConfigurations.box.config.boot.initrd.systemd.enable
-true
-$ nix eval .#nixosConfigurations.box.config.boot.initrd.systemd.services --apply builtins.attrNames
-[ "dbus" "initrd-find-nixos-closure" "initrd-nixos-activation" "initrd-parse-etc" "initrd-switch-root" "modprobe@" "panic-on-fail" "systemd-tmpfiles-setup" "systemd-tmpfiles-setup-sysroot" ]
-```
-
-The `initrd-*` services are the NixOS-specific part. They locate the system closure on the new root, run activation against `/sysroot`, and switch root. Everything else in the boot is upstream systemd behaviour, as documented in `bootup(7)`, and that is the point of the change. Mounting, LUKS prompts, udev and timeouts now follow the same rules as on any systemd distribution.
-
-### Case 2: An old hook fails evaluation (the good failure)
-
-A config written for the scripted initrd often carries a hook like this:
+Legacy scripted hooks such as `boot.initrd.preLVMCommands`, `boot.initrd.postDeviceCommands`, and `boot.initrd.postMountCommands` are incompatible with systemd Stage 1—NixOS fails evaluation if they are non-empty when `boot.initrd.systemd.enable = true`. Replace them with explicit systemd units under `boot.initrd.systemd.services`:
 
 ```nix
-# trap-scripted.nix — a scripted-stage-1 hook carried over from an older config
-{ ... }: {
-  boot.initrd.postDeviceCommands = ''
-    echo "waiting for slow disk"; sleep 2
-  '';
-}
-```
-
-On 26.05 it does not silently vanish. It stops the build:
-
-```console
-$ nix eval .#nixosConfigurations.trap.config.system.build.toplevel.drvPath
-error:
-Failed assertions:
-- systemd stage 1 does not support `boot.initrd.postDeviceCommands`. Instead, create systemd services using the `boot.initrd.systemd.services` options, which has an API matching the stage 2 `systemd.services` options. Refer to `bootup(7)`, specifically the sections on "Bootup in the Initrd" and "System Manager Bootup", for information about when various units happen, and order services accordingly.
-
-    Definitions:
-    - /nix/store/…-source/trap-scripted.nix
-```
-
-The same assertion covers `preFailCommands`, `preDeviceCommands`, `preLVMCommands`, `postDeviceCommands` and `postMountCommands`. Grep for all of them before you upgrade:
-
-```console
-$ grep -rnE 'boot\.initrd\.(preFail|preDevice|preLVM|postDevice|postMount)Commands' /etc/nixos
-```
-
-### Case 3: Rewrite the hook as an initrd unit
-
-The replacement uses the stage-2 `systemd.services` API under `boot.initrd.systemd.services`. The work is choosing edges. "After devices, before root is mounted" becomes `Before=sysroot.mount`:
-
-```nix
-# initrd-service.nix — the same hook as a real unit inside the systemd initrd
-{ pkgs, ... }: {
-  boot.initrd.systemd.services.slow-disk-settle = {
-    description = "Give the slow disk two seconds before root is mounted";
+{ pkgs, ... }:
+{
+  boot.initrd.systemd.services.initrd-nvme-tune = {
+    description = "Set NVMe I/O scheduler before mounting sysroot";
     wantedBy = [ "initrd.target" ];
     before = [ "sysroot.mount" ];
-    after = [ "systemd-udev-settle.service" ];
+    after = [ "systemd-udevd.service" ];
     unitConfig.DefaultDependencies = false;
-    serviceConfig.Type = "oneshot";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
     script = ''
-      echo "waiting for slow disk"; sleep 2
+      for q in /sys/block/nvme*/queue/scheduler; do
+        [ -w "$q" ] && echo none > "$q"
+      done
     '';
   };
 }
 ```
 
-Read back the unit NixOS will put into the initrd:
+Setting `unitConfig.DefaultDependencies = false` is critical for early-boot units; otherwise `systemd` orders the unit after `basic.target`, creating a dependency cycle with `sysroot.mount`.
 
-```console
-$ nix eval --raw '.#nixosConfigurations.fixed.config.boot.initrd.systemd.units."slow-disk-settle.service".text'
-[Unit]
-After=systemd-udev-settle.service
-Before=sysroot.mount
-DefaultDependencies=false
-Description=Give the slow disk two seconds before root is mounted
+### Remote LUKS Unlocking with SSH and `systemd-networkd`
 
-[Service]
-Environment="LOCALE_ARCHIVE=/nix/store/dc427sjs…-glibc-locales-2.42-100/lib/locale/locale-archive"
-Environment="TZDIR=/nix/store/mkbbamyc…-tzdata-2026c/share/zoneinfo"
-ExecStart=/nix/store/yb7a6i88…-unit-script-slow-disk-settle-start/bin/slow-disk-settle-start
-Type=oneshot
-
-[Install]
-WantedBy=initrd.target
-```
-
-Two facts make this safe. First, the generated script is copied into the initrd automatically. Second, `sleep` resolves, because coreutils is in the initrd's default `PATH`:
-
-```console
-$ nix eval .#nixosConfigurations.fixed.config.boot.initrd.systemd.storePaths \
-    --apply 'ps: builtins.filter (p: builtins.match ".*slow-disk.*" (toString (p.source or p)) != null) ps'
-[ { dlopen = { features = [ ]; usePriority = "recommended"; }; enable = true; source = "/nix/store/yb7a6i88…-unit-script-slow-disk-settle-start/bin/slow-disk-settle-start"; target = null; } ]
-$ nix eval .#nixosConfigurations.fixed.config.boot.initrd.systemd.initrdBin --apply 'map (p: p.name)'
-[ "lvm2-2.03.39" "e2fsprogs-1.47.4" "coreutils-9.11" "systemd-260.5" "kmod-31" "bash-interactive-5.3p9" ]
-```
-
-Any *other* binary your hook calls must be listed in `boot.initrd.systemd.initrdBin` (on `PATH`) or `boot.initrd.systemd.storePaths` (copied only). The initrd is not your system closure.
-
-`DefaultDependencies=false` matters. Without it, systemd adds `After=sysinit.target basic.target` and the implicit shutdown conflicts. In the initrd those can create an ordering cycle with mounts that `basic.target` waits for. Early-boot units almost always want it off.
-
-### Case 4: The trap evaluation will not catch: `/dev/root`
-
-The scripted initrd created a `/dev/root` symlink from `root=` on the kernel command line. The systemd initrd does not. A config that names it still evaluates cleanly:
+With systemd Stage 1, remote unlocking over SSH uses `systemd-networkd` and a minimal `sshd` (or `tinyssh`) inside `initrd-net.target`:
 
 ```nix
-# trap-devroot.nix — a root filesystem named by the scripted-initrd symlink
-{ lib, ... }: { fileSystems."/".device = lib.mkForce "/dev/root"; }
+{
+  boot.initrd.network = {
+    enable = true;
+    ssh = {
+      enable = true;
+      port = 2222;
+      authorizedKeys = [ "ssh-ed25519 AAAA... ops@workstation" ];
+      hostKeys = [ "/etc/secrets/initrd/ssh_host_ed25519_key" ];
+    };
+  };
+
+  boot.initrd.systemd.network.networks."10-uplink" = {
+    matchConfig.Name = "en*";
+    networkConfig.DHCP = "ipv4";
+  };
+}
 ```
 
-```console
-$ nix eval .#nixosConfigurations.devroot.config.system.build.toplevel.drvPath
-"/nix/store/nc5n9p8y…-nixos-system-nixos-26.05.20261010.6fcc160.drv"
-```
+When the machine waits for a LUKS passphrase, `systemd-tty-ask-password-agent` accepts the passphrase over the initrd SSH session and immediately tears down the initrd network interface before `switch-root` so Stage 2 starts cleanly.
 
-No warning and no assertion, and on the next boot `sysroot.mount` waits for a device that never appears. Name the root with `/dev/disk/by-label/…`, `/dev/disk/by-uuid/…` or `/dev/mapper/…`, then check:
+> [!IMPORTANT]
+> Never store unencrypted Stage 1 SSH host keys inside `/nix/store`—everything in the store and initramfs is world-readable. Keep `hostKeys` in a root-only path such as `/etc/secrets/initrd/` so `nixos-rebuild` copies them into the initrd with `0600` permissions at build time.
 
-```console
-$ nix eval --json .#nixosConfigurations.box.config.fileSystems --apply 'fs: builtins.mapAttrs (_: v: v.device) fs'
-{"/":"/dev/disk/by-label/nixos"}
-```
+## Migrating Existing Hosts to 26.05
 
-The LUKS case is in the same family. The release notes say `fileSystems."/".device` should be `/dev/mapper/<name>`, matching `boot.initrd.luks.devices.<name>`. Otherwise systemd's default device timeout can expire while you are still typing the passphrase. For LVM on LUKS, add `"x-systemd.device-timeout=infinity"` to the root's `options`. If you are already locked out, `systemd.default_device_timeout_sec=infinity` on the kernel command line gets you in.
+Before upgrading an existing host from an earlier NixOS release to 26.05:
 
-### Case 5: The escape hatch, and its warning
+1. **Audit legacy initrd hooks:** Search your configuration for `preLVMCommands`, `preDeviceCommands`, `postDeviceCommands`, `postMountCommands`, `extraUtilsCommands`, and `luks.devices.*.preOpenCommands`. Rewrite each as a `boot.initrd.systemd.services.*` unit or `systemd-cryptsetup` option.
+2. **Check `emergencyAccess`:** By default, `boot.initrd.systemd.emergencyAccess` is `false` (or locked if root has no password), which prevents an unauthenticated physical attacker from dropping into a Stage 1 root shell by passing `rd.systemd.unit=emergency.target`. On headless servers with out-of-band serial consoles, set `emergencyAccess` to a hashed password (`"!"` locks it; a `$6$`/`$y$` hash allows password-protected rescue).
+3. **Verify `switch-root` in a VM or test generation:** Run `nixos-rebuild build-vm` or keep the previous generation in the bootloader menu when switching an encrypted production host for the first time.
 
-```nix
-# opt-out.nix — reverting to the scripted stage 1 (deprecated on 26.05)
-{ ... }: { boot.initrd.systemd.enable = false; }
-```
+## Failure Modes and Debugging
 
-```console
-$ nix eval .#nixosConfigurations.scripted.config.system.build.toplevel.drvPath
-evaluation warning: Scripted initrd is deprecated and scheduled for removal in 26.11. See the NixOS 26.05 release notes.
-"/nix/store/cr5jdspc…-nixos-system-nixos-26.05.20261010.6fcc160.drv"
-```
+- **Dependency cycle on `sysroot.mount`:** A custom `boot.initrd.systemd.services` unit without `unitConfig.DefaultDependencies = false` pulls in `sysinit.target`, deadlocking Stage 1. Inspect cycles with `journalctl -b | grep -i "ordering cycle"`.
+- **Missing binaries in custom Stage 1 scripts:** Unlike Stage 2, Stage 1 does not mount `/run/current-system/sw`. Add required tools to `boot.initrd.systemd.initrdBin` or reference `${pkgs.pkg}/bin/tool` directly so Nix copies their closures into the initramfs.
+- **Locked emergency shell during local debugging:** Pass `rd.systemd.debug_shell=1` on the kernel command line at boot (press `e` in `systemd-boot` or GRUB) to spawn an interactive root debug shell on TTY9 (`Ctrl+Alt+F9`) without modifying the configuration.
 
-Use it to get a machine booting tonight. Do not use it as a destination. If you keep it, give the line a dated comment and open an issue to remove it before you move to 26.11.
-
-## The trap
-
-The dangerous migrations are the ones that **evaluate fine**. Hooks fail loudly (Case 2), and that is the easy part. `/dev/root`, a LUKS root named by UUID instead of `/dev/mapper/<name>`, and remote unlock scripts that call `cryptsetup-askpass` all build successfully and fail at the console. (`cryptsetup-askpass` no longer exists. Use `systemctl default`, and `ssh -o RequestTTY=force` if you pipe the passphrase over SSH.) Your rollback is the previous generation in the boot menu, so keep it until the new initrd has booted at least once *on that hardware*.
-
-## The boring rule
-
-Before switching a host to 26.05: grep for `*Commands` hooks and port them to `boot.initrd.systemd.services` with explicit `Before=`/`After=` and `DefaultDependencies=false`. Name every root and LUKS device by a stable path. Boot once with the old generation still in the menu. Do not ship `boot.initrd.systemd.enable = false` without a removal date.
-
-## Try this
-
-1. Change Case 3 to `before = [ "initrd-root-device.target" ]` and read the unit again. Which `bootup(7)` milestone does that correspond to, and does it still run before `sysroot.mount`?
-2. Add `pkgs.util-linux` to `boot.initrd.systemd.initrdBin`, call `blkid` from the hook, and confirm the binary appears in the initrd's `PATH`.
-3. Build `config.system.build.initialRamdisk` for `box` and `scripted` and compare their sizes with `du -h`.
-4. In a NixOS VM test (`nixosTest`), boot `fixed` and grep `journalctl -b -u slow-disk-settle` from the test script.
-
-## Sources
-
-- NixOS 26.05 release notes, "Stage 1 (a.k.a. initrd) is now based on systemd by default": `nixos/doc/manual/release-notes/rl-2605.section.md` in nixpkgs `nixos-26.05`, <https://nixos.org/manual/nixos/stable/release-notes>
-- nixpkgs `nixos/modules/system/boot/systemd/initrd.nix` (default and assertions), branch `nixos-26.05`
-- `bootup(7)`, "Bootup in the Initrd": <https://www.freedesktop.org/software/systemd/man/latest/bootup.html>
-- `systemd.unit(5)`, `DefaultDependencies=`: <https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html>
+For encrypted root setups and Clevis/Tang integration, see [Clevis, LUKS, and Askpass](13-clevis-luks-askpass.md) and [Filesystems](11-filesystems.md).

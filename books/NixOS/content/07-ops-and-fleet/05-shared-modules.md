@@ -4,331 +4,207 @@ title: Shared modules across hosts
 
 # Shared modules across hosts
 
-**Goal:** Refactor fleet config into **roles** and **profiles** so hosts become thin compositions—no copy-paste SSH/firewall/observability blocks.
+Copying configuration blocks between `hosts/web-01/configuration.nix` and `hosts/db-01/configuration.nix` creates configuration drift within weeks. A kernel sysctl tweak, an SSH hardening rule, or a Prometheus exporter port gets updated on one host and forgotten on three others. The NixOS module system solves this by letting you define typed, composable interfaces once and import them selectively across every machine in a fleet.
 
-## Why it matters
+## Layering Modules, Profiles, and Hosts
 
-Two Colmena nodes already tempt duplication. Ten nodes without roles guarantee drift: one host missing a hardening line is an incident. Modules are the compression algorithm of NixOS fleets.
+A maintainable multi-host repository separates configuration into three distinct layers:
 
----
-
-## Theory 1 — Layering
+1. **Capability modules (`modules/nixos/`)**: Self-contained modules that expose typed `options` under a custom namespace (for example, `fleet.*`). Enabling a module should do nothing until a host opts in via `enable = true`.
+2. **Role profiles (`profiles/`)**: Opinionated compositions of capability modules and standard NixOS options representing a machine class—such as `profiles/base.nix`, `profiles/server.nix`, or `profiles/workstation.nix`.
+3. **Host definitions (`hosts/<hostname>/`)**: Machine-specific facts only—`hardware-configuration.nix`, `disk-config.nix`, static IP addresses, `networking.hostName`, `system.stateVersion`, and which roles or capability modules are enabled.
 
 ```text
-nixpkgs modules
-  └─ your library modules (roles/, profiles/, services/)
-        └─ host modules (hosts/edge)
-              └─ secrets / hardware / disko (host-specific)
+flake.nix
+├── modules/nixos/
+│   ├── observability-agent.nix   # Typed capability module (fleet.observability.*)
+│   └── ssh-hardening.nix         # Typed capability module (fleet.sshHardening.*)
+├── profiles/
+│   ├── base.nix                  # Common baseline (locales, nix.settings, ssh-hardening)
+│   └── web-node.nix              # Imports base.nix + enables observability + firewall rules
+└── hosts/
+    ├── web-01/
+    │   ├── configuration.nix     # Hostname, IPs, imports profiles/web-node.nix
+    │   └── hardware-configuration.nix
+    └── db-01/
+        ├── configuration.nix     # Hostname, IPs, imports profiles/base.nix + custom DB options
+        └── hardware-configuration.nix
 ```
 
-| Layer | Contains | Avoid |
-|-------|----------|-------|
-| **Role** | `web`, `db`, `observer` — purpose | Hardware paths |
-| **Profile** | `baseline`, `hardened`, `workstation` | One-off hacks |
-| **Host** | hostname, addresses, disk, keys | Recreating baseline |
-| **Service module** | Single app options | Global side effects silent |
+## Designing Typed Module Options
 
----
-
-## Theory 2 — Role module pattern
+Avoid passing raw attribute sets through `specialArgs` to toggle behavior in shared files. `specialArgs` bypasses type checking, hides defaults, and makes modules impossible to reuse outside your specific flake. Instead, declare explicit options with `lib.mkOption` and `lib.types`:
 
 ```nix
-# modules/roles/web.nix
-{ config, lib, pkgs, ... }:
+# modules/nixos/observability-agent.nix
+{ config, lib, ... }:
 let
-  cfg = config.roles.web;
-in {
-  options.roles.web = {
-    enable = lib.mkEnableOption "web edge role";
-    domain = lib.mkOption {
-      type = lib.types.str;
-      example = "service.example.com";
+  cfg = config.fleet.observability;
+in
+{
+  options.fleet.observability = {
+    enable = lib.mkEnableOption "fleet node metrics and log shipping";
+
+    metricsPort = lib.mkOption {
+      type = lib.types.port;
+      default = 9100;
+      description = "TCP port for the Prometheus node exporter.";
+    };
+
+    scrapeCidrs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "10.0.0.0/8" ];
+      description = "CIDR blocks allowed to reach the metrics port.";
+    };
+
+    environment = lib.mkOption {
+      type = lib.types.enum [ "dev" "staging" "prod" ];
+      default = "prod";
+      description = "Deployment environment label attached to exported metrics.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = [ 80 443 ];
-    services.nginx.enable = true;
-    # services.nginx.virtualHosts.${cfg.domain} = { … };
-    environment.systemPackages = [ pkgs.curl ];
+    services.prometheus.exporters.node = {
+      enable = true;
+      port = cfg.metricsPort;
+      enabledCollectors = [ "systemd" "processes" ];
+      extraFlags = [ "--collector.textfile.directory=/var/lib/node_exporter" ];
+    };
+
+    networking.firewall.extraInputRules = lib.concatMapStringsSep "\n" (cidr: ''
+      ip saddr ${cidr} tcp dport ${toString cfg.metricsPort} accept
+    '') cfg.scrapeCidrs;
+
+    assertions = [
+      {
+        assertion = cfg.scrapeCidrs != [ ];
+        message = "fleet.observability.scrapeCidrs must contain at least one CIDR when enabled.";
+      }
+    ];
   };
 }
 ```
 
-```nix
-# hosts/edge/configuration.nix
-{
-  imports = [
-    ../../modules/profiles/baseline.nix
-    ../../modules/roles/web.nix
-  ];
-  roles.web = {
-    enable = true;
-    domain = "edge.example.com";
-  };
-  networking.hostName = "edge";
-}
-```
+### Priority Rules: `mkDefault` vs. `mkForce`
 
-Hosts should read like a **shopping list**, not a novel.
-
----
-
-## Theory 3 — Profile module pattern
+Shared modules and profiles frequently set sensible defaults that individual hosts need to override. Use `lib.mkDefault` (priority `1000`) in shared profiles so any host setting (default priority `100`) overrides it cleanly without conflicts:
 
 ```nix
-# modules/profiles/baseline.nix
-{ lib, pkgs, ... }:
+# profiles/base.nix
+{ lib, ... }:
 {
   services.openssh = {
+    enable = lib.mkDefault true;
+    settings = {
+      PasswordAuthentication = lib.mkDefault false;
+      PermitRootLogin = lib.mkDefault "no";
+    };
+  };
+}
+```
+
+Reserve `lib.mkForce` (priority `50`) for emergency overrides or test harnesses. When two shared modules both use `lib.mkForce` on the same option, evaluation fails with a conflicting definition error.
+
+## Wiring Shared Modules in `flake.nix`
+
+Exporting your shared modules under `flake.nixosModules` makes them discoverable to `nix flake check` and reusable by downstream flakes:
+
+```nix
+# flake.nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+
+  outputs = { self, nixpkgs, ... }:
+  let
+    mkHost = { system ? "x86_64-linux", modules }:
+      nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          self.nixosModules.observability-agent
+          ./profiles/base.nix
+        ] ++ modules;
+      };
+  in
+  {
+    nixosModules.observability-agent = import ./modules/nixos/observability-agent.nix;
+
+    nixosConfigurations = {
+      web-01 = mkHost {
+        modules = [ ./hosts/web-01/configuration.nix ];
+      };
+      db-01 = mkHost {
+        modules = [ ./hosts/db-01/configuration.nix ];
+      };
+    };
+  };
+}
+```
+
+Each host then configures only what differs:
+
+```nix
+# hosts/web-01/configuration.nix
+{ ... }:
+{
+  imports = [ ./hardware-configuration.nix ];
+
+  networking.hostName = "web-01";
+  system.stateVersion = "25.05";
+
+  fleet.observability = {
     enable = true;
-    settings.PasswordAuthentication = false;
+    environment = "prod";
+    scrapeCidrs = [ "10.10.0.0/16" ];
   };
-  environment.systemPackages = [ pkgs.vim pkgs.git pkgs.htop ];
-  time.timeZone = lib.mkDefault "UTC";
-  i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
 }
 ```
 
-```nix
-# modules/profiles/hardened.nix
-{
-  imports = [ ./baseline.nix ];
-  # tighter ssh, sysctl, etc.—compose, don’t fork baseline forever
-}
-```
+> [!TIP]
+> Keep `mkHost` minimal. Putting conditional logic inside `flake.nix` (`if hostname == "db-01" then ...`) fractures your configuration across two places—`flake.nix` and `hosts/`. Let `hosts/<name>/configuration.nix` own every per-host decision.
 
-| Profile | Intent |
-|---------|--------|
-| `baseline` | Every host |
-| `hardened` | Prod-ish |
-| `workstation` | GUI/dev laptops |
-| `lab` | Relaxed for learning |
+## Assertions and Warnings as Guardrails
 
----
-
-## Theory 4 — Options API design
-
-| Practice | Why |
-|----------|-----|
-| `mkEnableOption` | Clear on/off |
-| Typed options | Catch typos at eval |
-| `mkDefault` in profiles | Hosts can override |
-| `mkForce` sparingly | Fight club otherwise |
-| Document `example` | Next human |
+Shared modules should fail fast during evaluation when a host configures an incompatible combination of options. Use `assertions` for hard errors and `warnings` for non-fatal deprecation notices:
 
 ```nix
-options.roles.db = {
-  enable = lib.mkEnableOption "database role";
-  package = lib.mkPackageOption pkgs "postgresql_16" { };
-  listenAddresses = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
-    default = [ "127.0.0.1" ];
-  };
-};
-```
+config = lib.mkIf cfg.enable {
+  warnings = lib.optional (cfg.environment == "dev")
+    "fleet.observability is running with environment = \"dev\" on ${config.networking.hostName}.";
 
----
-
-## Theory 5 — Directory layout that scales
-
-```text
-flake.nix
-modules/
-  profiles/
-    baseline.nix
-    hardened.nix
-  roles/
-    web.nix
-    db.nix
-  services/
-    myapp.nix
-  common/
-    sops.nix
-    networking-lab.nix
-hosts/
-  edge/
-    configuration.nix
-    disko.nix
-    hardware.nix
-  db/
-    configuration.nix
-    disko.nix
-```
-
-| Rule | Detail |
-|------|--------|
-| No `hosts/*` copying firewalls | Profiles/roles |
-| Disko/hardware only under host | Physical truth |
-| Secrets wiring shared; keys host-specific | sops creation rules |
-
----
-
-## Theory 6 — SpecialArgs and lib helpers
-
-```nix
-nixpkgs.lib.nixosSystem {
-  specialArgs = { inherit inputs; myLib = import ./lib; };
-  modules = [ ./hosts/edge ];
-};
-```
-
-Keep helpers pure and small. A 2k-line `lib/default.nix` becomes a second language.
-
----
-
-## Theory 7 — Testing shared modules
-
-Roles without tests drift. Preview:
-
-```nix
-# tests/web-role.nix — nixosTest imports roles.web
-nodes.machine = {
-  imports = [ ../modules/roles/web.nix ];
-  roles.web.enable = true;
-  roles.web.domain = "test.local";
-};
-```
-
-Full harness in the nixosTest chapter—design modules so tests can import them without host hardware.
-
----
-
-## Worked example — before/after host thinness
-
-### Before (bad)
-
-```nix
-# hosts/edge/configuration.nix — 200 lines of ssh, firewall, nginx, users…
-```
-
-### After (good)
-
-```nix
-{
-  imports = [
-    ./hardware.nix
-    ./disko.nix
-    ../../modules/profiles/hardened.nix
-    ../../modules/roles/web.nix
-    ../../modules/common/sops.nix
+  assertions = [
+    {
+      assertion = config.networking.nftables.enable;
+      message = "fleet.observability.scrapeCidrs requires networking.nftables.enable = true.";
+    }
   ];
-  networking.hostName = "edge";
-  networking.hostId = "deadbeef"; # if needed
-  roles.web = {
-    enable = true;
-    domain = "edge.example.com";
+};
+```
+
+Because `assertions` are evaluated whenever `system.build.toplevel` is built, `nix flake check` catches misconfigured hosts before any deployment tool opens an SSH connection.
+
+## Failure Modes
+
+### Infinite Recursion from Conditional `imports`
+
+Wrapping `imports` inside `lib.mkIf` causes NixOS module evaluation to fail with `error: infinite recursion encountered`:
+
+```nix
+# Broken: imports cannot depend on config
+{ config, lib, ... }:
+{
+  config = lib.mkIf config.fleet.observability.enable {
+    imports = [ ./extra-collector.nix ];
   };
-  # host-only networking addresses, etc.
-  system.stateVersion = "26.05";
 }
 ```
 
-Measure: host file line count before/after; aim for sharp drop.
+The module evaluator must resolve all `imports` before it can compute `config`. Always place `imports` unconditionally at the top level of the module and guard the imported module's `config` block with `lib.mkIf` instead.
 
----
+### Overusing `specialArgs` for Per-Host Data
 
-## Worked example — flake wiring both deploy tools
+Passing `hostConfig` or `pkgs-unstable` through `specialArgs` creates hidden dependencies that break standalone module evaluation. Use `specialArgs` only for `inputs` (or `self`), and express all host-level settings through typed module options.
 
-```nix
-# same modules feed:
-# - nixosConfigurations.edge
-# - colmena.edge
-# - deploy.nodes.edge
-# - nixos-generators image for edge
-```
+### Implicitly Assuming `networking.nftables` vs. `iptables`
 
-One module graph is the entire point of this chapter.
-
----
-
-## Lab — multi-step
-
-Suggested work: your fleet flake
-
-### Step 1 — Inventory duplication
-
-`rg -n "openssh|allowedTCPPorts|nginx" hosts modules | head`
-
-List copy-pasted blocks.
-
-### Step 2 — Extract `profiles/baseline.nix`
-
-SSH + packages + stateVersion defaults. Import from two hosts.
-
-### Step 3 — Extract one role
-
-`roles.web` or `roles.lab-tooling` with enable flag.
-
-### Step 4 — Thin hosts
-
-Move host-specific only. Commit before/after line counts in notes.
-
-### Step 5 — Override test
-
-Use `lib.mkForce` or host option once deliberately; document who wins.
-
-### Step 6 — Wire into Colmena/deploy-rs
-
-Prove both nodes still deploy/eval.
-
-### Step 7 — Option docs
-
-Add `example` and a one-line comment per role option.
-
-### Step 8 — Negative test
-
-Enable role without required option; ensure eval fails clearly.
-
-### Step 9 — README map
-
-```markdown
-# modules/README.md
-profiles/ — …
-roles/ — …
-```
-
----
-
-## Exercises
-
-1. Design options for a `roles.observer` (metrics scrapes only).
-2. Draw merge priority: baseline vs hardened vs host.
-3. Find three nixpkgs modules that are good style models; note patterns.
-4. Refactor a third host using only imports + three option sets.
-5. Write a “no mkForce without comment” team rule.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Role enables services globally without `mkIf` | Always gate on `cfg.enable` |
-| Host still 500 lines | Keep extracting |
-| Option name typos | Types + eval tests |
-| Circular imports | Layer strictly |
-| Hardware in roles | Move to host |
-| Silent `mkForce` wars | Prefer defaults + host overrides |
-| specialArgs secret strings | Paths only |
-| Untested roles | nixosTest next |
-
----
-
-## Checkpoint
-
-- [ ] Baseline profile shared by ≥2 hosts
-- [ ] At least one role module with options
-- [ ] Hosts thinner (measured)
-- [ ] Deploy/hive still evaluates
-- [ ] modules README map
-- [ ] Clear enable-option gating
-
-### Commit
-
-```bash
-git add .
-git commit -m "ops: shared roles and profiles"
-```
-
-Write three personal gotchas before images.
+Shared firewall modules that append raw `iptables` rules in `networking.firewall.extraCommands` silently break when a host enables `networking.nftables.enable = true`. Either standardize the entire fleet on `nftables` in `profiles/base.nix` and assert it, or use backend-agnostic options like `networking.firewall.allowedTCPPorts` and `networking.firewall.interfaces.<name>.allowedTCPPorts`.

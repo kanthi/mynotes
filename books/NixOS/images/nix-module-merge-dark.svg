@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="NixOS module merge multiple modules one config" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">NixOS Module Merge</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Multiple modules declare and set options; the module system merges by type</text>
+<path d="M 330 130 L 354 130 L 354 225 L 376 225" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 330 245 L 376 245" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 330 374 L 354 374 L 354 265 L 376 265" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 492 245 L 598 245" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="475.0" y="196.0" width="140" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="545" y="215.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">mkIf / mkDefault</text>
+<rect x="40" y="82" width="290" height="96" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="54" y="71" width="130" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="119.0" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">Module A</text>
+<text x="62" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">configuration.nix</text>
+<text x="62" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">services.openssh.enable = true;</text>
+<text x="62" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">networking.firewall.allowedTCPPorts = [ 22 ];</text>
+<rect x="40" y="204" width="290" height="96" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="54" y="193" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="119.0" y="207.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">Module B</text>
+<text x="62" y="234" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">web-service.nix</text>
+<text x="62" y="252" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">networking.firewall.allowedTCPPorts = [ 443 ];</text>
+<text x="62" y="271" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">services.nginx.enable = mkDefault true;</text>
+<rect x="40" y="326" width="290" height="96" rx="10" fill="#2a3140" stroke="#8b7aa8" stroke-width="1.5"/>
+<rect x="54" y="315" width="130" height="22" rx="5" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="119.0" y="329.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">Module C</text>
+<text x="62" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">hardware-configuration.nix</text>
+<text x="62" y="374" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">boot.loader.systemd-boot.enable = true;</text>
+<text x="62" y="393" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">fileSystems.&quot;/&quot; = { device = &quot;...&quot;; };</text>
+<rect x="376" y="202" width="116" height="86" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="387.0" y="211.0" width="43.0" height="30.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="438.0" y="211.0" width="43.0" height="30.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="387.0" y="249.0" width="43.0" height="30.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="438.0" y="249.0" width="43.0" height="30.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<text x="434.0" y="304" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Module Eval</text>
+<text x="434.0" y="319" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Merge by type</text>
+<rect x="598" y="198" width="186" height="94" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 598 216 L 598 207 Q 598 198 607 198 L 775 198 Q 784 198 784 207 L 784 216 Z" fill="#363d4a"/>
+<line x1="598" y1="216" x2="784" y2="216" stroke="#475569" stroke-width="0.9"/>
+<circle cx="610" cy="207" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="620" cy="207" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="630" cy="207" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="608" y="232" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">openssh.enable = true;</text>
+<text x="608" y="247" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">allowedTCPPorts = [22 443];</text>
+<text x="608" y="262" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">systemd-boot.enable = true;</text>
+<text x="691.0" y="308" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Merged System Config</text>
+<text x="691.0" y="323" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Evaluated attrset (lazy)</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Lists concatenate, attrsets deep-merge, and priorities (mkDefault / mkForce) resolve conflicts</text>
+</svg>

@@ -4,311 +4,165 @@ title: Podman and Docker patterns
 
 # Podman and Docker patterns
 
-**Goal:** Run **OCI containers** on NixOS via **declarative modules** (prefer **Podman**), understand rootless vs rootful trade-offs, and compare honestly to NixOS nspawn—without turning the host into an imperative `docker run` snowflake.
+Many third-party services ship only as OCI container images rather than native Nixpkgs derivations. On NixOS, you can run these workloads declaratively through `virtualisation.oci-containers`, choose between daemonless Podman (with rootless support) and Docker's `dockerd`, or eliminate `Dockerfile` drift altogether by building deterministic OCI images with `pkgs.dockerTools.buildLayeredImage`.
 
-## Why this chapter exists
+## Podman vs. Docker on NixOS
 
-The previous chapter covered NixOS-native containers. The industry default many colleagues know is **Docker/Podman + images**. On NixOS you should still:
+| Feature | Podman (`virtualisation.podman`) | Docker (`virtualisation.docker`) |
+| :--- | :--- | :--- |
+| **Architecture** | Daemonless fork/exec (`crun` + `conmon`) | Central `dockerd` + `containerd` daemon |
+| **Rootless mode** | Native per-user namespaces (`subUidRanges`) | Supported via `virtualisation.docker.rootless` |
+| **Networking** | `netavark` + `aardvark-dns` (built-in) | `docker0` bridge + embedded DNS (`127.0.0.11`) |
+| **Docker CLI / API** | `dockerCompat = true` + `/run/podman/podman.sock` | Native `/run/docker.sock` |
+| **Systemd integration** | First-class (`podman-<name>.service` / Quadlet) | Managed by `dockerd` or `oci-containers` |
 
-1. Prefer a nixpkgs service module when it exists
-2. When you need an image, declare it in the flake/host modules
-3. Track ports, volumes, and update cadence
+For new NixOS hosts, Podman is the preferred backend because each container runs as a direct child of its `systemd` unit rather than under a monolithic root daemon.
 
----
+## Declarative OCI containers with `virtualisation.oci-containers`
 
-## Theory 1 — Podman vs Docker on NixOS
-
-| Engine | Notes |
-|--------|-------|
-| **Podman** | Daemonless roots; good rootless story; often preferred on NixOS labs |
-| **Docker** | Familiar Compose ecosystem; `virtualisation.docker` module |
-
-**House suggestion:** Podman unless you must match a Docker-only workflow.
+NixOS's `virtualisation.oci-containers` module generates a dedicated `podman-<name>.service` (or `docker-<name>.service`) systemd unit for each declared container. Always pin images by immutable `@sha256:...` digest in production so a container restart never silently pulls a different upstream build.
 
 ```nix
-# modules/services/podman.nix
+{ config, pkgs, ... }:
 {
   virtualisation.podman = {
     enable = true;
-    dockerCompat = true; # optional: docker CLI alias — document if used
-  };
-}
-```
-
-Docker alternative sketch:
-
-```nix
-{
-  virtualisation.docker.enable = true;
-  # users.users.alice.extraGroups = [ "docker" ]; # rootful socket risk
-}
-```
-
-`docker` group membership is effectively **near-root**. Prefer rootless or rootful with care.
-
----
-
-## Theory 2 — Rootless vs rootful
-
-| Mode | Pros | Cons |
-|------|------|------|
-| Rootless | Better default security | Port <1024 hard; storage quirks |
-| Rootful | Simpler networking/ports | Higher blast radius |
-
-Rootless Podman for user workloads; rootful only when needed—or put proxy on host and map high ports.
-
----
-
-## Theory 3 — Declarative containers (OCI)
-
-Common patterns include `virtualisation.oci-containers.containers` (backend docker/podman).
-
-```nix
-# modules/services/oci-hello.nix
-{
-  virtualisation.oci-containers = {
-    backend = "podman";
-    containers = {
-      hello-lab = {
-        image = "docker.io/library/nginx:alpine";
-        ports = [ "127.0.0.1:8081:80" ];
-        # volumes = [ "/var/lib/hello-lab:/usr/share/nginx/html:ro" ];
-        autoStart = true;
-      };
+    dockerCompat = true;
+    # Enable aardvark-dns on default podman network for container-name resolution
+    defaultNetwork.settings.dns_enabled = true;
+    # Prune dangling images and stopped containers weekly
+    autoPrune = {
+      enable = true;
+      dates = "weekly";
+      flags = [ "--all" ];
     };
   };
+
+  virtualisation.oci-containers = {
+    backend = "podman";
+    containers.meilisearch = {
+      image = "docker.io/getmeili/meilisearch@sha256:9f3c3c9f5b4e4c7f6f4c3c9f5b4e4c7f6f4c3c9f5b4e4c7f6f4c3c9f5b4e4c7f";
+      ports = [ "127.0.0.1:7700:7700" ];
+      volumes = [
+        "/var/lib/meilisearch:/meili_data"
+      ];
+      # Inject secrets from sops-nix/agenix at runtime; never in `environment`
+      environmentFiles = [
+        config.sops.secrets."meilisearch/env".path
+      ];
+      extraOptions = [
+        "--cap-drop=ALL"
+        "--security-opt=no-new-privileges:true"
+        "--health-cmd=curl -f http://localhost:7700/health || exit 1"
+        "--health-interval=30s"
+      ];
+    };
+  };
+
+  # Ensure persistent host volume exists with correct ownership before container start
+  systemd.tmpfiles.rules = [
+    "d /var/lib/meilisearch 0750 root root -"
+  ];
 }
 ```
 
-| Field | Discipline |
-|-------|------------|
-| `image` | Pin tags carefully; digests better for prod |
-| `ports` | Prefer `127.0.0.1:` binds |
-| `volumes` | Host paths must be managed (tmpfiles/persist) |
-| `environment` | **No secrets in plaintext**—use secret files / sops-generated env |
+> [!WARNING]
+> Never bind container ports with `"7700:7700"` when a reverse proxy sits in front of them. Docker and Podman insert `iptables`/`nftables` `PREROUTING` DNAT rules that can bypass host `INPUT` firewall rules on `0.0.0.0`. Always bind internal containers to loopback (`"127.0.0.1:7700:7700"`).
 
-Exact option schema: confirm on search.nixos.org for 26.05.
+## Rootless Podman for unprivileged isolation
 
----
-
-## Theory 4 — Images and supply chain (awareness)
-
-| Practice | Why |
-|----------|-----|
-| Pin by digest | Tags move |
-| Prefer known registries | Reduce surprise |
-| Update deliberately | Same as flake lock discipline |
-| Scan when available | Optional tooling |
-
-Nix can *build* images from packages (`dockerTools`)—packaging mindset later. Here: consume one official image declaratively.
-
-```nix
-# Prefer tags you understand; better: digest pins when available
-image = "docker.io/library/nginx:1.27";
-# image = "nginx@sha256:…";
-```
-
-Floating `:latest` is the OCI equivalent of an unlocked flake input.
-
----
-
-## Theory 5 — Compare to nspawn
-
-| Dimension | nspawn `containers.*` | OCI Podman |
-|-----------|----------------------|------------|
-| Guest config | NixOS modules | Image + env/cmd |
-| Updates | nixpkgs guest | Image pulls |
-| Good for | Nix-first isolation | Vendor images |
-| Store integration | Strong | Looser |
-
-Write your own two-sentence preference for the service slice.
-
----
-
-## Theory 6 — Firewall and proxy integration
-
-```text
-clients → host :443 Caddy/Nginx → 127.0.0.1:8081 → OCI nginx
-```
-
-Do not publish OCI ports on `0.0.0.0` unless `docs/ports.md` says so and auth exists.
-
-```nix
-# proxy snippet idea
-# reverse_proxy 127.0.0.1:8081
-```
-
----
-
-## Theory 7 — Stateful volumes
-
-If the container needs state:
-
-1. Create host directory with tmpfiles or activation
-2. Bind mount
-3. Include in backup story
-4. Never put secrets into world-readable volume without mode care
-
----
-
-## Theory 8 — Rootless paths and user namespaces
-
-Rootless Podman stores containers under the user data dir. On NixOS:
-
-| Concern | Note |
-|---------|------|
-| subuid/subgid | User must be mapped |
-| Lingering | User services may need lingering for boot-start |
-| Ports <1024 | Often need rootful or redirect |
-
-```bash
-podman info | head
-id alice  # check subuids if rootless fails
-```
-
----
-
-## Theory 9 — Imperative snowflakes vs flake
-
-```bash
-podman run --rm -p 127.0.0.1:8082:80 docker.io/library/nginx:alpine
-# stop/remove; do NOT leave unmanaged containers as the real setup
-```
-
-Imperative is fine for five-minute experiments. The rebuildable truth lives in `virtualisation.oci-containers`.
-
----
-
-## Worked example — Full small stack slice
+Running rootful containers means a container-escape vulnerability still lands on UID 0 on the host. Rootless Podman maps container UID 0 to an unprivileged user namespace on the host:
 
 ```nix
 { ... }:
 {
-  imports = [ ./podman.nix ];
+  users.users.svc-oci = {
+    isNormalUser = true;
+    linger = true; # Keep user systemd manager running without an active login session
+    subUidRanges = [{ startUid = 100000; count = 65536; }];
+    subGidRanges = [{ startGid = 100000; count = 65536; }];
+  };
 
-  virtualisation.oci-containers.backend = "podman";
-  virtualisation.oci-containers.containers.webish = {
-    image = "docker.io/library/nginx:1.27";
-    ports = [ "127.0.0.1:8081:80" ];
-    autoStart = true;
+  virtualisation.podman.enable = true;
+
+  # Allow rootless containers to bind ports >= 80 only if not fronted by Caddy/Nginx
+  # boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = 80;
+}
+```
+
+With `linger = true`, user-level Quadlet units placed in `/home/svc-oci/.config/containers/systemd/*.container` (managed via Home Manager or `systemd.user.services`) start automatically at boot without root privileges.
+
+## Building reproducible OCI images with Nix
+
+Traditional `Dockerfile` builds depend on mutable `apt-get` or `apk` repositories and produce bloated layers. `pkgs.dockerTools.buildLayeredImage` builds a reproducible, minimal OCI tarball directly from Nix derivations—with no Docker daemon required:
+
+```nix
+{ pkgs ? import <nixpkgs> {} }:
+
+pkgs.dockerTools.buildLayeredImage {
+  name = "my-api";
+  tag = "v1.4.0";
+
+  contents = [
+    pkgs.cacert
+    pkgs.tzdata
+  ];
+
+  config = {
+    Cmd = [ "${pkgs.hello}/bin/hello" ];
+    User = "65534:65534"; # nobody
+    ExposedPorts = {
+      "8080/tcp" = {};
+    };
+    Env = [
+      "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    ];
   };
 }
 ```
 
-```bash
-curl -sS http://127.0.0.1:8081/ | head
-podman ps
-```
-
----
-
-## Exercises
-
-### Exercise 1 — Enable Podman (or Docker)
+Build and load the image directly into Podman:
 
 ```bash
-# add module, rebuild
-podman info 2>/dev/null || docker info 2>/dev/null
+nix build .#my-api-image
+podman load < ./result
+podman run --rm my-api:v1.4.0
 ```
 
-Document rootless vs rootful choice.
+## Firewall and DNS with `netavark`
 
-### Exercise 2 — Declarative OCI container
+When `virtualisation.podman.defaultNetwork.settings.dns_enabled = true` is set, Podman runs `aardvark-dns` on port 53 of the `podman0` bridge (and custom `podman network` bridges). If NixOS's `networking.nftables` firewall is active, allow DNS and container-to-container traffic on the Podman bridge:
 
-Define one container with **localhost** port publish. Rebuild. Verify:
+```nix
+{ ... }:
+{
+  networking.firewall.interfaces."podman+".allowedUDPPorts = [ 53 ];
+  networking.firewall.interfaces."podman+".allowedTCPPorts = [ 53 ];
+}
+```
+
+## Operational verification
 
 ```bash
-podman ps
-curl -sS http://127.0.0.1:8081/ | head
+# Inspect declarative container systemd units and logs
+systemctl status podman-meilisearch.service
+journalctl -u podman-meilisearch.service -n 50 --no-pager
+
+# Check running containers, health status, and port bindings
+sudo podman ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+
+# Verify network configuration and aardvark-dns
+sudo podman network inspect podman
+
+# Check rootless user namespace mappings
+podman unshare cat /proc/self/uid_map
 ```
 
-### Exercise 3 — Imperative contrast (then undo)
+## Failure-mode analysis
 
-Short imperative run; stop/remove; journal why the flake definition wins.
+1. **Unpinned `:latest` tags breaking immutability**: Using `image = "redis:latest"` means `nixos-rebuild switch` does not guarantee reproducible behavior across machines or rollbacks. Always pin `@sha256:` digests.
+2. **Rootless services dying on SSH logout**: Without `users.users.<name>.linger = true`, systemd terminates the user's `systemd --user` instance and all rootless containers as soon as their interactive session closes.
+3. **Firewall blocking container DNS (`aardvark-dns`)**: Symptoms include containers failing to resolve sibling container names (`dial tcp: lookup db: i/o timeout`) while external IPs work. Opening UDP/TCP 53 on `podman+` resolves this immediately.
+4. **Disk exhaustion from orphaned OCI layers**: Pulling updated image digests leaves old layers in `/var/lib/containers/storage`. Enable `virtualisation.podman.autoPrune.enable = true` (or `virtualisation.docker.autoPrune.enable = true`) to reclaim space on a schedule.
 
-### Exercise 4 — Wire to proxy (optional but valuable)
-
-Add a reverse_proxy path to the OCI port. Update ports.md.
-
-### Exercise 5 — Secret anti-pattern check
-
-Confirm no `environment = { PASSWORD = "..." }` in nix. If the image needs a password, plan sops-backed env file mount.
-
-### Exercise 6 — Comparison table filled
-
-Complete nspawn vs OCI table in `docs/isolation.md` with *your* results.
-
-### Exercise 7 — Volume inventory
-
-```bash
-podman volume ls 2>/dev/null || docker volume ls 2>/dev/null || true
-```
-
-Map each volume to a backup/persist decision.
-
-### Exercise 8 — Update story one-pager
-
-Write five lines: how you will refresh images, who tests, whether flake lock/image digest changes ship together.
-
-### Exercise 9 — autoStart reboot proof
-
-Reboot or restart the oci unit; confirm container returns.
-
-### Exercise 10 — Port conflict check
-
-```bash
-ss -tlnp | grep 8081
-```
-
-Avoid clashing with TLS chapter backend on 8080.
-
-### Exercise 11 — docker group risk note
-
-If you used Docker + group, write why it is near-root.
-
-### Exercise 12 — Image pin upgrade
-
-Change tag deliberately; rebuild; observe pull; document.
-
-### Exercise 13 — Disable cleanly
-
-Remove container from config; rebuild; `podman ps` clean.
-
-### Exercise 14 — Isolation.md final
-
-State house preference: native / nspawn / OCI for each service in the slice.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Port already in use | Conflict with TLS backend—choose free port |
-| Image pull fails | Network/registry; mirror; pin |
-| Rootless port 80 bind fails | Use high ports + host proxy |
-| `docker` group casual | Avoid; understand privilege |
-| State lost on recreate | Bind volume on host |
-| Forgot autoStart | Container missing after reboot |
-| Secrets in environment= | sops file mounts |
-| `:latest` forever | Pin tag/digest |
-| Imperative left running | Remove snowflake |
-
----
-
-## Checkpoint
-
-- [ ] Podman or Docker enabled via NixOS module
-- [ ] One OCI container declarative in flake
-- [ ] Localhost publish; ports documented
-- [ ] Imperative snowflake cleaned up
-- [ ] Isolation docs updated vs nspawn
-- [ ] No plaintext secrets in container env
-- [ ] Image update story written
-- [ ] autoStart verified or documented
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
+For running full NixOS systemd environments instead of OCI images, see [NixOS containers](08-nixos-containers.md). For fronting OCI services with TLS, see [TLS and reverse-proxy front door](06-tls-front-door.md), and for provisioning `environmentFiles` securely, see [sops-nix](02-sops-nix.md) and [firewall discipline](05-firewall-discipline.md).

@@ -4,333 +4,170 @@ title: Flake checks
 
 # Flake checks
 
-**Goal:** Add flake **`checks`** so `nix flake check` exercises eval/format/build assumptions locally—the same shape CI will use later.
+The `checks` output of a Nix flake is the standard entry point for automated verification. Running `nix flake check` evaluates every attribute under `checks.<system>.<name>`, builds the derivations for the host system, and fails non-zero if any build exits with an error. Because every check is a pure Nix derivation, `nix flake check` turns linting, unit tests, static analysis, and full multi-node NixOS VM integration tests into reproducible, cacheable build artifacts.
 
-## Why this chapter exists
+## How `nix flake check` works
 
-A flake that only `switch`es on your laptop is a private ritual. Checks turn “I hope this still evaluates” into a **command**:
+`nix flake check` performs two distinct phases:
 
-```bash
-nix flake check
-```
-
-This chapter is not full `nixosTest` mastery (ops/testing chapters). It is **lightweight gates**: format, build a shell, evaluate a host, maybe build a package.
-
----
-
-## Theory 1 — What `checks` are
-
-Flake schema: `checks.<system>.<name>` → derivations. `nix flake check` builds them (with some special cases).
-
-| Check type | Purpose |
-|------------|---------|
-| Format / lint | Style consistency |
-| `nixosSystem` eval/build | Config still evaluates |
-| `mkShell` build | DevShell inputs resolve |
-| Small package build | Packaging sanity |
-| `nixosTest` | VM integration (later parts) |
-
-Failed check → non-zero exit → CI red.
-
----
-
-## Theory 2 — Hand-rolled checks skeleton
+1. **Evaluation across all flake outputs**: Nix evaluates `packages`, `devShells`, `apps`, `overlays`, `nixosModules`, `nixosConfigurations` (top-level attributes), and `checks` to verify that every expression evaluates cleanly without syntax errors, missing attributes, or evaluation-time assertions.
+2. **Realization of `checks.<current-system>.*`**: For the host system running the command, Nix builds every derivation in `checks.<system>` (unless `--no-build` is passed). Each check derivation must produce `$out`—even an empty directory or touch file—to succeed.
 
 ```nix
-# inside outputs, with forAllSystems / pkgsFor from the flake-parts chapter
-checks = forAllSystems (system:
-  let
-    pkgs = pkgsFor system;
-  in {
-    # 1) formatter check
-    format = pkgs.runCommand "check-format" {
-      nativeBuildInputs = [ pkgs.nixpkgs-fmt ];
-      src = pkgs.lib.cleanSource ./.;
-    } ''
-      set -euo pipefail
-      cp -r $src tree
-      chmod -R u+w tree
-      cd tree
-      find . -name '*.nix' -print0 | xargs -0 nixpkgs-fmt --check
-      mkdir -p $out
-      touch $out/ok
-    '';
-
-    # 2) devShell builds
-    devshell = self.devShells.${system}.default;
-  });
-```
-
-Building the full host `toplevel` is an excellent check but can be **slow** and architecture-bound. For a laptop-only `x86_64-linux` lab, pinning checks to that system is fine.
-
-### Host toplevel (strong, heavy)
-
-```nix
-// nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-  lab-toplevel = self.nixosConfigurations.lab.config.system.build.toplevel;
+{
+  outputs = { self, nixpkgs, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs { inherit system; };
+    in
+    {
+      checks.${system} = {
+        formatting = pkgs.runCommand "check-formatting" {
+          nativeBuildInputs = [ pkgs.nixfmt-rfc-style ];
+        } ''
+          nixfmt --check ${self}
+          touch $out
+        '';
+      };
+    };
 }
 ```
 
-Gate by system so aarch64 eval of an x86-only host is not nonsense.
+Every check runs inside the Nix build sandbox with no network access and a read-only copy of the flake source (`${self}`). If `nixfmt --check` exits non-zero, the build aborts before `touch $out` runs.
 
-### Lighter host check — eval-oriented
+> [!NOTE]
+> `nix flake check` only builds `checks.<system>` for the system architecture of the machine invoking it, unless you target a remote builder or run `--system`. However, it still **evaluates** attributes for all systems present in `checks` unless you use `--no-eval-cache` or structure your flake so evaluation is lazy.
 
-Some teams use CI scripts (`nixos-rebuild build`) without putting toplevel in `checks`. Either works if **documented**.
+## Fast static checks and `treefmt-nix`
 
----
-
-## Theory 3 — flake-parts checks
-
-Under `perSystem`:
+Running a single `nixfmt` check scales poorly once a repository mixes Nix, Rust, Go, shell scripts, and Markdown. In 2025–2026 Nix repositories, `treefmt-nix` or `git-hooks.nix` consolidates formatters and linters into a single check derivation while exposing the exact same configuration as `formatter.<system>` for `nix fmt`.
 
 ```nix
-perSystem = { self', pkgs, ... }: {
-  checks = {
-    devshell = self'.devShells.default;
-    # treefmt / git-hooks modules exist in the ecosystem—optional
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    treefmt-nix.url = "github:numtide/treefmt-nix";
+    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
-};
+
+  outputs = { self, nixpkgs, treefmt-nix, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs { inherit system; };
+      treefmtEval = treefmt-nix.lib.evalModule pkgs {
+        projectRootFile = "flake.nix";
+        programs = {
+          nixfmt.enable = true;
+          statix.enable = true;
+          deadnix.enable = true;
+          shellcheck.enable = true;
+        };
+      };
+    in
+    {
+      formatter.${system} = treefmtEval.config.build.wrapper;
+
+      checks.${system} = {
+        formatting = treefmtEval.config.build.check self;
+      };
+    };
+}
 ```
 
-Community modules (treefmt-nix, git-hooks.nix) are optional accelerators—do not require them if time is short.
+With this layout, developers run `nix fmt` locally to format everything, and CI runs `nix flake check` to verify that nothing unformatted or dead-code-laden was committed.
 
----
+## NixOS VM integration tests (`runNixOSTest`)
 
-## Theory 4 — Format check that actually fails
-
-A useful format check must **see your sources** and use the formatter’s **check** mode.
-
-Notes:
-
-- `--check` must exist for your formatter CLI (`nixpkgs-fmt` supports it; other formatters differ)
-- Copying entire flake including `.git` can be heavy—trim with `lib.cleanSource`
-- IFD and huge contexts slow checks—keep them lean
+Unit tests cannot verify systemd unit ordering, firewall rules, SELinux/AppArmor confinement, or database migrations against a real Linux kernel. `pkgs.testers.runNixOSTest` boots one or more headless QEMU virtual machines inside the Nix sandbox, runs a Python test driver against them, and fails the derivation if any assertion raises an exception.
 
 ```nix
-src = pkgs.lib.cleanSource ./.;
+{
+  checks.x86_64-linux.web-smoke = pkgs.testers.runNixOSTest {
+    name = "web-smoke";
+
+    nodes.server = { config, pkgs, ... }: {
+      services.nginx = {
+        enable = true;
+        virtualHosts."localhost" = {
+          root = pkgs.runCommand "web-root" { } ''
+            mkdir -p $out
+            echo "ok" > $out/index.html
+          '';
+        };
+      };
+      networking.firewall.allowedTCPPorts = [ 80 ];
+    };
+
+    nodes.client = { pkgs, ... }: {
+      environment.systemPackages = [ pkgs.curl ];
+    };
+
+    testScript = ''
+      start_all()
+      server.wait_for_unit("nginx.service")
+      server.wait_for_open_port(80)
+
+      out = client.succeed("curl -fsS http://server/")
+      assert "ok" in out, f"unexpected response: {out}"
+    '';
+  };
+}
 ```
 
-### Alternative: treefmt (awareness)
-
-treefmt + treefmt-nix can unify formatters. Optional complexity—only adopt if you want multi-language format in one gate.
-
----
-
-## Theory 5 — What belongs in check vs push-time CI only
-
-| Local `nix flake check` | CI later |
-|-------------------------|----------|
-| Format | Same + matrix systems |
-| Shell / small builds | Cache push |
-| Optional host toplevel | Full VM tests |
-| Fast enough to run pre-commit | Longer integration |
-
-Keep local checks **fast enough that you run them**. A 40-minute check nobody runs is theater.
-
-| Budget (guideline) | Contents |
-|--------------------|----------|
-| < 1–2 min warm | format + shell |
-| < 10–15 min | + host toplevel on one system |
-| CI nightly | tests, multi-system, slow builds |
-
----
-
-## Theory 6 — `nix flake check` UX
+The test driver connects the `server` and `client` VMs on an isolated virtual network (`eth1`), where hostnames resolve automatically. Because `runNixOSTest` is a standard derivation, you can also run it interactively during debugging without waiting for a full headless pass:
 
 ```bash
-nix flake check
-nix flake check -L          # logs
-nix build .#checks.x86_64-linux.format -L
+# Build the interactive driver instead of running the headless test
+nix build .#checks.x86_64-linux.web-smoke.driverInteractive
+
+# Launch QEMU with a Python REPL attached
+./result/bin/nixos-test-driver --interactive
 ```
 
-Individual check attrs help debug without running the full set.
+> [!TIP]
+> Inside the interactive driver, run `start_all()` followed by `server.shell_interact()` to drop directly into a root shell on the guest VM.
 
-### Common failure modes
+## Checking `nixosConfigurations` directly
 
-| Failure | Meaning |
-|---------|---------|
-| format | Style drift |
-| devshell | Missing package / bad mkShell |
-| lab-toplevel | Host module error |
-| Eval error before build | checks attrset itself broken |
-
----
-
-## Theory 7 — Checks and secrets
-
-Checks often copy sources into the builder. **Do not** place plaintext secrets in the flake tree. Encrypted sops files are ciphertext (OK); private keys and `.env` must stay out.
-
-```gitignore
-.env
-*.pem
-keys.txt
-```
-
----
-
-## Theory 8 — Wiring consistency with pkgs/overlays
-
-If overlays affect `hello-lab` or formatters, `pkgsFor` in checks must match host/devShell construction—or document intentional differences.
+A common gap in flake setups is that `nix flake check` does not automatically build `nixosConfigurations.<host>.config.system.build.toplevel`. It only evaluates the top-level attribute set unless you explicitly wire each host's `toplevel` derivation into `checks`.
 
 ```nix
-pkgsFor = system: import nixpkgs {
-  inherit system;
-  overlays = import ./overlays;
-};
+{
+  checks.x86_64-linux = {
+    host-prod-01 = self.nixosConfigurations.prod-01.config.system.build.toplevel;
+  };
+}
 ```
 
----
+Wiring `toplevel` into `checks` guarantees that every NixOS host configuration in your repository builds cleanly on every pull request, before `nixos-rebuild` or `deploy-rs` ever touches a live machine.
 
-## Worked example — Practical minimal set
+## Structuring fast vs. slow checks in CI
 
-```nix
-checks = forAllSystems (system:
-  let pkgs = pkgsFor system; in {
-    shell = self.devShells.${system}.default;
-  } // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-    # lab-toplevel = self.nixosConfigurations.lab.config.system.build.toplevel;
-  });
-```
-
-Uncomment toplevel when you accept the build cost.
-
-### Worked example — Script wrapper
+Putting 20-minute QEMU VM tests and 3-second linters into `checks.<system>` works well when you have a shared binary cache, because unchanged derivations hit the cache immediately. Without a shared cache—or on resource-constrained CI runners—you can separate fast evaluation from heavy builds:
 
 ```bash
-# tools/check.sh
-#!/usr/bin/env bash
-set -euo pipefail
-nix flake check -L
+# Fast evaluation-only gate (catches syntax, type, and assertion errors)
+nix flake check --no-build
+
+# Build only lightweight lints and package unit tests
+nix build .#checks.x86_64-linux.formatting --no-link
+
+# Run a targeted VM test in a dedicated CI job
+nix build -L .#checks.x86_64-linux.web-smoke
 ```
 
-```bash
-chmod +x tools/check.sh
-./tools/check.sh
-```
+In GitHub Actions or Forgejo Actions, pair `nix flake check` with `DeterminateSystems/magic-nix-cache-action` or a self-hosted Attic/Harmonia cache so unchanged VM test closures are skipped rather than rebuilt on every commit.
 
----
+## Common failure modes
 
-## Exercises
+- **Import From Derivation (IFD) inside checks**: Calling `builtins.readFile` on a derivation output inside `checks` forces Nix to build that derivation during `nix flake check --no-build` and breaks `--pure` evaluation pipelines that forbid IFD. Keep check logic inside `buildCommand` or `runCommand` scripts rather than reading build outputs back into Nix evaluation.
+- **QEMU KVM unavailable in CI containers**: `runNixOSTest` requires `/dev/kvm` for reasonable performance. On unprivileged Docker runners without nested virtualization, QEMU falls back to TCG software emulation, which is 10–30x slower and frequently trips `wait_for_unit` timeouts. Provision runners with `/dev/kvm` exposed or increase timeouts explicitly via `virtualisation.qemu.options`.
+- **Unscoped `${self}` invalidating every check**: Referencing `${self}` directly inside a check's shell script copies the entire repository into the Nix store on every commit, even if only `README.md` changed. Use `lib.fileset.toSource` to restrict each check's source tree to the files it actually inspects.
+- **Darwin evaluation errors on Linux-only checks**: Putting a NixOS VM test under `checks.aarch64-darwin` causes `nix flake check` on macOS developers' machines to fail during evaluation or build. Guard Linux-only checks with `lib.optionalAttrs pkgs.stdenv.isLinux` so Darwin hosts only run checks they can execute.
+- **OOM kills during parallel VM tests**: Each NixOS VM defaults to 1024 MiB of RAM. Running four multi-node VM tests concurrently on an 8 GiB CI runner will trigger the Linux OOM killer. Cap Nix build parallelism in CI with `--max-jobs 2` or tune `virtualisation.memorySize` per test node.
 
-### Exercise 1 — Baseline without checks
+## Related chapters
 
-```bash
-cd /path/to/your-flake
-nix flake show
-nix flake check || true
-```
-
-Note current behavior (may pass with zero checks or warn).
-
-### Exercise 2 — Add `devShell` as a check
-
-Wire `checks.<system>.shell = self.devShells.${system}.default` (or flake-parts equivalent).
-
-```bash
-nix build .#checks.x86_64-linux.shell -L
-```
-
-### Exercise 3 — Add a format check that can fail
-
-1. Implement format check on `*.nix`
-2. Run `nix flake check`
-3. Break formatting in a temp edit
-4. Confirm check fails
-5. Restore format
-
-### Exercise 4 — Optional host toplevel check
-
-If disk/time allow:
-
-```bash
-nix build .#checks.x86_64-linux.lab-toplevel -L
-```
-
-Record wall-clock time. If over your patience budget, document “CI-only toplevel” and keep shell+format local.
-
-### Exercise 5 — Developer loop script (optional)
-
-Add `tools/check.sh` or a Makefile target. Not required if you prefer raw commands.
-
-### Exercise 6 — Journal: CI shape
-
-Write the future CI job in five lines:
-
-```text
-checkout
-install nix
-nix flake check
-# later: deploy job separate
-```
-
-### Exercise 7 — Single-attr debug
-
-```bash
-nix build .#checks.x86_64-linux.format -L
-```
-
-Practice isolating one check.
-
-### Exercise 8 — cleanSource impact
-
-If format check is slow or includes junk, switch to `lib.cleanSource` and remeasure.
-
-### Exercise 9 — System gate
-
-If you list multiple systems, ensure host toplevel is only on the host architecture.
-
-### Exercise 10 — Pre-commit habit
-
-Run `nix flake check` before a real commit. Note anything surprising (downloads, rebuilds).
-
-### Exercise 11 — Document check inventory
-
-In `docs/flake-style.md` or `docs/checks.md`, list each check and what failure means.
-
-### Exercise 12 — Secret scan of check context
-
-Confirm no private key paths are required for checks to pass.
-
-### Exercise 13 — Fail-closed demo
-
-Leave a format break on a throwaway branch; show `nix flake check` non-zero; fix on mainline branch only.
-
-### Exercise 14 — Overlay consistency
-
-If you have a wrapper package from overlays, add a tiny check that builds it—or document why not.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Checks empty / not discovered | Must be under `checks` output correctly |
-| IFD surprises slow checks | Avoid unnecessary import-from-derivation |
-| Building host on wrong system | `optionalAttrs` gate |
-| Format check always succeeds | You didn’t pass real sources |
-| Check context includes secrets | Don’t; keep secrets out of flake source |
-| `nix flake check` downloads the world | First run cold; then cached—note substituters |
-| Top-level too slow → abandoned | Split local vs CI checks |
-| flake-parts checks in wrong section | Use `perSystem.checks` |
-| Formatter mismatch vs `nix fmt` | Same package in formatter + format check |
-| Broken self reference | Ensure `self.devShells` exists before check |
-
----
-
-## Checkpoint
-
-- [ ] At least two meaningful checks (e.g. shell + format)
-- [ ] `nix flake check` fails when format intentionally broken
-- [ ] Know how to build one check attribute
-- [ ] Host toplevel check added **or** explicitly deferred with reason
-- [ ] Future CI sketch written
-- [ ] Checks are fast enough to run before commit
-- [ ] Documented inventory of checks
-- [ ] No secrets required to evaluate checks
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
+- [Flake parts](07-flake-parts.md) for organizing `perSystem` `checks` alongside `packages` and `devShells`.
+- [A Multi-Arch Flake Template that Stays Boring](11-multi-arch-flake-template.md) for filtering `checks` across Linux and Darwin systems.
+- [Lock discipline](02-lock-discipline.md) for keeping check inputs reproducible across developer machines and CI.

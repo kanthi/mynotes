@@ -4,409 +4,143 @@ title: Debugging builds
 
 # Debugging builds
 
-**Goal:** Recover from failed package builds using `nix log`, `-L`, `--keep-failed`, `breakpointHook`, and structured isolation of phase failures—without disabling the sandbox as a first resort.
+When a derivation fails inside Nix's sandbox, guessing from memory wastes time. Effective debugging follows a strict escalation ladder: read the full build log, inspect the derivation's exact inputs, reproduce the phases locally, and—when sandbox isolation itself is the culprit—attach directly to the failing build namespace.
 
-## Why it matters
+## Reading logs and inspecting derivations
 
-Packaging skill is half writing expressions and half **reading sandboxes under stress**. Teams lose days because someone only knows “it failed” and rebuilds with random flags. This chapter builds a deliberate debug playbook.
-
----
-
-## Theory 1 — Where information lives
-
-| Tool | Shows | When |
-|------|-------|------|
-| `nix build -L` / `--print-build-logs` | Live phase output | First failure |
-| `nix log <drv\|path>` | Stored build log | After failure/success |
-| `nix derivation show` | JSON-ish drv env | Input/env inspection |
-| `--keep-failed` | Leaves `tmp` build dir | Interactive inspect |
-| `breakpointHook` | Drops into shell on failure | Deep phase debug |
-| `nix why-depends` | Why a dep is in a closure | Bloat / unexpected refs |
-| `--rebuild` | Force re-realization | Cache hiding issues |
+### Streaming and retrieving build logs
 
 ```bash
-nix build .#broken -L
-nix log .#broken
-nix derivation show .#broken | less
+# Stream full build logs live during a build
+nix build -L .#my-package
+
+# Retrieve the cached build log of a previously built or failed derivation
+nix log .#my-package
+
+# Retrieve the log for a specific store path or .drv path
+nix log /nix/store/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-my-package-1.0.0.drv
 ```
 
-Modern CLI accepts installables (`.#pkg`); classic `nix-store -l /nix/store/...drv` still works.
+### Inspecting the exact derivation inputs
 
----
-
-## Theory 2 — Eval failure vs build failure
-
-Separate these **immediately**:
+Before reproducing a failure, verify what Nix actually passed to the builder (`env`, `inputDrvs`, `outputs`, `builder`):
 
 ```bash
-nix eval .#packages.x86_64-linux.foo.drvPath
-# works? → build issue. fails? → expression / module issue.
+# Print the derivation JSON
+nix derivation show .#my-package
+
+# Compare two derivations to see why a rebuild or failure occurred
+nix run nixpkgs#nix-diff -- \
+  $(nix path-info --derivation .#working) \
+  $(nix path-info --derivation .#broken)
 ```
 
-| Class | Signals | Look at |
-|-------|---------|---------|
-| **Eval** | `error:` before builder starts | Nix syntax, missing attrs, infinite recursion |
-| **Build** | Phase logs, compiler errors | Sources, deps, phases |
-| **FOD** | `hash mismatch` | URL/rev/hash trust |
-| **Substitute** | download errors | Network, cache keys |
+`nix derivation show` reveals whether `nativeBuildInputs`, `buildInputs`, `configureFlags`, or `env` actually contain what you intended.
 
-Spending an hour in `config.log` for an eval error is pure waste.
+## Reproducing phases with `--keep-failed` and `nix develop`
 
----
+### Inspecting a failed build directory (`--keep-failed`)
 
-## Theory 3 — Keep failed trees
+Pass `--keep-failed` (`-K`) to preserve the temporary build directory when a derivation fails:
 
 ```bash
-nix build .#broken --keep-failed -L
+nix build -L --keep-failed .#my-package
 ```
 
-On failure, Nix prints a path under `/tmp/nix-build-…` (or configured temp). You can:
-
-```bash
-cd /tmp/nix-build-foo-*
-ls -la
-# inspect source tree after patchPhase, object files, config.log, etc.
-```
-
-> [!WARNING]
-> The kept tree is **not** the sandbox re-entered with the same env. It is a corpse for forensics. Re-running `make` there may work or lie—prefer `breakpointHook` for a live env.
-
-
-Never commit keep-failed trees. They are for diagnosis only.
-
----
-
-## Theory 4 — `breakpointHook`
-
-```nix
-{ stdenv, breakpointHook }:
-stdenv.mkDerivation {
-  pname = "explode";
-  version = "0.0.1";
-  dontUnpack = true;
-  nativeBuildInputs = [ breakpointHook ];
-  buildPhase = ''
-    echo "about to fail"
-    false
-  '';
-}
-```
-
-When the build fails, you get a shell **inside** the build environment (with caveats on platforms and interactive settings). Fix hypotheses, then exit and fix the Nix expression permanently.
-
-Also related: temporary extra tools in `nativeBuildInputs` for inspection (`strace`, `file`, `busybox`)—**remove before merge**.
-
----
-
-## Theory 5 — Common failure classes
-
-| Class | Signals | First moves |
-|-------|---------|-------------|
-| **Hash / FOD** | `hash mismatch` | Fetchers chapter workflow |
-| **Configure** | `config.log`, missing headers | `nativeBuildInputs`, pkg-config |
-| **Compile** | `error:`, missing symbols | deps, flags, patches |
-| **Link** | `undefined reference` | `buildInputs`, order, static/shared |
-| **Install** | empty `$out`, wrong paths | `installPhase`, multi-out |
-| **Check** | test suite | `doCheck`, sandbox network, golden files |
-| **Patch** | rejects | refresh patch |
-| **Purity** | banned network/path | FOD or remove impurity |
-| **Eval** | before build | fix Nix syntax/attrs |
-
-### Reading a log quickly
-
-1. Jump to the **last** phase banner before the error
-2. Read the first **error:** line, not the last warning
-3. Check whether the failing command is yours or a setup hook
-4. Re-run with `-L` if the stored log is truncated in your UI
-
----
-
-## Theory 6 — Sandbox: don’t disable casually
-
-| Flag / knob | Effect | Use? |
-|-------------|--------|------|
-| `--option sandbox false` | Allows host impurities | Last resort local diagnosis only |
-| `--no-sandbox` | Same family | Never as CI policy |
-| `require-sigs` / substituters | Cache trust | Unrelated to compile fails |
-| `__noChroot` (legacy patterns) | Avoid | Prefer proper FODs |
-
-If it only builds with sandbox off, your package is **not done**. Undeclared `/usr` deps will break on the next machine.
-
-```bash
-nix show-config | rg -i sandbox
-# or
-nix config show | rg -i sandbox
-```
-
----
-
-## Theory 7 — Reproducing CI failures locally
-
-```bash
-# Clean-ish rebuild of one attr
-nix build .#foo --rebuild -L
-
-# Ignore binary cache for this attr (force local compile)
-nix build .#foo --option substitute false -L
-
-# Show why a dep is present
-nix why-depends .#foo nixpkgs#openssl
-```
-
-Match CI: same flake lock, same system, same Nix version band (book baseline: **2.34.x**, nixpkgs **26.05**).
-
-### Bisect mental model
+Nix prints the preserved directory path at the end of the failure output:
 
 ```text
-old lock (green) ── update input ──> new lock (red)
-                 narrow: which input?
-                 then: which package rebuild?
-                 then: which phase?
+note: keeping build directory '/tmp/nix-build-my-package-1.0.0.drv-0'
 ```
 
-Lock discipline + phase logs = faster bisect.
+Inside that directory, `env-vars` holds the exact environment variables exported by `stdenv` before the failure. You can inspect generated `CMakeCache.txt`, `config.log`, or compiler outputs directly.
 
----
+### Stepping through phases interactively with `nix develop`
 
-## Theory 8 — Save the drv path
-
-Always save the **drv path** from a failure before GC:
+`nix develop` drops you into a shell with the derivation's `nativeBuildInputs`, `buildInputs`, and `stdenv` hooks loaded. Run each phase manually inside a clean temporary directory:
 
 ```bash
-nix eval .#packages.x86_64-linux.foo.drvPath
-nix log /nix/store/….drv
+mkdir -p /tmp/debug-my-pkg && cd /tmp/debug-my-pkg
+nix develop .#my-package --command bash -c '
+  unpackPhase
+  cd "$sourceRoot"
+  patchPhase
+  configurePhase
+  buildPhase
+'
 ```
 
-Without it, debugging after garbage collection becomes archaeology.
+Or enter `nix develop .#my-package` interactively and run `genericBuild` or individual phases (`eval "$configurePhase"` / `configurePhase`).
 
----
+> [!WARNING]
+> `nix develop` runs in your host environment, not the build sandbox: it has network access, your `$HOME`, and host environment variables. A command that succeeds in `nix develop` can still fail in `nix build` if it touches `/etc`, `$HOME`, or the network. Use `nix develop -i` (ignore environment) to get closer to sandbox behavior.
 
-## Theory 9 — Interactive phase stepping, `NIX_DEBUG`, and `nix-diff`
+## Attaching inside the live sandbox with `breakpointHook` and `cntr`
 
-When `--keep-failed` isn't enough and you want a live, repeatable shell with the exact `stdenv` variables and hooks loaded, step through phases manually inside `nix develop`:
+When a build succeeds in `nix develop` but fails inside `nix build`'s strict Linux namespace, use `breakpointHook` with `cntr` to inspect the **exact** sandbox state at the moment of failure.
 
-```bash
-# Enter the exact build environment of a package
-nix develop .#broken
-
-# Create a scratch working directory and run phases one by one
-mkdir -p /tmp/debug-work && cd /tmp/debug-work
-unpackPhase
-cd "$sourceRoot"
-patchPhase
-configurePhase
-buildPhase
-```
-
-Because `nix develop` exports the derivation's exact `nativeBuildInputs`, `buildInputs`, `NIX_CFLAGS_COMPILE`, `PKG_CONFIG_PATH`, and phase functions (`runPhase`), you can edit source files, re-run `buildPhase` in seconds, and inspect the exact compiler flags without waiting for Nix to re-unpack or re-copy the store.
-
-### Tracing compiler and linker wrappers with `NIX_DEBUG`
-
-When a build fails with `cannot find -lfoo` or mysterious header errors, set `NIX_DEBUG` (values `1` through `7`) to make `cc-wrapper` and `bintools-wrapper` print every argument before and after Nix's rewriting:
-
-```bash
-# Inside nix develop (or temporarily in the derivation)
-NIX_DEBUG=1 buildPhase 2>&1 | head -n 60
-```
-
-- `NIX_DEBUG=1`: prints the final rewritten `gcc` / `ld` command lines and injected `-I` / `-L` / `-rpath` flags.
-- `NIX_DEBUG=6` or `7`: enables bash `set -x` inside the wrappers to trace every hardening and purity check.
-
-### Comparing derivations with `nix-diff`
-
-When an unexpected rebuild triggers (or a package builds differently on CI vs your laptop), diff the two `.drv` files directly:
-
-```bash
-nix run nixpkgs#nix-diff -- \
-  /nix/store/aaaa...-foo-1.0.drv \
-  /nix/store/bbbb...-foo-1.0.drv
-```
-
-`nix-diff` recursively walks the derivation input graph and highlights the exact environment variable, patch, or transitive dependency that diverged.
-
----
-
-## Worked example — scripted break/fix series
+1. Add `breakpointHook` to `nativeBuildInputs` temporarily:
 
 ```nix
-# pkgs/debug-lab.nix
-{ stdenv, lib }:
-stdenv.mkDerivation {
-  pname = "debug-lab";
-  version = "0.1.0";
-  src = ../src/debug-lab;
-
-  buildPhase = ''
-    runHook preBuild
-    $CC broken.c -o debug-lab
-    runHook postBuild
-  '';
-
-  installPhase = ''
-    runHook preInstall
-    install -Dm755 debug-lab $out/bin/debug-lab
-    runHook postInstall
-  '';
-
-  meta = {
-    mainProgram = "debug-lab";
-    license = lib.licenses.mit;
-  };
-}
+nativeBuildInputs = [
+  pkgs.breakpointHook
+  pkgs.cmake
+];
 ```
 
-```c
-/* broken.c — missing semicolon */
-#include <stdio.h>
-int main(void) {
-  puts("debug-lab")
-  return 0;
-}
+2. Run `nix build .#my-package` as root (or with `sudo` / daemon access so `cntr` can enter the `nixbld` user namespace). When the build fails, `breakpointHook` pauses the sandbox and prints the PID and `cntr` attach command:
+
+```text
+build failed in buildPhase with exit code 1
+To attach, run:
+  sudo cntr attach -t command 123456
 ```
 
-Fix: add the semicolon. Re-run with `-L` until green.
+3. Run the printed `sudo cntr attach` command in another terminal. You get an interactive shell inside the live build sandbox with full access to `/build`, `/nix/store`, and your host tools under `/var/lib/cntr`.
 
-### Failure dossier template
+> [!IMPORTANT]
+> Remove `breakpointHook` from `nativeBuildInputs` once you finish debugging—a derivation containing `breakpointHook` will hang any CI runner on failure waiting for `cntr` to attach.
 
-```markdown
-## Failure dossier
-- Command:
-- Eval or build?
-- Phase (if build):
-- First error line:
-- Fix:
-- Verification command:
+## Debugging compiler wrappers, `RPATH`, and runtime crashes
+
+### Tracing compiler and linker wrapper flags (`NIX_DEBUG`)
+
+Nixpkgs wraps `gcc`, `clang`, and `ld` with shell scripts (`cc-wrapper`) that inject `-I`, `-L`, and `-rpath` flags from `nativeBuildInputs` and `buildInputs`. To print every flag the wrapper adds, set `NIX_DEBUG`:
+
+```nix
+env.NIX_DEBUG = 1;
 ```
 
----
+Levels go up to `7` for full shell-level tracing of the wrapper script.
 
-## Worked example — personal runbook skeleton
+### Diagnosing missing shared libraries and `RPATH` issues
 
-```markdown
-# DEBUG-RUNBOOK
-
-1. Eval or build? (`nix eval …drvPath`)
-2. `-L` first failure phase
-3. `nix log`
-4. Classify: hash vs compile vs link vs install vs check vs purity
-5. `--keep-failed` if need tree
-6. `breakpointHook` / extra tools if need live env
-7. Only then consider sandbox experiments
-8. Port fix into Nix sources; never only /tmp
-9. Add a check so it cannot regress silently
-```
-
----
-
-## Lab — multi-step
-
-Suggested workspace: `~/lab/nixos/packaging/debug`
-
-### Step 1 — Baseline success package
-
-Start from stdenv `addone` or ecosystem A tool. Confirm green build + log:
+If a binary builds cleanly but crashes at runtime with `error while loading shared libraries: libfoo.so: cannot open shared object file`, inspect its dynamic section:
 
 ```bash
-nix build .#addone -L
-nix log .#addone | tail -n 50
+# List dynamic dependencies and where the dynamic linker resolves them
+ldd ./result/bin/my-app
+
+# Inspect RUNPATH / RPATH directly
+patchelf --print-rpath ./result/bin/my-app
+
+# Inspect NEEDED entries and interpreter (ELF PT_INTERP)
+readelf -d ./result/bin/my-app | grep -E 'NEEDED|RUNPATH|RPATH'
 ```
 
-### Step 2 — Inject a compile failure
+Common causes:
+- The library was in `nativeBuildInputs` instead of `buildInputs`, so `cc-wrapper` did not add its `/nix/store/.../lib` to `RPATH`.
+- `autoPatchelfHook` was needed (for prebuilt binaries) and omitted.
+- A plugin is loaded dynamically via `dlopen()` at runtime; `dlopen` targets are not visible in `NEEDED` entries and require wrapping with `makeWrapper --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ ... ]}"` or patching the source with the full `/nix/store/...` library path.
 
-Break a source file. Capture:
+## Failure modes and operational traps
 
-```bash
-nix build .#addone -L 2>&1 | tee fail-compile.txt
-nix log .#addone | tee fail-compile-log.txt
-```
+- **`--keep-failed` filling `/tmp`**: Failed builds with large source trees (`chromium`, `llvm`, `linux`) leave gigabytes in `/tmp/nix-build-*`. Clean them up after debugging.
+- **Forgetting `cd "$sourceRoot"` in manual phase reproduction**: `unpackPhase` sets `$sourceRoot` and leaves you in the parent directory; running `patchPhase` or `configurePhase` without `cd "$sourceRoot"` fails with missing files.
+- **Debugging with `nix build --sandbox false`**: Disabling the sandbox hides impure host dependencies (`/usr/include`, `/bin/bash`, host libraries) and produces derivations that fail on every other machine. Use `breakpointHook` + `cntr` instead of disabling the sandbox.
 
-### Step 3 — `--keep-failed`
+## Cross-references
 
-```bash
-nix build .#addone --keep-failed -L || true
-# locate printed /tmp/nix-build-* path; list files; find .o / sources
-```
-
-Document what you could see vs not see.
-
-### Step 4 — Inject an install failure
-
-Fix compile; break `installPhase` (`mkdir` missing, wrong path). Repeat log + keep-failed.
-
-### Step 5 — FOD failure recall
-
-Temporarily wrong `src.hash`; confirm you recognize the error class in under 10 seconds.
-
-### Step 6 — `breakpointHook` (Linux recommended)
-
-Add hook; force `false` in `buildPhase`; enter the breakpoint if your environment supports it. Type `env | sort | head`, inspect `$CC`, exit.
-
-### Step 7 — Write a personal runbook
-
-`DEBUG-RUNBOOK.md` with **your** ordered steps (max one page).
-
-### Step 8 — Force local rebuild
-
-```bash
-nix build .#addone --rebuild --option substitute false -L
-```
-
-Note time vs cached build.
-
-### Step 9 — Complete failure dossier
-
-For one intentional break, fill the dossier template under `notes/debug-dossier.md`.
-
-### Step 10 — Sandbox proof note
-
-```bash
-nix show-config 2>/dev/null | rg -i sandbox || nix config show | rg -i sandbox
-```
-
-State whether you ever disabled sandbox and why that is dangerous (undeclared deps “work on my machine”).
-
----
-
-## Exercises
-
-1. Given only a CI log snippet ending mid-compile, list three next commands you would run locally.
-2. Break `doCheck` with a failing test; identify checkPhase in logs.
-3. Use `nix derivation show` to find an env var you did not know was set.
-4. Compare `--keep-failed` corpse vs `breakpointHook` live shell for the same failure—write pros/cons.
-5. Time how long it takes you to classify five pasted error messages (FOD/eval/compile/link/install).
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| `nix log` says no build log | Build never started (eval) or GC’d; rebuild with `-L` |
-| Kept temp already deleted | Re-run with `--keep-failed` immediately |
-| breakpointHook “does nothing” | Platform/interactive limits; use keep-failed + better logs |
-| Fixed tree by hand in `/tmp` only | Always port fix into Nix sources |
-| Disabled sandbox “to move on” | Track impurity; fix properly |
-| CI-only failure | Align system, lock, substituters, case-sensitive paths |
-| Silent `doCheck` fails | Watch for checkPhase in log; set `doCheck` explicitly |
-| Scrolled past first error | Search for `error:` from top of failure region |
-
----
-
-## Checkpoint
-
-- [ ] Used `-L` and `nix log` on a real failure
-- [ ] Used `--keep-failed` and inspected the tree
-- [ ] Classified at least three failure kinds
-- [ ] Tried `breakpointHook` or documented why not
-- [ ] Personal debug runbook committed
-- [ ] Eval vs build separation practiced
-- [ ] Sandbox policy note written
-
-### Commit
-
-```bash
-git add .
-git commit -m "packaging: debug builds runbook and failure drills"
-```
-
-Write three personal gotchas before navigating nixpkgs.
+- Phase order and `stdenv` hooks: [stdenv and build phases](01-stdenv-phases.md)
+- Complex CMake, Meson, Autotools, and Bazel build systems: [Debugging complex build systems in Nix](19-debugging-complex-build-systems.md)
+- Enforcing closure hygiene after fixing `RPATH`: [Multiple outputs](06-multiple-outputs.md)

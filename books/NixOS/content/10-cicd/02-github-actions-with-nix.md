@@ -4,164 +4,161 @@ title: GitHub Actions with Nix
 
 # GitHub Actions with Nix
 
-`actions/setup-go` plus `actions/setup-python` plus a matrix of cache keys is how CI drifts from laptops. The boring default is: **install Nix on the runner, `nix flake check` / `nix build`, and push results to the team binary cache**.
+GitHub Actions provides ephemeral Linux and macOS runners—including native `aarch64-linux` runners (`ubuntu-24.04-arm`) and KVM-enabled x86_64 runners—that pair cleanly with Nix flakes. Because every hosted runner starts with an empty `/nix/store`, an effective workflow combines fast Nix installation, a binary cache layer, and strict secret isolation for pull requests.
 
-## Mental model
+## Core workflow anatomy
 
-The runner starts empty. You give it Nix, the same `flake.lock` as the laptop, and a cache token. The graph that `nix develop` used locally is the graph CI builds. There is no second `Dockerfile` for CI.
+A production Nix workflow in `.github/workflows/ci.yml` has four stages:
 
-| Step | Job |
-|---|---|
-| checkout | The flake and the lock |
-| install Nix | Daemon + flakes |
-| cache auth | Cachix (or magic-nix-cache for GHA's own cache) |
-| `nix flake check` | Eval + checks + tests |
-| `nix build` | The artifacts you ship |
-
-Use **pinned action SHAs or release tags**, not `@main`, once the workflow is real. Examples below use tags for readability.
-
-## Worked examples
-
-### Case 1: Check and build, push to Cachix
-
-Save as `.github/workflows/ci.yml`:
+1. **Checkout**: Fetch the repository (including submodules if your flake references them).
+2. **Install Nix**: Provision `nix` with flakes enabled (`DeterminateSystems/nix-installer-action` or `cachix/install-nix-action`).
+3. **Wire a binary cache**: Either `DeterminateSystems/magic-nix-cache-action` (zero-config, backed by GitHub Actions Cache) or an external cache such as Attic, Cachix, or S3.
+4. **Evaluate, build, and test**: Run `nix flake check` or `nix-fast-build` across target architectures.
 
 ```yaml
-# .github/workflows/ci.yml
-name: CI
+name: Nix CI
+
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
-        with:
-          extra_nix_config: |
-            extra-substituters = https://desk-cache.cachix.org
-            extra-trusted-public-keys = desk-cache.cachix.org-1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=
-      - uses: cachix/cachix-action@v15
-        with:
-          name: desk-cache
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipPush: ${{ github.event_name == 'pull_request' }}
-      - name: Check and build
-        run: |
-          nix flake check -L
-          nix build --print-build-logs
-          git diff --exit-code flake.lock
-```
-
-The flake lock already pins nixpkgs — `nix_path: nixpkgs=channel:…` does nothing for `nix flake check`. Skip it. `extra_nix_config` is how the **runner daemon** sees the team cache (same keys as `/etc/nix/nix.conf` on laptops).
-
-`CACHIX_AUTH_TOKEN` is a repository secret. Pull requests from forks should **not** receive a write token (GitHub's default is correct: `pull_request` from forks cannot read org secrets). `skipPush` on `pull_request` is belt-and-suspenders when the workflow still sees the token on internal PRs.
-
-Do not add `actions/setup-go` next to this job. The flake already has `go`.
-
-If CI rewrote the lock, `git diff --exit-code flake.lock` fails. The lock in git is the pin; the runner does not get a vote.
-
-```yaml
-# .github/workflows/ci.yml fragment
-permissions:
-  contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-```
 
-`pull_request_target` is still forbidden with a write token (secrets chapter).
-
-### Case 2: `nix flake check` is the gate
-
-Save as a flake fragment (merge into `outputs`):
-
-```nix
-# checks.nix — conceptually part of flake outputs
-{
-  checks.x86_64-linux.fmt = pkgs.runCommand "fmt" { } ''
-    echo ok > $out
-  '';
-}
-```
-
-A failing check fails the job. You do not add a second "lint" job with a different Python.
-
-```bash
-nix flake check
-```
-
-Output on success:
-
-```
-evaluating flake...
-checking flake...
-```
-
-### Case 3: Magic Nix Cache when you do not have Cachix yet
-
-```yaml
-# .github/workflows/ci-magic.yml
-name: CI
-on: [push, pull_request]
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            system: x86_64-linux
+          - os: ubuntu-24.04-arm
+            system: aarch64-linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Check formatting and flake outputs
+        run: |
+          nix flake check --print-build-logs
+```
+
+> [!NOTE]
+> `DeterminateSystems/nix-installer-action` enables `nix-command` and `flakes` by default, configures KVM permissions when `/dev/kvm` is present on the runner, and sets `max-jobs = auto`.
+
+## Choosing a cache action
+
+GitHub Actions workflows typically use one of three caching mechanisms:
+
+| Mechanism | Setup effort | Persistence | Fork PR safety |
+| :--- | :--- | :--- | :--- |
+| **`magic-nix-cache-action`** | Zero-config | 10 GB per repo (GitHub Actions Cache, 7-day LRU) | Safe (read-only on forks) |
+| **`cachix/cachix-action`** | API token in GitHub Secrets | Persistent across branches and developer laptops | Safe if `skipPush: true` or token omitted on PRs |
+| **Attic (`attic push`)** | Self-hosted server + JWT secret | Unlimited (S3/local), chunk-deduplicated | Safe if push step gated on `github.event_name == 'push'` |
+
+### Wiring Attic with fork-safe secret gating
+
+GitHub Actions withholds repository secrets from pull requests originating from forks. Always gate cache-push steps on `push` to protected branches (or trusted internal PRs) so fork PRs still build and test cleanly without failing on an empty `ATTIC_TOKEN`:
+
+```yaml
+      - name: Install Attic CLI
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: nix profile install nixpkgs#attic-client
+
+      - name: Build system closure
+        run: |
+          nix build .#nixosConfigurations.edge-01.config.system.build.toplevel \
+            --out-link result-edge-01 --print-build-logs
+
+      - name: Push closure to Attic
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          attic login prod https://attic.example.internal "$ATTIC_TOKEN"
+          attic push prod:main ./result-edge-01
+```
+
+## Scaling checks with `nix-fast-build`
+
+`nix flake check` evaluates every check derivation sequentially before building, which becomes a bottleneck on flakes with multiple NixOS hosts and VM tests. `nix-fast-build` uses `nix-eval-jobs` to evaluate outputs in parallel across CPU cores, builds them concurrently, and optionally uploads results to a cache as each derivation finishes:
+
+```yaml
+      - name: Run parallel eval and build
+        run: |
+          nix run github:Mic92/nix-fast-build -- \
+            --flake ".#checks.${{ matrix.system }}" \
+            --no-nom
+```
+
+For repositories that also want to build `nixosConfigurations` toplevels without listing every host manually in `checks`, expose them under `checks.<system>` in `flake.nix` or pass `--flake ".#nixosConfigurations"` with a wrapper script.
+
+## Running `nixosTest` VMs on GitHub runners
+
+Standard `ubuntu-24.04` GitHub-hosted runners expose `/dev/kvm`, allowing QEMU-based `nixosTest` integration tests to run with hardware virtualization instead of slow TCG emulation. Verify KVM availability in CI before launching heavy VM suites:
+
+```yaml
+      - name: Verify KVM availability
+        run: |
+          if [ -e /dev/kvm ]; then
+            ls -la /dev/kvm
+          else
+            echo "KVM unavailable; VM tests will fall back to slow TCG emulation"
+          fi
+```
+
+If a custom self-hosted runner runs inside a container without `--device /dev/kvm`, `nixosTest` either fails with `Could not access KVM kernel module` or times out under software emulation. Ensure the runner host passes `/dev/kvm` into the job environment with `kvm` group read/write permissions.
+
+## Automated `flake.lock` updates
+
+Keep inputs current by scheduling a weekly workflow that updates `flake.lock` and opens a pull request. Because `nix flake check` runs on the resulting PR, broken upstream bumps are caught before reaching `main`:
+
+```yaml
+name: Update flake.lock
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Every Monday at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@v16
-      - uses: DeterminateSystems/magic-nix-cache-action@v8
-      - run: nix build
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/update-flake-lock@main
+        with:
+          pr-title: "chore(flake): update flake.lock"
+          pr-labels: |
+            dependencies
+            nix
 ```
 
-This uses GitHub's cache API. It is per-repository and evicts. It is a start. A team cache (Cachix/Attic) is what laptops share with CI.
+> [!TIP]
+> If your repository enforces branch protection requiring status checks on PRs, `GITHUB_TOKEN` will not trigger downstream workflows on the PR it creates. Use a fine-grained Personal Access Token or a GitHub App token for `update-flake-lock` so `Nix CI` runs automatically on the lockfile PR.
 
-### Case 4: Pin the installer, pin nixpkgs
+## Common failure modes
 
-The flake lock already pins nixpkgs. The installer action should not float `@main`:
+| Failure mode | Cause | Resolution |
+| :--- | :--- | :--- |
+| **No space left on device** | Hosted runners have ~14 GB free root disk before preinstalled SDKs | Run a disk-cleanup step before `nix build` on large closures, or offload heavy builds to a remote builder |
+| **Magic Nix Cache thrashing** | Total closure exceeds GitHub's 10 GB cache limit, causing constant evictions | Switch to Attic, Cachix, or S3 for closures > 5 GB |
+| **Submodule fetch failures** | Flake references `git+ssh` or private submodules without `submodules: recursive` | Set `submodules: recursive` in `actions/checkout` and use `self` or HTTPS flake inputs |
+| **`nix flake check` skips `nixosConfigurations`** | `nix flake check` only builds `checks.*` and `packages.*`, not `nixosConfigurations.*` | Explicitly add each host's `config.system.build.toplevel` to `checks.<system>` |
 
-```yaml
-- uses: cachix/install-nix-action@v27
-```
-
-When you bump, bump in a dedicated commit. Same discipline as `flake.lock`.
-
-### Case 5: Free disk on the runner
-
-GitHub's Ubuntu image is busy. If `nix build` dies with `No space left on device`:
-
-```yaml
-- name: Free disk
-  run: |
-    sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
-    df -h
-```
-
-Then GC at the end of self-hosted runners only (`nix-collect-garbage -d`). Hosted runners die anyway.
-
-## The trap
-
-The trap is **`nix-env -iA nixpkgs.go` in CI** after installing Nix, then `go test`. You just rebuilt the old world: an unpinned go, no flake, no cache sharing with the laptop.
-
-The other trap is `cachix-action` with a write token on `pull_request_target`. A fork PR can then push malware NARs to the team cache. Write tokens: `push` to `main` and trusted workflows only.
-
-A third: `nix_path: nixpkgs=channel:nixos-unstable` next to a 26.05 flake, then a step that uses `<nixpkgs>` — two pins, two worlds. A fourth: installing Nix twice (Cachix **and** Determinate) in one job.
-
-## The boring rule
-
-- One install-Nix action, then `nix flake check` and `nix build`. `git diff --exit-code flake.lock`.
-- Same `flake.lock` as developers. Team cache via `extra_nix_config`, not a channel `nix_path`.
-- Push to the team cache from trusted branches (`skipPush` on `pull_request`).
-- Pin action versions. One installer, not two.
-- Do not `setup-go` / `setup-python` next to Nix "just in case."
-
-## Try this
-
-1. Add Case 1 to a throwaway repo with a `flake.nix` that outputs `packages.x86_64-linux.default = pkgs.hello`. Confirm the Actions log shows a substitute or a build, then a second run that hits the cache.
-2. Break `flake.nix` syntax, push, and confirm the job fails at eval, not at a later custom script.
-3. List repository secrets and confirm `CACHIX_AUTH_TOKEN` is not printed in logs (`echo ${{ secrets.CACHIX_AUTH_TOKEN }}` is a firing offence).
-4. Time `nix flake check` locally versus in CI. If CI is 10× slower, you are compiling; fix substituters (`extra_nix_config` keys).
-5. Confirm the workflow YAML has no `pull_request_target` and no `nix_path` channel.
+For teams running on-premises or private cloud infrastructure with GitLab, continue to [GitLab CI Integration](03-gitlab-ci.md).

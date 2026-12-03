@@ -1,31 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" role="img" aria-label="Traditional global prefix versus Nix store coexistence">
-  <style>
-    .t { font-family: ui-sans-serif, system-ui, sans-serif; fill: #7a8fa6; }
-    .title { font-size: 15px; font-weight: 700; }
-    .label { font-size: 12px; font-weight: 600; }
-    .small { font-size: 11px; opacity: 0.85; }
-    .box { fill: none; stroke: #7a8fa6; stroke-width: 1.6; }
-    .dash { fill: none; stroke: #7a8fa6; stroke-width: 1.3; stroke-dasharray: 4 3; opacity: 0.8; }
-  </style>
-  <text x="360" y="26" text-anchor="middle" class="t title">Dependency placement: one slot vs many hashes</text>
-
-  <rect class="box" x="30" y="50" width="300" height="230" rx="12"/>
-  <text x="180" y="78" text-anchor="middle" class="t label">Traditional FHS-ish</text>
-  <rect class="dash" x="55" y="100" width="250" height="40" rx="6"/>
-  <text x="180" y="125" text-anchor="middle" class="t small">/usr/lib/libfoo.so  (one wins)</text>
-  <rect class="dash" x="55" y="155" width="250" height="40" rx="6"/>
-  <text x="180" y="180" text-anchor="middle" class="t small">apt/dnf upgrade mutates tree</text>
-  <rect class="dash" x="55" y="210" width="250" height="40" rx="6"/>
-  <text x="180" y="235" text-anchor="middle" class="t small">A needs 1.x · B needs 2.x → fight</text>
-
-  <rect class="box" x="390" y="50" width="300" height="230" rx="12"/>
-  <text x="540" y="78" text-anchor="middle" class="t label">Nix store</text>
-  <rect class="dash" x="415" y="100" width="250" height="40" rx="6"/>
-  <text x="540" y="125" text-anchor="middle" class="t small">/nix/store/h1-libfoo-1.2</text>
-  <rect class="dash" x="415" y="155" width="250" height="40" rx="6"/>
-  <text x="540" y="180" text-anchor="middle" class="t small">/nix/store/h2-libfoo-2.0</text>
-  <rect class="dash" x="415" y="210" width="250" height="40" rx="6"/>
-  <text x="540" y="235" text-anchor="middle" class="t small">both live; graphs choose refs</text>
-
-  <text x="360" y="305" text-anchor="middle" class="t small">Environments are compositions of store paths, not a single mutable /usr.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 440" role="img" aria-label="Traditional global prefix versus Nix store coexistence" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="440" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="440" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="424" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Traditional FHS vs. Nix Store Coexistence</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Global /usr/lib causes version collisions; /nix/store isolates every dependency by hash</text>
+<path d="M 110 196 L 110 228 L 185 228 L 185 260" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 300 196 L 300 228 L 225 228 L 225 260" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="164.0" y="212.0" width="82" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="205" y="231.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">CONFLICT</text>
+<path d="M 410 75 L 410 385" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 510 196 L 510 260" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="465.5" y="210.0" width="89" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="510" y="229.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">exact ref</text>
+<path d="M 700 196 L 700 260" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="655.5" y="210.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="700" y="229.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">exact ref</text>
+<path d="M 110.0 90.0 L 138.0 104.0 L 110.0 118.0 L 82.0 104.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 82.0 104.0 L 110.0 118.0 L 110.0 146.0 L 82.0 132.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 138.0 104.0 L 110.0 118.0 L 110.0 146.0 L 138.0 132.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="110.0" cy="104.0" r="3.5" fill="#c53030"/>
+<text x="110.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">App A</text>
+<text x="110.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Needs libssl 1.1</text>
+<path d="M 300.0 90.0 L 328.0 104.0 L 300.0 118.0 L 272.0 104.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 272.0 104.0 L 300.0 118.0 L 300.0 146.0 L 272.0 132.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 328.0 104.0 L 300.0 118.0 L 300.0 146.0 L 328.0 132.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="300.0" cy="104.0" r="3.5" fill="#c53030"/>
+<text x="300.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">App B</text>
+<text x="300.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Needs libssl 3.0</text>
+<path d="M 140 271 L 140 327 A 65.0 11 0 0 0 270 327 L 270 271 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 140 290.6 A 65.0 9.35 0 0 0 270 290.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 140 310.2 A 65.0 9.35 0 0 0 270 310.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="205.0" cy="271" rx="65.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="205.0" y="354" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">/usr/lib/libssl.so</text>
+<text x="205.0" y="369" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Single global slot</text>
+<path d="M 510.0 90.0 L 538.0 104.0 L 510.0 118.0 L 482.0 104.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 482.0 104.0 L 510.0 118.0 L 510.0 146.0 L 482.0 132.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 538.0 104.0 L 510.0 118.0 L 510.0 146.0 L 538.0 132.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="510.0" cy="104.0" r="3.5" fill="#2f855a"/>
+<text x="510.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">App A</text>
+<text x="510.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pinned closure</text>
+<path d="M 700.0 90.0 L 728.0 104.0 L 700.0 118.0 L 672.0 104.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 672.0 104.0 L 700.0 118.0 L 700.0 146.0 L 672.0 132.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 728.0 104.0 L 700.0 118.0 L 700.0 146.0 L 728.0 132.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="700.0" cy="104.0" r="3.5" fill="#3b82c4"/>
+<text x="700.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">App B</text>
+<text x="700.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pinned closure</text>
+<path d="M 445 271 L 445 327 A 65.0 11 0 0 0 575 327 L 575 271 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 445 290.6 A 65.0 9.35 0 0 0 575 290.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 445 310.2 A 65.0 9.35 0 0 0 575 310.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="510.0" cy="271" rx="65.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="510.0" y="354" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">/nix/store/a1b2...</text>
+<text x="510.0" y="369" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">libssl-1.1.1w</text>
+<path d="M 635 271 L 635 327 A 65.0 11 0 0 0 765 327 L 765 271 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 635 290.6 A 65.0 9.35 0 0 0 765 290.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 635 310.2 A 65.0 9.35 0 0 0 765 310.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="700.0" cy="271" rx="65.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="700.0" y="354" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">/nix/store/c3d4...</text>
+<text x="700.0" y="369" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">libssl-3.0.14</text>
+<text x="410.0" y="422" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Global FHS mutates one shared namespace; Nix store paths coexist side by side without conflict</text>
 </svg>

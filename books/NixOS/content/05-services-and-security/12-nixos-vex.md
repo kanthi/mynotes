@@ -4,197 +4,132 @@ title: 'nixos-vex: configuration-aware VEX for vulnerability triage'
 
 # nixos-vex: configuration-aware VEX for vulnerability triage
 
-SBOM scanners are blunt. They see package names and versions, not whether your OpenSSH build ever hands a login prompt to PAM, whether OPIE is in the closure, or whether keyboard-interactive authentication is off. The result is a flood of CVEs that do not apply to *this* machine. **VEX** (Vulnerability Exploitability eXchange) is the machine-readable answer: a statement that a product is `not_affected` (or still affected) for a named vulnerability, with a justification scanners can honor.
+Conventional vulnerability scanners match package names and upstream version numbers against NVD or OSV advisories. On NixOS, that naive matching generates massive false-positive noise: a scanner flags an `openssl` CVE even when Nixpkgs backported the fix, flags a `linux` kernel driver CVE when `CONFIG_X` is disabled, or flags a `cups` vulnerability on a headless server where `services.printing.enable` is `false`. **Vulnerability Exploitability eXchange (VEX)** solves this by publishing machine-readable assertions that state whether a vulnerability is actually exploitable in a specific product configuration.
 
-NixOS makes that statement cheap to *re-check*. The system configuration is data. A module can evaluate predicates against `config.*` and emit an OpenVEX document that only keeps statements still true for your host. **[nixos-vex](https://github.com/datosh/nixos-vex)** packages that idea: a shared feed of unconditional and conditional triage decisions, plus a NixOS module that builds `system.build.vexFeed` for your configuration.
+## Why NixOS enables configuration-aware VEX
 
-This chapter teaches the VEX mental model, how NixOS turns config into exploitability predicates, how to wire nixos-vex + sbomnix + grype, and where the trust boundaries are. Versions: **NixOS 26.05** (stable "Yarara" as of 2026-10) / **nixos-unstable** for the feed's current baseline; OpenVEX `v0.2.0` context. No local NixOS rebuild was run on this box—module shapes and commands follow the project's README and the October 2026 walkthrough that introduced the technique.
+On imperative distributions, proving that a vulnerable library is unused or a kernel option is disabled requires inspecting mutable runtime files (`/etc/ssh/sshd_config`, `/boot/config-*`, `/etc/systemd/system`). On NixOS, the entire host is a pure function of `nixosConfigurations.<host>.config`:
 
-## Learning goals
+- **Build-time vs. runtime separation**: Compilers, headers, and test frameworks live in `nativeBuildInputs` or `dev` outputs and never enter the runtime closure (`system.build.toplevel`).
+- **Nixpkgs CVE backports**: Maintainers regularly cherry-pick upstream security patches into `patches = [ ./CVE-2025-XXXX.patch ]` without bumping the package `version` attribute.
+- **Compile-time feature flags**: Derivations expose `configureFlags`, `mesonFlags`, and `boot.kernelPatches` / `structuredExtraConfig` directly in the evaluation graph.
+- **Runtime reachability**: `config.services.*`, `config.networking.firewall`, and `config.systemd.services.*.serviceConfig` declare exactly which daemons are enabled, which ports are open, and which sandboxing primitives (`PrivateNetwork`, `DynamicUser`, `SystemCallFilter`) constrain each process.
 
-By the end of this chapter you can:
+`nixos-vex` (and equivalent Nix-evaluated VEX pipelines) reads these configuration facts directly from the flake evaluation and emits standardized **OpenVEX** (`application/vnd.openvex+json`) or **CycloneDX VEX** documents alongside the host SBOM.
 
-- Explain what an OpenVEX statement claims (`status`, `justification`, product `@id`)
-- Contrast SBOM scanning with config-aware triage on NixOS
-- Import `nixos-vex.nixosModules.default` and build `system.build.vexFeed`
-- Pass the feed to `grype --vex` next to an SBOM
-- State the project's disclaimer: zero *untriaged* is not zero vulnerabilities
+## OpenVEX status and justification taxonomy
 
-## Thesis
+Every VEX statement links a vulnerability ID (CVE/GHSA), a product/component PURL, a status, and—when `not_affected`—a mandatory machine-readable justification:
 
-> On NixOS, exploitability is often a property of the *module graph*, not only of the package version. Codify the triage once as a conditional OpenVEX statement; re-evaluate it on every rebuild so scanners stop re-asking questions the config already answered.
-
-## Mental model
-
-```text
-  SBOM (sbomnix / syft)          OpenVEX feed (nixos-vex)
-  ┌──────────────────┐           ┌─────────────────────────────┐
-  │ packages in      │           │ unconditional: always true  │
-  │ system closure   │──grype──▶ │ conditional: config.services│
-  │                  │  + VEX    │   .openssh.settings.…       │
-  └──────────────────┘           │ only true statements kept   │
-                                 └─────────────────────────────┘
-```
-
-| Idea | Meaning |
-|------|---------|
-| SBOM | Inventory of components (what is installed) |
-| VEX | Asserted exploitability status for a CVE × product |
-| Unconditional statement | True for every NixOS system in the feed's scope (bad upstream data, wrong distro patch, …) |
-| Conditional statement | True only if predicates on *your* `config` hold; dropped (with a warning) when they fail |
-| `system.build.vexFeed` | Derivation output: OpenVEX JSON tailored to this configuration |
-
-OpenVEX statuses you will see most often: `not_affected` with justifications such as `vulnerable_code_not_present`, `vulnerable_code_not_in_execute_path`, or `component_not_present` (see the [OpenVEX specification](https://github.com/openvex/spec)).
-
----
-
-## Case 1 — Why SBOMs alone drown ops
-
-A typical pipeline:
-
-1. Generate a CycloneDX SBOM for a system or container image.
-2. Run Grype (or another scanner) against that SBOM.
-3. Triage every hit by hand.
-
-For language ecosystems with strong reachability tools (Go's `govulncheck`), many hits evaporate. For an OS image, the same CVE may depend on PAM modules you never install, filesystems you never mount, or SSH options you already disabled. Repeating that analysis on every config change does not scale.
-
-NixOS's advantage is not "fewer CVEs in nixpkgs." It is that **the same evaluation that builds the system can answer "does this knob still hold?"**
-
----
-
-## Case 2 — Minimal conditional VEX from a NixOS module
-
-The technique (illustrated in Fabian Kammel's October 2026 post, and the shape nixos-vex automates) looks like this: a boolean derived from `config` and `pkgs`, then `lib.optional` into an OpenVEX `statements` list.
-
-```nix
-# illustrative-module.nix — pattern only; prefer nixos-vex's feed in production
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-let
-  # CVE-2007-2768: username enumeration via OPIE through PAM / keyboard-interactive
-  notAffected =
-    !(pkgs ? opie)
-    && config.services.openssh.settings.KbdInteractiveAuthentication == false
-    && !(lib.any (rule: rule.enable && lib.hasInfix "opie" rule.modulePath) (
-      lib.attrValues config.security.pam.services.sshd.rules.auth
-    ));
-in
-{
-  system.build.vex = pkgs.writeText "vex.json" (
-    builtins.toJSON {
-      "@context" = "https://openvex.dev/ns/v0.2.0";
-      "@id" = "https://example.invalid/vex/sshd";
-      author = "lab";
-      timestamp = "2026-10-16T00:00:00Z";
-      version = 1;
-      statements = lib.optional notAffected {
-        vulnerability.name = "CVE-2007-2768";
-        products = [ { "@id" = "pkg:nix/openssh"; } ];
-        status = "not_affected";
-        justification = "vulnerable_code_not_present";
-      };
-    }
-  );
-}
-```
-
-Wire a host that enables SSH with keyboard-interactive off (NixOS 26.05+ `system.stateVersion` style):
-
-```nix
-# configuration.nix fragment
-{
-  system.stateVersion = "26.05";
-  services.openssh.enable = true;
-  services.openssh.settings.KbdInteractiveAuthentication = false;
-}
-```
-
-When `notAffected` is true, Grype can ignore that CVE for the OpenSSH product id. When someone flips keyboard-interactive back on, the statement disappears from the document—the scanner noise returns, which is the correct failure mode.
+| Status | Justification | NixOS evidence source |
+| :--- | :--- | :--- |
+| `fixed` | — | Derivation `patches` contains the CVE identifier or patched upstream commit |
+| `not_affected` | `component_not_present` | Package exists only in `drv` build inputs, absent from `nix path-info -r` runtime closure |
+| `not_affected` | `vulnerable_code_not_present` | Feature disabled at compile time (`--without-foo` or `CONFIG_FOO = no` in kernel config) |
+| `not_affected` | `vulnerable_code_not_in_execute_path` | Service disabled (`services.<name>.enable = false`) or binary never invoked by any enabled unit |
+| `not_affected` | `inline_mitigations_already_exist` | Exploitable vector blocked by `networking.firewall`, `PrivateNetwork = true`, or `sysctl` hardening |
+| `affected` | — | Component is in runtime closure, unpatched, and reachable; requires remediation |
 
 > [!IMPORTANT]
-> nixos-vex's author explicitly warns: treat the feed as a triage aid, not a high-trust attestation. Statements may be wrong; LLM-assisted drafts exist in the project history and are human-signed-off, not oracle-perfect. Conditions see **configuration**, not imperative runtime changes.
+> Never emit `inline_mitigations_already_exist` solely because a firewall blocks external traffic if local untrusted users or compromised sibling containers can reach the socket on `127.0.0.1` or a Unix domain socket. Reserve that justification for cases where the specific attack vector is provably unreachable.
 
+## Extracting patch and configuration evidence
 
----
+You can inspect Nixpkgs patch metadata and host configuration state directly with `nix eval` before generating VEX statements.
 
-## Case 3 — Using nixos-vex on a flake host
+### Checking whether a derivation includes a CVE patch
 
-From the [nixos-vex README](https://github.com/datosh/nixos-vex):
+```bash
+# Inspect patch filenames attached to a package in the pinned nixpkgs input
+nix eval --json .#nixosConfigurations.prod-web.pkgs.openssl.patches \
+  --apply 'ps: map (p: baseNameOf (toString p)) ps'
+```
 
-```nix
-# flake.nix
+### Querying kernel and service reachability facts
+
+```bash
+# Check whether a specific systemd service is enabled on the host
+nix eval --json .#nixosConfigurations.prod-web.config.systemd.services.cups.enable
+
+# Check firewall exposure for a service port
+nix eval --json .#nixosConfigurations.prod-web.config.networking.firewall.allowedTCPPorts
+```
+
+## Generating and applying an OpenVEX document
+
+A minimal OpenVEX document emitted from a NixOS CI pipeline pairs the exact store path PURL (`pkg:nix/...`) with the evaluated justification:
+
+```json
 {
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixos-vex.url = "github:datosh/nixos-vex";
-  };
-
-  outputs = { nixpkgs, nixos-vex, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      modules = [
-        ./configuration.nix
-        nixos-vex.nixosModules.default # adds system.build.vexFeed
-      ];
-    };
-  };
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://internal.example/vex/prod-web-2026-12-03.json",
+  "author": "platform-security@internal.example",
+  "timestamp": "2026-12-03T15:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2025-12345"
+      },
+      "products": [
+        {
+          "@id": "pkg:nix/nixos-prod-web@25.11",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/openssl@3.0.15"
+            }
+          ]
+        }
+      ],
+      "status": "fixed",
+      "action_statement": "Patched via nixpkgs derivation patch CVE-2025-12345.patch"
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2025-98765"
+      },
+      "products": [
+        {
+          "@id": "pkg:nix/nixos-prod-web@25.11",
+          "subcomponents": [
+            {
+              "@id": "pkg:generic/libxml2@2.13.5"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "Only linked by offline documentation tools; no network-facing unit enabled."
+    }
+  ]
 }
 ```
 
-Build the feed and scan:
+### Applying VEX during CI vulnerability scans
+
+Pass the generated OpenVEX file directly to `trivy` or `grype` alongside the host's CycloneDX SBOM so suppressed CVEs remain auditable in scan reports rather than silently deleted:
 
 ```bash
-# SBOM for the system closure (sbomnix elsewhere in your CI)
-# sbomnix .#nixosConfigurations.myhost.config.system.build.toplevel
+# Scan host CycloneDX SBOM with Trivy and overlay OpenVEX triage
+trivy sbom ./prod-web.cdx.json \
+  --vex ./prod-web.openvex.json \
+  --severity HIGH,CRITICAL \
+  --exit-code 1
 
-nix build .#nixosConfigurations.myhost.config.system.build.vexFeed -o vex-feed.json
-grype sbom:sbom.cdx.json --vex vex-feed.json
+# Or with Grype
+grype sbom:./prod-web.cdx.json \
+  --vex ./prod-web.openvex.json \
+  --fail-on high
 ```
 
-| Artifact | Role |
-|----------|------|
-| Baseline host in the repo | Defines which packages the shared feed has triaged |
-| Unconditional statements | Apply to every consumer of the feed |
-| Conditional statements | Filtered by the module against *your* `config` |
-| Failed condition | Warning + triage handed back to you (`status_notes` may carry `[nixos-vex:condition=<id>]`) |
+> [!TIP]
+> Always store the `.cdx.json` SBOM and `.openvex.json` document together as immutable CI artifacts tied to the exact `toplevel` `/nix/store` hash. If an auditor asks why `CVE-2025-12345` did not block a release, both the scanner input and the Nix-derived proof are preserved.
 
-Demos in the repository (`demo/desktop`, `demo/server`) show a soft desktop profile (more failed conditions) versus a hardened server (strict mode when every statement holds).
+## Failure modes in configuration-aware VEX
 
----
+- **Stale VEX across `flake.lock` bumps**: Reusing an old VEX file after updating `nixpkgs` can falsely suppress a newly introduced regression. Always regenerate VEX on every flake evaluation that produces a new `toplevel` hash.
+- **Unmapped patch names**: Some Nixpkgs updates pull in an upstream bugfix commit (`0001-fix-bounds-check.patch`) without mentioning the CVE ID in the filename. Relying solely on filename regexes misses these fixes; check `meta.knownVulnerabilities` or commit trailers when automating `fixed` statements.
+- **Over-broad wildcard products**: Writing VEX statements against `pkg:generic/openssl` without scoping to the specific host closure (`pkg:nix/nixos-prod-web@...`) suppresses the CVE across unrelated container images or developer shells where the mitigation does not apply.
 
-## The trap
-
-- **Equating "ignored by VEX" with "safe."** The feed's goal is zero *untriaged* findings for packages it covers—not a clean bill of health.
-- **Assuming the feed covers packages you added.** Only the reference baseline's packages are triaged; your extra services are on you.
-- **Trusting conditions against a drifted runtime.** Loading a kernel module by hand or starting a unit outside the config is invisible to `config.*` predicates.
-- **Shipping a hand-written VEX without CI.** The whole point is re-evaluation on rebuild; a stale JSON file in git is worse than honest scanner noise.
-
-## The boring rule
-
-Pair every SBOM scan of a NixOS closure with a **config-evaluated** OpenVEX document. Prefer a maintained feed module (nixos-vex or an in-house equivalent) over one-off JSON. Re-check failed conditions in review the same way you review `services.*` diffs.
-
-## Try this
-
-1. Add `nixos-vex` to a lab flake and build `system.build.vexFeed`.
-2. Generate an SBOM with [sbomnix](https://github.com/tiiuae/sbomnix) for the same `toplevel`.
-3. Run Grype twice: once without `--vex`, once with it. Diff the ignored count.
-4. Flip one hardening knob that a conditional statement depends on; rebuild the feed; confirm the statement drops and the CVE reappears.
-
-## Sources
-
-- [nixos-vex](https://github.com/datosh/nixos-vex) — module, feed, demos, disclaimer
-- [The Unreasonable Effectiveness of VEX in NixOS](https://blog.kammel.dev/post/nixos_vex/) (Fabian Kammel / DaTosh, 2026-10-11) — walkthrough motivating the tool
-- [OpenVEX](https://openvex.dev) / [OpenVEX spec](https://github.com/openvex/spec)
-- [sbomnix](https://github.com/tiiuae/sbomnix), [Grype VEX support](https://github.com/anchore/grype)
-- [NixOS 26.05 announcement](https://nixos.org/blog/announcements/2026/nixos-2605/) — current stable channel context
-
-## Inspiration
-
-- Topic signal: discussion of configuration-aware VEX on NixOS (HN / X threads around the Kammel post, October 2026). Chapter cites the blog and repository above, not social posts.
-
-## Verification
-
-Docs-based against nixos-vex README and the Kammel post (retrieved 2026-10-16). No `nixos-rebuild` / grype run on this shared box (no NixOS host, no package installs for scanners). NixOS **26.05** confirmed current stable via nixos.org announcement; nixos-vex itself currently targets **nixos-unstable** x86_64 for its baseline feed—call that out in CI if you pin 26.05.
+Related chapters: [Vulnerability Inventory across Profiles and Images](13-vuln-inventory-across-profiles.md) covers generating closure-exact SBOMs across hosts and images, and [Service hardening](04-hardening.md) covers the `systemd` sandboxing primitives used as inline mitigations.

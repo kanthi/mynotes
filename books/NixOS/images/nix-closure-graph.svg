@@ -1,35 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Package closure as a reference graph">
-  <style>
-    .t { font-family: ui-sans-serif, system-ui, sans-serif; fill: #7a8fa6; }
-    .title { font-size: 15px; font-weight: 700; }
-    .label { font-size: 12px; font-weight: 600; }
-    .small { font-size: 11px; opacity: 0.85; }
-    .box { fill: none; stroke: #7a8fa6; stroke-width: 1.6; }
-    .edge { fill: none; stroke: #7a8fa6; stroke-width: 1.4; opacity: 0.8; marker-end: url(#n3); }
-  </style>
-  <defs>
-    <marker id="n3" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#7a8fa6" opacity="0.8"/>
-    </marker>
-  </defs>
-  <text x="360" y="26" text-anchor="middle" class="t title">Closure = target + transitive runtime references</text>
-
-  <rect class="box" x="280" y="50" width="160" height="50" rx="10"/>
-  <text x="360" y="80" text-anchor="middle" class="t label">hello</text>
-
-  <rect class="box" x="80" y="150" width="150" height="50" rx="10"/>
-  <text x="155" y="180" text-anchor="middle" class="t label">glibc…</text>
-
-  <rect class="box" x="285" y="150" width="150" height="50" rx="10"/>
-  <text x="360" y="180" text-anchor="middle" class="t label">other libs…</text>
-
-  <rect class="box" x="490" y="150" width="150" height="50" rx="10"/>
-  <text x="565" y="180" text-anchor="middle" class="t label">…</text>
-
-  <path class="edge" d="M310,100 L155,150"/>
-  <path class="edge" d="M360,100 V150"/>
-  <path class="edge" d="M410,100 L565,150"/>
-
-  <rect class="box" x="120" y="230" width="480" height="40" rx="8"/>
-  <text x="360" y="255" text-anchor="middle" class="t small">nix-store -q --requisites  ·  nix path-info -r   → list this whole set</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Package closure as a reference graph" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Package Closure as a Reference Graph</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">A store path&#x27;s closure is the transitive set of all runtime references</text>
+<path d="M 176 168 H 236 V 123 H 296" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="188.0" y="80.0" width="96" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="236" y="99.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">direct ref</text>
+<path d="M 176 196 H 236 V 303 H 296" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="188.0" y="252.0" width="96" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="236" y="271.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">direct ref</text>
+<path d="M 420 123 H 560" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="442.0" y="82.0" width="96" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="490" y="101.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">transitive</text>
+<path d="M 420 144 H 490 V 303 H 560" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="442.0" y="252.0" width="96" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="490" y="271.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">transitive</text>
+<path d="M 358 266 V 202" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="320.0" y="218.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="358" y="237.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">links</text>
+<path d="M 111.0 154.0 L 139.0 168.0 L 111.0 182.0 L 83.0 168.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 83.0 168.0 L 111.0 182.0 L 111.0 210.0 L 83.0 196.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 139.0 168.0 L 111.0 182.0 L 111.0 210.0 L 139.0 196.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="111.0" cy="168.0" r="3.5" fill="#7c3aed"/>
+<text x="111.0" y="238" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">hello-2.12.1</text>
+<text x="111.0" y="253" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/nix/store/...-hello</text>
+<path d="M 358.0 95.0 L 386.0 109.0 L 358.0 123.0 L 330.0 109.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 330.0 109.0 L 358.0 123.0 L 358.0 151.0 L 330.0 137.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 386.0 109.0 L 358.0 123.0 L 358.0 151.0 L 386.0 137.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="358.0" cy="109.0" r="3.5" fill="#3b82c4"/>
+<text x="358.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">glibc-2.40</text>
+<text x="358.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">dynamic linker</text>
+<path d="M 358.0 275.0 L 386.0 289.0 L 358.0 303.0 L 330.0 289.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 330.0 289.0 L 358.0 303.0 L 358.0 331.0 L 330.0 317.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 386.0 289.0 L 358.0 303.0 L 358.0 331.0 L 386.0 317.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="358.0" cy="289.0" r="3.5" fill="#3b82c4"/>
+<text x="358.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">gcc-lib-14</text>
+<text x="358.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">libgcc_s.so.1</text>
+<path d="M 624.0 95.0 L 652.0 109.0 L 624.0 123.0 L 596.0 109.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 596.0 109.0 L 624.0 123.0 L 624.0 151.0 L 596.0 137.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 652.0 109.0 L 624.0 123.0 L 624.0 151.0 L 652.0 137.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="624.0" cy="109.0" r="3.5" fill="#2f855a"/>
+<text x="624.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">linux-headers</text>
+<text x="624.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">kernel ABI</text>
+<path d="M 624.0 275.0 L 652.0 289.0 L 624.0 303.0 L 596.0 289.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 596.0 289.0 L 624.0 303.0 L 624.0 331.0 L 596.0 317.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 652.0 289.0 L 624.0 303.0 L 624.0 331.0 L 652.0 317.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="624.0" cy="289.0" r="3.5" fill="#2f855a"/>
+<text x="624.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">libidn2 / tzdata</text>
+<text x="624.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">locale &amp; IDN</text>
+<rect x="46" y="304" width="176" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 46 322 L 46 313 Q 46 304 55 304 L 213 304 Q 222 304 222 313 L 222 322 Z" fill="#e8eef5"/>
+<line x1="46" y1="322" x2="222" y2="322" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="58" cy="313" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="68" cy="313" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="78" cy="313" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="56" y="338" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nix path-info -r</text>
+<text x="56" y="353" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  /nix/store/...-hello</text>
+<text x="56" y="368" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  -&gt; 5 store paths</text>
+<text x="134.0" y="394" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Closure Query</text>
+<text x="134.0" y="409" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">complete runtime graph</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Copying or deploying a package transfers its entire closure so no runtime dependency is missing</text>
 </svg>

@@ -4,309 +4,107 @@ title: Debugging Complex Build Systems in Nix
 
 # Debugging Complex Build Systems in Nix
 
-**Goal:** Master the diagnosis and repair of real-world build failures across CMake, Meson, Autotools, and Bazel within Nix's strict hermetic sandbox, troubleshooting compiler flags, missing pkg-config modules, rpath corruption, and dynamic linker failures.
+Complex C, C++, and polyglot build systems (CMake, Meson, Autotools, Bazel) frequently fail inside Nix even when they build cleanly on a traditional Linux distribution. The failures almost always stem from the same root cause: upstream build scripts assume a mutable FHS filesystem (`/usr/include`, `/bin/bash`, `/tmp`), live network access, or implicit host-toolchain behavior, all of which Nix's hermetic sandbox removes.
 
-## Why it matters
+## What the Nix Sandbox Changes
 
-Upstream build systems are written under the assumption of an FHS (Filesystem Hierarchy Standard) Linux distribution—they search for headers in `/usr/include`, libraries in `/usr/lib64`, and helper binaries in `/bin` or `/usr/local/bin`. When dropped into Nix's hermetic sandbox, these assumptions shatter.
+Inside a standard Linux `mkDerivation` sandbox:
 
-A Senior Packaging Engineer does not treat build errors as black-box mysteries. You must be able to read a 10,000-line `CMakeError.log`, debug an Autotools macro expansion failure in `config.log`, intercept Meson's wrap-file download requests, and reconcile Bazel's internal sandboxing engine with the Nix build sandbox.
+- **No network access**: Only fixed-output derivations (FODs) with a declared `hash` can reach the network ([Fetchers and FODs](02-fetchers-fod.md)).
+- **No FHS paths**: `/usr/include`, `/usr/lib`, `/usr/local`, and `/bin/bash` do not exist; only `/bin/sh` and `/nix/store/...` paths declared in `nativeBuildInputs` and `buildInputs` are visible.
+- **Read-only `$src` and deterministic clock**: Unpacked sources in `$TMPDIR` are writable, but `SOURCE_DATE_EPOCH` is pinned (`315532800`, 1980-01-01) so builds do not embed wall-clock timestamps.
+- **Compiler wrappers (`cc-wrapper` / `bintools-wrapper`)**: `gcc` and `clang` are shell wrappers that inject `-isystem` include paths, `-L` library paths, hardening flags (`-fstack-protector-strong`, `_FORTIFY_SOURCE`), and `-rpath` entries automatically.
 
----
+When a build fails, inspect the exact sandbox environment using `--keep-failed` and `breakpointHook` ([Debugging Builds](07-debug-builds.md)), or reproduce phases interactively in `nix develop`:
 
-## Build System Integration in Nixpkgs
-
-Nixpkgs provides setup hooks and wrapper packages that adapt upstream build systems to the Nix environment:
-
-| Build System | Nixpkgs Wrapper & Hook | Injected Environment & Flags | Primary Failure Modes in Sandbox |
-|--------------|------------------------|------------------------------|-----------------------------------|
-| **CMake** | `cmake` setup hook | Injects `-DCMAKE_INSTALL_PREFIX=$out`, toolchain files, `find_package` hints | Hardcoded search paths, ignoring `CMAKE_PREFIX_PATH`, rpath stripping |
-| **Meson / Ninja** | `meson`, `ninja` setup hook | Injects `--prefix=$out`, cross-compilation definition files | Attempting to fetch wrap files/subprojects over network during configure |
-| **Autotools** | `autoreconfHook`, GNU `stdenv` | Injects `--prefix=$out`, `--disable-dependency-tracking`, host triples | Stale `configure` scripts, missing m4 macros, libtool sysroot path mangling |
-| **Bazel** | `bazel` | Strict sandboxing, workspace rule execution | Attempting to download external rules/dependencies during realization |
-
----
-
-## Debugging CMake in Nix
-
-The Nixpkgs `cmake` setup hook automatically sets up flags and paths so CMake searches `buildInputs` and `nativeBuildInputs`:
-
-```text
-  cmake setup hook
-       │
-       ▼
-  Populates CMAKE_PREFIX_PATH = "/nix/store/...-zlib-dev;/nix/store/...-openssl-dev;..."
-  Populates CMAKE_INSTALL_PREFIX = $out
-  Populates CMAKE_BUILD_TYPE = "Release" (by default)
+```bash
+# Re-run phases interactively in a clean build directory
+nix develop .#my-pkg
+mkdir -p /tmp/dbg && cd /tmp/dbg
+unpackPhase
+cd "$sourceRoot"
+configurePhase
+buildPhase
 ```
 
-### Trap 1: CMake Cannot Find a Dependency (`find_package` Failure)
+> [!TIP]
+> Add `NIX_DEBUG=1` (or higher, up to `NIX_DEBUG=6`) in `nix develop` or a temporary `overrideAttrs` to make `cc-wrapper` and `bintools-wrapper` print every compiler and linker flag they inject to stderr.
 
-When CMake fails with `Could not find a package configuration file provided by "Foo"`:
+## CMake and Meson Pitfalls
 
-```text
--- Could NOT find Foo (missing: Foo_DIR)
-CMake Error at CMakeLists.txt:45 (find_package):
-  Found package configuration file:
-    /nix/store/.../lib/cmake/Foo/FooConfig.cmake
-  but it set Foo_FOUND to FALSE so package "Foo" is considered to be NOT FOUND.
+### Setup Hook Hijacking (`dontUseCmakeConfigure` / `dontUseMesonConfigure`)
+
+Adding `cmake` or `meson` to `nativeBuildInputs` activates their Nixpkgs setup hooks, which **replace** `configurePhase` with `cmakeConfigurePhase` or `mesonConfigurePhase`. If an outer build system (such as a Python `setup.py`, Rust `build.rs`, or top-level `Makefile`) invokes `cmake` internally, the setup hook hijacks `configurePhase`, runs CMake directly, and skips the outer build completely.
+
+Disable the automatic configure phase while keeping `cmake` or `meson` on `PATH`:
+
+```nix
+nativeBuildInputs = [ cmake ninja pkg-config ];
+dontUseCmakeConfigure = true;
+# Or for Meson:
+# dontUseMesonConfigure = true;
 ```
 
-**Diagnostic Procedure:**
-1. Check whether `foo` provides CMake config files or pkg-config files:
-   ```bash
-   nix-shell -p foo --run "find \$(echo \$foo | cut -d' ' -f1) -name '*cmake' -o -name '*pc'"
-   ```
-2. If `foo` only provides pkg-config files (`foo.pc`), ensure `pkg-config` is in `nativeBuildInputs` and `foo` is in `buildInputs`.
-3. If CMake still misses the path, pass explicit hints via `cmakeFlags`:
-   ```nix
-   cmakeFlags = [
-     "-DFoo_DIR=${pkgs.foo}/lib/cmake/Foo"
-     "-DENABLE_TESTS=OFF"
-     "-DCMAKE_POLICY_DEFAULT_CMP0074=NEW" # Honor Foo_ROOT hints
-   ];
-   ```
+### `GNUInstallDirs` and Multiple Outputs
 
-### Trap 2: CMake Overwrites RPATH on Install
+CMake's `GNUInstallDirs` sometimes computes absolute install paths (`CMAKE_INSTALL_FULL_LIBDIR`) incorrectly when `out`, `lib`, and `dev` are split into separate outputs ([Multiple Outputs](06-multiple-outputs.md)), producing broken `.pc` files with `/nix/store/...-out//nix/store/...-dev/include`. Nixpkgs' `cmake` hook passes `-DCMAKE_INSTALL_INCLUDEDIR=${placeholder "dev"}/include` and related flags automatically, but custom `CMakeLists.txt` files that hardcode `DESTINATION lib` or concatenate `${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}` break it. Patch `CMakeLists.txt` to use relative paths (`${CMAKE_INSTALL_LIBDIR}`) instead of prefixing `${CMAKE_INSTALL_PREFIX}/`.
 
-By default, CMake may clear or replace RPATHs during the `install` phase:
+### Offline `FetchContent` and `ExternalProject_Add`
 
-```text
--- Set runtime path of "/nix/store/...-my-pkg/bin/tool" to ""
-```
-
-When this happens, the installed binary immediately fails with:
-`error while loading shared libraries: libbar.so: cannot open shared object file`
-
-**The Fix:**
-Ensure `cmake` does not wipe the RPATH configured by the Nixpkgs compiler wrapper:
+CMake projects using `FetchContent_Declare` with `GIT_REPOSITORY` or `URL` fail in the sandbox with network errors. Fix this cleanly by fetching the subproject via `fetchFromGitHub` in Nix and pointing CMake's `FETCHCONTENT_SOURCE_DIR_<UPPERCASE_NAME>` to it:
 
 ```nix
 cmakeFlags = [
-  "-DCMAKE_SKIP_BUILD_RPATH=FALSE"
-  "-DCMAKE_BUILD_WITH_INSTALL_RPATH=FALSE"
-  "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE"
+  (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
+  (lib.cmakeFeature "FETCHCONTENT_SOURCE_DIR_FMT" "${fmt.src}")
 ];
 ```
 
----
+## Autotools and Legacy Makefiles
 
-## Debugging Meson and Ninja
+- **Patched `configure.ac` or `Makefile.am`**: If your `patches` modify `.ac` or `.am` files, add `autoreconfHook` to `nativeBuildInputs` so `configure` and `Makefile.in` are regenerated before `configurePhase`.
+- **Hardcoded `/bin/bash` or `/usr/bin/env`**: `fixupPhase` runs `patchShebangs` on `$out`, but scripts executed *during* `buildPhase` or `checkPhase` are not patched unless you call `patchShebangs .` in `postPatch` or `preConfigure`.
+- **Parallel build races**: If a `Makefile` fails intermittently with missing generated headers (`fatal error: parser.tab.h: No such file or directory`), verify whether adding `enableParallelBuilding = false;` eliminates the flake, then either keep it disabled with a comment or patch the missing `Makefile` dependency edge.
 
-Meson is designed for fast, modular builds, but it heavily pushes "WrapDB"—a mechanism to download external dependencies at configure time.
+## Bazel and Multi-Phase Vendored Builds
 
-```text
-[Meson Sandbox Violation]
-Subproject foo is missing. Downloading from https://wrapdb.mesonbuild.com/...
-Network is unreachable (inside sandbox)
-```
+Bazel is uniquely hostile to hermetic sandboxes because it downloads `http_archive` rules, `.bzl` toolchains, and Maven/Go/Rust dependencies dynamically during `bazel build`, and probes `/usr/bin/gcc` directly while ignoring `CC` wrapper environment variables.
 
-### Resolving Meson Wrap Downloads
+Nixpkgs' `buildBazelPackage` solves this with a two-derivation pattern:
 
-In Nix's hermetic build sandbox, outbound network calls are forbidden during normal builds.
+1. **`deps` (FOD)**: Runs `bazel fetch` with network access enabled to populate a deterministic repository cache, pinned by `deps.sha256` (or `hash`).
+2. **Main derivation**: Copies the `deps` repository cache into `$TMPDIR`, runs `bazel build --nofetch --distdir=...`, and wires Nix's `cc_configure` toolchain so Bazel uses `stdenv.cc` instead of probing `/usr/bin`.
 
-**Solution 1: Provide the Dependency from Nixpkgs**
-If `foo` exists in Nixpkgs, add it to `buildInputs`. Meson checks system packages via `dependency('foo')` (which uses `pkg-config`) before falling back to subprojects:
+When debugging a failing `buildBazelPackage` build:
 
-```nix
-nativeBuildInputs = [ meson ninja pkg-config ];
-buildInputs = [ foo bar zlib ];
-```
+- Pass `--verbose_failures --subcommands` in `bazelFlags` so Bazel prints the exact failing compiler command line rather than hiding it behind a progress spinner.
+- Check whether a rule sets `use_default_shell_env = False` (Bazel's default), which strips `PATH`, `PKG_CONFIG_PATH`, and `NIX_CFLAGS_COMPILE` from genrules. Pass required Nix store paths explicitly via `--action_env=...` or `--host_action_env=...`.
 
-**Solution 2: Pre-fetch Subproject into Fixed-Output Derivation**
-If the subproject is a private fork or unreleased library, fetch it hermetically and link it into `subprojects/`:
+## Dynamic Linking, `RPATH`, and `patchelf` Diagnostics
 
-```nix
-postPatch = ''
-  mkdir -p subprojects/foo
-  cp -r ${fetchFromGitHub {
-    owner = "upstream";
-    repo = "foo";
-    rev = "v1.2.0";
-    hash = "sha256-...";
-  }}/* subprojects/foo/
-'';
-```
+During `fixupPhase`, Nixpkgs runs `patchelf --shrink-rpath` on every ELF binary in `$out` to strip unused build-time library directories and ensure only runtime dependencies remain in `DT_RUNPATH`. For prebuilt closed-source binaries, `autoPatchelfHook` rewrites the ELF interpreter (`ld-linux-x86-64.so.2`) and resolves `DT_NEEDED` libraries from `buildInputs`.
 
----
-
-## Debugging Autotools: `config.log` Forensics
-
-Autotools projects run hundreds of small shell and C snippets during `./configure`. When configure fails, the error message in the build log is often completely misleading:
-
-```text
-configure: error: C compiler cannot create executables
-```
-
-This does **not** mean `gcc` is missing. It usually means an invalid flag or an incompatible library link failed during a test compilation.
-
-### The Forensic Procedure
-
-1. Run the build with `--keep-failed`:
-   ```bash
-   nix build .#broken-pkg --keep-failed -L
-   ```
-2. Navigate to the kept directory printed by Nix:
-   ```bash
-   cd /tmp/nix-build-broken-pkg-*/
-   ```
-3. Open `config.log` and search backwards from the end (`G` in `less`):
-   ```bash
-   less config.log
-   ```
-4. Look for the actual compilation failure before the exit message:
-   ```text
-   configure:3421: gcc -o conftest conftest.c -lz
-   /nix/store/...-binutils/bin/ld: cannot find -lz: No such file or directory
-   collect2: error: ld returned 1 exit status
-   ```
-   **Discovery:** The real issue was a missing `zlib` in `buildInputs`.
-
-### Resolving Stale Autotools with `autoreconfHook`
-
-Many older projects ship with pre-generated `configure` and `libtool` scripts from 2012 that fail to recognize modern Linux architectures (`aarch64`, `riscv64`) or modern Glibc versions.
-
-**The Fix:**
-Add `autoreconfHook` to `nativeBuildInputs`. This re-runs `aclocal`, `autoconf`, and `libtoolize` cleanly using modern toolchains:
-
-```nix
-nativeBuildInputs = [ autoreconfHook pkg-config ];
-```
-
-If specific m4 macros are missing:
-
-```nix
-# Pass include directories for external m4 macros
-autoreconfFlags = [ "-I" "m4" "-I" "${pkgs.libtool}/share/aclocal" ];
-```
-
----
-
-## Debugging Bazel in Nix
-
-Bazel poses unique packaging challenges because it is itself a complete hermetic build system that attempts to control the filesystem, download toolchains, and isolate workers. Running Bazel inside Nix requires reconciling two sandboxes.
-
-```text
-┌────────────────────────────────────────────────────────────┐
-│ Nix Sandbox (Linux unshare, network disabled, pure store)   │
-│   ┌──────────────────────────────────────────────────────┐ │
-│   │ Bazel Driver (runs offline with pre-fetched deps)    │ │
-│   │   ┌────────────────────────────────────────────────┐ │ │
-│   │   │ C++ / Java Compiler Actions                    │ │ │
-│   │   └────────────────────────────────────────────────┘ │ │
-│   └──────────────────────────────────────────────────────┘ │
-└────────────────────────────────────────────────────────────┘
-```
-
-### The Bazel Packaging Pattern
-
-1. **Disable Bazel's Internal Sandboxing:** Bazel's sandbox conflicts with Nix's Linux namespaces (`unshare`). Run Bazel with `--spawn_strategy=standalone`.
-2. **Pre-fetch External Dependencies:** Build rules cannot reach the internet. Dependencies must be fetched via Nix fixed-output derivations and passed via Bazel's `--distdir`:
-
-```nix
-{ lib, stdenv, fetchurl, bazel_6, jdk17 }:
-
-let
-  # Pre-fetch external tarballs required by WORKSPACE
-  rulesCc = fetchurl {
-    url = "https://github.com/bazelbuild/rules_cc/releases/download/0.0.9/rules_cc-0.0.9.tar.gz";
-    hash = "sha256-...";
-  };
-in
-stdenv.mkDerivation {
-  pname = "bazel-service";
-  version = "1.0.0";
-
-  nativeBuildInputs = [ bazel_6 jdk17 ];
-
-  buildPhase = ''
-    runHook preBuild
-
-    # Create local distribution directory containing external dependencies
-    mkdir -p distdir
-    cp ${rulesCc} distdir/rules_cc-0.0.9.tar.gz
-
-    # Execute Bazel build in standalone offline mode
-    bazel \
-      --output_user_root=$TMPDIR/bazel_root \
-      build \
-      --distdir=distdir \
-      --spawn_strategy=standalone \
-      --curses=no \
-      //src:service
-
-    runHook postBuild
-  '';
-
-  installPhase = ''
-    mkdir -p $out/bin
-    cp bazel-bin/src/service $out/bin/
-  '';
-}
-```
-
----
-
-## Dynamic Linking, ELF Diagnostics, and `patchelf`
-
-Even when compilation completes, binary execution can fail due to Linux ELF linking mechanics:
+When a built binary fails at runtime with `error while loading shared libraries: libfoo.so.1: cannot open shared object file`, inspect the ELF headers directly:
 
 ```bash
-# Inspect runtime shared library dependencies
-patchelf --print-needed ./result/bin/my-app
-# Output:
-#   libssl.so.3
-#   libcrypto.so.3
-#   libc.so.6
+# 1. Check exact DT_NEEDED libraries and DT_RUNPATH baked into the binary
+readelf -d ./result/bin/my-app | grep -E 'NEEDED|RUNPATH|RPATH'
 
-# Inspect embedded RPATH / RUNPATH
+# 2. Print only the RPATH/RUNPATH list
 patchelf --print-rpath ./result/bin/my-app
-# Output:
-#   /nix/store/...-openssl-3.0.15/lib:/nix/store/...-glibc-2.40/lib
+
+# 3. Verify how the dynamic linker resolves each dependency
+ldd ./result/bin/my-app
 ```
 
-### DT_RPATH vs DT_RUNPATH
+### Common ELF and `patchelf` Failure Modes
 
-- `DT_RPATH` takes precedence over `LD_LIBRARY_PATH`.
-- `DT_RUNPATH` can be overridden by `LD_LIBRARY_PATH`.
+| Symptom | Root Cause | Fix |
+| :--- | :--- | :--- |
+| `libfoo.so: cannot open shared object file` even though `foo` is in `buildInputs` | Binary loads `libfoo.so` via `dlopen()` at runtime, so `DT_NEEDED` does not list it and `patchelf --shrink-rpath` stripped `foo/lib` | Add `appendRunpaths = [ "${lib.getLib foo}/lib" ];` (with `autoPatchelfHook`), or `patchelf --add-rpath` / `wrapProgram --prefix LD_LIBRARY_PATH` in `postFixup` |
+| `autoPatchelfHook` fails: `missing dependencies: libinternal.so` | Library lives in a non-standard subdirectory (`$out/lib/my-app/`) | Call `addAutoPatchelfSearchPath $out/lib/my-app` in `preFixup` |
+| Prebuilt binary crashes immediately with `No such file or directory` | ELF `PT_INTERP` still points to `/lib64/ld-linux-x86-64.so.2` | Add `autoPatchelfHook` to `nativeBuildInputs` |
+| Go or eBPF binary loses embedded metadata or fails signature check after `fixupPhase` | `stripPhase` stripped custom ELF sections | Set `dontStrip = true;` in `mkDerivation` |
 
-Nix's `fixupPhase` automatically runs `patchelf` and shrinks RPATHs to only those store paths actually referenced by the ELF binary.
-
-### Automating Pre-Compiled Binaries with `autoPatchelfHook`
-
-When packaging proprietary or pre-compiled vendor binaries:
-
-```nix
-{ stdenv, autoPatchelfHook, zlib, openssl, libGL }:
-
-stdenv.mkDerivation {
-  pname = "vendor-tool";
-  version = "2.0.0";
-  src = ./vendor-binaries.tar.gz;
-
-  # autoPatchelfHook scans all ELF files and sets RPATH automatically
-  nativeBuildInputs = [ autoPatchelfHook ];
-
-  # Libraries that autoPatchelfHook should search for needed .so files
-  buildInputs = [ zlib openssl libGL ];
-
-  installPhase = ''
-    mkdir -p $out/bin
-    cp vendor-tool $out/bin/
-  '';
-}
-```
-
----
-
-## Checkpoint & Self-Review
-
-When debugging and fixing complex build systems:
-
-- [ ] CMake `find_package` failures checked against both `cmake` config files and `pkg-config` (`.pc`).
-- [ ] CMake RPATH preserved during installation (`CMAKE_SKIP_BUILD_RPATH=FALSE`).
-- [ ] Meson wrap-file downloads eliminated by declaring dependencies in `buildInputs` or pre-fetching to `subprojects/`.
-- [ ] Autotools failure causes identified by reading `config.log` forensics rather than high-level error summaries.
-- [ ] Outdated Autotools build scripts regenerated using `autoreconfHook`.
-- [ ] Bazel configured with `--distdir` and `--spawn_strategy=standalone` for pure offline builds.
-- [ ] Installed ELF binaries verified with `patchelf --print-rpath` and `patchelf --print-needed`.
+> [!WARNING]
+> Never use `LD_LIBRARY_PATH` globally in a NixOS host environment to paper over a broken package. Always bake library paths into the derivation itself via `RUNPATH` (`patchelf`) or a per-binary wrapper (`makeWrapper`), so two packages requiring different versions of the same library never collide at runtime.

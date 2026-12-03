@@ -4,77 +4,101 @@ title: Disko
 
 # Disko
 
-**Goal:** Describe disks declaratively with **Disko**, install or reinstall a lab host from that description, and wire Disko into your flake so storage stops being tribal knowledge.
+Traditional NixOS installation splits storage definition across two worlds: imperative partitioning (`parted`, `cryptsetup`, `mkfs.btrfs`) run once by hand, and a generated `hardware-configuration.nix` containing UUIDs that `nixos-generate-config` discovered after the fact. If a disk fails or you provision ten identical nodes, that imperative sequence is undocumented and unverified.
 
-> [!IMPORTANT]
-> Disko can **wipe disks**. Use a disposable VM, spare drive, or cloud instance. Never experiment on a disk with irreplaceable data.
+**Disko** eliminates the split. You declare block devices, GPT partitions, LUKS2 containers, LVM/RAID arrays, Btrfs subvolumes, and ZFS pools once in Nix. Disko compiles that declaration into two outputs:
 
+1. Standard NixOS `fileSystems` and `swapDevices` options evaluated at build time.
+2. Idempotent shell scripts (`disko-format`, `disko-mount`, and `disko-destroy`) that partition, encrypt, format, and mount the target disks identically every time.
 
-![Disko layout](../../images/nix-disko-layout.svg)
+![Disko declarative storage pipeline from NixOS disk configuration to GPT partitions, LUKS2 encryption, Btrfs or ZFS pools, and generated fileSystems](../../images/nix-disko-layout.svg)
 
-## Why it matters
+## Flake integration
 
-Installer GUIs and one-shot `hardware-configuration.nix` fragments do not scale. Fleet habits require **repeatable storage**: partitions, LVM, btrfs/ZFS layouts, LUKS—as code. Disko is the common 2026 answer in many NixOS fleets.
-
-Without Disko (or equivalent), disaster recovery docs say “partition like last time” and nobody remembers last time.
-
----
-
-## Theory 1 — What Disko is
-
-[Disko](https://github.com/nix-community/disko) turns a Nix attrset into:
-
-1. Partitioning / formatting scripts
-2. Mount configuration compatible with NixOS
-3. Optionally integrated into `nixos-rebuild` / installer flows
-
-```text
-disko.devices = { … }
-        │
-        ├─► disko script (destroy/create/mount)
-        └─► fileSystems / boot / swap NixOS options
-```
-
-| Piece | Role |
-|-------|------|
-| `disko.devices.disk.*` | Physical (or virt) disks |
-| `content.type` | `gpt`, `luks`, `btrfs`, `filesystem`, … |
-| `mountpoint` | Becomes NixOS `fileSystems` entries |
-| CLI modes | destroy / format / mount / disown (names evolve—check `--help`) |
-
-Disko is **not** a backup tool. It describes structure; data durability is the backups chapter.
-
----
-
-## Theory 2 — Minimal GPT + ext4 root (UEFI)
+Add `disko` to your `flake.nix` inputs and follow your `nixpkgs` input so evaluation does not fetch a second package set:
 
 ```nix
-# modules/disko-lab.nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, nixpkgs, disko, ... }: {
+    nixosConfigurations.edge-01 = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        disko.nixosModules.disko
+        ./hosts/edge-01/disko.nix
+        ./hosts/edge-01/configuration.nix
+      ];
+    };
+  };
+}
+```
+
+> [!IMPORTANT]
+> Never import an old `nixos-generate-config` `fileSystems` block alongside `disko.nixosModules.disko`. Disko generates `fileSystems` and `swapDevices` directly from `disko.devices`; duplicate mount points cause module evaluation conflicts.
+
+## Production layout: GPT + ESP + LUKS2 + Btrfs
+
+For single-disk servers and workstations, Btrfs on top of LUKS2 gives transparent `zstd` compression, subvolume isolation between `/` and `/nix`, and snapshot capability without LVM overhead.
+
+```nix
+# hosts/edge-01/disko.nix
 {
   disko.devices = {
-    disk = {
-      main = {
-        type = "disk";
-        device = "/dev/vda"; # CHANGE per machine: nvme0n1, sda, …
-        content = {
-          type = "gpt";
-          partitions = {
-            ESP = {
-              size = "512M";
-              type = "EF00";
-              content = {
-                type = "filesystem";
-                format = "vfat";
-                mountpoint = "/boot";
-                mountOptions = [ "umask=0077" ];
-              };
+    disk.main = {
+      type = "disk";
+      # Always prefer /dev/disk/by-id/... over /dev/nvme0n1 or /dev/sda
+      device = "/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_1TB_S6Z1NJ0W000001";
+      content = {
+        type = "gpt";
+        partitions = {
+          ESP = {
+            size = "1G";
+            type = "EF00";
+            content = {
+              type = "filesystem";
+              format = "vfat";
+              mountpoint = "/boot";
+              mountOptions = [ "umask=0077" ];
             };
-            root = {
-              size = "100%";
+          };
+          luks = {
+            size = "100%";
+            content = {
+              type = "luks";
+              name = "cryptroot";
+              # Interactive passphrase during bootstrap; switch to TPM2 post-install
+              settings = {
+                allowDiscards = true;
+                bypassWorkqueues = true;
+              };
               content = {
-                type = "filesystem";
-                format = "ext4";
-                mountpoint = "/";
+                type = "btrfs";
+                extraArgs = [ "-f" ];
+                subvolumes = {
+                  "@" = {
+                    mountpoint = "/";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                  "@nix" = {
+                    mountpoint = "/nix";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                  "@persist" = {
+                    mountpoint = "/persist";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                  "@log" = {
+                    mountpoint = "/var/log";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                };
               };
             };
           };
@@ -85,329 +109,154 @@ Disko is **not** a backup tool. It describes structure; data durability is the b
 }
 ```
 
-| Field | Notes |
-|-------|-------|
-| `device` | Host-specific; inject via host module |
-| `type = "gpt"` | UEFI-friendly |
-| ESP `EF00` | EFI system partition type |
-| `mountpoint` | Becomes NixOS `fileSystems` |
+Several details in this layout prevent common production failures:
 
-### Prefer stable device paths
+- **`/boot` size (`1G`):** Modern kernels, initrds, and multiple NixOS boot generations (plus Lanzaboote/Secure Boot `.efi` binaries) quickly exhaust `256M` or `512M` ESPs. Allocate at least `1G`.
+- **`umask=0077` on `/boot`:** Prevents unprivileged local users from reading random seed files or kernel images inside the FAT32 ESP, eliminating `systemd-boot` permission warnings.
+- **`allowDiscards = true` and `bypassWorkqueues = true`:** Enables TRIM passthrough on NVMe/SSD drives and avoids kernel `dm-crypt` workqueue bottlenecks on high-IOPS NVMe devices.
+- **`noatime` on `@nix`:** `/nix/store` contains hundreds of thousands of immutable files; disabling access-time writes eliminates unnecessary SSD wear.
 
-```nix
-device = "/dev/disk/by-id/nvme-…"; # better than /dev/nvme0n1 when possible
-```
+## Production layout: Mirrored ZFS with native encryption
 
-Virt devices (`/dev/vda`) are fine in VMs; metal likes `by-id`.
-
----
-
-## Theory 3 — Flake integration
+For storage servers or hypervisors requiring checksummed blocks, ARC caching, and dataset-level quotas, Disko configures `zpool` mirrors and encrypted datasets declaratively:
 
 ```nix
-# flake.nix fragment
 {
-  inputs.disko.url = "github:nix-community/disko";
-  inputs.disko.inputs.nixpkgs.follows = "nixpkgs";
+  disko.devices = {
+    disk = {
+      nvme0 = {
+        type = "disk";
+        device = "/dev/disk/by-id/nvme-Micron_7450_MTFDKBA960TFR_01";
+        content = {
+          type = "gpt";
+          partitions = {
+            ESP = {
+              size = "1G";
+              type = "EF00";
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot";
+                mountOptions = [ "umask=0077" ];
+              };
+            };
+            zfs = {
+              size = "100%";
+              content = {
+                type = "zfs";
+                pool = "zroot";
+              };
+            };
+          };
+        };
+      };
+      nvme1 = {
+        type = "disk";
+        device = "/dev/disk/by-id/nvme-Micron_7450_MTFDKBA960TFR_02";
+        content = {
+          type = "gpt";
+          partitions = {
+            # Secondary ESP kept in sync or reserved for redundancy
+            ESP = {
+              size = "1G";
+              type = "EF00";
+            };
+            zfs = {
+              size = "100%";
+              content = {
+                type = "zfs";
+                pool = "zroot";
+              };
+            };
+          };
+        };
+      };
+    };
 
-  outputs = { self, nixpkgs, disko, ... }: {
-    nixosConfigurations.lab = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        disko.nixosModules.disko
-        ./hosts/lab/disko.nix
-        ./hosts/lab/configuration.nix
-      ];
+    zpool.zroot = {
+      type = "zpool";
+      mode = "mirror";
+      options = {
+        ashift = "12";
+        autotrim = "on";
+      };
+      rootFsOptions = {
+        compression = "zstd";
+        acltype = "posixacl";
+        xattr = "sa";
+        dnodesize = "auto";
+        normalization = "formD";
+        mountpoint = "none";
+        encryption = "aes-256-gcm";
+        keyformat = "passphrase";
+        keylocation = "prompt";
+      };
+      datasets = {
+        "local/root" = {
+          type = "zfs_fs";
+          mountpoint = "/";
+          options."com.sun:auto-snapshot" = "false";
+        };
+        "local/nix" = {
+          type = "zfs_fs";
+          mountpoint = "/nix";
+          options = {
+            atime = "off";
+            "com.sun:auto-snapshot" = "false";
+          };
+        };
+        "safe/persist" = {
+          type = "zfs_fs";
+          mountpoint = "/persist";
+          options."com.sun:auto-snapshot" = "true";
+        };
+      };
     };
   };
 }
 ```
 
+> [!WARNING]
+> ZFS requires a unique 32-bit `networking.hostId` (8 hex characters, e.g. `head -c4 /dev/urandom | od -A none -t x4`) in your NixOS configuration. Without it, ZFS refuses to import `zroot` automatically during boot, dropping you to an emergency shell.
+
+## Running Disko locally and remotely
+
+From a NixOS live ISO, run Disko directly against your flake without cloning the repository onto the target machine if it is reachable over HTTPS, or from a local checkout:
+
 ```bash
-# From installer ISO or rescue, after networking + clone:
-sudo nix --extra-experimental-features "nix-command flakes" run github:nix-community/disko -- \
+# Preview the generated partition/format/mount script without touching disks
+nix run github:nix-community/disko/latest -- \
   --mode destroy,format,mount \
-  --flake .#lab
-# modes/flags evolve—check current Disko CLI help
+  --flake .#edge-01 \
+  --dry-run
+
+# Wipe, format, and mount under /mnt
+sudo nix run github:nix-community/disko/latest -- \
+  --mode destroy,format,mount \
+  --flake .#edge-01
+
+# Install NixOS onto the mounted tree
+sudo nixos-install --flake .#edge-01 --no-root-passwd
 ```
 
-Then install:
+For unattended remote provisioning, [nixos-anywhere](04b-nixos-anywhere-comin-and-deploy-landscape.md) automates booting into a `kexec` NixOS ramdisk, running `disko` in `destroy,format,mount` mode, copying the system closure, and rebooting into the finished host in one command.
+
+## Re-mounting an existing system for recovery
+
+When booting a rescue ISO to repair an already-provisioned host, **never** pass `destroy,format,mount`. Use `--mode mount` so Disko opens LUKS containers, imports pools, and mounts subvolumes under `/mnt` without formatting:
 
 ```bash
-sudo nixos-install --flake .#lab
+sudo nix run github:nix-community/disko/latest -- \
+  --mode mount \
+  --flake .#edge-01
 ```
 
-Or use documented `disko-install` flows when available in your Disko version.
-
-### Evaluate mounts without wiping
-
-```bash
-nix eval .#nixosConfigurations.lab.config.fileSystems --json | jq 'keys'
-# ensure / and /boot appear as expected after disko module merge
-```
-
----
-
-## Theory 4 — LUKS sketch (common homelab)
-
-```nix
-root = {
-  size = "100%";
-  content = {
-    type = "luks";
-    name = "crypted";
-    settings.allowDiscards = true; # SSDs; understand TRIM tradeoffs
-    content = {
-      type = "filesystem";
-      format = "ext4";
-      mountpoint = "/";
-    };
-  };
-};
-```
-
-| Unlock method | Notes |
-|---------------|-------|
-| Passphrase | Simple lab; interactive boot |
-| Key file | Automation; protect the key |
-| TPM2 | Secure Boot/TPM chapter |
-
-Password vs TPM unlock: passphrase in this chapter’s lab; TPM path appears later. **Store recovery keys offline** before production encryption.
-
----
-
-## Theory 5 — btrfs subvolumes (impermanence-ready)
-
-```nix
-content = {
-  type = "btrfs";
-  subvolumes = {
-    "@" = {
-      mountpoint = "/";
-    };
-    "@home" = {
-      mountpoint = "/home";
-    };
-    "@nix" = {
-      mountpoint = "/nix";
-    };
-    "@persist" = {
-      mountpoint = "/persist";
-    };
-    "@log" = {
-      mountpoint = "/var/log";
-    };
-  };
-};
-```
-
-Impermanence loves `@persist` + wipe `@` on boot. You can create the layout even if you skip impermanence initially—future-you will thank you.
-
-### ZFS note
-
-Disko can express ZFS layouts; complexity jumps (pools, datasets, encryption). If you already run ZFS operationally, Disko still helps **repeat** the layout; if you are learning both ZFS and Disko, do ext4/btrfs first.
-
----
-
-## Theory 6 — Host-specific devices without copy-paste hell
-
-```nix
-# modules/disko-btrfs-template.nix
-{
-  disko.devices.disk.main = {
-    type = "disk";
-    # device set per host
-    content = { /* shared layout */ };
-  };
-}
-```
-
-```nix
-# hosts/lab/disko.nix
-{ lib, ... }:
-{
-  imports = [ ../../modules/disko-btrfs-template.nix ];
-  disko.devices.disk.main.device = lib.mkDefault "/dev/vda";
-}
-```
-
-```nix
-# hosts/metal/disko.nix
-{
-  imports = [ ../../modules/disko-btrfs-template.nix ];
-  disko.devices.disk.main.device = "/dev/disk/by-id/nvme-…";
-}
-```
-
-Never commit a fleet-wide wrong `device` path.
-
----
-
-## Theory 7 — Swap, BIOS, and multi-disk
-
-### Swap
-
-```nix
-swap = {
-  size = "8G";
-  content = {
-    type = "swap";
-    resumeDevice = true; # if you want hibernation carefully
-  };
-};
-```
-
-Or prefer `zramSwap` in NixOS config and skip disk swap on small VMs—**decide intentionally**.
-
-### Legacy BIOS / hybrid
-
-UEFI is the default story here. BIOS/GPT or MBR layouts exist in Disko examples—follow current docs if you must boot old hardware.
-
-### Multi-disk
-
-```text
-disk.main → system
-disk.data → /var/lib/postgres bulk (example)
-```
-
-Keep system vs data responsibilities clear in `DISK.md`.
-
----
-
-## Theory 8 — Interaction with hardware-configuration.nix
-
-After Disko-driven install, generated hardware config may still detect NICs and kernel modules. **Filesystem mounts** should come from Disko’s merge, not a conflicting hand-maintained `fileSystems` block.
-
-| Source of truth | For |
-|-----------------|-----|
-| Disko | partitions, formats, mountpoints |
-| `hardware-configuration` / `nixos-generate-config` | often CPU microcode, kernel modules, NIC |
-| Host module | hostname, networking, roles |
-
-Conflicts: two modules defining different `fileSystems."/"` → merge errors or surprise boots.
-
----
-
-## Worked example — VM lab checklist
-
-```text
-1. Create empty qcow2 / virt disk
-2. Boot NixOS 26.05 installer ISO
-3. Git clone flake (or nix copy)
-4. Identify disk: lsblk / by-id
-5. Set device in disko config
-6. Run disko (destructive)
-7. nixos-install --flake .#lab
-8. Reboot; verify findmnt / lsblk
-9. Wipe once more; reinstall; time it
-```
-
-```bash
-lsblk -f
-findmnt /
-# source of truth is Nix; /etc/fstab is generated view
-cat /etc/fstab
-```
-
-### DISK.md template
-
-```markdown
-# DISK.md
-## lab
-- device: /dev/vda (virtio)
-- layout: GPT ESP 512M + ext4 root
-- LUKS: no
-- disko command that saved us: …
-- recovery: installer ISO + flake URL + this file
-```
-
----
-
-## Lab — multi-step
-
-Suggested workspace: your main lab flake + `~/lab/nixos/ops/disko` notes
-
-### Step 1 — Snapshot safety
-
-Confirm target disk is disposable. `lsblk` screenshot/paste into notes.
-
-### Step 2 — Add Disko input
-
-Pin via flake; `follows` nixpkgs; update lock.
-
-### Step 3 — Write simplest UEFI layout
-
-ext4 root + ESP. Parameterize `device`.
-
-### Step 4 — Dry evaluation
-
-```bash
-nix eval .#nixosConfigurations.lab.config.fileSystems --json | jq 'keys'
-```
-
-### Step 5 — Apply on VM
-
-Run Disko + install **or** rebuild path if reinstalling an already-Disko host per docs.
-
-### Step 6 — Reinstall proof (core)
-
-Wipe once more (VM) and reinstall from same flake. Time it. Note pain points.
-
-### Step 7 — Optional LUKS or btrfs
-
-Add one complexity only if Step 6 succeeded cleanly.
-
-### Step 8 — Document recovery
-
-`DISK.md`: device names per host, LUKS key location, disko command that saved you.
-
-### Step 9 — Wrong-disk tabletop
-
-Write a five-line “stop the line” checklist if `lsblk` shows unexpected serials.
-
----
-
-## Exercises
-
-1. Convert your layout from `device = "/dev/vda"` to a `by-id` path in a metal story (even if hypothetical).
-2. Sketch a three-disk server (boot/system/data) as Disko attrset stubs.
-3. Explain why Disko does not replace backups (one paragraph).
-4. Diff `fileSystems` eval before and after adding a swap partition.
-5. Time: first install vs second reinstall—what was slow (download, format, copy)?
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Wiped wrong disk | Device IDs; prefer `/dev/disk/by-id/…` |
-| No EFI boot | Missing ESP / wrong bootloader module |
-| Device path differs after hardware change | by-id; update host module |
-| Forgot disko module import | `fileSystems` empty/wrong |
-| Swap forgotten | Add swap partition or zram intentionally |
-| Cloud images | Device often `/dev/vda` or `/dev/nvme0n1`; check vendor docs |
-| Conflicting `fileSystems` | One source of truth |
-| LUKS without recovery key | Create and store offline **before** prod |
-| Impermanence without `@persist` | Plan subvolumes early |
-
----
-
-## Checkpoint
-
-- [ ] Disko input wired in flake
-- [ ] Declarative layout for lab host committed
-- [ ] At least one real format/install or reinstall on disposable media
-- [ ] `fileSystems` matches intent after boot
-- [ ] `DISK.md` recovery notes written
-- [ ] Device path strategy chosen (by-id vs virt path)
-- [ ] Optional LUKS/btrfs attempted or deferred with reason
-
-### Commit
-
-```bash
-git add .
-git commit -m "ops: disko layout and reinstall proof"
-```
-
-Write three personal gotchas before impermanence.
+## Failure modes and guardrails
+
+| Failure Mode | Root Cause | Prevention |
+| :--- | :--- | :--- |
+| Wrong disk wiped on multi-drive server | Kernel reordered `/dev/nvme0n1` and `/dev/nvme1n1` across boots | Always specify `/dev/disk/by-id/...` (or `/dev/disk/by-path/...` for identical virtual disks). |
+| LUKS keyfile leaked to world-readable `/nix/store` | Putting a static `keyFile` inside a Nix path literal (`./keyfile`) | Pass `passwordFile = "/tmp/secret.key"` out-of-band during bootstrap, or enroll TPM2 via [Secure Boot and TPM](12-secure-boot-tpm.md). |
+| `disko` fails with `device is busy` | Existing LVM, `mdadm`, or ZFS pool holding kernel locks on partitions | Run `wipefs -a` or `zpool export -f` before retrying `destroy,format,mount`, or reboot into a clean `kexec` environment. |
+| System boots to emergency shell waiting for `/persist` | Missing `neededForBoot = true` on persistent mount used in Stage 1/2 | Set `fileSystems."/persist".neededForBoot = true;` in your NixOS config (see [Impermanence](02-impermanence.md)). |
+| `/boot` fills up during generation switch | `512M` ESP exhausted by multiple kernels and initrds | Provision `1G` ESPs and set `boot.loader.systemd-boot.configurationLimit = 10;`. |

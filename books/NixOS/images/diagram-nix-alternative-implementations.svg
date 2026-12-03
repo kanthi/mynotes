@@ -1,55 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 365" role="img" aria-label="Architecture and store protocol boundaries across CppNix, Lix, Determinate Nix, and Tvix/Snix" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="860" height="365" fill="#ffffff" rx="8"/>
-  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Nix Implementations: Evaluators, Store Protocols, and Binary Caches</text>
-  <text x="430" y="48" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#5a6b7d">CppNix, Lix, and Determinate Nix share the daemon wire protocol; Snix replaces the store layer with Castore</text>
-
-  <rect x="25" y="68" width="235" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="142.5" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">CppNix (2.35 / 2.36)</text>
-  <text x="142.5" y="107" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">C++ eval · Boehm GC · --stdio</text>
-
-  <rect x="25" y="138" width="235" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="142.5" y="160" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Lix (2.94–2.96)</text>
-  <text x="142.5" y="177" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">C++ + Rust · Meson · lixPackageSets</text>
-
-  <rect x="25" y="208" width="235" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="142.5" y="230" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Determinate Nix (3.x)</text>
-  <text x="142.5" y="247" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">CppNix base · schemas · wasm</text>
-
-  <rect x="25" y="280" width="235" height="60" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="142.5" y="302" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Tvix / Snix</text>
-  <text x="142.5" y="319" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Rust bytecode VM · library crates</text>
-
-  <rect x="315" y="68" width="250" height="198" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="440" y="92" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">nix-daemon Wire Protocol</text>
-  <text x="440" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">/nix/var/nix/daemon-socket/socket</text>
-  <text x="440" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">wopQueryPathInfo · wopBuildDerivation</text>
-  <text x="440" y="158" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SQLite valid-paths DB + /nix/store</text>
-  <text x="440" y="180" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Linux namespaces + build cgroups</text>
-  <text x="440" y="210" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#3b5b85">Shared store &amp; sandbox contract</text>
-  <text x="440" y="228" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Watch nix.settings &amp; protocol versions</text>
-
-  <rect x="315" y="280" width="250" height="60" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="440" y="302" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Snix Castore (gRPC / Blob)</text>
-  <text x="440" y="319" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Merkle Directory + Blob · nar-bridge</text>
-
-  <rect x="620" y="68" width="215" height="272" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="727.5" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Substituters &amp; Builders</text>
-  <text x="727.5" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">HTTP / S3 narinfo + NAR</text>
-  <text x="727.5" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">cache.nixos.org</text>
-  <text x="727.5" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Harmonia · Attic · Cachix</text>
-  <text x="727.5" y="204" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Ed25519 store signatures</text>
-  <text x="727.5" y="236" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">ssh-ng:// remote builders</text>
-  <text x="727.5" y="274" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#3b5b85">Same signed NAR boundary</text>
-  <text x="727.5" y="294" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">across all 4 implementations</text>
-
-  <line x1="260" y1="97" x2="315" y2="97" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="260" y1="167" x2="315" y2="167" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="260" y1="237" x2="315" y2="237" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="260" y1="310" x2="315" y2="310" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <line x1="565" y1="167" x2="620" y2="167" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="565" y1="310" x2="620" y2="310" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Architecture and store protocol boundaries across CppNix, Lix, Determinate Nix, and Tvix/Snix" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Alternative Nix Implementations</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Evaluator, daemon, and store protocol boundaries across CppNix, Lix, Determinate Nix, and Tvix/Snix</text>
+<path d="M 120 190 V 225" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 315 190 V 225" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 510 190 V 225" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 702 190 V 225" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 250 311 V 355" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 460 311 L 520 355" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<rect x="409.0" y="318.0" width="118" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="468" y="337.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">NAR / narinfo</text>
+<path d="M 697 311 L 605 355" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<rect x="622.0" y="318.0" width="96" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="670" y="337.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">NAR bridge</text>
+<rect x="40" y="74" width="160" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="51.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="124.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="51.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="124.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="120.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">CppNix</text>
+<text x="120.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">C++ reference impl</text>
+<rect x="235" y="74" width="160" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="246.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="319.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="246.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="319.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="315.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Lix</text>
+<text x="315.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">CppNix fork (Meson)</text>
+<rect x="430" y="74" width="160" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="441.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="514.0" y="83.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="441.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="514.0" y="115.0" width="65.0" height="24.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<text x="510.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Determinate Nix</text>
+<text x="510.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Parallel eval + lazy</text>
+<path d="M 702.5 83.0 L 730.5 97.0 L 702.5 111.0 L 674.5 97.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 674.5 97.0 L 702.5 111.0 L 702.5 139.0 L 674.5 125.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 730.5 97.0 L 702.5 111.0 L 702.5 139.0 L 730.5 125.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="702.5" cy="97.0" r="3.5" fill="#2f855a"/>
+<text x="702.5" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Tvix / Snix</text>
+<text x="702.5" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Rust modular eval</text>
+<rect x="40" y="225" width="550" height="86" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="54" y="214" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="119.0" y="228.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">STORE PROTOCOL</text>
+<text x="62" y="255" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">nix-daemon Wire Protocol (Unix socket / SSH)</text>
+<text x="62" y="273" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">nix-daemon --stdio  |  wopQueryPathInfo / wopBuildDerivation</text>
+<text x="62" y="292" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">CppNix, Lix, and Determinate Nix share the /nix/store daemon protocol and SQLite DB</text>
+<rect x="615" y="225" width="165" height="86" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="629" y="214" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="694.0" y="228.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">CASTORE / GRPC</text>
+<text x="637" y="255" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Tvix / Snix Store</text>
+<text x="637" y="273" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">tvix-castore</text>
+<text x="637" y="292" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Content-addressed</text>
+<text x="637" y="307" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">blob + dir gRPC</text>
+<path d="M 180 366 L 180 418 A 70.0 11 0 0 0 320 418 L 320 366 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 180 384.2 A 70.0 9.35 0 0 0 320 384.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 180 402.4 A 70.0 9.35 0 0 0 320 402.4" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="250.0" cy="366" rx="70.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="250.0" y="445" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">/nix/store + SQLite</text>
+<text x="250.0" y="460" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Shared local store</text>
+<path d="M 516.0 416.5 H 606.0 C 624.0 416.5 634.0 405.7 634.0 393.0 C 634.0 381.2 624.0 373.1 610.0 373.1 C 605.0 361.3 590.0 356.8 574.0 360.4 C 564.0 355.9 544.0 356.8 536.0 369.5 C 518.0 365.9 502.0 374.9 502.0 389.4 C 490.0 391.2 486.0 400.2 490.0 408.4 C 494.0 414.7 504.0 416.5 516.0 416.5 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="526.0" y="388.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="551.0" y="388.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="576.0" y="388.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="560.0" y="447" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Binary Caches</text>
+<text x="560.0" y="462" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">HTTPS substitutes</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">CppNix, Lix, and Determinate Nix share the daemon protocol; Tvix/Snix decouples eval from castore</text>
 </svg>

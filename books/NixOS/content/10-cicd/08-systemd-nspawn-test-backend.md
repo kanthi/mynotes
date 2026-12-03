@@ -4,308 +4,154 @@ title: systemd-nspawn Test Backend
 
 # systemd-nspawn Test Backend
 
-NixOS 26.05 “Yarara” added **systemd-nspawn** as an alternative backend to QEMU for the integration test driver (nixpkgs #470248, #478109, #479968). Most service and network tests do not need a full guest kernel. The boring default is: **declare those machines under `containers` instead of `nodes`, keep the same `testScript` API, configure the host Nix daemon for `uid-range` / auto-allocate-uids / cgroups once, and reserve QEMU (`nodes`) for kernel, graphics, specialisations, SUID, and restrictive systemd hardening.**
+Standard NixOS integration tests (`pkgs.testers.runNixOSTest`) boot full virtual machines under QEMU. While QEMU provides hardware-level isolation and tests custom kernels, initrds, and block devices, it requires `/dev/kvm` for acceptable performance. Hosted container runners, unprivileged CI pods, and nested virtual machines frequently lack `/dev/kvm`, causing QEMU to fall back to software TCG emulation where a single NixOS boot can take several minutes.
 
-Containers share the host kernel, boot faster, use less memory, run on nested VM builders without KVM, and can bind-mount host devices (GPU/CUDA). That is a different isolation story than QEMU — not a drop-in replacement for every test.
+`systemd-nspawn` offers an alternative execution model: booting a complete NixOS `system.build.toplevel` closure—including `systemd` as PID 1, D-Bus, journald, and all declared services—inside Linux kernel namespaces and cgroups, sharing the host kernel with near-zero boot overhead.
 
-## Mental model
+## QEMU vs. `systemd-nspawn` Execution
 
-```
-                    NixOS integration test driver
-                              │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-         nodes = {…}                    containers = {…}
-         QEMU / KVM                     systemd-nspawn
-         own guest kernel               host kernel + namespaces
-         needs kvm feature              needs uid-range + auto-allocate-uids
-              │                               │
-              └──────── testScript ───────────┘
-                   (same Python API)
-```
+Choosing between QEMU (`runNixOSTest`) and `systemd-nspawn` depends on which layer of the OS stack a test must exercise:
 
-| Piece | Role |
-|---|---|
-| `nodes` | QEMU VMs — full hardware model, guest kernel |
-| `containers` | systemd-nspawn — fast, light, host kernel |
-| `testScript` | Unchanged Python driver API (`start_all`, `.succeed`, …) |
-| `nix.settings` on the **builder host** | Daemon knobs so nspawn can allocate UIDs and cgroups |
-| `/dev/net` in the sandbox | Only when containers and VMs share a VLAN |
+| Capability | QEMU (`runNixOSTest`) | `systemd-nspawn` |
+| :--- | :--- | :--- |
+| Boot time (cold) | 3–10 seconds (with KVM); 60–300s (without KVM) | 0.5–2 seconds |
+| Requires `/dev/kvm` | Practically required for CI | No |
+| Runs `systemd` as PID 1 | Yes | Yes |
+| Tests custom kernel / `stage-1` initrd | Yes | No (shares host kernel) |
+| Tests `disko` / LUKS / ZFS / Btrfs | Yes | No |
+| Tests systemd units, sockets, `nftables` (netns), services | Yes | Yes (with `--private-network`) |
 
-Flip the declarative attrset. Do not rewrite the script. Prefer containers for “does this unit listen / can these hosts ping / does NAT work.” Prefer QEMU when the claim under test is about the kernel, a display, a specialisation, a setuid wrapper, or hardening options the sandbox will not honor inside nspawn.
+For application stacks, reverse proxies, databases, and systemd unit hardening (`DynamicUser=`, `ProtectSystem=`, `BindPaths=`), `systemd-nspawn` exercises the exact systemd activation graph without virtualization overhead.
 
-## Worked examples
+## Booting a NixOS Closure with `systemd-nspawn`
 
-### Case 1: Host daemon settings for container tests
+A NixOS configuration's `config.system.build.toplevel` derivation contains the `$toplevel/init` script (which sets up `/etc`, mounts `/run`, and `exec`s `systemd`) and references every package in its closure. Because `systemd-nspawn` can bind-mount `/nix/store` read-only from the host, the container root directory only needs minimal skeleton directories (`/etc`, `/var`, `/run`, `/tmp`) and the `--bind-ro=/nix/store` flag.
 
-On the **builder** (desk laptop, CI runner, or remote Nix machine that will evaluate and run the test), enable the features the nspawn backend requires. Save as `nspawn-builder.nix` and import it on that host:
+### Preparing a Minimal Container Rootfs
 
-```nix
-# nspawn-builder.nix
-{
-  # Required so systemd-nspawn tests can allocate UIDs and manage cgroups.
-  nix.settings = {
-    auto-allocate-uids = true;
-    experimental-features = [ "auto-allocate-uids" "cgroups" ];
-    extra-system-features = [ "uid-range" ];
-
-    # Only when a single test mixes containers + VMs that share a VLAN:
-    # extra-sandbox-paths = [ "/dev/net" ];
-  };
-}
-```
-
-Apply and confirm the daemon sees the features (exact list may include other features you already advertise):
+A NixOS `toplevel` closure expects `/etc/os-release` (or `/etc/NIXOS`) and writable `/var` and `/run` directories. You can provision an ephemeral rootfs in a temporary directory and boot it directly:
 
 ```bash
-sudo nixos-rebuild switch --flake .#builder
-nix show-config | rg -e 'auto-allocate-uids|system-features|experimental-features|sandbox-paths'
+#!/usr/bin/env bash
+set -euo pipefail
+
+TOPLEVEL=$(nix build --no-link --print-out-paths .#nixosConfigurations.app-test.config.system.build.toplevel)
+ROOTFS=$(mktemp -d /tmp/nixos-nspawn.XXXXXX)
+trap 'rm -rf "$ROOTFS"' EXIT
+
+mkdir -p "$ROOTFS"/{etc,var,run,tmp,proc,sys,dev}
+touch "$ROOTFS/etc/NIXOS"
+
+# Boot the NixOS closure in the background with an isolated network namespace
+systemd-nspawn \
+  --directory="$ROOTFS" \
+  --bind-ro=/nix/store \
+  --bind-ro=/nix/var/nix/db \
+  --private-network \
+  --boot \
+  --machine=ci-app-test \
+  --setenv=container=systemd-nspawn \
+  "$TOPLEVEL/init" &
+
+NSPAWN_PID=$!
 ```
 
-Representative snippets:
+### Configuring the NixOS Guest for Container Mode
 
-```
-auto-allocate-uids = true
-experimental-features = auto-allocate-uids cgroups nix-command flakes
-system-features = … uid-range …
-```
-
-Without `uid-range` / auto-allocate-uids / cgroups, container tests fail at build time or when nspawn tries to start — not with a friendly “flip this option” banner. Fix the host once; every `containers = { … }` test on that builder benefits.
-
-### Case 2: Minimal two-machine ping with `containers`
-
-Migrate the classic two-host ping by renaming `nodes` → `containers`. The `testScript` stays the same:
+Inside the NixOS configuration under test, set `boot.isContainer = true;` (or import `<nixpkgs/nixos/modules/virtualisation/container-config.nix>`). This disables hardware-only units such as kernel module loading, `udev` device triggers, bootloader installation, and swap/filesystem fsck jobs that would otherwise fail inside a container namespace:
 
 ```nix
-# ping-containers.nix
-{ pkgs ? import <nixpkgs> { } }:
+# hosts/app-test/default.nix
+{ pkgs, ... }:
+{
+  boot.isContainer = true;
 
-pkgs.testers.runNixOSTest {
-  name = "ping-containers";
+  # Disable DHCP if using --private-network without veth
+  networking.useDHCP = false;
+  networking.hostName = "ci-app-test";
 
-  # systemd-nspawn backend — not QEMU
-  containers = {
-    machine1 = { };
-    machine2 = { };
+  services.postgresql = {
+    enable = true;
+    package = pkgs.postgresql_16;
+    ensureDatabases = [ "appdb" ];
   };
 
-  testScript = ''
-    start_all()
+  services.nginx = {
+    enable = true;
+    virtualHosts."localhost".locations."/".return = "200 'healthy\n'";
+  };
 
-    machine1.succeed("ping -c 1 machine2")
-    machine2.succeed("ping -c 1 machine1")
-  '';
+  system.stateVersion = "25.05";
 }
 ```
 
-Build it (host must already have Case 1 settings):
+> [!NOTE]
+> `boot.isContainer = true;` automatically sets `networking.useHostResolvConf` and suppresses `systemd-udevd` and kernel-parameter sysctl failures that occur when `/proc/sys` is read-only.
+
+## Running Assertions Against the Booted Container
+
+Once `systemd-nspawn` boots `systemd`, wait for `multi-user.target` or specific units using `machinectl shell` or `nsenter` against the container leader PID:
 
 ```bash
-nix-build ping-containers.nix -L
+# Wait for systemd inside the container to finish booting
+until machinectl show ci-app-test -p State --value 2>/dev/null | grep -q "running"; do
+  sleep 0.2
+done
+
+# Wait for target units and run assertions
+systemd-run --machine=ci-app-test --pipe --wait \
+  systemctl is-system-running --wait
+
+systemd-run --machine=ci-app-test --pipe --wait \
+  curl -fsS http://127.0.0.1/
+
+systemd-run --machine=ci-app-test --pipe --wait \
+  su - postgres -c "psql -d appdb -c 'SELECT 1;'"
+
+# Shut down cleanly
+machinectl poweroff ci-app-test
+wait "$NSPAWN_PID" || true
 ```
 
-Representative success shape (timings vary; container boots are typically a few seconds for a trivial ping):
+Using `systemd-run --machine=<name> --pipe --wait` executes commands inside the container's systemd manager context, preserving stdout/stderr and exit codes directly back to the CI script.
 
-```
-machine1 # ping -c 1 machine2
-… 1 packets transmitted, 1 received …
-machine2 # ping -c 1 machine1
-… 1 packets transmitted, 1 received …
-/nix/store/…-vm-test-run-ping-containers
-```
+### Declarative `containers.<name>` for Multi-Node Tests
 
-Or as a flake check against the 26.05 pin:
+For multi-service topologies on a NixOS CI host (e.g., an app container talking to a database container over a `veth` bridge), NixOS natively manages `systemd-nspawn` instances via `containers.<name>`:
 
 ```nix
-# flake.nix fragment
+# declarative-nspawn-topology.nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    checks.x86_64-linux.ping-containers =
-      nixpkgs.legacyPackages.x86_64-linux.testers.runNixOSTest {
-        name = "ping-containers";
-        containers = {
-          machine1 = { };
-          machine2 = { };
-        };
-        testScript = ''
-          start_all()
-          machine1.succeed("ping -c 1 machine2")
-          machine2.succeed("ping -c 1 machine1")
-        '';
-      };
+  containers.db = {
+    autoStart = true;
+    privateNetwork = true;
+    hostAddress = "10.233.1.1";
+    localAddress = "10.233.1.2";
+    config = { pkgs, ... }: {
+      services.postgresql.enable = true;
+      networking.firewall.allowedTCPPorts = [ 5432 ];
+      system.stateVersion = "25.05";
+    };
   };
 }
 ```
 
-```bash
-nix flake check -L
-# or:
-nix build .#checks.x86_64-linux.ping-containers -L
-```
+`nixos-container run db -- psql ...` or `systemctl start container@db` drives the lifecycle without custom wrapper scripts, though it requires root privileges on a NixOS host running `systemd`.
 
-No `/dev/kvm` required. Nested builders that cannot offer KVM can still run this check.
+## CI Runner Requirements and Limitations
 
-### Case 3: Keep QEMU `nodes` when the claim needs a real VM
+Running `systemd-nspawn` inside an existing container (such as a GitHub Actions Docker job or Kubernetes CI pod) imposes strict kernel capability and cgroup requirements:
 
-Containers are wrong when the test asserts something about a guest kernel, a graphical session, a specialisation, setuid in the sandbox, or systemd hardening the sandbox strips. Keep (or restore) `nodes`:
+1. **Cgroup v2 Delegation**: `systemd` as PID 1 requires write access to its own cgroup subtree (`/sys/fs/cgroup`). Unprivileged Docker/Podman containers without `--cgroupns=host` or proper cgroup delegation will fail with `Failed to mount cgroup2` or `Failed to allocate manager object`.
+2. **Capabilities**: `systemd-nspawn` needs `CAP_SYS_ADMIN`, `CAP_NET_ADMIN` (for `--private-network`), `CAP_MKNOD`, and `CAP_SYS_CHROOT`. On GitHub Actions `ubuntu-24.04` VM runners (where the job runs directly on the VM host via `sudo`, not inside a stripped container), `systemd-nspawn` works natively.
+3. **Host Kernel Coupling**: Because the container shares the host kernel, `sysctl` tuning, kernel module loading (`modprobe`), eBPF programs requiring newer kernel headers, and `stage-1` boot scripts cannot be validated with `systemd-nspawn`. Keep those tests in QEMU-based `runNixOSTest`.
 
-```nix
-# kernel-module.nix — must stay on QEMU
-{ pkgs ? import <nixpkgs> { } }:
+## Failure-Mode Analysis
 
-pkgs.testers.runNixOSTest {
-  name = "desk-kernel-module";
-
-  nodes.machine = { pkgs, ... }: {
-    boot.kernelModules = [ "dummy" ];
-    # … load / unload a module, assert lsmod, etc.
-  };
-
-  testScript = ''
-    machine.wait_for_unit("multi-user.target")
-    machine.succeed("lsmod | grep -q '^dummy'")
-  '';
-}
-```
-
-| Prefer `containers` | Prefer `nodes` (QEMU) |
-|---|---|
-| Unit start / listen / curl | Kernel modules, custom kernels |
-| Multi-host IP / NAT / DNS | Graphical apps / screenshots |
-| Cheap CI without KVM | Specialisations |
-| GPU bind-mount experiments | SUID wrappers under the Nix sandbox |
-| Fast feedback loops | Restrictive `ProtectSystem=`-style hardening many modules enable |
-
-```bash
-# Still needs kvm on the builder:
-nix-build kernel-module.nix -L
-```
-
-If a PR “migrates everything to containers” and green-washes a kernel or GUI claim, the suite got faster by testing less. Split the suite: container jobs for services, QEMU jobs for the narrow kernel/graphics set.
-
-### Case 4: Mixed containers + VMs sharing a VLAN need `/dev/net`
-
-One test can declare both attrsets. Shared VLAN bridging needs `/dev/net` inside the sandbox:
-
-```nix
-# mixed-vlan.nix
-{ pkgs ? import <nixpkgs> { } }:
-
-pkgs.testers.runNixOSTest {
-  name = "mixed-vlan";
-
-  containers.edge = { ... }: {
-    virtualisation.vlans = [ 1 ];
-  };
-
-  nodes.core = { ... }: {
-    virtualisation.vlans = [ 1 ];
-  };
-
-  testScript = ''
-    start_all()
-    edge.wait_for_unit("network.target")
-    core.wait_for_unit("network.target")
-    edge.succeed("ping -c 1 core")
-  '';
-}
-```
-
-On the builder, uncomment the sandbox path from Case 1:
-
-```nix
-# nspawn-builder-mixed.nix
-{
-  nix.settings = {
-    auto-allocate-uids = true;
-    experimental-features = [ "auto-allocate-uids" "cgroups" ];
-    extra-system-features = [ "uid-range" ];
-    # Bridge nspawn ↔ QEMU over TAP
-    extra-sandbox-paths = [ "/dev/net" ];
-  };
-}
-```
-
-One-shot without editing the host config:
-
-```bash
-nix-build mixed-vlan.nix -L --option extra-sandbox-paths /dev/net
-```
-
-Representative failure without the path: the driver cannot set up the TAP bridge between backends. Fix the sandbox, not the `testScript`. Pure-container tests (Case 2) do not need `/dev/net`.
-
-### Case 5: Bind-mount a host device (GPU sketch) — still not a kernel test
-
-Containers can pass host device nodes with nspawn options when those paths are visible in the sandbox. Sketch only — adjust device paths and sandbox mounts for your desk:
-
-```nix
-# cuda-sketch.nix
-{ pkgs ? import <nixpkgs> { } }:
-
-pkgs.testers.runNixOSTest {
-  name = "cuda-sketch";
-
-  containers.worker = { ... }: {
-    virtualisation.systemd-nspawn.options = [
-      "--bind=/dev/nvidia0"
-      "--bind=/dev/nvidiactl"
-    ];
-    # environment.systemPackages = [ pkgs.cudaPackages.cudatoolkit ];
-  };
-
-  testScript = ''
-    start_all()
-    worker.wait_for_unit("multi-user.target")
-    worker.succeed("test -e /dev/nvidia0")
-  '';
-}
-```
-
-Host still needs Case 1 settings, plus whatever `sandbox-paths` / `programs.nix-required-mounts` make `/dev/nvidia*` visible to the build. This is why containers help GPU/CUDA **service** tests: exclusive PCI passthrough into QEMU is a different, heavier path. It does **not** mean you can validate a custom kernel module inside nspawn — you are still on the host kernel.
-
-## The trap
-
-**Trap A — rename `nodes` → `containers` for a kernel, graphics, specialisation, SUID, or hardening test.** The suite gets faster and quietly stops testing the claim. Keep those on QEMU.
-
-**Trap B — run container tests without host `uid-range` / auto-allocate-uids / cgroups.** Failures look like driver or nspawn bugs. Configure the builder first (Case 1).
-
-**Trap C — mix containers and VMs on one VLAN without `/dev/net` in the sandbox.** Bridging fails; pure-container tests did not need that path, so the “it worked yesterday” story is usually “we added a QEMU node.”
-
-**Trap D — assume container isolation equals VM isolation.** Same host kernel, shared device bind-mounts, sandbox limits on SUID and many `Protect*` settings. Use containers for speed and hardware sharing; use QEMU when the threat model or the assertion needs a guest kernel.
-
-```nix
-# Anti-pattern — “containers everywhere”
-{
-  containers.machine = { pkgs, ... }: {
-    boot.kernelPackages = pkgs.linuxPackages_latest; # does not give you that kernel
-    services.xserver.enable = true;                 # no screenshots / GUI driver path
-  };
-}
-```
-
-```nix
-# Boring fix — split by claim
-{
-  containers.api = { services.nginx.enable = true; };  # fast service check
-  nodes.gui = { services.xserver.enable = true; };     # still QEMU when needed
-}
-```
-
-## The boring rule
-
-- On NixOS 26.05+, prefer `containers` for service and network integration tests; keep `testScript` unchanged.
-- Configure the builder once: `auto-allocate-uids`, experimental `auto-allocate-uids` + `cgroups`, `extra-system-features = [ "uid-range" ]`.
-- Add `extra-sandbox-paths = [ "/dev/net" ]` only when containers and VMs share a VLAN in one test.
-- Keep `nodes` for kernel, graphics, specialisations, SUID-under-sandbox, and restrictive hardening cases.
-- Use container bind-mounts for host devices (e.g. GPU) when that is the point; never confuse that with testing a guest kernel.
-- Pin nixpkgs to `nixos-26.05` (or newer) before relying on the backend in CI.
-
-## Try this
-
-1. On a disposable 26.05 builder, apply Case 1 and confirm `uid-range` appears in `nix show-config`.
-2. `nix-build` Case 2's ping test. Note wall time. Re-run the same script with `nodes` instead of `containers` and compare (needs KVM).
-3. Break Case 2 by commenting out `extra-system-features` on the builder; capture the failure mode; restore it.
-4. Add a throwaway QEMU `nodes` machine sharing a VLAN with a container; run once without `/dev/net`, once with Case 4's sandbox path.
-5. Grep the desk flake for `runNixOSTest` / `nodes =` and list which checks could move to `containers` vs which must stay on QEMU. Open tickets; do not mass-rename blindly.
+| Failure Mode | Symptom | Root Cause | Remediation |
+| :--- | :--- | :--- | :--- |
+| `Failed to allocate manager object` | Container PID 1 exits immediately on start | Host uses cgroup v1 or CI container lacks cgroup v2 delegation | Run on a cgroup v2 host VM (e.g., `ubuntu-24.04`) or enable `--cgroupns=host` with privileged delegation |
+| `Operation not permitted` on mount | `systemd-nspawn` fails inside Docker/Kubernetes CI pod | Pod lacks `CAP_SYS_ADMIN` or seccomp profile blocks `mount`/`clone` | Use a VM-based runner (`ubuntu-24.04` or bare-metal) rather than a restricted Kubernetes pod |
+| `udev` or `sysctl` unit failures | `systemctl is-system-running` reports `degraded` | Guest NixOS config lacks `boot.isContainer = true;` | Set `boot.isContainer = true;` in the test NixOS configuration |
+| Stale `/var/lib/machines` state | Second CI run fails with `Machine already exists` or old DB data | Container rootfs or machine registration was not cleaned up after failure | Use `mktemp -d` with an `EXIT` trap and run `machinectl terminate` before cleanup |
+| Network test passes falsely | Container reaches host loopback or external internet unexpectedly | `--private-network` was omitted, sharing the host network namespace | Always pass `--private-network` (or `--network-veth` for multi-node) in test invocations |

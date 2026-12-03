@@ -4,300 +4,171 @@ title: Images with nixos-generators
 
 # Images with nixos-generators
 
-**Goal:** Build a bootable artifact (cloud image, ISO, or VM format) from your flake modules using **nixos-generators** (and related patterns), then boot it once and prove it is the *same* module graph as a live host—not a snowflake fork.
+Installing NixOS onto bare metal with `nixos-anywhere` works well for dedicated servers, but cloud auto-scaling groups, Proxmox templates, air-gapped rescue USBs, and Raspberry Pi SD cards require pre-built disk images. `nixos-generators` turns any NixOS module set into bootable artifacts—QCOW2, VMDK, AMI, Proxmox VMA, raw EFI, ISO, or SD card images—from the same codebase that manages your live hosts.
 
-> [!NOTE]
-> Images are **first-class deploy targets**, not a side quest. The win is one module tree → install path *and* golden image path. NixOS **26.05** pin stays consistent with the rest of this book.
+## How Image Generation Works
 
+Every NixOS image format is ultimately a derivation in `nixpkgs` (`nixos/modules/installer/` and `nixos/modules/virtualisation/`). `nixos-generators` provides a thin, uniform wrapper around those upstream builders so you can target multiple formats without rewriting boilerplate image modules for each hypervisor or cloud provider.
 
-## Why it matters
+In 2025–2026 workflows, you have two ways to invoke it:
 
-Not every node is `nixos-install` by hand. Cloud and edge want **images**: qcow2, AMIs (via pipelines), raw disks, installer ISOs. Generating images from the **same modules** as deploy targets closes a huge consistency gap—and catches “works on my VM but not in the AMI” earlier.
+- **`nixos-generators.nixosGenerate`** in a flake's `packages` output to build standalone image derivations.
+- **`nixos-generators.nixosModules.all-formats`** inside a `nixosConfigurations.<name>` definition, which exposes `config.formats.<format>` alongside `config.system.build.toplevel`.
 
-Without an image story you either:
+### Exposing Images in `flake.nix`
 
-- Hand-maintain cloud user-data that reimplements half of NixOS, or
-- Drift image hosts away from Colmena/deploy-rs nodes until nobody trusts either.
-
----
-
-## Theory 1 — Image = NixOS config + format
-
-```text
-same modules as hosts/edge
-        │
-        ▼
-nixos-generators / make-disk-image / sd-image
-        │
-        ▼
-artifact (iso, qcow2, raw, gce, azure, …)
-```
-
-| Format (examples) | Use |
-|-------------------|-----|
-| `iso` | Installer / live recovery |
-| `qcow` / `qcow2` / `vmware` / `virtualbox` | Hypervisors |
-| `amazon` / `gce` / `azure` | Cloud (tooling evolves) |
-| `sd-card` / `raw` | SBC / `dd` |
-
-Check the **current** nixos-generators format list for your pin—names and defaults change. Prefer the project README over stale blog posts.
-
-### Mental model
-
-An image build is still a NixOS evaluation: modules merge, activation scripts exist, store paths land on a disk layout the *format* owns. You are not “exporting files”; you are **realizing a system derivation into a disk picture**.
-
----
-
-## Theory 2 — nixos-generators integration shapes
-
-### Flake app / package patterns
-
-Community patterns include:
+The following flake builds a Proxmox VM template, a live rescue ISO, and an Amazon EC2 image from a shared base configuration:
 
 ```nix
-# Conceptual — verify against current nixos-generators docs
-inputs.nixos-generators.url = "github:nix-community/nixos-generators";
-inputs.nixos-generators.inputs.nixpkgs.follows = "nixpkgs";
-```
-
-```bash
-nix run github:nix-community/nixos-generators -- --help
-# format flags and flake integration evolve
-```
-
-### Module specializations
-
-Images often need:
-
-| Concern | Image-friendly approach |
-|---------|-------------------------|
-| Hostname | Generic or cloud-init later |
-| SSH keys | Inject via cloud-init / metadata; or bake lab keys carefully |
-| Disko | May differ from bare-metal Disko; know format’s disk story |
-| Size | Minimal profiles; avoid workstation GUIs on cloud images |
-| First boot | growpart, regenerate machine-id policies |
-
----
-
-## Theory 3 — Same modules, different entrypoints
-
-```nix
-# modules shared
-imports = [
-  ../modules/profiles/baseline.nix
-  ../modules/roles/web.nix
-];
-
-# hosts/edge — deploy target
-# images/edge — generators entry with format-specific tweaks only
-```
-
-| Allowed in image entry | Forbidden without reason |
-|------------------------|--------------------------|
-| Format modules | Entirely different nginx config |
-| Cloud agent packages | Hardcoded prod secrets |
-| Temporary serial console | Divergent firewall policy forever |
-
-If image and live host diverge by 200 lines, you have two products.
-
----
-
-## Theory 4 — Cloud-init and metadata boundary
-
-Terraform/cloud metadata often supplies:
-
-- SSH keys
-- Hostname
-- Network
-
-NixOS modules should **consume** those mechanisms or disable conflicting agents intentionally.
-
-| Smell | Fix |
-|-------|-----|
-| 500-line bash user-data | Bake image; tiny user-data |
-| Image with prod secrets | Inject at instance start via sops/metadata carefully |
-| No SSH to new instance | Console + known image user/key story |
-
----
-
-## Theory 5 — Build performance and caches
-
-Image builds are **heavy**. Use:
-
-- Binary caches for the system closure
-- Remote builders with disk
-- CI only on `main` or nightly for full images; PR builds eval/smaller checks
-
-```bash
-nix build .#images.edge-qcow -L
-ls -lh result*
-```
-
----
-
-## Theory 6 — ISO as recovery
-
-A flake-built installer ISO that includes your SSH key and network helpers is a **recovery product**:
-
-```text
-laptop dies → boot ISO → clone flake → Disko → install
-```
-
-Pair with Disko chapter reinstall proofs. Store ISO hashes in runbooks if you distribute them.
-
----
-
-## Worked example — qcow lab image (shape)
-
-```nix
-# Illustrative structure — adapt to current generators API
+# flake.nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # inputs.nixos-generators = …;
-
-  outputs = { self, nixpkgs, ... }: {
-    nixosConfigurations.edge-image = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./modules/profiles/baseline.nix
-        ./modules/roles/web.nix
-        ./images/edge-image.nix
-      ];
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    nixos-generators = {
+      url = "github:nix-community/nixos-generators";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
-    # packages.x86_64-linux.edge-qcow = … generators expression …
+  };
+
+  outputs = { self, nixpkgs, nixos-generators, ... }:
+  let
+    system = "x86_64-linux";
+    baseModule = ./modules/image-base.nix;
+  in
+  {
+    packages.${system} = {
+      proxmox-template = nixos-generators.nixosGenerate {
+        inherit system;
+        format = "proxmox";
+        modules = [ baseModule ];
+      };
+
+      rescue-iso = nixos-generators.nixosGenerate {
+        inherit system;
+        format = "iso";
+        modules = [
+          baseModule
+          ./modules/rescue-tools.nix
+        ];
+      };
+
+      aws-ami = nixos-generators.nixosGenerate {
+        inherit system;
+        format = "amazon";
+        modules = [ baseModule ];
+      };
+    };
   };
 }
 ```
 
+Build any target directly with `nix build`:
+
+```bash
+nix build .#proxmox-template
+ls -lh result/
+```
+
+Alternatively, attach `all-formats` to an existing `nixosConfiguration` so you can deploy to a running machine and also build a matching VM image from the exact same evaluation:
+
 ```nix
-# images/edge-image.nix
-{ lib, modulesPath, ... }:
-{
-  imports = [
-    (modulesPath + "/profiles/qemu-guest.nix")
+nixosConfigurations.app-template = nixpkgs.lib.nixosSystem {
+  inherit system;
+  modules = [
+    nixos-generators.nixosModules.all-formats
+    ./modules/image-base.nix
   ];
-  services.openssh.enable = true;
-  # lab only:
-  users.users.root.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA… lab" ];
-  system.stateVersion = "26.05";
+};
+```
+
+You can then build any format attribute directly:
+
+```bash
+nix build .#nixosConfigurations.app-template.config.formats.qcow-efi
+```
+
+## Customizing Disk Size, Cloud-Init, and Metadata
+
+Image builders expose format-specific options to control partition sizes and hypervisor integration. For cloud and hypervisor templates, enable `services.cloud-init` so the platform can inject hostnames, network configs, and SSH public keys at first boot:
+
+```nix
+# modules/image-base.nix
+{ pkgs, ... }:
+{
+  system.stateVersion = "25.05";
+
+  # Cloud-init handles per-instance hostname, network, and SSH keys on first boot
+  services.cloud-init = {
+    enable = true;
+    network.enable = true;
+  };
+
+  services.openssh = {
+    enable = true;
+    settings.PasswordAuthentication = false;
+  };
+
+  # Adjust virtual disk size for QCOW2/raw/Proxmox outputs (in MB)
+  virtualisation.diskSize = 8192;
+
+  # Ensure qemu-guest-agent is present for Proxmox/KVM graceful shutdowns
+  services.qemuGuest.enable = true;
+
+  environment.systemPackages = with pkgs; [
+    curl
+    htop
+    jq
+  ];
 }
 ```
 
-Boot under qemu:
+> [!CAUTION]
+> Never embed private SSH host keys, API tokens, or `age`/`sops` decryption keys inside an image module. Every file referenced by a NixOS image build is copied into `/nix/store`, which is world-readable and often uploaded to shared binary caches or object storage. Inject instance secrets at runtime via cloud metadata, TPM-sealed credentials, or an external KMS.
+
+## Cross-Building ARM64 Images
+
+Building `aarch64-linux` SD card or cloud images from an `x86_64-linux` workstation requires either a remote `aarch64-linux` builder or `binfmt_misc` QEMU user-mode emulation enabled on the build host:
+
+```nix
+# On your x86_64-linux NixOS build machine
+{
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+}
+```
+
+Once enabled, you can build an ARM64 `sd-aarch64` image locally:
+
+```nix
+packages.aarch64-linux.rpi-sd = nixos-generators.nixosGenerate {
+  system = "aarch64-linux";
+  format = "sd-aarch64";
+  modules = [ ./modules/rpi-base.nix ];
+};
+```
 
 ```bash
-qemu-system-x86_64 -m 2048 -enable-kvm -drive file=./result/nixos.qcow2,if=virtio
-# paths vary by generator output layout
+nix build .#packages.aarch64-linux.rpi-sd
 ```
 
-Prove:
+> [!NOTE]
+> `binfmt` emulation is significantly slower than native compilation when packages miss the binary cache. For CI pipelines that regularly produce ARM64 images, configure a native `aarch64-linux` remote builder instead of relying on QEMU emulation.
 
-```bash
-ssh root@… cat /etc/os-release
-# compare packages/options to live edge host where possible
-```
+## Failure Modes
 
----
+### Disk Space Exhaustion During Image Assembly
 
-## Worked example — consistency checklist
+Image derivations assemble the full root filesystem inside a temporary QEMU/VM sandbox or disk image file. If `virtualisation.diskSize` is smaller than the closure plus `/boot` EFI system partition, the build fails with `No space left on device` during `nixos-install`.
 
-```markdown
-# IMAGE-CONSISTENCY.md
-- Module list shared with hosts/edge: yes/no
-- Divergences (intentional): …
-- Format: qcow2 / iso / …
-- Build command:
-- Boot proof date:
-- SSH method:
-```
+**Mitigation**: Set `virtualisation.diskSize` explicitly with at least 2–3 GB of headroom above your closure size (or use `virtualisation.diskSize = "auto"` where supported by the format). Also ensure `/tmp` or the Nix build directory on the host has enough free space to hold both the intermediate store paths and the final uncompressed image.
 
----
+### Cloned Images Sharing Identity or ZFS `hostId`
 
-## Lab — multi-step
+Booting multiple VMs from a single generated image without first-boot randomization causes collisions in `/etc/machine-id`, SSH host keys, or `networking.hostId` (which breaks ZFS pool imports across nodes).
 
-Suggested notes: `~/lab/nixos/ops/images`
+**Mitigation**: Leave `networking.hostId` unset unless the image itself uses ZFS, let `systemd` generate `/etc/machine-id` on first boot (or ship an empty `/etc/machine-id`), and rely on `sshd` or `cloud-init` to generate unique SSH host keys per instance.
 
-### Step 1 — Pick a format
+### Stale `system.stateVersion` in Long-Lived Templates
 
-qcow2 for local hypervisor is the friendliest lab path. ISO if you care about recovery.
+Building a template image on `nixos-25.05` while pinning `system.stateVersion = "22.11"` from an old copy-pasted file preserves legacy defaults for stateful services such as PostgreSQL or OpenSSH.
 
-### Step 2 — Wire generators input
-
-`follows` nixpkgs; read current README for flake examples.
-
-### Step 3 — Image module entry
-
-Import the **same** baseline/role as a live host. Only format-specific imports extra.
-
-### Step 4 — Build artifact
-
-```bash
-# per current docs
-nix build … -L
-du -h result*
-```
-
-### Step 5 — Boot once
-
-QEMU/libvirt/VirtualBox—whatever you have. Reach SSH or console.
-
-### Step 6 — Consistency proof
-
-Compare `nixos-version`, hostname policy, and one role-provided package/service to the live host story.
-
-### Step 7 — Size diet (optional)
-
-Remove fat packages; rebuild; note image size delta.
-
-### Step 8 — Document CI policy
-
-When do you rebuild images? Who may publish them?
-
-### Step 9 — Stretch cloud
-
-If credentials exist, note AMI/GCE path as stretch—do not block on cloud.
-
----
-
-## Exercises
-
-1. List five things that must never be baked into a published image.
-2. Design a versioning scheme for golden images (flake rev + date).
-3. Explain why Disko for metal and cloud image root disk may differ.
-4. Sketch a pipeline: CI builds qcow → uploads → TF launches.
-5. Recovery ISO contents checklist (network, git, ssh, disko).
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Format name changed | Read current generators docs |
-| Image huge | Minimal profile; multi-out not enough—fewer packages |
-| Cannot SSH | Console; authorizedKeys; cloud-init race |
-| Divergent modules | Re-unify with live host |
-| Build OOM/disk | Builder sizing; GC |
-| Secrets in image | Remove; inject later |
-| Slow every PR | Cache; nightly images |
-| Wrong system arch | Match hypervisor/cloud |
-
----
-
-## Checkpoint
-
-- [ ] Generators (or equivalent) wired
-- [ ] Image built from shared modules
-- [ ] Booted once with proof
-- [ ] Consistency notes vs live host
-- [ ] CI/publish policy sketched
-- [ ] No secrets baked intentionally
-
-### Commit
-
-```bash
-git add .
-git commit -m "ops: nixos-generators image from shared modules"
-```
-
-Write three personal gotchas before Terraform boundary.
+**Mitigation**: Align `system.stateVersion` in image templates with the `nixpkgs` release branch used to build the image, and bump it intentionally when cutting a new major template generation.

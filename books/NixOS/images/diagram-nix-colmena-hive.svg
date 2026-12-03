@@ -1,91 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Colmena Hive architecture showing flake colmenaHive definitions flowing through tag selection, parallel builds, closure and key uploads, and SSH activation across canary, web, and database nodes">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#52606d"/>
-    </marker>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
-    </marker>
-    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
-    </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
-    </marker>
-  </defs>
-
-  <rect width="960" height="440" fill="#ffffff"/>
-
-  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#1f2933">Colmena Hive Architecture &amp; Parallel Fleet Push</text>
-
-  <!-- Left Column: Flake colmenaHive -->
-  <rect x="24" y="54" width="252" height="304" rx="10" fill="#e0ecff" stroke="#2563eb" stroke-width="1.8"/>
-  <text x="150" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1f2933">Flake: outputs.colmenaHive</text>
-
-  <rect x="40" y="92" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
-  <text x="52" y="112" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">meta</text>
-  <text x="52" y="130" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nixpkgs, nodeNixpkgs, specialArgs</text>
-
-  <rect x="40" y="156" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
-  <text x="52" y="176" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">defaults</text>
-  <text x="52" y="194" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Shared modules, SSH user, base tags</text>
-
-  <rect x="40" y="220" width="220" height="58" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
-  <text x="52" y="240" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">nodes (hosts)</text>
-  <text x="52" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">canary-01, web-01..03, db-01</text>
-
-  <rect x="40" y="288" width="220" height="54" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
-  <text x="52" y="308" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#2563eb">deployment.keys</text>
-  <text x="52" y="326" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Out-of-store secrets -&gt; /run/keys</text>
-
-  <!-- Arrow Left -> Middle -->
-  <line x1="276" y1="206" x2="316" y2="206" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-
-  <!-- Middle Column: Colmena CLI -->
-  <rect x="320" y="54" width="276" height="304" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
-  <text x="458" y="78" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1f2933">Colmena CLI (Stateless Rust)</text>
-
-  <rect x="336" y="92" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
-  <text x="348" y="112" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">1. Tag &amp; Node Filter</text>
-  <text x="348" y="130" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">--on @web,-@canary  |  --on @canary</text>
-
-  <rect x="336" y="156" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
-  <text x="348" y="176" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">2. Evaluate &amp; Build</text>
-  <text x="348" y="194" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nix-instantiate + parallel build (-p N)</text>
-
-  <rect x="336" y="220" width="244" height="58" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
-  <text x="348" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">3. Push Closures &amp; Keys</text>
-  <text x="348" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">nix-copy-closure + upload-keys (tmpfs)</text>
-
-  <rect x="336" y="288" width="244" height="54" rx="7" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
-  <text x="348" y="308" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#7c3aed">4. Parallel SSH Activate / Exec</text>
-  <text x="348" y="326" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">switch / boot / test  |  colmena exec</text>
-
-  <!-- Right Column: Target Fleet -->
-  <rect x="652" y="54" width="284" height="90" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
-  <text x="668" y="78" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#b45309">canary-01</text>
-  <text x="762" y="78" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @web, @canary</text>
-  <text x="668" y="100" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Phase 1: colmena apply --on @canary</text>
-  <text x="668" y="120" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Verify systemd + app health before wider push</text>
-
-  <rect x="652" y="160" width="284" height="94" rx="10" fill="#e3f6e8" stroke="#15803d" stroke-width="1.8"/>
-  <text x="668" y="184" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#15803d">web-01, web-02, web-03</text>
-  <text x="854" y="184" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @web</text>
-  <text x="668" y="206" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#1f2933">Phase 2: --on @web,-@canary -p 3</text>
-  <text x="668" y="226" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Parallel SSH push, /run/keys + switch</text>
-
-  <rect x="652" y="270" width="284" height="88" rx="10" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.6" stroke-dasharray="6,4"/>
-  <text x="668" y="294" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#52606d">db-01</text>
-  <text x="726" y="294" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#52606d">tags: @db (untouched)</text>
-  <text x="668" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#52606d">Excluded by tag filter during web rollout</text>
-  <text x="668" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" fill="#52606d">Deploy separately with --on @db</text>
-
-  <!-- Arrows Middle -> Right -->
-  <path d="M 596 146 L 624 146 L 624 99 L 648 99" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#arrow-amber)"/>
-  <line x1="596" y1="207" x2="648" y2="207" stroke="#15803d" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 596 270 L 624 270 L 624 314 L 648 314" fill="none" stroke="#7b8794" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
-
-  <!-- Bottom Safety Bar -->
-  <rect x="24" y="378" width="912" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
-  <text x="480" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#1f2933">No automatic magicRollback: guard remote SSH/firewall edits with --on @canary, colmena apply test, or deploy-rs on critical hosts.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Colmena Hive architecture showing flake colmenaHive definitions flowing through tag selection, parallel builds, closure and key uploads, and SSH activation across canary, web, and database nodes" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Colmena Hive Architecture</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Parallel evaluation, tag-filtered builds, closure + key uploads, and SSH activation</text>
+<path d="M 175 124 H 245" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 425 124 H 495" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<path d="M 310 206 L 140 285" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="165.5" y="217.0" width="89" height="46" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="210" y="236.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">1. canary</text>
+<text x="210" y="250.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">switch</text>
+<path d="M 345 206 L 410 285" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="324.5" y="219.0" width="147" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="398" y="238.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">2. parallel SSH</text>
+<text x="398" y="252.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">nix copy + switch</text>
+<path d="M 555 206 L 665 285" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="584.0" y="219.0" width="96" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="632" y="238.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">SSH + keys</text>
+<text x="632" y="252.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">/run/keys</text>
+<path d="M 110.0 96.0 L 138.0 110.0 L 110.0 124.0 L 82.0 110.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 82.0 110.0 L 110.0 124.0 L 110.0 152.0 L 82.0 138.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 138.0 110.0 L 110.0 124.0 L 110.0 152.0 L 138.0 138.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="110.0" cy="110.0" r="3.5" fill="#7c3aed"/>
+<text x="110.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">flake.nix</text>
+<text x="110.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">outputs.colmenaHive</text>
+<rect x="245" y="86" width="180" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 245 104 L 245 95 Q 245 86 254 86 L 416 86 Q 425 86 425 95 L 425 104 Z" fill="#e8eef5"/>
+<line x1="245" y1="104" x2="425" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="257" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="267" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="277" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="255" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ colmena apply --on @web</text>
+<text x="255" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  eval + tag selection</text>
+<text x="255" y="150" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  parallel nix-build</text>
+<text x="335.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Colmena CLI</text>
+<text x="335.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Parallel eval &amp; build</text>
+<rect x="495" y="86" width="120" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="555.0" cy="124.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="555.0" cy="124.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="564.0" y1="124.0" x2="571.0" y2="124.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="555.0" y1="133.0" x2="555.0" y2="140.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="546.0" y1="124.0" x2="539.0" y2="124.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="555.0" y1="115.0" x2="555.0" y2="108.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="555.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Deployment Keys</text>
+<text x="555.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">keys.&lt;name&gt; upload</text>
+<rect x="60" y="285" width="160" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="72" y="296" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="77" y1="299" x2="77" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="299" x2="82" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="299" x2="87" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="299" x2="92" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="102" y="298.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="202" cy="302" r="2.3" fill="#22c55e"/>
+<rect x="72" y="314" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="77" y1="317" x2="77" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="317" x2="82" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="317" x2="87" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="317" x2="92" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="102" y="316.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="202" cy="320" r="2.3" fill="#3b82f6"/>
+<rect x="72" y="332" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="77" y1="335" x2="77" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="335" x2="82" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="335" x2="87" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="335" x2="92" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="102" y="334.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="202" cy="338" r="2.3" fill="#b7791f"/>
+<text x="140.0" y="377" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Canary Node</text>
+<text x="140.0" y="392" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tags: [canary] (first)</text>
+<rect x="330" y="285" width="160" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="342" y="296" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="299" x2="347" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="299" x2="352" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="299" x2="357" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="299" x2="362" y2="305" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="298.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="472" cy="302" r="2.3" fill="#22c55e"/>
+<rect x="342" y="314" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="317" x2="347" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="317" x2="352" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="317" x2="357" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="317" x2="362" y2="323" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="316.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="472" cy="320" r="2.3" fill="#3b82f6"/>
+<rect x="342" y="332" width="136" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="335" x2="347" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="335" x2="352" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="335" x2="357" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="335" x2="362" y2="341" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="334.5" width="86" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="472" cy="338" r="2.3" fill="#3b82c4"/>
+<text x="410.0" y="377" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Web Fleet</text>
+<text x="410.0" y="392" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tags: [web] (parallel)</text>
+<path d="M 600 296 L 600 352 A 65.0 11 0 0 0 730 352 L 730 296 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 600 315.6 A 65.0 9.35 0 0 0 730 315.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 600 335.2 A 65.0 9.35 0 0 0 730 335.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="665.0" cy="296" rx="65.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 661.0 314 V 310 A 4 4 0 0 1 669.0 310 V 314" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="658.0" y="314" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="665.0" y="379" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">DB Nodes</text>
+<text x="665.0" y="394" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tags: [db]</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Colmena evaluates the hive once, builds closures in parallel, and pushes over SSH by tag</text>
 </svg>

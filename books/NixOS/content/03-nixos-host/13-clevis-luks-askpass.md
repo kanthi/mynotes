@@ -1,274 +1,119 @@
 ---
 title: Clevis LUKS Askpass in Initrd
 ---
-
 # Clevis LUKS Askpass in Initrd
 
-NixOS **26.05** adds **`boot.initrd.clevisLuksAskpass`**: automatic LUKS unlock in the **systemd Stage 1** initrd by answering systemd password requests with **Clevis tokens already bound into the LUKS headers**. The boring default for a systemd-stage1 desk is: **bind Clevis (Tang and/or TPM2) on the LUKS device once, enable the module (and initrd networking if Tang), keep an interactive passphrase as fallback, and point `fileSystems."/".device` at `/dev/mapper/<name>` matching `boot.initrd.luks.devices`.** Prefer this header-token path over the older `boot.initrd.clevis.devices.*.secretFile` JWE-file approach for LUKS on systemd stage1.
+Clevis automates LUKS full-disk encryption (FDE) unlocking in stage-1 initrd using either a network-bound Tang server, a local TPM2 chip, or a Shamir Secret Sharing (SSS) policy combining both. In systemd-based stage-1 (`boot.initrd.systemd.enable = true`), NixOS integrates Clevis through `systemd-ask-password` so automated decryption and interactive passphrase fallback operate concurrently on the same LUKS device.
 
-Clevis ([latchset/clevis](https://github.com/latchset/clevis)) is a pluggable automated-decryption framework. Pins such as Tang (network server) and TPM2 unseal a secret without typing a passphrase when the pin conditions hold. The 26.05 module ships upstream `clevis-luks-askpass.path` / `.service` into the initrd so those bindings can answer `systemd-cryptsetup` prompts in parallel with a human typing at the console.
+## How `systemd-cryptsetup` and Clevis askpass interact
 
-## Mental model
+During stage-1 boot, `systemd-cryptsetup@<name>.service` attempts to unlock each encrypted volume declared in `boot.initrd.luks.devices`. When a keyfile is not directly available, `systemd-cryptsetup` posts a password query socket under `/run/systemd/ask-password/ask.*`:
 
-```
-boot (systemd Stage 1 initrd)
+```text
+systemd-cryptsetup@cryptroot
         │
+        ├──▶ /run/systemd/ask-password/ask.* ──▶ clevis-luks-askpass (Tang / TPM2 JWE)
+        │                                    └──▶ systemd-tty-ask-password-agent (console fallback)
         ▼
- cryptsetup.target
-   wantedBy: clevis-luks-askpass.path
-        │
-        ▼
- systemd password request for LUKS
-   ┌────┴────┐
-   │         │
-   ▼         ▼
- clevis-luks-askpass.service     interactive passphrase prompt
-   (reads Clevis token in        (always available if pin fails)
-    LUKS header; Tang/TPM2…)
-        │
-        ▼
- /dev/mapper/<name> ready
-        │
-        ▼
- fileSystems."/".device = "/dev/mapper/<name>"
+  /dev/mapper/cryptroot unlocked
 ```
 
-| Piece | Role |
-|---|---|
-| `boot.initrd.clevisLuksAskpass.enable` | Install askpass path/service into systemd initrd |
-| `boot.initrd.clevisLuksAskpass.package` | Clevis package (default `pkgs.clevis`) |
-| `boot.initrd.clevisLuksAskpass.useTang` | Order askpass after/wants `network-online.target` |
-| `boot.initrd.systemd.enable` | **Required** (assertion); default `true` on 26.05 |
-| `boot.initrd.network.enable` / `boot.initrd.systemd.network.enable` | Needed when Tang must be reached from initrd |
-| `clevis luks bind -d /dev/… tang '…'` / `tpm2` | One-time bind: token lives in the LUKS header |
-| Older `boot.initrd.clevis` + `devices.*.secretFile` | JWE file shipped into initrd secrets — different path |
-| `fileSystems."/".device = "/dev/mapper/<name>"` | Avoid systemd passphrase/device timeout on 26.05 stage1 |
-| `systemctl default` | Replaces gone `cryptsetup-askpass` in stage1 emergency |
+Whichever agent replies first with a valid LUKS slot passphrase unlocks the volume and cancels the remaining prompts. If the Tang server is offline or a TPM2 PCR check fails, the operator can immediately type the recovery passphrase at the console (or over initrd SSH) without waiting for a hard failure.
 
-Two desks, one rule:
+## Configuring Clevis in NixOS systemd stage-1
 
-1. **Header tokens + askpass (26.05+ systemd stage1 LUKS):** bind Clevis into the LUKS header; enable `clevisLuksAskpass`; networking only if Tang.
-2. **JWE files (`boot.initrd.clevis`):** still valid for some ZFS/bcachefs and legacy layouts, but you manage a secret file path per device — not the boring default for plain LUKS on systemd stage1.
-
-## Worked examples
-
-### Case 1: Bind Clevis to a LUKS volume (prerequisite, once)
-
-Clevis must already be bound **on the device** before the module can unlock it. From a live system (or installer) with the LUKS partition unlocked or with passphrase access:
-
-```bash
-# Identify the encrypted partition (lab example — use your real by-uuid / by-id)
-lsblk -f
-# Bind a Tang pin (server must be reachable from this host for the bind)
-sudo clevis luks bind -d /dev/disk/by-uuid/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE \
-  tang '{"url":"http://tang.lab.example:80"}'
-# Optional second pin: TPM2 on the same slot set (machine-local)
-sudo clevis luks bind -d /dev/disk/by-uuid/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE tpm2 '{}'
-# Inspect bindings
-sudo clevis luks list -d /dev/disk/by-uuid/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE
-```
-
-Representative listing:
-
-```
-1: tang '{"url":"http://tang.lab.example:80"}'
-2: tpm2 '{}'
-```
-
-The token lives in the LUKS header (via LUKSMeta / Clevis metadata). There is **no** JWE file to copy into the Nix store for `clevisLuksAskpass`.
-
-### Case 2: Enable askpass on a Tang-backed desk
-
-Save as `desk_clevis_tang.nix` and import from the host flake:
+Enable systemd stage-1, initrd networking (when using Tang), and `boot.initrd.clevis`:
 
 ```nix
-# desk_clevis_tang.nix
-{ lib, ... }:
-
 {
-  # 26.05 default is true; keep it explicit on encrypted desks.
   boot.initrd.systemd.enable = true;
 
   boot.initrd.luks.devices.cryptroot = {
-    device = "/dev/disk/by-uuid/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE";
+    device = "/dev/disk/by-partlabel/luks-root";
+    allowDiscards = true;
   };
 
-  # Mapper name must match the LUKS device attr name above.
-  fileSystems."/" = {
-    device = "/dev/mapper/cryptroot";
-    fsType = "ext4";
-  };
-
-  boot.initrd.clevisLuksAskpass = {
+  # Required when Clevis binds to a remote Tang server
+  boot.initrd.network = {
     enable = true;
-    useTang = true; # after/wants network-online.target in initrd
+    udhcpc.enable = false;
   };
-
-  # Tang needs a route in Stage 1.
-  boot.initrd.systemd.network.enable = true;
-  # Or: boot.initrd.network.enable = true;  # legacy/scripted-adjacent path
-}
-```
-
-Apply and confirm the units land in the initrd closure:
-
-```bash
-sudo nixos-rebuild boot --flake .#desk-workstation
-# Inspect generated initrd systemd units (lab VM with systemd stage1)
-nixos-rebuild build-vm --flake .#desk-workstation   # optional disposable check
-systemctl --no-pager cat clevis-luks-askpass.path 2>/dev/null || true
-# After reboot into the generation, from an emergency shell if needed:
-# journalctl -b -u clevis-luks-askpass.service --no-pager
-```
-
-With Tang up, Stage 1 should unlock without typing. With Tang down, the **interactive passphrase prompt still works** — askpass runs in parallel; it does not replace the human path.
-
-### Case 3: TPM2-only (no Tang, no initrd network)
-
-When the only pin is TPM2, leave `useTang = false` (default) and skip initrd networking:
-
-```nix
-# desk_clevis_tpm2.nix
-{
-  boot.initrd.systemd.enable = true;
-
-  boot.initrd.luks.devices.cryptroot.device =
-    "/dev/disk/by-uuid/AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE";
-
-  fileSystems."/".device = "/dev/mapper/cryptroot";
-
-  boot.initrd.clevisLuksAskpass.enable = true;
-  # useTang defaults to false — no network-online ordering, no Tang warning.
-}
-```
-
-Bind first (`clevis luks bind … tpm2 '{}'`). Expect unlock on the same hardware; expect fallback passphrase if the TPM state no longer matches the binding (PCR policy changes, board swap).
-
-### Case 4: Eval-time assertion and Tang networking warning
-
-The module **asserts** systemd initrd:
-
-```nix
-# Anti-pattern — will fail evaluation
-{
-  boot.initrd.systemd.enable = false; # scripted stage1 (deprecated; removal 26.11)
-  boot.initrd.clevisLuksAskpass.enable = true;
-}
-```
-
-Representative eval failure:
-
-```
-error: clevis-luks-askpass requires boot.initrd.systemd.enable = true
-```
-
-Tang without initrd networking emits a **warning** (does not hard-fail):
-
-```nix
-# Warns at eval: configure networking in initrd for Tang
-{
-  boot.initrd.systemd.enable = true;
-  boot.initrd.clevisLuksAskpass = {
+  boot.initrd.systemd.network = {
     enable = true;
-    useTang = true;
+    networks."10-lan" = {
+      matchConfig.Name = "en*";
+      networkConfig.DHCP = "yes";
+    };
   };
-  # missing: boot.initrd.network.enable or boot.initrd.systemd.network.enable
-}
-```
 
-Representative warning text from the module:
-
-```
-In order to use a Tang pinned secret you must configure networking in initrd
-```
-
-### Case 5: Contrast — older JWE-file `boot.initrd.clevis`
-
-Pre-askpass desks (and ZFS/bcachefs Clevis paths) often used a **JWE file** declared per device:
-
-```nix
-# legacy_clevis_jwe.nix  — still valid, not the 26.05 LUKS-header default
-{
   boot.initrd.clevis = {
     enable = true;
     useTang = true;
-    devices.cryptroot.secretFile = ./secrets/cryptroot.jwe;
+    # Option A: JWE stored in a file bundled into initrd (or generated per host)
+    devices.cryptroot.secretFile = ./secrets/cryptroot-clevis.jwe;
   };
-  boot.initrd.network.enable = true;
 }
 ```
 
-| Approach | Where the secret lives | Stage 1 fit |
-|---|---|---|
-| `clevisLuksAskpass` (26.05) | Clevis token **in LUKS header** after `clevis luks bind` | systemd askpass watches password requests |
-| `boot.initrd.clevis` + `secretFile` | JWE file in initrd secrets (`/etc/clevis/<name>.jwe`) | Extra utils / storePaths; device-keyed map |
+> [!IMPORTANT]
+> Any file referenced as a Nix path (`./secrets/cryptroot-clevis.jwe`) is copied into `/nix/store`, which is world-readable on the running system. A Clevis JWE is cryptographically bound to the Tang key or TPM2 policy, so it cannot be decrypted offline without access to the Tang server or the host's TPM2. Even so, if your threat model forbids exposing JWE metadata in `/nix/store`, bind the JWE directly into the LUKS2 token/LUKSMeta header with `clevis luks bind` instead of `secretFile`.
 
-For a plain LUKS root on **systemd Stage 1**, pick **header bind + `clevisLuksAskpass`**. Keep the JWE module when your unlock story is still file-based or filesystem-module-driven.
+### Tang vs native `systemd-cryptenroll` TPM2
 
-### Case 6: 26.05 LUKS / Stage 1 operator notes (passphrase timeout)
-
-Independently of Clevis, NixOS 26.05 systemd stage1 LUKS desks must:
-
-1. Set `fileSystems."/".device` to **`/dev/mapper/<name>`** matching `boot.initrd.luks.devices.<name>` (or add `"x-systemd.device-timeout=infinity"` on complex LVM-on-LUKS layouts).
-2. Remember **`cryptsetup-askpass` is gone** — from an initrd emergency shell use **`systemctl default`** so passphrase prompts return; for SSH unlock helpers that pipe stdin, use `ssh -o RequestTTY=force`.
+For pure TPM2 unlocking without a network Tang server, modern systemd stage-1 supports `systemd-cryptenroll` directly without Clevis:
 
 ```bash
-# Emergency Stage 1 shell (e.g. after rd.systemd.debug_shell)
-systemctl default
-# Not: cryptsetup-askpass
+# Enroll TPM2 into LUKS2 header (binds to PCR 7 Secure Boot state)
+sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-partlabel/luks-root
 ```
 
-Kernel cmdline escape hatch before you can rebuild:
+Keep Clevis when you need **network-bound disk encryption (NBDE)** against Tang servers (so stolen drives cannot unlock offline even with the host's TPM) or **Shamir Secret Sharing** policies such as `tang AND tpm2`.
 
+## Binding a LUKS2 volume to Tang
+
+On a provisioned host (or during installation), bind a LUKS slot to one or more Tang servers:
+
+```bash
+# Bind LUKS volume to a Tang server (fetches Tang advertisement and writes JWE to LUKS2 token)
+sudo clevis luks bind -d /dev/disk/by-partlabel/luks-root tang '{"url":"https://tang.internal.example"}'
+
+# Verify the bound slot and pin configuration
+sudo clevis luks list -d /dev/disk/by-partlabel/luks-root
 ```
-systemd.default_device_timeout_sec=infinity
-```
 
-## The trap
+Always retain at least one high-entropy recovery passphrase in another LUKS slot so a Tang outage or firmware update never bricks the machine.
 
-**Trap A — enable `clevisLuksAskpass` without `clevis luks bind`.** The module only answers requests; it does not create bindings. Unbound headers → interactive passphrase every boot (or hang until timeout if mapper/root paths are also wrong).
+## Adding an SSH emergency unlock path
 
-**Trap B — `useTang = true` without initrd networking.** Eval warns; Tang is unreachable at unlock time; you type the passphrase forever and wonder why “automatic unlock” is documented. Set `boot.initrd.systemd.network.enable` (or `boot.initrd.network.enable`) and verify Tang from Stage 1.
-
-**Trap C — point `/` at the encrypted UUID while expecting mapper unlock.** Systemd stage1 waits on a device unit that never becomes the mounted root. Align mapper name and `fileSystems."/".device`.
-
-**Trap D — ship a JWE via `boot.initrd.clevis.devices.*.secretFile` and also enable askpass “to be safe” without understanding which path owns unlock.** Pick one story per device. Header-token askpass is the boring 26.05 LUKS path.
-
-**Trap E — treat askpass as removing the passphrase.** Pins fail (Tang down, TPM PCR drift). Keep a strong passphrase slot; practice typing it once per lab cycle.
+For headless servers in racks or remote colocation, pair Clevis with `boot.initrd.network.ssh` so an operator can SSH into stage-1 and enter the recovery passphrase if Tang is unreachable:
 
 ```nix
-# Anti-pattern — Tang askpass, no initrd net, wrong root device
 {
-  boot.initrd.clevisLuksAskpass = { enable = true; useTang = true; };
-  fileSystems."/".device = "/dev/disk/by-uuid/ENCRYPTED-PART-UUID"; # wrong for stage1
+  boot.initrd.network.ssh = {
+    enable = true;
+    port = 2222;
+    authorizedKeys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ops@bastion"
+    ];
+    hostKeys = [ "/etc/secrets/initrd/ssh_host_ed25519_key" ];
+  };
 }
 ```
 
-```nix
-# Boring fix
-{
-  boot.initrd.systemd.enable = true;
-  boot.initrd.systemd.network.enable = true;
-  boot.initrd.luks.devices.cryptroot.device = "/dev/disk/by-uuid/ENCRYPTED-PART-UUID";
-  fileSystems."/".device = "/dev/mapper/cryptroot";
-  boot.initrd.clevisLuksAskpass = { enable = true; useTang = true; };
-}
+Use a dedicated `hostKeys` keypair separate from the stage-2 `/etc/ssh/ssh_host_ed25519_key` because the initrd image is readable on `/boot`.
+
+## Diagnosing stage-1 unlock failures
+
+After boot, inspect stage-1 cryptsetup, network, and Clevis logs from the unified journal:
+
+```bash
+# Check cryptsetup and clevis units from the current boot
+journalctl -b -u 'systemd-cryptsetup@*' -u 'clevis*' -u systemd-networkd
 ```
 
-## The boring rule
+## Common failure modes
 
-- On NixOS **26.05**, unlock LUKS in systemd Stage 1 with **`boot.initrd.clevisLuksAskpass`** after **`clevis luks bind`** (Tang and/or TPM2) on the real device.
-- Require **`boot.initrd.systemd.enable = true`** (default); do not pair this module with scripted stage1.
-- Set **`useTang = true` only when Tang is a pin**, and enable **initrd networking** (`boot.initrd.systemd.network.enable` or `boot.initrd.network.enable`).
-- Keep the interactive passphrase; askpass runs **in parallel**, it does not delete the human path.
-- Prefer header tokens over **`boot.initrd.clevis` + `secretFile`** for plain LUKS systemd-stage1 desks.
-- Set **`fileSystems."/".device = "/dev/mapper/<name>"`** to match `boot.initrd.luks.devices.<name>`; use `systemctl default` instead of removed `cryptsetup-askpass`.
-- Pin desks to current stable (**Nix 2.35+ / NixOS 26.05**) and re-check release notes when bumping channels.
-
-## Try this
-
-1. On a disposable encrypted 26.05 VM, bind Tang (`Case 1`), import `desk_clevis_tang.nix` (`Case 2`), reboot with Tang up — confirm unlock without typing (`journalctl -b -u clevis-luks-askpass.service`).
-2. Stop the Tang server (or unplug the lab NIC), reboot — confirm the interactive passphrase still unlocks.
-3. Force-eval Case 4’s assertion (`systemd.enable = false`) and read the error; restore systemd stage1.
-4. Deliberately set `fileSystems."/".device` to the encrypted UUID, boot once, observe the timeout; fix to `/dev/mapper/cryptroot`.
-5. Skim the [26.05 announcement](https://nixos.org/blog/announcements/2026/nixos-2605/), [release notes](https://nixos.org/manual/nixos/stable/release-notes) (clevis-luks-askpass + LUKS stage1 bullets), and the module source [`clevis-luks-askpass.nix`](https://github.com/NixOS/nixpkgs/blob/nixos-26.05/nixos/modules/system/boot/clevis-luks-askpass.nix); paste the boring rule into the desk runbook.
+- **Missing NIC driver in stage-1**: If `boot.initrd.availableKernelModules` omits the host's Ethernet or SR-IOV driver (for example, `igc`, `ixgbe`, `r8169`, `virtio_net`), initrd networking never gets a DHCP lease and Tang unlock times out. Add the driver module explicitly and rebuild.
+- **Clevis runs before network is online**: In custom systemd stage-1 configurations, if `clevis-luks-askpass` fires before DHCP completes, Tang HTTP requests fail immediately instead of waiting for `network-online.target`. Verify `systemd-networkd-wait-online.service` succeeds in `journalctl -b`.
+- **TPM2 PCR mismatch after firmware or bootloader updates**: Binding Clevis or `systemd-cryptenroll` to PCR 0/2/4/7 breaks unattended unlock whenever UEFI firmware, `systemd-boot`, or Secure Boot keys change. Keep a recovery passphrase in a separate LUKS slot and re-seal after planned firmware upgrades.
+- **DNS resolution in initrd**: If your Tang URL uses a hostname rather than an IP literal, ensure `systemd-resolved` or static `/etc/hosts` (`boot.initrd.network.postCommands` / `boot.initrd.systemd.contents`) is available in stage-1, or specify the Tang server by IP/URL with a local resolver.

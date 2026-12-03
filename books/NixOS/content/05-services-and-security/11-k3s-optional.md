@@ -4,360 +4,147 @@ title: k3s (optional awareness)
 
 # k3s (optional awareness)
 
-**Goal:** Either stand up a **single-node k3s** for literacy **or** **skip cleanly** with a written decision—Kubernetes is not required for this part’s service slice.
+NixOS already provides atomic system upgrades, declarative service composition, and reproducible closures at the host level. Introducing Kubernetes on top of NixOS adds a second scheduler, container runtime, and state store (`etcd` or SQLite). Deploy `services.k3s` only when workloads genuinely require Kubernetes APIs—such as Custom Resource Definitions (CRDs), Helm chart ecosystems, multi-node pod rescheduling, or API parity with managed cloud clusters.
 
-> [!IMPORTANT]
-> If you do not need k8s for work or curiosity right now, **skip**. A forced k3s install can destabilize a small lab (CPU, disk, conceptual overload).
+## How k3s integrates with NixOS
 
+`services.k3s` packages the single-binary K3s distribution (API server, controller manager, scheduler, `containerd`, Flannel CNI, CoreDNS, and `klipper-lb`) as a `systemd` service (`k3s.service`). NixOS manages:
 
-## Why this chapter exists
+- Kernel modules and `sysctl` parameters required for container networking (`br_netfilter`, `overlay`, IP forwarding).
+- The `k3s` binary version pinned in `nixpkgs`.
+- Declarative Kubernetes manifests under `/var/lib/rancher/k3s/server/manifests` via `services.k3s.manifests`.
+- Declarative Helm chart installations via `services.k3s.autoDeployCharts`.
 
-Some learners finish a proxy + Postgres slice and ask: “Should everything move to Kubernetes?” On NixOS the honest answer is usually **no**—not for a one-node lab with Caddy + Postgres.
+> [!NOTE]
+> Unlike `nixos-containers` or Podman Quadlets, pod state and cluster data in `/var/lib/rancher/k3s` are mutable and imperative once K3s starts. A `nixos-rebuild switch` updates the K3s binary and restarts `k3s.service`, but it does not prune deleted Helm releases or manually applied `kubectl` objects unless you manage them through a GitOps controller such as Flux or Argo CD.
 
-This chapter exists to:
+## Single-node and HA cluster configuration
 
-1. Prevent FOMO-driven architecture
-2. Give a **safe optional on-ramp** if you truly need k8s APIs
-3. Practice **skipping** as a professional skill
+### Single-node server
 
----
-
-## Theory 1 — Decision rubric
-
-| Choose **skip** if… | Choose **k3s lite** if… |
-|---------------------|-------------------------|
-| Service slice already works natively | You must learn kubectl for a job soon |
-| Host is small on RAM/disk | You have ≥8–16 GB RAM lab resources |
-| You have not finished secrets/proxy/DB solidly | Those foundations are already solid |
-| Curiosity only, no time | You will actually deploy one manifest |
-
-**Default recommendation:** skip, write the decision, move on.
-
----
-
-## Theory 2 — What k3s is
-
-**k3s** is a lightweight Kubernetes distribution. On NixOS:
+A single-node server uses embedded SQLite by default and requires a secret cluster token stored outside the Nix store. Never pass a literal string to `services.k3s.token`, because that writes the cluster join secret world-readably into `/nix/store`. Always use `tokenFile` provisioned via `sops-nix` or `agenix`:
 
 ```nix
-# modules/services/k3s.nix — only if you opt in
+{ config, pkgs, ... }:
 {
+  # Kernel prerequisites for containerd and Flannel CNI
+  boot.kernelModules = [ "br_netfilter" "overlay" ];
+  boot.kernel.sysctl = {
+    "net.bridge.bridge-nf-call-iptables" = 1;
+    "net.bridge.bridge-nf-call-ip6tables" = 1;
+    "net.ipv4.ip_forward" = 1;
+  };
+
+  # Allow API server and pod-to-pod CNI traffic
+  networking.firewall = {
+    allowedTCPPorts = [
+      6443 # Kubernetes API server
+      80
+      443
+    ];
+    allowedUDPPorts = [
+      8472 # Flannel VXLAN
+    ];
+    trustedInterfaces = [
+      "cni0"
+      "flannel.1"
+    ];
+  };
+
   services.k3s = {
     enable = true;
     role = "server";
-    # extraFlags = [ "--write-kubeconfig-mode=0644" ]; # understand security implications
+    package = pkgs.k3s_1_32; # Pin minor release intentionally
+    tokenFile = config.sops.secrets."k3s/token".path;
+    extraFlags = toString [
+      "--write-kubeconfig-mode=0640"
+      "--tls-san=k3s.internal.example"
+      "--disable=traefik" # Omit if deploying ingress-nginx or Cilium/Envoy Gateway
+    ];
   };
+
+  environment.systemPackages = [ pkgs.kubectl pkgs.kubernetes-helm ];
 }
 ```
 
-Options and defaults change—read current module docs for 26.05 before enabling.
+### Multi-node embedded etcd HA
 
-Implications:
-
-| Area | Effect |
-|------|--------|
-| Ports | API server, kubelet, etc.—firewall carefully |
-| CPU/RAM | Non-trivial idle cost |
-| Storage | Container images + etcd/sqlite data |
-| Mental model | YAML/Helm vs NixOS modules |
-
----
-
-## Theory 3 — NixOS vs k8s configuration
-
-| Concern | NixOS native | k3s |
-|---------|--------------|-----|
-| System packages | flake modules | images inside cluster |
-| Host firewall | `networking.firewall` | + k8s Services/NodePorts |
-| Secrets | sops-nix on host | also k8s Secrets (different!) |
-| Rollback | generations | cluster state is separate |
-
-Running k3s **does not replace** host flake discipline. You now have **two** control planes: NixOS + cluster.
-
----
-
-## Theory 4 — Single-node honesty
-
-Single-node k3s is fine for learning APIs. It is **not**:
-
-- Multi-AZ HA
-- A reason to abandon PostgreSQL module for “cloud native” on one VPS without backups
-- Automatically more secure
-
----
-
-## Theory 5 — Minimal literacy tasks (if enabled)
-
-1. `kubectl get nodes`
-2. Deploy a tiny `Deployment` + `Service`
-3. Expose via host proxy or port-forward—not random NodePort to the world
-4. Delete the workload
-5. Document how to disable `services.k3s` and reclaim resources
-
----
-
-## Theory 6 — Skip path is first-class
-
-Skipping is documented output:
-
-```markdown
-# docs/k3s-decision.md
-Decision: SKIP
-Date: …
-Reasons:
-- Service slice does not require k8s
-- Host resources: …
-- Will revisit if: job requirement / multi-service mesh need
-```
-
-That file **passes** the chapter.
-
----
-
-## Theory 7 — When NixOS modules beat k8s on a single node
-
-| Workload | Prefer |
-|----------|--------|
-| One reverse proxy + one DB | NixOS modules |
-| Many identical microservices with k8s API dependency | k3s/k8s |
-| GPU training cluster | Often specialized schedulers |
-| Homelab “because CNCF” | Usually modules + compose/podman |
-
-NixOS is already a declarative control plane for **one machine**. k3s adds a second control plane—justify it.
-
----
-
-## Theory 8 — Resource floor honesty
-
-Single-node k3s wants real RAM/CPU. On a 2 GB VM:
-
-```text
-k3s + postgres + caddy + prometheus = thrash
-```
-
-Skip is the professional choice when resources are tight.
-
----
-
-## Theory 9 — Feature flag module
+For a three-node control plane with embedded `etcd`, initialize the **first** server node with `clusterInit = true`, and point the remaining two servers at its URL:
 
 ```nix
-# modules/services/k3s.nix
-{ config, lib, ... }:
-let cfg = config.myLab.k3s; in {
-  options.myLab.k3s.enable = lib.mkEnableOption "optional single-node k3s";
-  config = lib.mkIf cfg.enable {
-    services.k3s = {
-      enable = true;
-      role = "server";
-      # extraFlags = [ "--disable traefik" ]; # if you keep host proxy as edge
-    };
-    # networking.firewall.allowedTCPPorts = [ 6443 ]; # admin API — lock down
+{ config, pkgs, ... }:
+{
+  networking.firewall.allowedTCPPorts = [
+    6443  # API server
+    2379  # etcd client
+    2380  # etcd peer
+    10250 # kubelet metrics
+  ];
+  networking.firewall.allowedUDPPorts = [ 8472 ];
+  networking.firewall.trustedInterfaces = [ "cni0" "flannel.1" ];
+
+  services.k3s = {
+    enable = true;
+    role = "server";
+    package = pkgs.k3s_1_32;
+    tokenFile = config.sops.secrets."k3s/token".path;
+    # Set clusterInit = true ONLY on the bootstrap node (e.g. node-1):
+    # clusterInit = true;
+    # On node-2 and node-3, point to node-1 instead:
+    serverAddr = "https://10.100.0.11:6443";
   };
 }
 ```
 
-Default `enable = false` on the lab host.
+> [!WARNING]
+> Do not leave `clusterInit = true` and `serverAddr` enabled simultaneously on the same node, and never run `clusterInit = true` on two uncoordinated nodes—they will form two split-brain `etcd` clusters that cannot merge.
 
----
+## Declarative manifests and Helm charts
 
-## Worked example — Disable / enable toggles
+NixOS can render Kubernetes YAML manifests directly from Nix attribute sets into `/var/lib/rancher/k3s/server/manifests/`:
 
-Prefer a role flag or simply do not import k3s module. Avoid half-enabled clusters.
+```nix
+{ ... }:
+{
+  services.k3s.manifests.whoami-namespace.content = {
+    apiVersion = "v1";
+    kind = "Namespace";
+    metadata.name = "apps";
+  };
 
----
-
-## Worked example — Tiny workload (if enabled)
-
-```yaml
-# manifests/hello.yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: hello
-spec:
-  replicas: 1
-  selector:
-    matchLabels: { app: hello }
-  template:
-    metadata:
-      labels: { app: hello }
-    spec:
-      containers:
-        - name: hello
-          image: docker.io/library/nginx:alpine
-          ports:
-            - containerPort: 80
+  services.k3s.autoDeployCharts.ingress-nginx = {
+    name = "ingress-nginx";
+    repo = "https://kubernetes.github.io/ingress-nginx";
+    version = "4.12.0";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    targetNamespace = "ingress-nginx";
+    createNamespace = true;
+    values = {
+      controller.service.type = "LoadBalancer";
+    };
+  };
+}
 ```
+
+Because `autoDeployCharts` fetches the chart as a fixed-output derivation during the Nix build, the cluster does not need outbound internet access to download Helm charts at runtime.
+
+## Storage, upgrades, and failure modes
+
+| Failure mode | Symptom | Root cause | Fix |
+| :--- | :--- | :--- | :--- |
+| Pods cannot reach DNS or API server | `CrashLoopBackOff` on `coredns` with `i/o timeout` to `10.43.0.1:443` | NixOS firewall drops forwarded CNI packets | Add `"cni0"` and `"flannel.1"` to `networking.firewall.trustedInterfaces` |
+| Asymmetric routing drops NodePort traffic | External NodePort requests time out intermittently | `networking.firewall.checkReversePath = "strict"` drops multi-homed CNI return traffic | Set `checkReversePath = "loose"` on multi-NIC or WireGuard-routed nodes |
+| Root filesystem fills up | `kubelet` triggers `DiskPressure` taint and evicts pods | `containerd` image layers in `/var/lib/rancher/k3s` grow unbounded | Mount a dedicated ZFS dataset or partition at `/var/lib/rancher/k3s` |
+| Unintended Kubernetes minor upgrade | Nodes fail to rejoin after `flake.lock` update | `services.k3s.package` defaulted to `pkgs.k3s`, jumping two minor versions | Pin `pkgs.k3s_1_32` explicitly and upgrade one minor version at a time |
+| Token leaked in `/nix/store` | `nix-store` world-readable files contain cluster join secret | Used `services.k3s.token = "..."` instead of `tokenFile` | Switch to `tokenFile` managed by `sops-nix` or `agenix` and rotate the token |
+
+Verify cluster health and CNI connectivity from the server node:
 
 ```bash
-kubectl apply -f manifests/hello.yaml
-kubectl get pods
-kubectl port-forward deploy/hello 8088:80
-curl -sS http://127.0.0.1:8088/ | head
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+kubectl get nodes -o wide
+kubectl get pods -A
+systemctl status k3s --no-pager
 ```
 
----
-
-## Exercises
-
-### Exercise S — Skip path (most readers)
-
-1. Write `docs/k3s-decision.md` with SKIP + reasons
-2. Skim what k3s would open (ports, disk) from docs—no install
-3. List two future triggers to revisit
-4. Commit and proceed
-
-**Time box:** ~30 minutes. Do not guilt-install.
-
-### Exercise S2 — Skip artifact quality bar
-
-Your skip note must include:
-
-1. Decision (skip)
-2. Resource or complexity reason
-3. What you use instead (NixOS modules / podman)
-4. Revisit criteria (“if job requires CKA lab…”)
-
-A one-word “skipped” is not enough.
-
-### Exercise K1 — Opt-in: enable k3s
-
-Only if rubric says go:
-
-```bash
-sudo nixos-rebuild switch --flake .#lab
-sudo systemctl status k3s
-sudo k3s kubectl get nodes
-```
-
-Kubeconfig location per module—follow module notes. Restrict access modes.
-
-### Exercise K2 — Tiny workload
-
-Apply the hello Deployment; port-forward; curl; delete or keep intentionally.
-
-### Exercise K3 — Tear-down plan
-
-Document:
-
-```bash
-kubectl delete -f manifests/hello.yaml
-# disable services.k3s; rebuild; confirm resources freed
-```
-
-Update firewall if you opened API ports. Prefer API on localhost / VPN only.
-
-### Exercise K4 — Compare control planes
-
-Write a short note: what still belongs in the NixOS flake vs what you put in the cluster.
-
-### Exercise K5 — API surface inventory (if enabled)
-
-```bash
-sudo k3s kubectl get nodes
-sudo k3s kubectl get pods -A | head
-ss -tlnp | grep -E '6443|10250' || true
-```
-
-Add every k3s port to `docs/ports.md` with “cluster-internal / admin-only” labels.
-
-### Exercise 6 — Resource estimate
-
-Write RAM/disk numbers before and (if enabled) after k3s.
-
-### Exercise 7 — Secrets boundary note
-
-One paragraph: host sops vs k8s Secrets—both needed if cluster is on.
-
-### Exercise 8 — Proxy interaction
-
-If Traefik conflicts with Caddy/Nginx, disable one; document edge story.
-
-### Exercise 9 — Decision commit
-
-```bash
-git add docs/k3s-decision.md
-git commit -m "docs: k3s optional decision recorded"
-```
-
-### Exercise 10 — FOMO check
-
-Write two sentences: what pressure almost made you install k3s, and why you did or did not.
-
-### Exercise 11 — Revisit calendar
-
-If skip: pick a future review date or trigger (job change, multi-node need).
-
-### Exercise 12 — ports.md consistency
-
-Whether skip or enable, ports.md should not claim k3s ports that do not exist.
-
-### Exercise 13 — Disable half-install
-
-If you started and regret: disable module, rebuild, free disk images.
-
-### Exercise 14 — Part retrospective
-
-List the service slice components you trust without k8s: proxy, DB, secrets, firewall, observability.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Guilt install before readiness | Use skip path |
-| Opened k8s API to world | Close; bind/firewall |
-| Disk full of images | Prune; disable k3s |
-| Secrets only in k8s, host ignored | Host sops still matters |
-| Two proxies fighting | One ingress story |
-| Undocumented cluster | Decision doc mandatory either way |
-| Thrashing small VM | Skip; free resources |
-| “Everything in cluster” | Push back; host still owns kernel/disks |
-
----
-
-## Checkpoint
-
-### If skipped
-
-- [ ] `docs/k3s-decision.md` with SKIP + reasons
-- [ ] Future revisit triggers listed
-- [ ] No half-installed k3s units left
-- [ ] ports.md consistent
-
-### If enabled
-
-- [ ] Single-node ready; `kubectl get nodes` works
-- [ ] One workload applied and removed or still intentional
-- [ ] API not casually public
-- [ ] Disable/tear-down plan written
-- [ ] ports.md updated
-- [ ] Resource impact noted
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
-
-## Part close-out
-
-You should now have a **service and security spine**:
-
-| Capability | Chapter |
-|------------|---------|
-| Store ≠ vault | Secrets problem |
-| Encrypt-in-git secrets | sops-nix (+ agenix compared) |
-| Reduced attack surface | Hardening |
-| Deny-by-default network | Firewall + ports.md |
-| TLS edge | Reverse proxy |
-| Durable data | PostgreSQL pattern |
-| Isolation literacy | nspawn + OCI |
-| Inspectability | Observability |
-| k8s FOMO managed | Optional k3s decision |
-
-Later parts (packaging, ops/fleet, capstone) assume this discipline. If secrets still live as Nix strings or 5432 is world-open, fix that before scaling out.
-
----
+Related chapters: [Secrets with sops-nix](02-sops-nix.md) and [Secrets with agenix](03-agenix.md) cover provisioning `tokenFile` safely; [Podman and Docker](09-podman-docker.md) covers lighter-weight container workloads when Kubernetes orchestration is unnecessary.

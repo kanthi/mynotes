@@ -4,185 +4,68 @@ title: NixOS host — install, configure, modules
 
 # NixOS host — install, configure, modules
 
-This part of the **standalone NixOS book** is organized by **topic** (normal book chapters), not by calendar day.
+NixOS turns the entire operating system—kernel, initrd, filesystems, bootloader, networking, users, and systemd services—into a single declarative derivation built from a flake. Instead of mutating `/etc` and `/usr` in place, every change evaluates to a new immutable system tree under `/nix/store`, links `/run/current-system`, and registers a rollback-ready generation in the bootloader.
 
-Read chapters in order within the part when learning; skip or skim freely when using the book as a reference.
-
----
-
-## What this part is for
-
-**NixOS host** turns the Concepts toolkit into **machine ownership**: install a disposable NixOS system, manage it with a flake (`nixosConfigurations`), rebuild and roll back safely, then configure users, network, packages, systemd, modules, boot, and filesystems.
-
-You leave this part with a lab host whose **source of truth is a git flake**, not ad-hoc edits under `/etc/nixos` alone.
-
-| Previous part | This part | Next part |
-|---------------|-----------|-----------|
-| Concepts — language, store, flakes | Install + configure one host | Home Manager, flake layout, lock discipline |
-
----
-
-## Baseline (this book)
-
-| Piece | Baseline |
-|-------|----------|
-| NixOS / nixpkgs | **26.05** “Yarara” |
-| Nix | **2.35** line with `nix-command` + `flakes` (stock 26.05 is `nixVersions.stable`, 2.34.9 on the 13 November 2026 tip; `nix.package = pkgs.nixVersions.nix_2_35` is 2.35.3 on that tip). Upstream tag is 2.35.6. |
-| Host management | `sudo nixos-rebuild switch --flake .#<host>` |
-| Install target | **Disposable VM preferred** (not daily-driver only disk) |
-
----
-
-## Learning outcomes
-
-By the end of this part you should be able to:
-
-1. Install NixOS 26.05 (UEFI-oriented) and document hardware/boot layout
-2. Define `nixosConfigurations.<name>` and rebuild from a flake repo
-3. Choose `switch` / `test` / `boot` / `build` and **rollback** generations
-4. Declare users, SSH keys, and safe remote access habits
-5. Configure networking and an explicit firewall that still allows admin access
-6. Prefer `environment.systemPackages` vs `programs.*` deliberately
-7. Ship custom **systemd** services and timers via Nix
-8. Consume modules via options (`mkIf` / `mkDefault` literacy)
-9. Write a small **custom module** with options, `mkIf`, and assertions
-10. Document boot loader, kernel, and firmware choices
-11. Inventory filesystems and classify **store vs state** (impermanence *idea*)
-12. Declare every locale the host loads, and diagnose a missing-locale crash
-13. Explain what `system.stateVersion` changes on a host, and move it only after diffing and pinning
-14. Configure declarative Wayland compositors, GPU drivers (NVIDIA/CUDA, AMD/ROCm), `xdg-desktop-portal`, and Flatpak on workstations
-
----
-
-## Prerequisites
-
-| Required | Strongly recommended |
-|----------|----------------------|
-| Concepts part (or equivalent fluency) | Working flake + modern CLI habits |
-| Hypervisor or spare machine | VM snapshots before boot/network experiments |
-| Git for the host config repo | Console access for lockout recovery drills |
-
-If you skipped Concepts, at least complete: store/closures, functions, flakes + devShell, modern CLI.
-
----
-
-## Chapter map
-
-| Chapter | Title | Focus |
-|---------|-------|--------|
-| [Installing NixOS](01-install.md) | ISO, UEFI, partition, first boot, snapshots |
-| [Flake-defined hosts](02-flake-host.md) | `nixosConfigurations`, repo layout, first switch |
-| [Rebuild and generations](03-rebuild-and-generations.md) | Modes, profile gens, rollback card |
-| [Users and access](04-users-and-access.md) | wheel, SSH keys, password hygiene |
-| [Networking and firewall](05-networking-firewall.md) | networkd/NM, ports, DNS, safety patterns |
-| [Packages and programs](06-packages-and-programs.md) | systemPackages vs programs.*, closure discipline |
-| [systemd via Nix](07-systemd-via-nix.md) | units, timers, absolute paths, inspect |
-| [Modules as consumer](08-modules-as-consumer.md) | options, merge, mkIf/mkDefault, reading source |
-| [Custom modules](09-custom-modules.md) | options + config, assertions, namespaces |
-| [Boot and hardware](10-boot-and-hardware.md) | loader, kernel, firmware, recovery |
-| [Filesystems and state](11-filesystems.md) | mounts, persist lists, store ≠ data |
-| [Activation reload/restart deprecation](12-activation-reload-restart-deprecation.md) | leave activation lists; unit restartTriggers / reloadIfChanged |
-| [Clevis LUKS askpass](13-clevis-luks-askpass.md) | Header tokens, Tang/TPM2, systemd Stage 1 unlock |
-| [Specialisations](14-specialisations.md) | boot-menu alternate configs; activate vs reboot; vs containers |
-| [Modular services](15-modular-services.md) | `system.services.<name>`, portable `process.argv`/`configData`, sub-services, package-exported modules, traps |
-| [systemd in Stage 1](16-systemd-stage-1.md) | 26.05 initrd default; porting `*Commands` hooks; `/dev/root` and LUKS traps |
-| [Locales and the locale archive](17-locales-and-locale-archive.md) | `i18n.extraLocales`/`extraLocaleSettings`, `LOCALE_ARCHIVE`, missing-locale crash, site-local locales without an overlay |
-| [system.stateVersion](18-state-version.md) | what it selects (defaults only), diffing a bump, pin-then-bump, the empty-PostgreSQL trap, per-module `stateVersion` |
-| [`/boot` Is Full](19-boot-partition-full.md) | ESP kernel/initrd copies, `configurationLimit`, why GC skips `/boot`, recovery |
-| [Declarative Wayland and GPU workstations](20-declarative-wayland-and-gpu-workstations.md) | Hyprland/Niri/GNOME/Plasma, NVIDIA/ROCm/CUDA `nixpkgs` config, `xdg-desktop-portal`, `nix-flatpak` |
-
-### Suggested learning paths
-
-| Path | Order | Notes |
-|------|-------|-------|
-| **Linear (recommended)** | 01 → 20 | Each chapter assumes the flake host exists |
-| **Already installed** | Start at 02; skim 01 for inventory | Still document hardware |
-| **Ops recovery focus** | 03, 04, 05, 10, 11 | After a minimal flake host works |
-| **Module author track** | 08 → 09 after 02–07 | Needs a living host config |
-
----
-
-## Architecture sketch (part-level)
+## Architecture of a NixOS host
 
 ```text
-git repo: ~/nixos-config
-  flake.nix  →  nixosConfigurations.lab = nixosSystem { modules = [ … ] }
-  hosts/lab/configuration.nix
-  hosts/lab/hardware-configuration.nix
-  modules/*.nix
-
-sudo nixos-rebuild switch --flake .#lab
+flake.nix + flake.lock
         │
-        ▼
-  evaluate modules → system derivation → realize → activate
+        ▼  nixpkgs.lib.nixosSystem { modules = [ ... ]; }
+┌──────────────────────────────────────────────────────────┐
+│ Module evaluation (configuration.nix + hardware + custom) │
+└───────┬──────────────────────────────────────────────────┘
         │
-        ▼
-  /nix/var/nix/profiles/system  (generations + boot entries)
+        ▼  nixos-rebuild switch --flake .#<host>
+/nix/store/<hash>-nixos-system-<host>-<version>/
+  ├── kernel / initrd  ──►  /boot (systemd-boot / GRUB / Limine)
+  ├── etc/             ──►  /etc  (managed symlinks)
+  ├── sw/              ──►  /run/current-system/sw (systemPackages)
+  └── systemd/         ──►  systemd units reloaded/restarted
 ```
 
----
+Because `/nix/var/nix/profiles/system` records every successful `switch` or `boot`, recovering from a broken network rule, bad kernel parameter, or misconfigured service requires rebooting into the previous generation or running `nixos-rebuild switch --rollback`.
 
-## Safety rules for this part
+## Chapters in this part
 
-1. Prefer a **VM** with snapshots before firewall, boot, or SSH lockout drills
-2. Keep **console** access until key-based SSH is proven
-3. Use `nixos-rebuild **test**` for risky network/firewall changes, then `switch`
-4. Never put private keys or live passwords in the flake
-5. Treat `hardware-configuration.nix` UUIDs as machine-specific truth
-6. Remember: **rollback restores system closure, not `/var` databases**
+| Chapter | Scope |
+|---------|-------|
+| [Installing NixOS](01-install.md) | Interactive UEFI/LUKS/Btrfs install and unattended `disko` + `nixos-anywhere` provisioning |
+| [Flake-defined hosts](02-flake-host.md) | Defining `nixosConfigurations` in `flake.nix`, repo layout, and `nixos-rebuild` |
+| [Rebuild and generations](03-rebuild-and-generations.md) | `switch`, `boot`, `test`, `dry-build`, `build-vm`, and generation rollbacks |
+| [Users and access](04-users-and-access.md) | Declarative users, `mutableUsers = false`, SSH keys, `sudo`, and `doas` |
+| [Networking and firewall](05-networking-firewall.md) | NetworkManager, `systemd-networkd`, static IPs, DNS, and nftables firewall |
+| [Packages and programs](06-packages-and-programs.md) | `environment.systemPackages` vs `programs.*`, `allowUnfree`, and `nix-ld` |
+| [Systemd via Nix](07-systemd-via-nix.md) | Writing `systemd.services`, timers, sockets, hardening, and `DynamicUser` |
+| [Modules as consumer](08-modules-as-consumer.md) | Reading NixOS module options, `mkDefault`, `mkForce`, and `mkIf` priority |
+| [Custom modules](09-custom-modules.md) | Authoring reusable `options` + `config` modules with `lib.types` validation |
+| [Boot and hardware](10-boot-and-hardware.md) | Bootloaders, kernel selection, initrd modules, microcode, and firmware |
+| [Filesystems](11-filesystems.md) | `fileSystems`, Btrfs subvolumes, ZFS, swap/zram, and `fstab` generation |
+| [Activation, reload, restart, deprecation](12-activation-reload-restart-deprecation.md) | Activation scripts, `switch-to-configuration`, unit restarts, and `assertions` |
+| [Clevis, LUKS, and askpass](13-clevis-luks-askpass.md) | Automated TPM2/Tang disk unlocking and remote SSH initrd unlock |
+| [Specialisations](14-specialisations.md) | Multi-profile boot variants (GPU offload, travel, debug) from one host |
+| [Modular services](15-modular-services.md) | Composing portable service modules across hosts and containers |
+| [Systemd stage 1](16-systemd-stage-1.md) | `boot.initrd.systemd.enable` for parallel, unit-driven early boot |
+| [Locales and locale-archive](17-locales-and-locale-archive.md) | `i18n.defaultLocale`, `supportedLocales`, and `LOCALE_ARCHIVE` behavior |
+| [State version](18-state-version.md) | What `system.stateVersion` controls and why it stays pinned after install |
+| [Boot partition full](19-boot-partition-full.md) | Recovering from an exhausted `/boot` ESP and setting retention limits |
+| [Declarative Wayland and GPU workstations](20-declarative-wayland-and-gpu-workstations.md) | PipeWire, Sway/Hyprland/GNOME, Mesa, NVIDIA, and hardware acceleration |
 
----
+## Study tracks
 
-## Lab workspace convention
+| Track | Recommended sequence |
+|-------|----------------------|
+| **First bare-metal or VM host** | [Install](01-install.md) → [Flake-defined hosts](02-flake-host.md) → [Rebuild and generations](03-rebuild-and-generations.md) → [Users and access](04-users-and-access.md) → [Networking and firewall](05-networking-firewall.md) |
+| **Module engineering** | [Packages and programs](06-packages-and-programs.md) → [Systemd via Nix](07-systemd-via-nix.md) → [Modules as consumer](08-modules-as-consumer.md) → [Custom modules](09-custom-modules.md) → [Activation and deprecation](12-activation-reload-restart-deprecation.md) |
+| **Storage, boot, and security** | [Boot and hardware](10-boot-and-hardware.md) → [Filesystems](11-filesystems.md) → [Systemd stage 1](16-systemd-stage-1.md) → [Clevis and LUKS](13-clevis-luks-askpass.md) → [Boot partition full](19-boot-partition-full.md) |
 
-On the lab host (or mirrored on your workstation):
+## Part readiness gate
 
-```bash
-mkdir -p ~/nixos-config/{hosts/lab,modules,docs}
-cd ~/nixos-config
-git init
-```
+Before moving on to multi-host flake architectures and secrets management, verify you can perform these operations on a test host or VM:
 
-Rebuild command of record:
+1. Provision a UEFI NixOS host with an adequately sized `/boot` ESP (`>= 1 GiB`) and declarative `flake.nix`.
+2. Add a service, rebuild with `nixos-rebuild switch --flake .#<host>`, and roll back to the prior generation.
+3. Author a custom NixOS module with typed `options` and `mkIf` `config` that configures a hardened `systemd` unit.
+4. Diagnose a failed activation or boot stage using `systemctl --failed` and `journalctl -b`.
 
-```bash
-sudo nixos-rebuild switch --flake .#lab
-```
-
-Document hostname, flake attr, and hypervisor network mode in `README.md`.
-
----
-
-## Part gate (before Home / flake layout)
-
-- [ ] Disposable NixOS **26.05** lab boots
-- [ ] Flake `nixosConfigurations.<host>` is source of truth
-- [ ] Successful `switch --flake` and a documented **rollback** path
-- [ ] SSH key admin user; no private keys in git
-- [ ] Firewall enabled with explicit SSH allow
-- [ ] Daily tools declared (not only `nix profile`)
-- [ ] At least one custom systemd unit and one custom module
-- [ ] Boot + filesystem docs exist; store vs state explained
-
----
-
-## Further depth (this book only)
-
-| After this part… | Go to |
-|------------------|-------|
-| Home Manager, direnv, flake-parts | Part **Home and flake layout** |
-| sops, hardening, services, TLS | Part **Services and security** |
-| Disko, impermanence, deploy, tests | Part **Ops and fleet** |
-| Module system internals | Part **Internals** |
-| Capstone multi-service host | Part **Capstone** / **Projects** |
-
----
-
-## How to use this part as a reference
-
-- Jump via chapter titles when debugging (“firewall”, “generations”, “custom modules”)
-- Keep a **rollback card** (`docs/rollback.md`) updated as you learn boot and SSH
-- Prefer options on [search.nixos.org](https://search.nixos.org/options) with **26.05** selected
-- Do not link or depend on any external day-numbered curriculum; this book is self-contained
-
-When later parts say “on your lab host,” they mean the machine and flake built here.
+Begin with [Installing NixOS](01-install.md).

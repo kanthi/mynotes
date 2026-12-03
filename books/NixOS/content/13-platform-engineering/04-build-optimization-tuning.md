@@ -4,148 +4,146 @@ title: Build Optimization and Performance Tuning
 
 # Build Optimization and Performance Tuning
 
-Waiting on eval is not a personality trait. The boring default is: **substituters first, `auto-optimise-store`, filtered `src`, honest `max-jobs`, and a profiler only when `nix develop` takes minutes to *start***.
+Nix build latency breaks down into three distinct phases: **evaluation** (turning `.nix` expressions into `.drv` files), **scheduling and substitution** (checking caches and dispatching builds), and **realization** (compiling inside sandboxes and hashing outputs). Optimizing only compiler flags misses bottlenecks in evaluator memory, daemon lock contention, and synchronous cache uploads.
 
-## Mental model
+## Evaluation Performance
 
-| Slow | Fix |
-|---|---|
-| Download | Team cache, `builders-use-substitutes` |
-| Compile | Remote builder; do not rebuild gcc locally |
-| Eval | No IFD; `fileset`; one nixpkgs |
-| Disk | GC window + `--optimise` |
+The Nix evaluator is single-threaded per invocation and lazy, but instantiating `nixpkgs` repeatedly or scanning large directories can dominate total wall-clock time.
 
-Laptops: default `max-jobs` is fine. An 8-core CI runner should say `max-jobs = 8`. A 64G builder with `max-jobs = 1` is a mis-copied gist.
+### Avoid Repeated `nixpkgs` Instantiation
 
-`cores = 0` lets each job use all CPUs and oversubscribe. Prefer a number on a shared builder. Cache hits make `cores` irrelevant — check substituters before you tune jobs.
-
-## Worked examples
-
-### Case 1: NixOS 26.05 knobs
-
-Save as `nix-build.nix`:
+Calling `import inputs.nixpkgs { inherit system; }` inside every package or sub-module forces Nix to re-evaluate the entire Nixpkgs attribute tree multiple times. Instantiate `pkgs` once per system and pass it down, or read `inputs.nixpkgs.legacyPackages.${system}` when no custom `config` or `overlays` are required:
 
 ```nix
-# nix-build.nix
+# Fast: legacyPackages reuses a single evaluated Nixpkgs instance per system
+let
+  pkgs = inputs.nixpkgs.legacyPackages.${system};
+in
+  pkgs.hello
+```
+
+When overlays are mandatory, apply them in one central place (for example, `_module.args.pkgs` in `flake-parts`) rather than per-derivation `pkgs.extend`.
+
+### Parallel Evaluation with `nix-eval-jobs`
+
+Standard `nix flake check` evaluates every output sequentially in one process, which can exhaust RAM or stall on a single slow evaluation. `nix-eval-jobs` spawns isolated worker processes with explicit memory caps:
+
+```bash
+nix-eval-jobs \
+  --flake .#checks.x86_64-linux \
+  --workers 8 \
+  --max-memory-size 4096 \
+  --gc-roots-dir /tmp/eval-gc-roots
+```
+
+If a worker exceeds `--max-memory-size` (4096 MB here), `nix-eval-jobs` recycles it cleanly without crashing the entire CI evaluation job.
+
+### Evaluation Caching
+
+Nix caches pure flake evaluation results in `~/.cache/nix/eval-cache-v*`. Ensure `eval-cache = true` (the default) is not disabled in CI environments, and persist `~/.cache/nix` across ephemeral runner invocations if you evaluate large NixOS fleets repeatedly.
+
+## Parallelism and Resource Allocation
+
+Nix exposes two primary concurrency knobs: `max-jobs` (how many independent derivations run simultaneously) and `cores` (how many threads each derivation's build system may spawn via `NIX_BUILD_CORES`).
+
+Setting both to maximum values causes severe **N × M thread explosion**: on a 16-core builder, `max-jobs = 16` paired with `cores = 16` allows up to 256 concurrent `cc1plus` or `rustc` processes, triggering OOM kills and context-switch thrashing.
+
+Configure `nix.settings` based on workload profile:
+
+```nix
+# Balanced configuration for a 16-core / 64 GB RAM shared builder
 {
   nix.settings = {
-    max-jobs = 8;
+    # Run up to 4 derivations concurrently, each using up to 4 cores (max 16 threads)
+    max-jobs = 4;
     cores = 4;
-    substituters = [
-      "https://cache.nixos.org"
-      "https://desk-cache.cachix.org"
-    ];
-    trusted-public-keys = [
-      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      "desk-cache.cachix.org-1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-    ];
-    auto-optimise-store = true;
-    builders-use-substitutes = true;
+
+    # Trigger garbage collection automatically when free disk drops below 10 GB
+    min-free = 10 * 1024 * 1024 * 1024;
+    max-free = 30 * 1024 * 1024 * 1024;
   };
 }
 ```
 
-```bash
-nix show-config | grep -E 'max-jobs|cores|substituters|auto-optimise'
-```
+> [!IMPORTANT]
+> When `max-jobs` is `"auto"`, Nix sets it to the number of logical CPUs. Always pair `max-jobs = "auto"` with a bounded `cores` value (such as `2` or `4`), or set `max-jobs = 2` with `cores = 0` (all cores) for workloads dominated by single massive C++/Rust builds.
 
-You should see the team cache, not only `cache.nixos.org`. Missing `trusted-public-keys` is why substitutes are silently ignored.
+### Build Directory Placement (`tmpfs` vs. NVMe)
 
-### Case 2: No IFD on the hot path
+Nix unpacks sources and writes intermediate object files inside `/tmp/nix-build-*` (or `build-dir` if configured). On machines with abundant RAM (128 GB+), mounting `/tmp` on `tmpfs` eliminates disk I/O for thousands of small compiler temporaries. On memory-constrained machines (16–32 GB), a `tmpfs` `/tmp` can be exhausted by a single Rust or kernel build, crashing the derivation with `No space left on device`.
 
-**Bad** — eval must **build** before it can parse:
+For NVMe-backed builders, keep `build-dir` on a dedicated fast filesystem rather than `tmpfs`, and use `zramSwap.enable = true` to absorb transient memory spikes.
+
+## Incremental Language Builds Without Impurity
+
+Because Nix sandboxes discard `/tmp` after each build, naive `buildRustPackage` or `buildGoModule` derivations recompile every dependency from scratch whenever one line of application code changes. Breaking builds into **dependency-only** and **workspace** derivations restores incremental speed while preserving full sandbox purity:
+
+- **Rust**: Use `crane` (`craneLib.buildDepsOnly`) to compile all `Cargo.lock` crates into a cached artifact, then pass `cargoArtifacts` into `craneLib.buildPackage`. Editing `src/main.rs` only recompiles your crate.
+- **Go**: `buildGoModule` separates `vendorHash` (fetching `go.mod` dependencies into a fixed-output derivation) from the main build; keep `proxyVendor = true` when vendor tarballs grow large.
+- **Node.js / TypeScript**: Tools like `buildNpmPackage` or `pnpm.fetchDeps` cache `node_modules` in a fixed-output derivation keyed by `package-lock.json` or `pnpm-lock.yaml`.
+
+> [!CAUTION]
+> Enabling `ccache` inside Nix via `impure` sandbox exceptions breaks bit-for-bit reproducibility and can poison shared binary caches with host-specific compiler artifacts. Prefer language-level dependency splitting (`crane`, `buildGoModule`) over shared mutable `ccache` directories.
+
+## Remote Builders and Cache Pipelines
+
+Offloading builds to a dedicated build farm requires careful tuning so network latency and synchronous uploads do not erase builder speedups.
+
+### Remote Builder Configuration
+
+Define remote builders in `nix.buildMachines` with explicit `speedFactor`, `maxJobs`, and `supportedFeatures`:
 
 ```nix
-# do not
 {
-  deskLib = import "${pkgs.fetchFromGitHub {
-    owner = "desk";
-    repo = "lib";
-    rev = "abc123";
-    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-  }}/default.nix";
+  nix.distributedBuilds = true;
+  nix.buildMachines = [
+    {
+      hostName = "builder-01.internal";
+      sshUser = "nix-builder";
+      sshKey = "/etc/nix/builder_ed25519";
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      protocol = "ssh-ng";
+      maxJobs = 8;
+      speedFactor = 4;
+      supportedFeatures = [ "nixos-test" "benchmark" "big-parallel" "kvm" ];
+    }
+  ];
+
+  # Let remote builders fetch inputs directly from cache.nixos.org
+  # instead of uploading everything from the client over SSH
+  nix.extraOptions = ''
+    builders-use-substitutes = true
+  '';
 }
 ```
 
-**Fix** — flake input or a vendored file:
+Setting `builders-use-substitutes = true` is critical: without it, your laptop must download every build dependency and upload it over SSH to the remote builder before compilation even starts.
+
+### Asynchronous Cache Uploads with `post-build-hook`
+
+Uploading build outputs to S3 or an HTTP cache synchronously inside a CI step blocks the pipeline until every NAR is compressed and transferred. Instead, configure `post-build-hook` on builders to enqueue store paths into a background uploader, or run a daemon like Harmonia that serves directly from the builder's `/nix/store`:
 
 ```nix
-# flake.nix
 {
-  inputs.desk-lib.url = "github:desk/lib/abc123";
-  outputs = { self, nixpkgs, desk-lib }: {
-    # import desk-lib as an input, not a fetch inside eval
-  };
+  nix.settings.post-build-hook = "/etc/nix/upload-to-cache.sh";
 }
 ```
 
-IFD is serial and hostile to flakes. `callPackage ./vendored.nix` is also fine.
-
-Confirm you are not IFDing by accident:
-
 ```bash
-nix flake show 2>&1 | grep -i 'building.*fetch' || echo 'no fetch during eval (good)'
+#!/usr/bin/env bash
+set -euo pipefail
+# Enqueue paths for an asynchronous uploader service rather than blocking nix-daemon
+if [ -n "${OUT_PATHS:-}" ]; then
+  printf '%s\n' $OUT_PATHS >> /var/lib/nix-upload-queue/pending.txt
+fi
 ```
 
-A `building '/nix/store/…-source.drv'` line during `flake show` is IFD. Move that fetch to a flake input.
+### Store Deduplication
 
-### Case 3: Measure eval
+`/nix/store` accumulates identical files across slightly different derivations (for example, duplicate headers or license files across two `glibc` minor versions). Enable `nix.settings.auto-optimise-store = true` to hardlink identical files automatically on registration, or run `nix store optimise` periodically during maintenance windows.
 
-```bash
-time nix flake show
-time nix eval .#packages.x86_64-linux.desk-api --raw
-```
+## Common Failure Modes
 
-If `flake show` is minutes, you import too much at the top. Split packages; avoid reading the whole monorepo in `outputs`. Filter `src` with `lib.fileset` so a README does not re-eval Go.
-
-### Case 4: `--dry-run` after a docs edit
-
-```bash
-nix build .#desk-api --dry-run
-echo x >> README.md
-nix build .#desk-api --dry-run
-```
-
-Second list must not include gcc. If it does, `src` is unfiltered (`src = ./.;` at repo root).
-
-### Case 5: Heavy compiles belong on the builder
-
-Chromium, Firefox, LLVM: `nix.buildMachines` + cache. Confirm with:
-
-```bash
-nix build nixpkgs#hello --max-jobs 0 --dry-run
-```
-
-`--max-jobs 0` means “do not build locally.” If hello is not substituted, the cache is wrong — fix that before tuning `cores`. A laptop compiling LLVM is a missing substituter, not a missing `-j`.
-
-```bash
-nix build nixpkgs#hello --print-build-logs 2>&1 | grep -E 'copying path|building' | head
-```
-
-`copying path` from `cache.nixos.org` (or the team cache) is the win. `building` hello on a workstation means substituters are empty or unsigned.
-
-```bash
-free -h
-nproc
-```
-
-Set `max-jobs` from RAM and cores you actually have during a **real** build, not from a blog.
-
-## The trap
-
-The trap is **turning `max-jobs` down to 1 on a big box** because a blog mentioned RAM. Watch `free -h` during a real build; then set jobs. The other trap is eval-profiler cargo-cult without reading `--dry-run`. Filter `src` first.
-
-## The boring rule
-
-- Cache, then jobs, then eval hygiene.
-- No IFD on the hot path.
-- `--dry-run` after trivia. Filtered `src`.
-- Heavy derivations on the builder. `--max-jobs 0` on the laptop.
-- `auto-optimise-store` on 26.05.
-
-## Try this
-
-1. `nix show-config | grep max-jobs` and the substituter list.
-2. Case 4 on a filtered package.
-3. `time nix flake show` vs `time nix build nixpkgs#hello` when hello is cached.
-4. Enable `auto-optimise-store`; `systemctl status nix-optimise.timer` if you also set the timer.
+- **Synchronous `post-build-hook` timeouts**: Running `nix copy --to s3://...` directly inside `post-build-hook` holds the `nix-daemon` build slot open until the network upload finishes. If S3 throttles or stalls, every subsequent derivation queues behind it. Always decouple the upload via a local queue or serve directly from the store with Harmonia.
+- **Negative narinfo cache poisoning**: Nix caches HTTP 404 responses from substituters for `narinfo-cache-negative-ttl` seconds (default 3600). If a developer checks a store path before CI finishes uploading it, their machine will not re-check the cache for an hour unless `narinfo-cache-negative-ttl` is lowered (for example, to `60`) or `--refresh` is passed.
+- **Btrfs / ZFS + `auto-optimise-store` lock contention**: On filesystems with slow metadata transactions, `auto-optimise-store = true` can stall parallel `nix-daemon` workers during mass unpacking. Disable `auto-optimise-store` during heavy CI runs and schedule `nix store optimise` via a systemd timer instead.

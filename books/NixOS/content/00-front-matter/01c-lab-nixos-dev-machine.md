@@ -1,249 +1,114 @@
 ---
 title: Lab 0B — NixOS development machine
 ---
-
 # Lab 0B — NixOS development machine
 
-**Goal:** Configure a **comfortable, stable** environment for writing flakes, reviewing nixpkgs, running builds, and pushing configs to lab VMs—without turning your editor session into the system under test.
+A dedicated NixOS development workstation serves as both the primary authoring environment for flakes and the local evaluation/test engine for `nixos-rebuild build-vm` and `nix flake check`. Tuning Nix daemon settings, garbage collection, and developer tooling keeps iteration loops sub-second.
 
-On a single Elitebook, **Lab 0B usually lives on the host** (same metal as Lab 0A). The split is **role**, not necessarily second hardware.
+## Baseline workstation Nix settings
 
-> [!TIP]
-> Text-first infrastructure (flakes, modules, `virsh`/`incus` CLI) is also what makes **human + AI** co-maintenance safe: agents can read and propose diffs against git. GUI-only state and untracked shell fixes cannot. Keep Lab 0B disciplined: **if it matters, it is in the repo.**
-
-
-## Dev machine vs journey guest
-
-| | Dev (this lab) | Journey guest (`nixlab`) |
-|--|----------------|---------------------------|
-| Purpose | Author configs, run `nix` tools | Be the OS you break |
-| Rebuild frequency | Low | High |
-| Secrets | Your age keys, git ssh | Lab secrets only |
-| Editor | Yes | Optional |
-| “Does this need to be pretty?” | Yes (you live here) | No |
-
-## Part 1 — Install Nix (if host is not NixOS)
-
-Multi-user install; enable flakes:
-
-```bash
-# ~/.config/nix/nix.conf
-experimental-features = nix-command flakes
-```
-
-On **NixOS host**, put the same under `nix.settings.experimental-features`.
-
-## Part 2 — Essential packages
-
-### NixOS host module sketch
+Enable flakes, store deduplication, and non-root trusted users cleanly in the host's `configuration.nix` (or `modules/nix.nix` inside a flake):
 
 ```nix
-{ pkgs, ... }: {
-  environment.systemPackages = with pkgs; [
-    git
-    git-lfs
-    vim
-    neovim
-    ripgrep
-    fd
-    jq
-    tree
-    htop
-    tmux
-    direnv
-    nix-direnv
-    nixfmt-rfc-style   # or nixfmt — pick one and stick to it
-    nil                # LSP for Nix
-    # optional:
-    # vscode / emacs — your preference
-  ];
+{ pkgs, ... }:
+{
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    auto-optimise-store = true;
+    builders-use-substitutes = true;
+    warn-dirty = false; # Optional during rapid local WIP; keep true in CI
+    trusted-users = [ "root" "@wheel" ];
+    max-jobs = "auto";
+    cores = 0; # 0 lets each build job use available cores
+  };
 
-  programs.direnv.enable = true;
-  programs.direnv.nix-direnv.enable = true;
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
 
-  # nice for rebuilds against VMs
-  environment.systemPackages = with pkgs; [
-    # already have git etc.
-  ];
+  nix.optimise = {
+    automatic = true;
+    dates = [ "weekly" ];
+  };
 }
 ```
 
-### Non-NixOS host
+> [!WARNING]
+> Adding `@wheel` to `nix.settings.trusted-users` grants every wheel user equivalent-to-root capabilities via custom substituters and sandbox overrides. Restrict `trusted-users` to named operators on multi-tenant machines.
 
-```bash
-nix profile install nixpkgs#git nixpkgs#neovim nixpkgs#direnv nixpkgs#nix-direnv nixpkgs#nil
-```
+## Essential developer tooling
 
-## Part 3 — Editor + LSP
-
-| Editor | Nix LSP |
-|--------|---------|
-| Neovim/VS Code | `nil` or `nixd` |
-| Emacs | same + envrc |
-
-Minimal checks:
-
-```bash
-nil --help   # or nixd
-rg "mkOption" ~/src/nix-config -n | head
-```
-
-## Part 4 — Git layout for the whole journey
-
-```text
-~/src/nix-config/          # or ~/lab/nixos/nixos-config
-  flake.nix
-  flake.lock
-  hosts/
-    nixlab/
-    deploy-a/
-  modules/
-  homes/                   # from Stage III
-  secrets/                 # encrypted only (Stage IV)
-  .envrc                   # use flake
-  README.md
-```
-
-```bash
-cd ~/src/nix-config
-git init
-echo ".direnv" >> .gitignore
-echo "result" >> .gitignore
-echo "result-*" >> .gitignore
-```
-
-`.envrc`:
-
-```bash
-use flake
-```
-
-```bash
-direnv allow
-```
-
-## Part 5 — Build ergonomics
-
-### Keep host builds from melting a 2012 laptop
+Install core inspection, diffing, and environment-switching tools at the system or user profile level:
 
 ```nix
-nix.settings = {
-  max-jobs = 2;          # Elitebook: start low
-  cores = 2;
-  # auto-optimise-store = true; # optional
-};
+{ pkgs, ... }:
+{
+  environment.systemPackages = with pkgs; [
+    git
+    vim
+    tmux
+    age
+    sops
+    ssh-to-age
+    nix-output-monitor # nom: readable build dependency trees
+    nix-tree           # interactive store closure size explorer
+    nix-diff           # derivation-level diff between two .drv paths
+    nvd                # human-readable package version diff
+    deploy-rs
+  ];
+
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+  };
+}
 ```
 
-### Substituters
+With `nix-direnv` enabled, entering any repository containing `.envrc` with `use flake` caches the `devShell` evaluation result in `.direnv/`, avoiding repeated multi-second `nix develop` evaluations.
 
-Default `cache.nixos.org` is fine. Later stages may add Cachix/Attic—document tokens only in sops, never in world-readable nix.
+## Fast local verification workflow
 
-### Remote / guest as builder (optional, Stage V+)
-
-When `nixlab` is stronger or you want isolation:
+Before pushing commits or deploying to remote lab targets, run the local verification sequence:
 
 ```bash
-# conceptual — configure nix.buildMachines later in curriculum
+# 1. Format and lint Nix expressions
+nix fmt
+
+# 2. Evaluate all flake outputs and run VM/unit checks
+nix flake check
+
+# 3. Build a configuration closure with live dependency tree output
+nom build .#nixosConfigurations.nix-target-01.config.system.build.toplevel
+
+# 4. Compare package changes against the currently running system
+nvd diff /run/current-system ./result
 ```
 
-Early on: **build on host, deploy to guest** is simplest.
-
-## Part 6 — Access to journey VMs
+To boot and test a host configuration locally without modifying your workstation disk:
 
 ```bash
-# ssh config ~/.ssh/config
-Host nixlab
-  HostName 192.168.122.10
-  User YOU
-  IdentityFile ~/.ssh/id_ed25519_lab
-
-Host deploy-a
-  HostName 192.168.122.11
-  User YOU
-  IdentityFile ~/.ssh/id_ed25519_lab
+nixos-rebuild build-vm --flake .#nix-target-01
+./result/bin/run-nix-target-01-vm -nographic
 ```
 
-Generate a **lab-only** key:
+## SSH agent and secret hygiene
 
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_lab -C "lab-elitebook"
-```
+Flake evaluation copies every git-tracked file in the repository into `/nix/store`, making them world-readable. Follow strict separation on the development machine:
 
-Do not reuse your primary GitHub key as the only lab key if you prefer blast-radius control.
+1. **SSH keys**: Store operator keys in `~/.ssh/` (outside the flake repo) and load them into `ssh-agent` or a FIDO2 hardware token (`ssh-keygen -t ed25519-sk`).
+2. **Age keys for `sops-nix`**: Keep your operator decryption key at `~/.config/sops/age/keys.txt` (`chmod 600`) and reference only the public `age1...` recipient string in `.sops.yaml`.
+3. **Never `git add` unencrypted secrets**: Even if a secret is excluded in Nix code, tracking it in git causes `nix build` to copy it into `/nix/store`.
 
-## Part 7 — Workflow commands you will live with
+> [!TIP]
+> Run `nix flake metadata --json | jq -r '.path'` to see the exact `/nix/store/...-source` directory created from your repository, and verify no sensitive files were copied into it.
 
-```bash
-# evaluate / build a guest config from the flake (host)
-nix build .#nixosConfigurations.nixlab.config.system.build.toplevel
+## Failure-mode analysis
 
-# apply (from host, once SSH works)
-nixos-rebuild switch --flake .#nixlab --target-host YOU@nixlab --use-remote-sudo
-
-# or: ssh and rebuild inside guest
-ssh nixlab 'sudo nixos-rebuild switch --flake /path/to/config#nixlab'
-
-# format
-nix fmt   # if configured
-```
-
-## Part 8 — Home Manager on the **dev** role
-
-Optional but nice on the host:
-
-- Shell (fish/zsh), git, ssh config
-- Keep HM on host **separate** from guest HM experiments
-
-When Stage III teaches HM, practice on `nixlab` first if you want isolation; port habits back to host later.
-
-## Part 9 — Binary cache & secrets (preview only)
-
-| Later stage | Dev machine prep |
-|-------------|------------------|
-| sops-nix | Install `sops`, `age`; create age key **backup** offline |
-| CI | GitHub/GitLab SSH deploy key for the flake repo |
-| Cachix | Account ready; don’t put signing key in git |
-
-Create age key early if you want:
-
-```bash
-mkdir -p ~/.config/sops/age
-age-keygen -o ~/.config/sops/age/keys.txt
-# back up keys.txt to password manager / encrypted USB
-```
-
-## Part 10 — Quality of life on old hardware
-
-| Tip | Why |
-|-----|-----|
-| External monitor + keyboard | 2570p is a server that happens to fold |
-| `tmux`/`zellij` | Long builds survive SSH drops |
-| Disable heavy desktop effects on host | Free RAM for VMs |
-| `nix-store --optimise` occasionally | Disk |
-| Don’t run browser + 2 VMs + big compile | Sequentialize |
-
-## Dev machine checklist
-
-- [ ] `nix flake metadata` works in `~/src/nix-config` (even empty flake)
-- [ ] direnv loads a simple `devShell`
-- [ ] Editor can jump/lint Nix files
-- [ ] SSH to `nixlab` (or console) documented
-- [ ] Lab SSH key created; age key backup plan written
-- [ ] `max-jobs`/`cores` set conservatively
-- [ ] `.gitignore` includes `result` and `.direnv`
-
-## Anti-patterns
-
-| Anti-pattern | Prefer |
-|--------------|--------|
-| Editing production-like host to “try modules” | Try on `nixlab` (or host-sim VM) |
-| One 2k-line `configuration.nix` on host | Layout from Stage III early for guests |
-| Storing secrets in world-readable nix | sops/agenix later |
-| Building with `max-jobs = auto` until OOM | Cap jobs on Elitebook |
-| “YOLO” imperative fix left uncommitted | Encode fix in flake; commit with *why* |
-| Relying on virt-manager clicks you cannot replay | Keep a `virt-install` / `incus` snippet in README |
-
-## Next
-
-→ **[Lab 0C — HP Elitebook 2570p profile](01d-lab-elitebook-2570p.md)**
-→ Then **[Why Nix exists](../01-concepts/01-why-nix-exists.md)** (first topic chapter)
+| Failure mode | Root cause | Resolution |
+| :--- | :--- | :--- |
+| `nix-daemon` OOM-killed during `nix flake check` | Parallel evaluation + large `nixpkgs` tree exceeds RAM | Enable `zramSwap.enable = true` and `systemd.oomd.enable = true`; reduce `max-jobs` if RAM < 16 GB |
+| `/boot` runs out of space on `nixos-rebuild switch` | Default EFI partition (512 MB) fills with old kernels/initrds | Set `boot.loader.systemd-boot.configurationLimit = 10` and run `sudo nix-collect-garbage -d` |
+| `direnv` re-evaluates flake on every `cd` | Missing `nix-direnv` integration | Ensure `programs.direnv.nix-direnv.enable = true` in NixOS or Home Manager |
+| `error: path '...' is not tracked by Git` | New `.nix` file created but not staged | Run `git add <file>` before evaluating; flakes ignore untracked files |

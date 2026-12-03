@@ -4,159 +4,216 @@ title: Multi-Platform Development and Distribution
 
 # Multi-Platform Development and Distribution
 
-`x86_64-linux` CI does not prove `aarch64-darwin`. The boring default is: **`lib.genAttrs` over the systems humans use, native remote builders for foreign `system`, and no QEMU-on-the-laptop as the production path**.
+Production platforms rarely target a single CPU architecture or operating system. Developer workstations run `aarch64-darwin` or `x86_64-linux`, cloud fleets run `x86_64-linux` and `aarch64-linux` (Graviton, Ampere), and edge appliances often require cross-compiled static binaries. Nix models every build along three platform axes—`buildPlatform`, `hostPlatform`, and `targetPlatform`—making multi-architecture distribution deterministic when configured properly.
 
-## Mental model
+## Defining Platform Matrices
 
-| What | How |
-|---|---|
-| Same shell on Mac + Linux | `devShells.${system}` from nixpkgs 26.05 |
-| Linux binary from a Mac | Remote Linux builder (`ssh-ng`) |
-| Raspberry Pi image | `aarch64-linux` builder or `nixos-generators` `sd-aarch64` |
-
-`pkgsCross` is **cross**. A remote builder is **native**. Native is faster and hits the team cache. Cross is for when you do not have the hardware (Go `GOOS`/`GOARCH` is a third path — still not QEMU).
-
-```
-each system  →  packages.${system}.desk-api
-             →  devShells.${system}.default
-foreign linux  →  --max-jobs 0  +  ssh-ng builder
-```
-
-Two archs are two cache objects. `nix copy` each one.
-
-## Worked examples
-
-### Case 1: Enumerate systems without flake-utils
-
-Save as `flake.nix`:
+Every Nix expression that produces packages, checks, or development shells must parameterize over `system`. Using `flake-parts`, a single `systems` list generates outputs across all supported targets without duplicating boilerplate:
 
 ```nix
 # flake.nix
 {
-  description = "Desk multi-system";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+  };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  outputs = inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+        "x86_64-darwin"
+      ];
 
-  outputs = { self, nixpkgs }:
-    let
-      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
-      forAll = f: nixpkgs.lib.genAttrs systems (system: f {
-        inherit system;
-        pkgs = nixpkgs.legacyPackages.${system};
-      });
-    in
-    {
-      packages = forAll ({ pkgs, ... }: {
-        default = pkgs.hello;
-        desk-api = pkgs.hello; # replace with callPackage
-      });
-      devShells = forAll ({ pkgs, ... }: {
-        default = pkgs.mkShell { packages = [ pkgs.go pkgs.gopls ]; };
-      });
+      perSystem = { pkgs, system, ... }: {
+        packages.cli = pkgs.callPackage ./cli.nix { };
+        devShells.default = pkgs.mkShell {
+          packages = [ pkgs.go pkgs.just ]
+            ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.strace ]
+            ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [ pkgs.darwin.apple_sdk.frameworks.Security ];
+        };
+      };
     };
 }
 ```
 
-`flake-utils` is optional sugar. One extra input is one extra `follows` to forget. `lib.genAttrs` is enough.
+Use `pkgs.lib.optionals pkgs.stdenv.isLinux` and `pkgs.stdenv.isDarwin` (or `pkgs.stdenv.hostPlatform.isLinux`) to guard platform-specific dependencies. Avoid hardcoding `x86_64-linux` inside `devShells` or `packages` so Apple Silicon developers and ARM CI runners evaluate the exact same flake structure.
 
-```bash
-nix flake show
-```
+## Native Builders, Emulation, and Cross-Compilation
 
-You should see three systems. Skip `x86_64-darwin` for new work: nixpkgs 26.11 drops it. 26.05 still builds it until EOL.
+When building an `aarch64-linux` artifact from an `x86_64-linux` laptop or CI runner, you have three execution strategies, each with distinct performance and correctness tradeoffs.
 
-### Case 2: Native remote builder, not qemu
+| Strategy | Setup Cost | Build Speed | Compatibility | Best Use Case |
+| :--- | :--- | :--- | :--- | :--- |
+| Native remote builder | Medium (SSH + Nix daemon) | 1x (native) | 100% | Heavy Rust/C++/LLVM builds, NixOS VM tests |
+| `binfmt` QEMU emulation | Low (1 NixOS option) | 0.1x–0.25x | ~95% (threading edge cases) | Lightweight packages, quick local checks |
+| `pkgsCross` cross-compile | Low (pure Nixpkgs) | 1x (native host) | ~80% (upstream build scripts vary) | Static Go/Rust/C edge binaries |
 
-On the Darwin laptop, do not emulate `aarch64-linux` as the release path:
+### QEMU `binfmt` Emulation
 
-```bash
-nix build .#packages.aarch64-linux.desk-api --max-jobs 0
-```
-
-`--max-jobs 0` forbids local realisation. Nix must use `ssh-ng` to an aarch64 (or x86_64-linux) builder. If you have no builder:
-
-```
-error: a 'aarch64-linux' with features {} is required to build '…', but I am a 'aarch64-darwin'
-```
-
-That error is correct. Add a builder; do not reach for `qemu-binfmt` for the artefact you ship.
-
-Save as `builders.nix` on the Darwin (or laptop) NixOS/nix-darwin host:
+On NixOS, enabling `boot.binfmt.emulatedSystems` registers QEMU user-mode handlers with the kernel so `x86_64-linux` machines can transparently execute `aarch64-linux` derivations:
 
 ```nix
-# builders.nix
+# configuration.nix on an x86_64-linux workstation or CI runner
 {
-  nix.buildMachines = [{
-    hostName = "builder.desk.internal";
-    system = "x86_64-linux";
-    protocol = "ssh-ng";
-    maxJobs = 8;
-    speedFactor = 2;
-    supportedFeatures = [ "kvm" "nixos-test" "big-parallel" ];
-  }];
-  nix.distributedBuilds = true;
-  nix.settings.max-jobs = 0;
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 }
 ```
 
-`supportedFeatures` must include `kvm` if you offload `runNixOSTest`. A missing flag is why tests compile on the laptop anyway.
+> [!WARNING]
+> QEMU user-mode emulation translates every instruction at runtime and serializes certain atomic operations. Compiling LLVM, Chromium, or large Rust workspaces under `binfmt` can take 6–10x longer than native execution and occasionally triggers segfaults in Go or JVM garbage collectors. Reserve `binfmt` for small derivations or use remote `aarch64-linux` builders for CI.
 
-### Case 3: CI matrix for the OS humans use
+### Linux Builders on macOS
 
-```yaml
-# .github/workflows/build.yml
-name: build
-on: [pull_request]
-jobs:
-  build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: nix build .#packages.${{ matrix.os == 'macos-latest' && 'aarch64-darwin' || 'x86_64-linux' }}.desk-api
+macOS (`aarch64-darwin`) cannot natively execute ELF binaries or Linux systemd tests. On Apple Silicon workstations, enable Nix's managed Linux VM builder (or `nix-rosetta-builder` for fast `x86_64-linux` emulation via Rosetta 2) in `/etc/nix/nix.conf` or `nix-darwin`:
+
+```nix
+# darwin-configuration.nix (nix-darwin)
+{
+  nix.linux-builder = {
+    enable = true;
+    ephemeral = true;
+    maxJobs = 4;
+    config = {
+      virtualisation = {
+        darwin-builder = {
+          diskSize = 40 * 1024;
+          memorySize = 8 * 1024;
+        };
+        cores = 6;
+      };
+    };
+  };
+}
 ```
 
-Each job `nix build`. Cache per system. Do not emulate `aarch64-linux` on GHA ubuntu unless you accept 10× time and flaky KVM.
+With `nix.linux-builder.enable = true`, running `nix build .#packages.aarch64-linux.oci-image` from macOS transparently dispatches the Linux derivation to the local VM.
 
-### Case 4: Release two closures
+### Cross-Compilation (`pkgsCross`)
+
+Cross-compilation runs the compiler on `buildPlatform` (`x86_64-linux`) while emitting binaries for `hostPlatform` (`aarch64-linux`). Nixpkgs exposes pre-configured cross-compilation package sets under `pkgs.pkgsCross`:
+
+```nix
+# flake-module.nix
+{ ... }:
+{
+  perSystem = { pkgs, system, ... }: {
+    packages = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+      agent-aarch64-static =
+        pkgs.pkgsCross.aarch64-multiplatform-musl.callPackage ./agent.nix { };
+    };
+  };
+}
+```
+
+To write cross-compilation-safe derivations, place build tools in `nativeBuildInputs` (executed on `buildPlatform`) and target libraries in `buildInputs` (linked for `hostPlatform`):
+
+```nix
+# agent.nix
+{ lib, stdenv, cmake, pkg-config, openssl, zlib }:
+
+stdenv.mkDerivation {
+  pname = "edge-agent";
+  version = "1.2.0";
+  src = ./.;
+
+  # Tools that run during the build on the builder CPU
+  nativeBuildInputs = [ cmake pkg-config ];
+
+  # Libraries linked into the final binary for the target CPU
+  buildInputs = [ openssl zlib ];
+}
+```
+
+Mixing `nativeBuildInputs` and `buildInputs` works unnoticed when `buildPlatform == hostPlatform`, but immediately fails during cross-compilation with `Exec format error` or linker architecture mismatches.
+
+## Distributing Artifacts Beyond Nix
+
+Not every consumer runs Nix. Platform teams distribute Nix-built artifacts as OCI container images, static binaries, and signed binary caches.
+
+### Reproducible Layered OCI Images
+
+`pkgs.dockerTools.buildLayeredImage` produces deterministic OCI tarballs without a running Docker daemon. Each Nix store dependency becomes its own image layer, maximizing registry layer reuse across deployments:
+
+```nix
+# oci.nix
+{ pkgs, app }:
+
+pkgs.dockerTools.buildLayeredImage {
+  name = "ghcr.io/example/api";
+  tag = "latest";
+  maxLayers = 100;
+
+  contents = [
+    app
+    pkgs.cacert
+    pkgs.tzdata
+  ];
+
+  config = {
+    Entrypoint = [ "${app}/bin/api" ];
+    ExposedPorts = { "8080/tcp" = { }; };
+    Env = [
+      "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    ];
+    User = "1000:1000";
+  };
+}
+```
+
+Push multi-architecture manifests (`linux/amd64` and `linux/arm64`) to a container registry without Docker using `skopeo` and `manifest-tool` (or `crane`):
 
 ```bash
-nix build .#packages.x86_64-linux.desk-api -o result-x86
-nix build .#packages.aarch64-linux.desk-api -o result-arm
-nix path-info -Shr ./result-x86
-nix path-info -Shr ./result-arm
-nix copy --to ssh://cache.desk.internal ./result-x86 ./result-arm
+# Build both architectures (via remote builder or native CI runners)
+nix build .#packages.x86_64-linux.oci-image -o result-amd64
+nix build .#packages.aarch64-linux.oci-image -o result-arm64
+
+# Push individual architecture images
+skopeo copy docker-archive:result-amd64 docker://ghcr.io/example/api:v1.4.0-amd64
+skopeo copy docker-archive:result-arm64 docker://ghcr.io/example/api:v1.4.0-arm64
+
+# Assemble the multi-arch OCI index
+crane index append \
+  -m ghcr.io/example/api:v1.4.0-amd64 \
+  -m ghcr.io/example/api:v1.4.0-arm64 \
+  -t ghcr.io/example/api:v1.4.0
 ```
 
-Two closures. Two cache keys. Goreleaser is optional; `nix build` + `nix copy` is enough for internal desk tools.
+### Signed Binary Caches for Nix Consumers
 
-### Case 5: `file` the toolchain, not your hopes
-
-On Apple silicon:
+For teams consuming packages and NixOS closures directly via Nix, publish signed store paths to an S3-compatible bucket or a cache server such as Harmonia or Attic. Generate a signing key pair once, sign outputs post-build, and configure clients to trust the public key:
 
 ```bash
-nix develop --command bash -c 'file "$(which go)"'
+# Generate a signing key pair (run once in a secure environment)
+nix key generate-secret --key-name cache.example.internal-1 > cache-priv-key.pem
+nix key convert-secret-to-public < cache-priv-key.pem > cache-pub-key.pem
+
+# Sign and upload a closure to an S3-backed binary cache
+nix sign-paths --recursive --key-file cache-priv-key.pem ./result
+nix copy --to "s3://nix-cache-prod?region=us-east-1" ./result
 ```
 
-You want `arm64`, not `x86_64`. A hardcoded `system = "x86_64-linux"` in a flake used on a Mac may still eval; `go` is then the wrong ELF.
+Consumers configure their hosts declaratively:
 
-## The trap
+```nix
+{
+  nix.settings = {
+    substituters = [
+      "https://cache.nixos.org"
+      "https://cache.example.internal"
+    ];
+    trusted-public-keys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+      "cache.example.internal-1:YOUR_BASE64_PUBLIC_KEY_HERE="
+    ];
+  };
+}
+```
 
-The trap is **`system = "x86_64-linux"` hardcoded** in a flake used on Apple silicon, or `builtins.currentSystem` inside a flake (impure). Enumerate systems. Use `builtins.currentSystem` only inside impure `nix-shell`, not in flakes.
+## Common Failure Modes
 
-## The boring rule
-
-- Enumerate systems with `lib.genAttrs`. 26.05 pin.
-- Native remote builders for foreign Linux. Not laptop QEMU for releases.
-- CI matrix for the OS humans actually use.
-- Do not plan on `x86_64-darwin` past 26.05.
-- Two archs = two cache objects = two `nix copy`s.
-
-## Try this
-
-1. `nix flake show` and list systems.
-2. On a Mac, `file $(nix develop --command which go)` — arm64 on Apple silicon.
-3. `nix build .#packages.aarch64-linux.default --max-jobs 0` without a builder and read the error.
-4. Note the 26.11 darwin x86_64 drop in the version appendix; do not add that system to new flakes.
+- **Darwin SDK and framework drift**: Upgrading `nixpkgs` on `aarch64-darwin` can bump the bundled macOS SDK, breaking C/Rust crates that expect older CoreFoundation or Security headers. Pin `nixpkgs` in `flake.lock` and test Darwin builds in CI before merging lockfile updates.
+- **`streamLayeredImage` vs. `buildLayeredImage` in CI**: `buildLayeredImage` writes a full `.tar.gz` into `/nix/store`, consuming double disk space. In CI pipelines that immediately pipe into `skopeo` or `docker load`, use `streamLayeredImage` to stream layers directly without materializing a store tarball.
+- **Missing `supported-features` on remote builders**: A remote `aarch64-linux` builder that omits `big-parallel` or `kvm` from `/etc/nix/machines` will be skipped for derivations requiring those features, causing builds to fall back to slow local emulation or fail with `unable to start build`.

@@ -4,170 +4,138 @@ title: Remote Builders
 
 # Remote Builders
 
-Binary caches move **results**. Remote builders move **work**. The boring default is: **evaluate on the laptop, realise on a machine that has CPU, KVM, and the right `system`, then push the result to the team cache**.
+When a laptop, lightweight CI runner, or single-purpose edge host cannot satisfy the CPU, memory, or architecture requirements of a derivation, `nix-daemon` can offload builds to external machines over SSH. Remote building separates **evaluation** (which runs locally on the client) from **realization** (which executes inside the remote builder's sandbox), returning only the requested output store paths to the initiator.
 
-A laptop should not compile Chromium. A Darwin laptop cannot natively produce `x86_64-linux` test VMs. Both problems are remote builders, not "more `-j`".
+## How Distributed Builds Work
 
-## Mental model
+During `nix build`, the local `nix-daemon` constructs the derivation graph (`.drv` files) and checks its local `/nix/store` and configured binary caches. For any derivation that must be built locally, the daemon inspects its `builders` list. If a remote builder matches the derivation's `system` and `requiredSystemFeatures`:
 
-| | Binary cache | Remote builder |
-|---|---|---|
-| Needs the path to already exist? | Yes | No |
-| What moves first | NAR (result) | `.drv` + input paths, then NAR back |
-| Trust | Signing keys | SSH user on the builder |
-| Typical role | Everyone pulls | One beefy box (or a queue) builds |
+1. The local daemon opens a connection to the builder using the `ssh-ng://` protocol.
+2. It uploads the `.drv` and any input store paths missing on the remote machine (unless `builders-use-substitutes` is enabled).
+3. The remote `nix-daemon` executes the build in its own sandbox.
+4. Once complete, the local daemon fetches the resulting output store paths back from the remote builder.
 
-```
-laptop  --drv-->  builder  --push-->  cache  --substitute-->  fleet
-```
+> [!IMPORTANT]
+> Always use the `ssh-ng://` URI scheme rather than legacy `ssh://`. `ssh-ng://` speaks the modern Nix daemon wire protocol directly over `nix-daemon --stdio`, supporting multiplexed streaming, proper progress reporting, and avoiding legacy `nix-store --serve` lock contention.
 
-`nix.buildMachines` (NixOS) or `--builders` (CLI) lists machines:
+## Configuring a Remote Builder Server
 
-- `hostName`, `sshUser`, `sshKey`
-- `system` (`x86_64-linux`, `aarch64-linux`, …)
-- `protocol` (`ssh-ng` preferred)
-- `maxJobs`, `speedFactor`
-- `supportedFeatures` (`kvm`, `big-parallel`, `nixos-test`)
-
-If a derivation requires `kvm` and the builder does not advertise it, Nix builds locally (or fails). Mysterious local compiles are often a missing feature flag.
-
-`ssh-ng` is the Nix 2 protocol (one SSH session, multiplexed). Plain `ssh` (legacy) copies NARs over a new connection per path — slower, more fragile. Prefer `protocol = "ssh-ng"`. `mandatoryFeatures` is the strict sibling of `supportedFeatures`: the derivation **must** have those features or Nix will not pick the machine. Use it so a `big-parallel` Chromium job cannot land on a 2-core builder that merely listed `kvm`.
-
-## Worked examples
-
-### Case 1: NixOS client configuration
-
-Save as `builders.nix`:
-
-```nix
-# builders.nix
-{
-  nix.distributedBuilds = true;
-  nix.settings.builders-use-substitutes = true;
-
-  nix.buildMachines = [
-    {
-      hostName = "builder.desk.internal";
-      system = "x86_64-linux";
-      protocol = "ssh-ng";
-      sshUser = "nixbuilder";
-      sshKey = "/root/.ssh/id_builder";
-      maxJobs = 8;
-      speedFactor = 4;
-      supportedFeatures = [ "nixos-test" "big-parallel" "kvm" ];
-    }
-  ];
-}
-```
-
-`builders-use-substitutes = true` lets the **builder** download from the team cache instead of asking the laptop to upload gcc.
-
-The SSH key is a host key for root (the daemon builds as root's SSH). Protect it with sops. `nixbuilder` on the far side must be a trusted Nix user.
-
-```bash
-sudo nixos-rebuild switch
-```
-
-### Case 2: One-shot without a module
-
-```bash
-nix build .#desk-api --max-jobs 0 \
-  --builders 'ssh-ng://nixbuilder@builder.desk.internal x86_64-linux - 8 1 kvm,big-parallel,nixos-test'
-```
-
-`--max-jobs 0` means "do not build locally." If the builder is down, the command fails instead of melting the laptop.
-
-### Case 3: Builder host — NixOS
-
-Save as `builder-host.nix`:
+A NixOS host acting as a remote builder needs a dedicated unprivileged user for incoming SSH connections and permission for that user to submit builds to the local `nix-daemon`.
 
 ```nix
 # builder-host.nix
-{ pkgs, ... }:
-
+{ ... }:
 {
-  users.users.nixbuilder = {
+  users.users.nix-builder = {
     isNormalUser = true;
-    extraGroups = [ "wheel" ];
+    createHome = false;
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskLaptopRootBuilderKey desk-laptop"
+      # Restrict the key to prevent interactive shell access
+      ''restrict,command="nix-daemon --stdio" ssh-ed25519 AAAA... ci-runner@prod''
     ];
   };
 
-  nix.settings.trusted-users = [ "root" "nixbuilder" ];
-  nix.settings.max-jobs = 8;
+  nix.settings = {
+    # Required so the builder user can import unsigned closures and run builds
+    trusted-users = [ "nix-builder" ];
 
-  services.openssh.enable = true;
+    # Tune concurrency based on host vCPU and RAM (e.g., 16 vCPU, 64 GB RAM)
+    max-jobs = 8;
+    cores = 4;
+  };
 }
 ```
 
-`trusted-users` is required for `nixbuilder` to start builds as the daemon. Do not put your whole team in `trusted-users` on a laptop; do it on the builder.
+Using `restrict,command="nix-daemon --stdio"` in `authorized_keys` disables port forwarding, X11 forwarding, agent forwarding, and PTY allocation, limiting the SSH key strictly to the Nix daemon protocol. Note that adding `nix-builder` to `trusted-users` grants it root-equivalent control over the Nix store on the builder host; isolate build hosts from sensitive workloads accordingly.
 
-Test SSH **as the key the daemon will use**:
+## Configuring the Client and CI Runner
 
-```bash
-sudo ssh -i /root/.ssh/id_builder nixbuilder@builder.desk.internal nix-store --version
-```
-
-If this asks for a password, the daemon will hang.
-
-### Case 4: Darwin → Linux
-
-An Apple silicon laptop producing Linux containers:
+On a NixOS client or CI host, configure `nix.distributedBuilds` and `nix.buildMachines`. Setting `builders-use-substitutes = true` is critical: it allows the remote builder to pull dependencies directly from binary caches (`cache.nixos.org` or your organization cache) instead of forcing the CI runner to upload gigabytes of build inputs over SSH.
 
 ```nix
-# darwin-builders.nix
+# client-or-ci-runner.nix
+{ ... }:
 {
   nix.distributedBuilds = true;
+
+  nix.settings = {
+    builders-use-substitutes = true;
+  };
+
   nix.buildMachines = [
     {
-      hostName = "linux-builder.desk.internal";
-      system = "aarch64-linux";
+      hostName = "builder-x86.internal";
+      sshUser = "nix-builder";
+      sshKey = "/etc/nix/builder_ed25519";
       protocol = "ssh-ng";
-      sshUser = "nixbuilder";
-      sshKey = "/var/root/.ssh/id_builder";
+      system = "x86_64-linux";
       maxJobs = 8;
-      supportedFeatures = [ "kvm" "big-parallel" "nixos-test" ];
+      speedFactor = 2;
+      supportedFeatures = [ "nixos-test" "benchmark" "big-parallel" "kvm" ];
+      mandatoryFeatures = [ ];
+    }
+    {
+      hostName = "builder-arm.internal";
+      sshUser = "nix-builder";
+      sshKey = "/etc/nix/builder_ed25519";
+      protocol = "ssh-ng";
+      systems = [ "aarch64-linux" ];
+      maxJobs = 4;
+      speedFactor = 1;
+      supportedFeatures = [ "nixos-test" "big-parallel" "kvm" ];
     }
   ];
+
+  # Pre-populate known_hosts so non-interactive builds never hang on TOFU prompts
+  programs.ssh.knownHosts = {
+    "builder-x86.internal".publicKey = "ssh-ed25519 AAAA...";
+    "builder-arm.internal".publicKey = "ssh-ed25519 AAAA...";
+  };
 }
 ```
 
-`linux-builder` can be a VM on the Mac (`nix.linux-builder.enable` on nix-darwin) or a real ARM server. Prefer a real server for `nixosTest` (KVM). The VM is fine for `GOARCH=arm64` CGO-off Go; it is a poor Hydra.
+### Ephemeral Remote Builder Setup in Standard CI Containers
 
-Root on the laptop does not read `~deskadmin/.ssh/config`. Put `Host builder` in `/root/.ssh/config` or use an IP in `hostName`.
-
-### Case 5: Features — why tests ran locally
+When running inside a non-NixOS container (such as GitHub Actions `ubuntu-24.04` or GitLab Docker runners), write `/etc/nix/machines` and pass the SSH key before invoking `nix build`:
 
 ```bash
-nix build .#checks.x86_64-linux.desk-vm --max-jobs 0
+umask 077
+mkdir -p /etc/nix /root/.ssh
+printf '%s\n' "$BUILDER_SSH_KEY" > /etc/nix/builder_ed25519
+printf '%s\n' "$BUILDER_KNOWN_HOSTS" > /root/.ssh/known_hosts
+
+cat <<EOF > /etc/nix/machines
+ssh-ng://nix-builder@builder-x86.internal x86_64-linux /etc/nix/builder_ed25519 8 2 nixos-test,benchmark,big-parallel,kvm - -
+EOF
+
+# Disable local builds (max-jobs 0) to force all uncached derivations onto the remote builder
+nix build .#nixosConfigurations.prod.config.system.build.toplevel \
+  --max-jobs 0 \
+  --builders-use-substitutes
 ```
 
-If the check is a `nixosTest`, the builder **must** list `kvm` and `nixos-test`. Missing those, Nix tries the local machine; on Darwin that is a slow VM or a failure.
+Setting `--max-jobs 0` on the client guarantees that heavy builds (such as kernels, LLVM, or `nixosTest` VMs) never fall back to a small CI runner if the remote builder is momentarily busy.
 
-```bash
-nix show-config | grep builders
-```
+> [!WARNING]
+> Only set `--max-jobs 0` if `nix.buildMachines` covers every `system` and `requiredSystemFeatures` needed by your build, including `builtin` derivations or local trivial `writeText` steps if no remote builder is reachable. In most CI setups, `max-jobs = 0` works when the remote builder is healthy, because `nix` dispatches all non-trivial derivations to it.
 
-Confirm the live config, not just the `.nix` file you meant to switch.
+## Native Remote Builders vs. `binfmt` Emulation
 
-## The trap
+To build `aarch64-linux` images from an `x86_64-linux` CI runner, two options exist:
 
-The trap is **pointing `buildMachines` at a machine that is also a substituter with a different nixpkgs**. You upload inputs, it rebuilds everything because its store is on 23.11. Same `flake.lock` everywhere; builder substitutes from the team cache (`builders-use-substitutes`).
+1. **QEMU `binfmt_misc` emulation** (`boot.binfmt.emulatedSystems = [ "aarch64-linux" ]`): Zero extra hardware, but compiles C/Rust/Go 5x–15x slower and breaks certain language runtimes or memory-heavy linkers under user-mode QEMU.
+2. **Native `aarch64-linux` remote builder**: Evaluates the flake on `x86_64-linux` (fast) and dispatches `aarch64-linux` derivations to a native ARM64 server (e.g., AWS Graviton, Ampere Altra, or a dedicated ARM node).
 
-The other trap is user SSH config (`~/.ssh/config` Host aliases) that root's daemon does not read. Use `hostName` IPs or put the alias in `/root/.ssh/config`.
+Pairing `nix-eval-jobs` on an `x86_64-linux` coordinator with native `x86_64-linux` and `aarch64-linux` remote builders provides multi-architecture builds without emulation overhead.
 
-## The boring rule
+## Failure-Mode Analysis
 
-- Cache for results, builders for first compiles and foreign `system`.
-- `ssh-ng`, `builders-use-substitutes`, `--max-jobs 0` when you mean "remote only."
-- Advertise `kvm` / `nixos-test` / `big-parallel` honestly.
-- Daemon SSH keys, not your interactive `ssh-agent`, unless you designed for that.
-- Builder nixpkgs + cache = laptop flake lock + team cache.
+| Failure Mode | Symptom | Root Cause | Remediation |
+| :--- | :--- | :--- | :--- |
+| CI runner uplink saturated | Build stalls for minutes before remote build starts | `builders-use-substitutes` is `false` (the default in raw `nix.conf`), forcing client to upload all inputs | Set `builders-use-substitutes = true` on client and CI runner |
+| SSH host key prompt hang | `nix build` hangs indefinitely in CI with no output | Builder host key is missing from `/etc/ssh/ssh_known_hosts` or `root/.ssh/known_hosts` | Populate `programs.ssh.knownHosts` or `/root/.ssh/known_hosts` via `ssh-keyscan` |
+| Silent fallback to local build | Heavy derivation builds locally despite configured remote builder | Builder lacks a `supportedFeature` (e.g., `kvm` or `big-parallel`) required by the derivation | Add missing features to `supportedFeatures` in `buildMachines` / `/etc/nix/machines` |
+| `cannot connect to daemon` | `ssh-ng://` fails immediately after SSH auth | `nix-daemon` socket permissions or `trusted-users` missing on builder | Add the SSH user to `nix.settings.trusted-users` on the remote builder |
+| Build succeeds but outputs lost | Remote builder builds path, then client fails to fetch or reuse it | Builder garbage-collected paths mid-build or lacks signing key for downstream cache | Increase `min-free` / GC grace period on builders; push directly from builder to shared binary cache |
 
-## Try this
-
-1. `sudo ssh` from Case 3 until `nix-store --version` prints without a password.
-2. `nix build nixpkgs#hello --max-jobs 0 --builders '…'` and watch the builder's `nix-daemon` log (`journalctl -fu nix-daemon`).
-3. Remove `kvm` from `supportedFeatures`, run a `nixosTest`, and note where it builds. Put `kvm` back.
-4. After a remote build, `nix path-info -Shr ./result` on the laptop — the NAR should have been copied back. Then `cachix push` so the next laptop never builds it.
+For end-to-end fleet and builder topologies, see [Binary Caches](01-binary-caches.md) and [Lab H1: Remote Builder and Harmonia Cache](../14-production-labs/06-lab-h1-remote-builder-and-harmonia-cache.md).

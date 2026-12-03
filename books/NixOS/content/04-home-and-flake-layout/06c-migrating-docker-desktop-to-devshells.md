@@ -4,229 +4,197 @@ title: Migrating from Docker Desktop to Nix DevShells
 
 # Migrating from Docker Desktop to Nix DevShells
 
-**Goal:** Understand the architectural and performance costs of container-based local development (Docker Desktop, devcontainers), compare it to native Nix store isolation, and execute a step-by-step migration to lightweight, native Nix `devShells` while retaining isolated backing services.
+Docker Desktop solves toolchain isolation by booting a Linux VM, layering an `overlayfs` root filesystem, and bind-mounting source trees across a VM boundary. On NixOS (and Linux hosts running Nix), that VM layer adds memory overhead, slows bind-mount I/O (`node_modules`, `target/`, `.venv/`), and obscures which exact package versions are installed inside `FROM ubuntu:24.04`.
 
-> [!NOTE]
-> This chapter provides an actionable engineering playbook for replacing heavy local development containers with native Nix environments. It addresses developer experience, file synchronization overhead, and platform architecture differences.
+Nix `devShells` replace the container *toolchain* layer with native `/nix/store` closures running directly on the host kernel, while rootless Podman or `process-compose` handle backing services and OCI runtime parity.
 
+## What Moves to `devShell` vs. What Stays in OCI Containers
 
-## The Docker Desktop Trap
+Separate *developer tooling* from *runtime environment parity*:
 
-For the past decade, enterprise teams adopted Docker Desktop and VS Code Dev Containers to escape the "works on my machine" crisis. While containers solved tool isolation, running developer inner loops inside local virtual machines introduces severe architectural penalties:
+| Workload | Recommended Target | Rationale |
+|---|---|---|
+| Compilers, linters, CLIs (`go`, `cargo`, `terraform`, `kubectl`) | Nix `devShell` + `direnv` | Native filesystem speed, zero VM overhead, editor LSP integration |
+| Local backing databases (PostgreSQL, Redis/Valkey, MinIO) | `process-compose` in `devShell` or rootless Podman | Ephemeral project-scoped data dir or fast OCI startup without Docker Desktop |
+| Production container image builds | `pkgs.dockerTools.buildLayeredImage` | Reproducible layers built from the exact same `nixpkgs` pin as the `devShell` |
+| Kernel/distro-specific integration tests (systemd, cgroups, multi-node) | Rootless Podman or NixOS VM tests | Requires isolated PID/mount/network namespaces |
 
-### 1. The Virtual Machine Overhead
-On non-Linux platforms (macOS and Windows), Docker Desktop runs an entire Linux kernel inside a Hypervisor virtual machine. This VM claims a static allocation of CPU cores and 8–16 GB of host RAM, leaving host editors and browsers starved of resources.
+## Step 1: Audit `Dockerfile` and `docker-compose.yml`
 
-### 2. Filesystem Latency and Bind Mounts
-When source code resides on the host and is bind-mounted into a container (`-v $(pwd):/workspace`), every file read, write, and compilation step must pass through a virtualization filesystem bridge (such as VirtioFS or gRPC FUSE). For modern projects with thousands of small files (`node_modules/`, Rust `target/`, Go build caches), build times slow down by **300% to 1000%**.
-
-### 3. File Watcher Failures
-Inotify events across bind mounts are notorious for being dropped or delayed. Hot module reloading (HMR) in frontend tools and `cargo watch` frequently fail to detect code edits, forcing manual container restarts.
-
-### 4. Commercial Licensing and Corporate bloat
-Docker Desktop imposes commercial subscription fees for medium and large enterprises, alongside background telemetry, update daemons, and privileged system helpers.
-
----
-
-## Architectural Comparison: Containers vs Nix DevShells
-
-| Metric | Docker Desktop / Dev Containers | Nix Flake devShell |
-|--------|----------------------------------|-------------------|
-| **Runtime Architecture** | Emulated Linux VM (on macOS/Windows) | **Native OS process** (Direct Mach-O or ELF execution) |
-| **Filesystem Performance** | Virtualized mount translation (Slow) | **Direct NVMe/SSD speed** (Zero translation overhead) |
-| **RAM Footprint** | 4 GB – 16 GB baseline VM memory tax | **0 MB baseline** (Only processes currently executing use RAM) |
-| **Startup Latency** | 10 – 45 seconds (VM boot + container init) | **< 100 milliseconds** (via `direnv` and cached closure) |
-| **Binary Sharing** | Duplicate layers across images | **Content-addressed deduplication** in `/nix/store` |
-| **Debugger & IDE Integration** | Complex port forwarding & remote agents | **Native IDE execution** (VS Code, Neovim, JetBrains) |
-
-```text
-Docker Desktop (macOS / Windows):
-┌────────────────────────────────────────────────────────┐
-│ Host Machine                                           │
-│ ┌────────────────────────────────────────────────────┐ │
-│ │ Hypervisor Linux VM (Heavy RAM / CPU Tax)          │ │
-│ │ ┌────────────────────────────────────────────────┐ │ │
-│ │ │ Container Namespace                            │ │ │
-│ │ │   gcc, node, python, go                        │ │ │
-│ │ └──────────────┬─────────────────────────────────┘ │ │
-│ └────────────────┼───────────────────────────────────┘ │
-│                  │  Slow VirtioFS / gRPC Mount          │
-│                  ▼                                     │
-│ Host Filesystem: /Users/dev/code/project               │
-└────────────────────────────────────────────────────────┘
-
-Nix devShell (Native Linux / macOS):
-┌────────────────────────────────────────────────────────┐
-│ Host Machine                                           │
-│                                                        │
-│ Host Filesystem: /home/dev/code/project (Native NVMe)  │
-│         ▲                                              │
-│         │ Direct execution ($PATH points to /nix/store)│
-│ ┌───────┴────────────────────────────────────────────┐ │
-│ │ Native Process: gcc, node, python, go              │ │
-│ │ Reads from: /nix/store/<hash>-compiler/bin         │ │
-│ └────────────────────────────────────────────────────┘ │
-└────────────────────────────────────────────────────────┘
-```
-
----
-
-## Step-by-Step Migration: Dockerfile to `flake.nix`
-
-Migrating from a development Dockerfile to a Nix `devShell` is a mechanical translation of base images, package manager calls, and environment variables.
-
-### The Original Dockerfile
-
-Consider a standard development container for a full-stack Go and Node.js project:
+Consider a typical Docker Desktop setup for a web service:
 
 ```dockerfile
-# Old Dockerfile.dev
-FROM golang:1.23-bookworm
-
-# Install Node.js and system dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    git \
-    libpq-dev \
-    postgresql-client \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y nodejs
-
-# Install Go tools
-RUN go install github.com/air-verse/air@latest
-RUN go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.60.0
-
-WORKDIR /workspace
-ENV PORT=8080
-ENV DATABASE_URL=postgres://postgres:password@localhost:5432/devdb
-
-CMD ["air"]
+# Legacy Dockerfile.dev
+FROM node:22-bookworm
+RUN apt-get update && apt-get install -y postgresql-client jq curl
+WORKDIR /app
 ```
 
-### The Translated `flake.nix`
+```yaml
+# Legacy docker-compose.yml
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports:
+      - "5432:5432"
+  cache:
+    image: valkey/valkey:8
+    ports:
+      - "6379:6379"
+```
 
-Translate this into a native, cross-platform flake:
+In this setup, developers either run `docker compose run app` (suffering bind-mount latency and broken host editor LSPs) or install Node 22 globally on the host and run only `db` and `cache` in containers.
+
+## Step 2: Replace the Dev Container with `flake.nix` + `process-compose`
+
+To run both the toolchain and the backing databases natively without Docker Desktop, declare `postgresql`, `valkey`, and `process-compose` inside `devShells.<system>.default`. Scope data directories and Unix sockets to `$PWD/.data` so multiple repositories never collide on `/var/run/postgresql` or port `5432`:
 
 ```nix
-# flake.nix (Nix devShell equivalent)
+# flake.nix
 {
-  description = "Migrated Native Development Environment";
+  description = "Web service devShell with native Postgres and Valkey";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    flake-utils.url = "github:numtide/flake-utils";
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
-        pkgs = import nixpkgs { inherit system; };
-      in {
-        devShells.default = pkgs.mkShell {
-          name = "dev-environment";
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
+        f (import nixpkgs { inherit system; })
+      );
+    in
+    {
+      devShells = forAllSystems (pkgs:
+        let
+          pgStart = pkgs.writeShellApplication {
+            name = "dev-postgres";
+            runtimeInputs = [ pkgs.postgresql_17 ];
+            text = ''
+              export PGDATA="$PWD/.data/postgres"
+              export PGHOST="$PWD/.data/sockets"
+              mkdir -p "$PGDATA" "$PGHOST"
 
-          # Everything from the RUN apt-get install and go install steps
-          nativeBuildInputs = with pkgs; [
-            go_1_23
-            air                 # Live reload for Go
-            golangci-lint
-            nodejs_22
-            corepack
-            git
-            gnumake
-            gcc
-            postgresql          # Provides psql client & dev libraries
-          ];
+              if [ ! -f "$PGDATA/PG_VERSION" ]; then
+                initdb -D "$PGDATA" --auth=trust --no-sync
+              fi
 
-          # C libraries (from libpq-dev)
-          buildInputs = with pkgs; [
-            postgresql
-            openssl
-          ];
+              exec postgres -D "$PGDATA" -k "$PGHOST" -p 5432
+            '';
+          };
 
-          # Environment variables declared in the Dockerfile
-          PORT = "8080";
-          DATABASE_URL = "postgres://postgres:password@127.0.0.1:5432/devdb";
+          valkeyStart = pkgs.writeShellApplication {
+            name = "dev-valkey";
+            runtimeInputs = [ pkgs.valkey ];
+            text = ''
+              mkdir -p "$PWD/.data/valkey"
+              exec valkey-server --dir "$PWD/.data/valkey" --port 6379
+            '';
+          };
+        in
+        {
+          default = pkgs.mkShellNoCC {
+            packages = with pkgs; [
+              nodejs_22
+              pnpm
+              postgresql_17
+              valkey
+              process-compose
+              jq
+              pgStart
+              valkeyStart
+            ];
 
-          shellHook = ''
-            export PKG_CONFIG_PATH="${pkgs.postgresql}/lib/pkgconfig:$PKG_CONFIG_PATH"
-            echo "⚡ Native Nix devShell ready. No Docker VM overhead."
-          '';
-        };
-      }
-    );
+            env = {
+              PGHOST = "./.data/sockets";
+              DATABASE_URL = "postgresql://postgres@localhost:5432/postgres";
+              REDIS_URL = "redis://localhost:6379";
+            };
+          };
+        });
+    };
 }
 ```
 
----
-
-## Bridging External Services: Native Shell + Lightweight OCI
-
-A frequent objection to ditching Docker Desktop is: *"Where do I run my database and Redis queue if I don't use Docker?"*
-
-The optimal pattern is **Hybrid Decoupling**:
-1. **Application Runtimes & Inner Loops** run **natively** via Nix `devShell` (fast compilation, instant debugger attachment, native file watching).
-2. **Stateful Services (Postgres, Redis, Kafka)** run as **isolated rootless containers** via `podman` or the minimal Docker Engine without running your compiler inside them.
-
-### Minimal `compose.yml` for Backing Services Only
+Pair the flake with a `process-compose.yaml` at the repo root:
 
 ```yaml
-# docker-compose.services.yml
-services:
+# process-compose.yaml
+version: "0.5"
+processes:
   postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: devdb
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
-volumes:
-  pgdata:
+    command: dev-postgres
+    readiness_probe:
+      exec:
+        command: pg_isready -h "$PWD/.data/sockets" -p 5432
+      period_seconds: 2
+  valkey:
+    command: dev-valkey
+    readiness_probe:
+      exec:
+        command: valkey-cli -p 6379 ping
+      period_seconds: 2
 ```
 
-### Starting the Environment
+Add `.data/` to `.gitignore`. Entering the directory with `direnv` loads Node 22, `psql`, and `process-compose`; running `process-compose up` starts PostgreSQL and Valkey with a TUI, health checks, and clean shutdown on `Ctrl-C`.
+
+## Step 3: Keep Rootless Podman for True Container Needs
+
+When a team still relies on third-party OCI images (for example, LocalStack, Temporal, or proprietary vendor containers), enable rootless Podman on NixOS with Docker CLI compatibility instead of running Docker Desktop:
+
+```nix
+# modules/roles/workstation.nix
+{ pkgs, ... }:
+{
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+    dockerSocket.enable = true;
+    defaultNetwork.settings.dns_enabled = true;
+  };
+
+  environment.systemPackages = with pkgs; [
+    podman-compose
+  ];
+}
+```
+
+> [!NOTE]
+> `dockerCompat = true` provides a `docker` wrapper binary pointing at Podman, and `dockerSocket.enable = true` exposes `/run/podman/podman.sock` (or `/run/user/$UID/podman/podman.sock` rootless) so tools like `testcontainers` work without a privileged Docker daemon.
+
+## Step 4: Build Production OCI Images from the Same Flake
+
+Instead of maintaining a separate `Dockerfile` that drifts from `flake.nix`, generate minimal OCI images directly with `pkgs.dockerTools.buildLayeredImage`:
+
+```nix
+# Inside outputs forAllSystems
+packages.container = pkgs.dockerTools.buildLayeredImage {
+  name = "my-service";
+  tag = "latest";
+  contents = [ pkgs.cacert pkgs.nodejs_22 ];
+  config = {
+    Cmd = [ "${pkgs.nodejs_22}/bin/node" "/app/server.js" ];
+    ExposedPorts."8080/tcp" = {};
+  };
+};
+```
+
+Load the resulting tarball directly into Podman without a registry:
 
 ```bash
-# 1. Start lightweight backing databases in the background
-podman compose -f docker-compose.services.yml up -d
-
-# 2. Enter your native, ultra-fast Nix development shell
-nix develop
-
-# 3. Run your application inner loop at native speed
-air
+nix build .#container
+podman load < result
 ```
 
----
+## Common Failure Modes
 
-## Performance Benchmark: Inner-Loop Compilation
-
-In real-world engineering environments, the compilation speedups when moving from Docker Desktop bind mounts to native Nix devShells are dramatic:
-
-| Benchmark Task | Docker Desktop (VirtioFS) | Native Nix devShell | Speedup |
-|----------------|---------------------------|---------------------|---------|
-| `cargo build` (Clean build, 150 crates) | 84.2 s | 19.8 s | **4.25x faster** |
-| `npm install` (1,200 packages) | 52.6 s | 11.2 s | **4.70x faster** |
-| `go test ./...` (Microservices suite) | 38.1 s | 7.4 s | **5.15x faster** |
-| Hot Reload Trigger Latency | 1.8 s – 4.5 s | **< 80 ms** | **Instantaneous** |
-| Host Memory Consumed at Idle | 8.5 GB | **0 MB** | **Zero idle tax** |
-
-## Checkpoint
-
-- [ ] All development compilers, tools, and linters execute as native host binaries.
-- [ ] No heavy VM is required to edit, compile, or run unit tests.
-- [ ] Stateful databases run as decoupled background containers on standard ports.
-- [ ] File watchers and hot module reloading trigger instantaneously with zero dropped events.
-- [ ] Developers on macOS and Linux share the exact same `flake.nix` specification.
+| Symptom | Root Cause | Resolution |
+|---|---|---|
+| `postgres` fails with `lock file "/run/postgresql/.s.PGSQL.5432.lock" could not be created` | `postgres` defaulted to system socket directory `/run/postgresql` | Pass `-k "$PGHOST"` pointing to `$PWD/.data/sockets` |
+| Two projects conflict on port `5432` or `6379` | Both `process-compose.yaml` files bind the same default TCP port | Parameterize ports via `.envrc` or connect over Unix domain sockets (`PGHOST=$PWD/.data/sockets`) |
+| `testcontainers` fails with `Cannot connect to the Docker daemon` | `DOCKER_HOST` is unset for rootless Podman user socket | Export `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock` |
+| `apt-get` habit leaves unpinned `latest` versions in docs | Image tags like `postgres:17` float over time | Pin `nixpkgs` in `flake.lock` so CI and every workstation run identical minor versions |
+| `.data/` grows unbounded or breaks `git status` | Local database state is tracked or left unignored | Add `.data/` to `.gitignore` and provide a `just clean-data` target |

@@ -4,428 +4,221 @@ title: Installing NixOS
 
 # Installing NixOS
 
-**Goal:** Install a **disposable** NixOS **26.05 “Yarara”** lab system (VM strongly preferred), boot it, capture hardware config notes, and prepare for flake-based management in the next chapter.
+NixOS supports two primary installation workflows: an **interactive ISO install** (`parted` + `nixos-generate-config` + `nixos-install`) for single machines where you want direct shell visibility, and an **unattended declarative install** (`disko` + `nixos-anywhere`) for repeatable bare-metal and VM provisioning from an existing flake. Both workflows produce the same result: a bootable `/nix/store`, `/etc/nixos`, and an initial system generation.
 
-The command-by-command run that starts from the minimal ISO, writes the flake before the first reboot, and adds Plasma as a second generation is [Minimal ISO to a desktop](../16-misc/03-minimal-iso-to-desktop.md). This chapter stays the map.
+## Pre-install decisions
 
-> [!IMPORTANT]
-> Do **not** experiment on your only daily-driver disk. Use a VM, spare machine, or spare disk. Reinstall without drama is a feature.
+Lock down four layout choices before touching any disk:
 
+| Decision | Recommendation (2025–2026) | Why |
+|----------|----------------------------|-----|
+| Firmware mode | **UEFI** (`systemd-boot`) | Simpler than GRUB; writes clean BLS entries to `/boot/loader/entries/` |
+| `/boot` (ESP) size | **`1024 MiB` (1 GiB) minimum** | 512 MiB fills up after ~5–8 kernel generations (see [Boot partition full](19-boot-partition-full.md)) |
+| Root filesystem | `ext4` (simple) or `btrfs` (`@`, `@nix`, `@home`) | Btrfs snapshots + compression pair well with `/nix`; `ext4` has lowest ops overhead |
+| Swap | `zramSwap.enable = true;` (+ swapfile/partition if hibernating) | Compresses RAM pages cleanly without consuming fixed disk |
 
-## Why this chapter matters
+> [!WARNING]
+> Boot the installer ISO in **UEFI mode**, not Legacy BIOS/CSM. Verify `/sys/firmware/efi/efivars` exists before partitioning; otherwise `systemd-boot` installation fails at the end of `nixos-install`.
 
-Generations, rollback, modules, and firewall only become real on a host. Concepts was the package manager + language. This part is **owning a machine** as code—starting with a clean install.
+## Workflow 1: Interactive ISO install
 
-Ops motivation: every production NixOS story begins with a first generation that boots. Install literacy (UEFI, ESP, generate-config, credentials) is how you recover when experiments go wrong.
-
----
-
-## Theory 1 — What you are installing
-
-| Piece | Role |
-|-------|------|
-| NixOS | Linux distribution built from Nix modules |
-| nixpkgs 26.05 “Yarara” | Package + module set baseline for this book |
-| Installer image | Live environment to partition + install |
-| First generation | Initial system closure after install |
-
-After install you have a bootable system. **Flake ownership** is the flake hosts chapter—this chapter can use installer defaults, but mentally prepare to migrate immediately.
-
-### Release identity
+Boot the NixOS minimal ISO, verify network connectivity and UEFI mode, then switch to a root shell (`sudo -i`).
 
 ```bash
-# after install
-nixos-version
-cat /etc/os-release
+# Confirm UEFI mode
+ls /sys/firmware/efi/efivars
+
+# Identify target disk (for example /dev/vda or /dev/nvme0n1)
+lsblk -d -o NAME,SIZE,MODEL
 ```
 
-Confirm **26.05**, not accidental unstable, when following this book’s baseline.
+### 1. Partition and format the disk
 
----
-
-## Theory 2 — Disposable VM emphasis
-
-| Host choice | Recommendation |
-|-------------|----------------|
-| **VM (QEMU/KVM, UTM, VirtualBox, VMware, …)** | **Preferred** |
-| Spare laptop/NUC | Good |
-| Dual-boot daily driver | Risky for learning |
-| Cloud VM | Fine if you accept networking/SSH from the start |
-
-### VM resources (practical)
-
-| Resource | Starting point |
-|----------|----------------|
-| RAM | 4–8 GB |
-| Disk | 40–64 GB+ |
-| CPU | 2+ cores |
-| Firmware | **UEFI** if available |
-| Snapshot | Take one after first successful boot |
-
-Snapshots turn “I broke GRUB” into “restore 30 seconds.”
-
-### Networking modes (hypervisor)
-
-| Mode | Use |
-|------|-----|
-| NAT | Simple outbound; port-forward for SSH |
-| Bridged | LAN IP like a physical host |
-| Host-only | Isolated lab segment |
-
-Record the mode in notes—the networking chapter needs it.
-
----
-
-## Theory 3 — UEFI vs legacy BIOS
-
-| Mode | Common loader on NixOS |
-|------|------------------------|
-| UEFI | **systemd-boot** (often default) or GRUB EFI |
-| BIOS/CSM | GRUB |
-
-Prefer UEFI for new labs. Note which you used—the boot and hardware chapter returns to boot loaders.
-
-### ESP requirements
-
-| Need | Typical |
-|------|---------|
-| ESP size | 512 MB–1 GB FAT32 |
-| Mount during install | `/mnt/boot` |
-| Variables | `canTouchEfiVariables` often true on real UEFI |
-
----
-
-## Theory 4 — Disk layout options
-
-### Manual (classic installer path)
-
-1. Partition (ESP + root, optional swap)
-2. Format
-3. Mount at `/mnt`, ESP at `/mnt/boot`
-4. `nixos-generate-config --root /mnt`
-5. Edit `configuration.nix`
-6. `nixos-install`
-
-### Disko (intro only)
-
-**Disko** declares disks as code. Full Disko redesign is in the **Ops and fleet** part. In this chapter:
-
-- Know Disko exists
-- Optionally follow a **simple** Disko example if you already know it
-- Otherwise **manual once** is fine and educational
-
-Do not block install on learning Disko deeply here.
-
-### Suggested simple layout (UEFI)
-
-```text
-ESP  (vfat)  512MB–1GB   → /boot
-root (ext4 or btrfs)     → /
-swap (optional)
-```
-
-### Why not exotic FS on first install?
-
-ZFS/btrfs fancy layouts are powerful and easy to misconfigure. Prefer **boring** for the first bootable lab; redesign later with Disko when you understand state.
-
----
-
-## Theory 5 — `nixos-generate-config` outputs
-
-| File | Role |
-|------|------|
-| `hardware-configuration.nix` | Detected devices, fileSystems, initrd modules |
-| `configuration.nix` | High-level system config (you own this) |
-
-**Rules of thumb**
-
-- Treat `hardware-configuration.nix` as machine-specific; rarely hand-merge casually
-- Put policy (users, services, packages) in `configuration.nix` / modules
-- Next chapter both get imported from a flake
-
-### What generate-config is good at
-
-| Captures well | Does not invent for you |
-|---------------|-------------------------|
-| Disk UUIDs | Hostname policy |
-| Initrd modules for disks | Firewall policy |
-| Basic boot bits | SSH keys |
-
----
-
-## Theory 6 — Installer networking and time
-
-Install needs:
-
-- Network for substitutes (unless offline media strategy)
-- Correct clock helps TLS
+Replace `/dev/vda` with your actual target device. This creates a 1 GiB EFI System Partition and an `ext4` root partition:
 
 ```bash
-# live environment examples (names vary)
-ip a
-ping -c 2 1.1.1.1
-timedatectl 2>/dev/null || date
+DISK=/dev/vda
+
+parted -s "$DISK" -- mklabel gpt
+parted -s "$DISK" -- mkpart ESP fat32 1MiB 1025MiB
+parted -s "$DISK" -- set 1 esp on
+parted -s "$DISK" -- mkpart root ext4 1025MiB 100%
+
+mkfs.fat -F 32 -n boot "${DISK}1"
+mkfs.ext4 -L nixos "${DISK}2"
 ```
 
-Broken DNS in the live environment looks like “NixOS install is broken.”
+> [!NOTE]
+> On NVMe devices (`/dev/nvme0n1`), partition device names carry a `p` separator (`${DISK}p1`, `${DISK}p2`) rather than `${DISK}1`.
 
----
+### 2. Mount filesystems and generate hardware config
 
-## Theory 7 — First boot mental model
+Mount root first, then `/mnt/boot`, and generate the initial NixOS configuration:
 
-After `nixos-install` and reboot:
+```bash
+mount /dev/disk/by-label/nixos /mnt
+mkdir -p /mnt/boot
+mount -o umask=0077 /dev/disk/by-label/boot /mnt/boot
 
-```text
-bootloader → kernel+initrd → stage-1/2 → systemd → multi-user
-system profile: /nix/var/nix/profiles/system
-generation N is current
+nixos-generate-config --root /mnt
 ```
 
-You can log in as root or the user you created. **Prefer SSH key setup ASAP** (users chapter formalizes); avoid building habits around password-only remote root.
+Inspect `/mnt/etc/nixos/hardware-configuration.nix` to confirm `fileSystems."/"`, `fileSystems."/boot"`, and `boot.initrd.availableKernelModules` were detected accurately.
 
-### Activation vs “files on disk”
+### 3. Configure initial host settings
 
-The installed system is a **closure** activated into place—not a traditional unpack of a rootfs tarball only. Generations will make that concrete in the rebuild chapter.
-
----
-
-## Theory 8 — Credentials hygiene on a lab
-
-| Practice | Why |
-|----------|-----|
-| Unique lab password | Compromise isolation |
-| Note in password manager | Labs still get attacked if exposed |
-| Prefer host-only networking until ready | Reduce drive-by SSH noise |
-| Snapshot before experiments | Fast recovery |
-| Temporary `initialPassword` only | Rotate; prefer keys |
-
----
-
-## Theory 9 — `system.stateVersion`
+Edit `/mnt/etc/nixos/configuration.nix` so your new host boots with flakes enabled, SSH reachable, and a wheel user ready:
 
 ```nix
-system.stateVersion = "26.05";
-```
+{ config, pkgs, ... }:
 
-This is **not** “current release tracking.” It tells NixOS which stateful defaults to preserve for compatibility. Set it to the release you **installed**; read release notes before ever changing it.
-
----
-
-## Theory 10 — Minimal install config knobs
-
-Focus during first install:
-
-| Knob | Why |
-|------|-----|
-| Boot loader enable | Must boot |
-| Hostname | Identity |
-| User + wheel | Admin path |
-| Optional SSH | Remote lab convenience |
-| Timezone | Sanity |
-| Experimental features | Smoother flake migration |
-
-Defer fancy services until the flake is source of truth.
-
----
-
-## Worked examples bank
-
-### Example A — Download image
-
-Use official docs for current ISO:
-
-- [https://nixos.org/download/](https://nixos.org/download/)
-
-Pick **26.05** graphical or minimal ISO matching your arch (`x86_64`, `aarch64`).
-
-Verify checksums when provided.
-
-### Example B — Partition sketch (sfdisk/parted-level ideas)
-
-```text
-/dev/vda1  EFI System  FAT32  /boot
-/dev/vda2  Linux root  ext4   /
-```
-
-Device names: `vda` (virtio), `sda`, `nvme0n1`—use what the live system sees (`lsblk`).
-
-### Example C — Generate + install skeleton
-
-```bash
-# after mounts ready
-sudo nixos-generate-config --root /mnt
-sudo nano /mnt/etc/nixos/configuration.nix
-sudo nixos-install
-# set root password when prompted
-```
-
-### Example D — Minimal configuration knobs to set *during* install
-
-```nix
 {
   imports = [ ./hardware-configuration.nix ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  networking.hostName = "lab";
-  time.timeZone = "UTC"; # set yours
+  # Keep boot menu uncluttered; prevents /boot exhaustion
+  boot.loader.systemd-boot.configurationLimit = 10;
+
+  networking.hostName = "lab-host";
+  networking.networkmanager.enable = true;
+
+  time.timeZone = "UTC";
+
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   users.users.alice = {
     isNormalUser = true;
-    extraGroups = [ "wheel" ];
-    # initialPassword only for offline lab convenience — rotate later
-    initialPassword = "changeme";
+    extraGroups = [ "wheel" "networkmanager" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAA... alice@workstation"
+    ];
   };
 
-  services.openssh.enable = true; # if you want SSH into VM
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  services.openssh.enable = true;
+  zramSwap.enable = true;
 
-  system.stateVersion = "26.05"; # match release; do not casually change later
+  environment.systemPackages = with pkgs; [
+    vim
+    git
+    curl
+  ];
+
+  # Set once at install time; never bump casually later.
+  system.stateVersion = "26.05";
 }
 ```
 
-Exact options must match your installer generation—adapt from generated file rather than blind paste.
-
-### Example E — Mount checklist before generate-config
+### 4. Install and set initial passwords
 
 ```bash
-lsblk -f
-findmnt /mnt
-findmnt /mnt/boot
-# ESP must be mounted or boot will fail later
+nixos-install --root /mnt
 ```
 
----
+At the end of `nixos-install`, you are prompted to set the `root` password. Also set a password for `alice` before rebooting so `sudo` works:
 
-## Lab 1 — Plan and snapshot strategy
+```bash
+nixos-enter --root /mnt -c 'passwd alice'
+umount -R /mnt
+reboot
+```
 
-Write in `~/lab/nixos-book/host/install/NOTES.md` (on the **workstation**):
+## Workflow 2: Unattended install with `disko` and `nixos-anywhere`
 
-1. Hypervisor / hardware choice
-2. UEFI or BIOS
-3. Disk size
-4. Hostname
-5. Username
-6. Networking mode (NAT/bridge)
-7. Snapshot plan
+When provisioning VMs or bare-metal servers from your workstation, `nixos-anywhere` connects over SSH to a target booted into the NixOS minimal ISO (or any Linux host with `kexec`), partitions the disk declaratively via `disko`, copies the flake closure, and installs NixOS in a single command.
 
----
+Add `disko` to your `flake.nix`:
 
-## Lab 2 — Install NixOS 26.05
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
-1. Boot installer ISO
-2. Partition + format + mount
-3. `nixos-generate-config --root /mnt`
-4. Edit config: hostname, user, boot loader, optional SSH
-5. `nixos-install`
-6. Reboot into installed system
-7. Take a **VM snapshot** labeled `nixos-26.05-fresh-install`
+  outputs = { nixpkgs, disko, ... }: {
+    nixosConfigurations.lab-host = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        disko.nixosModules.disko
+        ./hosts/lab-host/disko.nix
+        ./hosts/lab-host/configuration.nix
+      ];
+    };
+  };
+}
+```
 
-If install fails, journal the error class (bootloader, mount, network, disk).
+Define `hosts/lab-host/disko.nix`:
 
----
+```nix
+{
+  disko.devices = {
+    disk.main = {
+      type = "disk";
+      device = "/dev/vda";
+      content = {
+        type = "gpt";
+        partitions = {
+          ESP = {
+            size = "1G";
+            type = "EF00";
+            content = {
+              type = "filesystem";
+              format = "vfat";
+              mountpoint = "/boot";
+              mountOptions = [ "umask=0077" ];
+            };
+          };
+          root = {
+            size = "100%";
+            content = {
+              type = "filesystem";
+              format = "ext4";
+              mountpoint = "/";
+            };
+          };
+        };
+      };
+    };
+  };
+}
+```
 
-## Lab 3 — Post-install inventory
+Run `nixos-anywhere` from your workstation against the target's temporary root SSH session:
 
-On the new system:
+```bash
+nix run github:nix-community/nixos-anywhere -- \
+  --flake .#lab-host \
+  --target-host root@192.0.2.10
+```
+
+> [!CAUTION]
+> `nixos-anywhere` wipes the disk specified in `disko.devices` without interactive confirmation. Always double-check `--target-host` and `device` in `disko.nix` before executing.
+
+## Post-install verification
+
+Log in to the newly booted host and verify the system generation, bootloader, filesystems, and units:
 
 ```bash
 nixos-version
-uname -a
-lsblk -f
-cat /etc/os-release
-ls /etc/nixos/
+bootctl status | head -n 25
+findmnt --real
+systemctl --failed
 ```
 
-Copy off-box (screenshot/scp) or retype into host `NOTES.md`:
+## Failure modes and troubleshooting
 
-- `nixos-version` output
-- Disk layout
-- Boot loader in use
-- IP address if any
+| Failure | Cause | Fix |
+|---------|-------|-----|
+| `nixos-install` fails with `No space left on device` on `/mnt/nix` | Root partition was not mounted at `/mnt`, writing into live ISO `tmpfs` RAM | Verify `findmnt /mnt` shows your disk before running `nixos-install` |
+| `bootctl` / `efibootmgr` fails during install | Installer ISO was booted in Legacy BIOS mode | Reboot firmware in UEFI mode and verify `/sys/firmware/efi/efivars` |
+| Stage 1 boot hangs: `Timed out waiting for device /dev/disk/by-uuid/...` | Missing storage/NVMe/VirtIO module in `boot.initrd.availableKernelModules` | Boot ISO, mount `/mnt`, add missing module (`nvme`, `virtio_pci`, `ahci`) or re-run `nixos-generate-config` |
+| `nixos-anywhere` fails with `Permission denied (publickey)` | Target ISO `root` has no SSH key or password auth disabled | On target ISO run `passwd` or append your pubkey to `/root/.ssh/authorized_keys` |
+| `/boot` fills up after several rebuilds | ESP sized at 100–512 MiB without `configurationLimit` | Size ESP to `>= 1 GiB` and set `boot.loader.systemd-boot.configurationLimit = 10;` |
 
----
-
-## Lab 4 — Preserve hardware config
-
-```bash
-# on NixOS lab
-sudo cp -a /etc/nixos /root/nixos-etc-backup-$(date +%F)
-```
-
-On workstation notes, record that the flake hosts chapter will create a **flake** and import `hardware-configuration.nix`.
-
-Optional: already enable flakes in system config for a smoother next chapter:
-
-```nix
-nix.settings.experimental-features = [ "nix-command" "flakes" ];
-```
-
-Then `sudo nixos-rebuild switch` once if you edit on the running system.
-
----
-
-## Lab 5 — Break-glass familiarity
-
-Without destroying the snapshot casually:
-
-1. Locate boot menu / how to pick previous generation (may only have gen 1)
-2. Confirm you can log in on console
-3. If SSH enabled, log in from host once
-
----
-
-## Exercises
-
-1. Compare minimal vs graphical ISO trade-offs for your lab.
-2. Document exact `lsblk` before and after partitioning.
-3. Practice mounting ESP incorrectly in a throwaway VM; see the failure mode (snapshot first).
-4. List every password/key created; store only in a password manager.
-5. Write a 10-step reinstall runbook from your real commands.
-6. Note substitute traffic during install (why network mattered).
-7. Identify `system.stateVersion` in your config; explain it to a peer.
-8. Capture `nixos-generate-config` diffs if you re-run after disk changes (careful).
-9. Time a full install; note where you waited on downloads.
-10. Sketch Disko-shaped layout for the *same* partitions (no implement required).
-11. Verify checksum of the ISO you downloaded.
-12. Confirm experimental features enabled before the flake chapter.
-
----
-
-## Common pitfalls
-
-| Symptom | Theory |
-|---------|--------|
-| No bootable device | ESP not mounted at `/mnt/boot` or wrong firmware mode |
-| Install can’t reach cache | Network/DNS in live env |
-| Forgot root password | Live ISO recovery / reinstall—why snapshots matter |
-| `hardware-configuration` wrong root UUID | Generated before final mounts |
-| Using unstable ISO by mistake | Check 26.05 label |
-| Daily driver install “for fun” | Restore from backup; prefer VM next time |
-| Both GRUB and systemd-boot enabled | Loader conflict |
-| Tiny disk | Store fills during first real use |
-
----
-
-## Checkpoint
-
-- [ ] Disposable NixOS 26.05 lab boots
-- [ ] User + privilege path known (root/wheel)
-- [ ] Disk + boot mode documented
-- [ ] `/etc/nixos` inspected
-- [ ] VM snapshot taken (if VM)
-- [ ] Notes stored on workstation
-- [ ] Ready to migrate to a flake repo next
-
----
-
-## Further depth (this book)
-
-| Topic | Chapter |
-|-------|---------|
-| Flake as SoT | [Flake-defined hosts](02-flake-host.md) |
-| Generations | [Rebuild modes and generations](03-rebuild-and-generations.md) |
-| Boot details | [Boot and hardware](10-boot-and-hardware.md) |
-| Disks as code | Ops part: Disko |
-| Filesystems / state | [Filesystems and state](11-filesystems.md) |
+Next: organize your host configuration as a maintainable Git-tracked flake in [Flake-defined hosts](02-flake-host.md).

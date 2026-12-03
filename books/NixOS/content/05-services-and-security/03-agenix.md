@@ -4,342 +4,134 @@ title: agenix (comparison)
 
 # agenix (comparison)
 
-**Goal:** Implement the **same lab secret** once with **agenix**, compare trade-offs to sops-nix, and declare a **house default** (this book: **sops-nix** primary).
+`agenix` applies the Unix philosophy to NixOS secret management: one `age`-encrypted `.age` file per secret, a minimal `secrets.nix` mapping file, and a small shell/activation wrapper that decrypts secrets into `/run/agenix` at boot. Rather than parsing structured YAML or JSON trees like `sops-nix`, `agenix` treats every secret as an opaque byte stream encrypted with `age` (or its Rust implementation `rage`).
 
-> [!NOTE]
-> Comparison chapter ≠ dual-stack forever. After the lab, remove or disable the non-default tool so you maintain one system.
+## Architecture and File Layout
 
+An `agenix` setup consists of two parts: a `secrets.nix` metadata file used solely by the `agenix` CLI on the operator's workstation, and NixOS module declarations evaluated on the target host.
 
-## Why this chapter exists
-
-Both sops-nix and agenix solve “encrypted secrets in git + decrypt on activation.” Teams pick based on:
-
-| Factor | Why it matters |
-|--------|----------------|
-| File format UX | YAML multi-secret files vs one age file per secret |
-| Tooling | `sops` editor vs `agenix` CLI |
-| Ecosystem fit | Docs you read; modules you copy |
-| Complexity | Bootstrap and key distribution |
-
-You should **not** choose from social-media vibes alone. Touch both once.
-
----
-
-## Theory 1 — agenix mental model
-
-[agenix](https://github.com/ryantm/agenix) (and compatible community usage) roughly:
-
-| Concept | Meaning |
-|---------|---------|
-| `secrets.nix` | Maps secret files → public keys allowed to decrypt |
-| `*.age` files | Ciphertext in repo |
-| `age` identities | Private keys on machines/admins |
-| NixOS module | `age.secrets.<name>.file = ./secret.age;` → runtime path |
-
-### Flow
-
-```text
-echo 'PLACEHOLDER' | agenix -e secret.age
-git add secret.age secrets.nix
-nixos-rebuild → decrypt to /run/agenix/... (path scheme per version)
-service reads path
-```
-
----
-
-## Theory 2 — Flake input sketch
+In `secrets.nix`, each `.age` file is mapped to the list of SSH or `age` public keys permitted to decrypt it:
 
 ```nix
-inputs = {
-  nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  agenix.url = "github:ryantm/agenix";
-  agenix.inputs.nixpkgs.follows = "nixpkgs";
-};
-
-# modules list:
-# inputs.agenix.nixosModules.default
-```
-
-Pin and `follows` like any other input (lock discipline).
-
-```bash
-nix flake update agenix
-```
-
----
-
-## Theory 3 — secrets.nix shape
-
-```nix
-# secrets/secrets.nix — public keys only
 let
-  # replace with your real age public keys
-  admin = "age1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-  host  = "age1BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+  alice = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAdminAliceKeyMaterial...";
+  bob = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p";
+  users = [ alice bob ];
+
+  edge01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostEdge01KeyMaterial...";
+  db01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHostDb01KeyMaterial...";
+  systems = [ edge01 db01 ];
 in
 {
-  "lab-demo-token.age".publicKeys = [ admin host ];
+  "wireguard-edge01.age".publicKeys = [ edge01 ] ++ users;
+  "postgres-rep.age".publicKeys = [ db01 edge01 ] ++ users;
+  "backup-restic-env.age".publicKeys = users ++ systems;
 }
 ```
 
-No private keys in this file.
+> [!NOTE]
+> `secrets.nix` is never imported by your NixOS system configuration. NixOS only evaluates the `.age` ciphertext files referenced by `age.secrets.<name>.file`.
 
-### Identity reuse
+## Flake and NixOS Configuration
 
-Reuse **public** age keys from the sops-nix setup when possible so you are not juggling unrelated key material during comparison.
-
----
-
-## Theory 4 — NixOS declaration
+Add `agenix` to `flake.nix` and import `agenix.nixosModules.default`:
 
 ```nix
-{ config, inputs, ... }:
 {
-  imports = [ inputs.agenix.nixosModules.default ];
-
-  age.secrets.lab-demo-token = {
-    file = ../../secrets/lab-demo-token.age;
-    # mode / owner as needed
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    agenix = {
+      url = "github:ryantm/agenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  # config.age.secrets.lab-demo-token.path → runtime path
+  outputs = { self, nixpkgs, agenix, ... }: {
+    nixosConfigurations.edge01 = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        agenix.nixosModules.default
+        ./hosts/edge01/configuration.nix
+      ];
+    };
+  };
 }
 ```
 
-Consumer pattern matches sops-nix: **path at runtime**, never embed content in derivations.
+In `hosts/edge01/configuration.nix`, declare the secrets and point services to their runtime paths under `/run/agenix`:
 
 ```nix
-systemd.services.agenix-demo = {
-  wantedBy = [ "multi-user.target" ];
-  serviceConfig = {
-    Type = "oneshot";
-    RemainAfterExit = true;
-    ExecStart = "/bin/sh -c 'test -r ${config.age.secrets.lab-demo-token.path}'";
+{ config, ... }:
+{
+  # Default identityPaths includes /etc/ssh/ssh_host_ed25519_key and rsa_key;
+  # override explicitly for impermanent root setups.
+  age.identityPaths = [ "/persist/etc/ssh/ssh_host_ed25519_key" ];
+
+  age.secrets = {
+    wireguard-edge01 = {
+      file = ../../secrets/wireguard-edge01.age;
+      owner = "systemd-network";
+      group = "systemd-network";
+      mode = "0400";
+    };
+
+    backup-restic-env = {
+      file = ../../secrets/backup-restic-env.age;
+      mode = "0400";
+    };
   };
-};
+
+  services.restic.backups.daily = {
+    environmentFile = config.age.secrets.backup-restic-env.path;
+    repository = "s3:s3.example.com/edge01-backups";
+    paths = [ "/var/lib" ];
+  };
+}
 ```
 
----
+## CLI Workflow and Rekeying
 
-## Theory 5 — Side-by-side comparison
-
-| Dimension | **sops-nix** | **agenix** |
-|-----------|--------------|------------|
-| Multi-key structured file | Natural (YAML tree) | Usually one file per secret |
-| Edit UX | `sops file` in-place decrypt editor | `agenix -e` |
-| Creation rules | `.sops.yaml` | `secrets.nix` publicKeys |
-| HM integration | Strong story | Available patterns |
-| Learning transfer | SOPS used outside Nix too | Age-centric, Nix-flavored |
-| House default (this book) | **Primary** | Compare once |
-
-### When agenix might still win for you
-
-- You want the simplest possible “one secret, one file” model
-- Your team already standardized on agenix
-- You dislike SOPS YAML tooling
-
-### When sops-nix wins for this curriculum
-
-- Multiple secrets per environment file
-- Same SOPS skills in non-Nix contexts
-- Book consistency for later examples
-
----
-
-## Theory 6 — Dual-running risks
-
-Running both modules on one host:
-
-- Two key bootstraps
-- Two runtime directories
-- Cognitive load on incident response
-
-Acceptable **for one comparison lab**. Not acceptable as permanent undefined state—pick a default before the next service chapters pile on.
-
----
-
-## Theory 7 — Declaring house default
-
-Write in `docs/secrets.md`:
-
-```markdown
-## House default
-
-**sops-nix** for all new secrets.
-
-agenix: lab comparison only; module removed after comparison
-(or: we chose agenix because … — only if you override the book).
-```
-
-If you override the book, do so **explicitly** so later sops-shaped examples are translated consciously.
-
----
-
-## Theory 8 — Re-encryption and rotation
-
-| Event | sops-nix | agenix |
-|-------|----------|--------|
-| Add recipient | update `.sops.yaml`, re-encrypt | update `secrets.nix`, re-encrypt |
-| Rotate value | edit via tool | re-encrypt file |
-| Rotate keys | re-encrypt all files | re-encrypt all `.age` |
-
-Practice rotation on a **placeholder** secret, not production.
-
----
-
-## Theory 9 — Path API discipline (both tools)
-
-```nix
-# GOOD: path reference
-environment.etc."demo-path".text = config.age.secrets.lab-demo-token.path;
-# (still careful: only the path string)
-
-# BAD: content into store
-# environment.etc."demo".text = builtins.readFile config.age.secrets....path;
-```
-
-Same rule as sops: runtime consumers, not eval-time content embedding.
-
----
-
-## Worked example — Same placeholder secret both ways
-
-| Tool | Artifact |
-|------|----------|
-| sops | `secrets/host.yaml` key `lab.demo_token` |
-| agenix | `secrets/lab-demo-token.age` |
-
-Same placeholder value during local edit; different ciphertext formats in git. Runtime paths differ; consumer scripts should use module-provided `.path`.
-
----
-
-## Exercises
-
-### Exercise 1 — Add agenix input
+Authoring and rotating secrets happens through the `agenix` CLI (typically exposed in a flake `devShell`):
 
 ```bash
-# flake input + lock update agenix only
-nix flake update agenix
-nix flake metadata
+# Create or edit a secret using $EDITOR in a temporary tmpfs directory
+nix run github:ryantm/agenix -- -e wireguard-edge01.age
+
+# Re-encrypt all secrets after adding or removing a key in secrets.nix
+nix run github:ryantm/agenix -- -r
 ```
 
-### Exercise 2 — Public keys and secrets.nix
+Because `age` natively supports SSH Ed25519 and RSA keys without converting them to `age1...` strings, `agenix` eliminates the `ssh-to-age` translation step required by `sops-nix`. For faster decryption or `age` plugin support (such as `age-plugin-yubikey`), set `age.ageBin = "${pkgs.rage}/bin/rage";` in your NixOS module.
 
-Reuse **public** age keys from sops-nix if possible. Write `secrets/secrets.nix` with publicKeys only.
+## Side-by-Side Comparison with `sops-nix`
 
-### Exercise 3 — Encrypt one age secret
+While both tools decrypt secrets into `tmpfs` during system activation, their data formats and operational ergonomics diverge sharply:
 
-Using current agenix/age CLI docs for your pin:
+| Dimension | `agenix` | `sops-nix` |
+| :--- | :--- | :--- |
+| **Storage unit** | One `.age` file per secret | Multi-key YAML, JSON, dotenv, or binary files |
+| **Metadata exposure** | None; entire file is opaque `age` ciphertext | Key names and structure are visible in YAML/JSON; only values are encrypted |
+| **Native SSH keys** | Uses `ssh-ed25519` / `ssh-rsa` directly in `secrets.nix` | Requires `ssh-to-age` conversion to `age1...` in `.sops.yaml` |
+| **Config templating** | None built-in; pass `EnvironmentFile`, `LoadCredential`, or use external scripts | Built-in `sops.templates` with `sops.placeholder` substitution |
+| **Service restarts** | Manual (or via `systemd` path/restart triggers) | Built-in `restartUnits` and `reloadUnits` per secret |
+| **Git diffing** | Binary-like diff per `.age` file; zero merge conflicts across unrelated secrets | Line-by-line key diffs; concurrent edits to the same YAML file can conflict |
+| **Cloud KMS / PGP** | `age` and `age` plugins only | `age`, PGP, AWS KMS, GCP KMS, Azure Key Vault, HashiCorp Vault Transit |
 
-```bash
-nix shell github:ryantm/agenix#agenix nixpkgs#age
-# agenix -e secrets/lab-demo-token.age
+### Runtime Activation Behavior
+
+During `nixos-rebuild switch`, `agenix` runs an activation script (`system.activationScripts.agenix`) that creates a new generation directory `/run/agenix.d/<generation>`, decrypts each secret into it, updates the `/run/agenix` symlink atomically, and prunes older `/run/agenix.d` directories.
+
+```text
+/run/agenix -> /run/agenix.d/2
+/run/agenix.d/2/wireguard-edge01   (0400 systemd-network:systemd-network)
+/run/agenix.d/2/backup-restic-env  (0400 root:root)
 ```
 
-Put only a **lab placeholder** value inside.
+If you need a stable path outside `/run/agenix`, set `age.secrets.<name>.path = "/etc/wireguard/private.key";` and `symlink = false;` (or keep the default symlink).
 
-### Exercise 4 — NixOS module + rebuild
+## Failure Modes and Limitations
 
-Declare `age.secrets.…`, rebuild, list runtime secrets dir for agenix:
-
-```bash
-sudo nixos-rebuild switch --flake .#lab
-sudo ls -la /run/agenix 2>/dev/null || sudo ls -la /run/secrets 2>/dev/null || true
-```
-
-Confirm path exists; do not paste secret contents into notes.
-
-### Exercise 5 — Consumer parity
-
-Point a oneshot at `config.age.secrets.lab-demo-token.path` similar to sops-nix. Prove readable by the intended user.
-
-### Exercise 6 — Comparison write-up
-
-One page in the journal:
-
-1. Bootstrap friction: sops vs agenix
-2. Day-2 secret add friction (ongoing maintenance)
-3. Multi-secret ergonomics
-4. Failure modes observed
-5. **Decision:** house default = …
-
-### Exercise 7 — Decommission the non-default
-
-If house default is sops-nix:
-
-1. Remove agenix module from active host imports
-2. Optionally leave encrypted `.age` file as historical artifact or delete
-3. Remove agenix input **or** keep input unused (prefer remove to simplify lock)
-4. Rebuild clean
-
-Opposite steps if you chose agenix (then translate later chapters).
-
-### Exercise 8 — docs/secrets.md house default section
-
-Commit the decision explicitly.
-
-### Exercise 9 — follows check
-
-Confirm agenix input used `follows` while present; clean lock after removal.
-
-### Exercise 10 — Incident note
-
-Add one paragraph: how rotation differs if dual tools had been left enabled.
-
-### Exercise 11 — Team rationale
-
-Write two sentences you would tell a teammate who prefers the other tool.
-
-### Exercise 12 — Path-only audit
-
-```bash
-rg -n 'age\.secrets|sops\.secrets' modules/ || true
-```
-
-Ensure consumers use `.path`.
-
-### Exercise 13 — Rebuild with single stack
-
-```bash
-sudo nixos-rebuild switch --flake .#lab
-nix flake metadata  # no unexpected dual inputs if removed
-```
-
-### Exercise 14 — Future secret list
-
-Map upcoming secrets (DB, proxy DNS token, Grafana) to the **chosen** tool only.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Private key in secrets.nix | Remove; rotate |
-| Wrong public key list | Re-encrypt with correct recipients |
-| Both tools half-configured | Finish decommission exercise |
-| Assuming identical paths | Always use `.path` from the module |
-| Editing ciphertext as plaintext | Use tool entrypoints only |
-| Forgetting follows on agenix input | Fix lock discipline |
-| Leaving dual forever “for flexibility” | Pick one; document override |
-| Comparison without write-up | Decision is the deliverable |
-| Production secrets in comparison | Placeholders only |
-
----
-
-## Checkpoint
-
-- [ ] agenix encrypt + decrypt-on-activate worked once
-- [ ] Comparison table completed in your words
-- [ ] House default declared in `docs/secrets.md`
-- [ ] Non-default tool removed or clearly disabled
-- [ ] Still no plaintext secrets in git
-- [ ] Rebuild succeeds with chosen stack only
-- [ ] Future secrets mapped to one tool
-- [ ] follows/lock cleaned up
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
+- **Passphrase-protected SSH keys:** If an operator's key in `age.identityPaths` has a passphrase, non-interactive boot decryption hangs or fails. Always restrict `age.identityPaths` on servers to passwordless host keys.
+- **Impermanence ordering:** Like `sops-nix`, `agenix` decrypts during stage-2 activation. If `/etc/ssh/ssh_host_ed25519_key` is bind-mounted from `/persist` late in boot, point `age.identityPaths` directly at the `/persist/...` path.
+- **No built-in templating:** When a legacy daemon requires a single JSON/INI config containing two secrets and ten non-secret flags, `agenix` forces you to either encrypt the entire config file (losing Git readability for non-secret flags) or write a `systemd` `ExecStartPre` script with `jq`/`envsubst` to assemble the file at runtime.
+- **Rekeying requires an authorized key:** Running `agenix -r` decrypts and re-encrypts every file in `secrets.nix`. If an operator's key is missing from even one `.age` file, `agenix -r` will fail on that file unless `--passphrase` or an existing authorized key is available.

@@ -1,20 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 230" role="img" aria-label="Input-addressed versus content-addressed Nix derivations preventing cascading rebuilds" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="820" height="230" fill="#ffffff" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Input-Addressed vs. Content-Addressed (CA) Derivations: Early Cutoff</text>
-  <rect x="30" y="65" width="360" height="140" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="210.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Input-Addressed (Classic Nix)</text>
-  <text x="210.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Hash depends on all build inputs</text>
-  <text x="210.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Comment change in glibc changes hash</text>
-  <text x="210.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Triggers mass rebuild of 10,000+ packages</text>
-  <text x="210.0" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Simple &amp; deterministic store path</text>
-  <rect x="430" y="65" width="360" height="140" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="610.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Content-Addressed (__contentAddressed)</text>
-  <text x="610.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Hash computed from build OUTPUT bytes</text>
-  <text x="610.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Identical output -&gt; identical store path</text>
-  <text x="610.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Early cutoff halts downstream rebuilds!</text>
-  <text x="610.0" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Requires ca-derivations experimental flag</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Input-addressed versus content-addressed Nix derivations preventing cascading rebuilds" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Input-Addressed vs Content-Addressed Derivations</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Preventing cascading rebuilds when a dependency output is bit-for-bit identical</text>
+<path d="M 184 123 H 280" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="176.5" y="84.0" width="111" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="232" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">hash changed</text>
+<path d="M 400 123 H 495" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="406.0" y="84.0" width="82" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="447" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">re-links</text>
+<path d="M 635 123 H 678" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 30 222 H 790" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 184 295 H 285" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="193.0" y="256.0" width="82" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="234" y="275.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">same NAR</text>
+<path d="M 401 295 H 495" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="410.0" y="256.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="448" y="275.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">reused</text>
+<path d="M 625 295 H 678" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="34" y="86" width="150" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 104 L 34 95 Q 34 86 43 86 L 175 86 Q 184 86 184 95 L 184 104 Z" fill="#e8eef5"/>
+<line x1="34" y1="104" x2="184" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">glibc.drv (comment)</text>
+<text x="44" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">inHash: ...a1b2 -&gt;</text>
+<text x="44" y="150" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  /nix/store/x9k2-</text>
+<text x="109.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Input-Addressed</text>
+<text x="109.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">hash(inputs)</text>
+<path d="M 340.0 95.0 L 368.0 109.0 L 340.0 123.0 L 312.0 109.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 312.0 109.0 L 340.0 123.0 L 340.0 151.0 L 312.0 137.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 368.0 109.0 L 340.0 123.0 L 340.0 151.0 L 368.0 137.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="340.0" cy="109.0" r="3.5" fill="#c53030"/>
+<text x="340.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">libfoo.drv</text>
+<text x="340.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">rebuilt (new path)</text>
+<rect x="495" y="86" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="507" y="97" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="100" x2="512" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="100" x2="517" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="100" x2="522" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="100" x2="527" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="99.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="617" cy="103" r="2.3" fill="#22c55e"/>
+<rect x="507" y="115" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="118" x2="512" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="118" x2="517" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="118" x2="522" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="118" x2="527" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="117.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="617" cy="121" r="2.3" fill="#3b82f6"/>
+<rect x="507" y="133" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="136" x2="512" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="136" x2="517" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="136" x2="522" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="136" x2="527" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="135.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="617" cy="139" r="2.3" fill="#c53030"/>
+<text x="565.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">app.drv + closure</text>
+<text x="565.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">all hashes change</text>
+<rect x="679.5" y="100.0" width="111" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="735" y="119.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">Cascade!</text>
+<text x="735" y="133.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">100% rebuild</text>
+<rect x="34" y="258" width="150" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 276 L 34 267 Q 34 258 43 258 L 175 258 Q 184 258 184 267 L 184 276 Z" fill="#e8eef5"/>
+<line x1="34" y1="276" x2="184" y2="276" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="267" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="267" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="267" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="292" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">__contentAddressed</text>
+<text x="44" y="307" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  = true;</text>
+<text x="44" y="322" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">outHash: sha256:9f0</text>
+<text x="109.0" y="348" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Content-Addressed</text>
+<text x="109.0" y="363" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">hash(NAR output)</text>
+<path d="M 285 269 L 285 321 A 58.0 11 0 0 0 401 321 L 401 269 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 285 287.2 A 58.0 9.35 0 0 0 401 287.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 285 305.4 A 58.0 9.35 0 0 0 401 305.4" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="343.0" cy="269" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="343.0" y="348" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Realisation Map</text>
+<text x="343.0" y="363" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">drv -&gt; outHash match</text>
+<path d="M 560.0 267.0 L 588.0 281.0 L 560.0 295.0 L 532.0 281.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 532.0 281.0 L 560.0 295.0 L 560.0 323.0 L 532.0 309.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 588.0 281.0 L 560.0 295.0 L 560.0 323.0 L 588.0 309.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="560.0" cy="281.0" r="3.5" fill="#2f855a"/>
+<text x="560.0" y="348" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">libfoo &amp; app</text>
+<text x="560.0" y="363" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">cache hit (skipped)</text>
+<rect x="679.5" y="272.0" width="111" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="735" y="291.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Early Cutoff</text>
+<text x="735" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">0 rebuilds</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">CA derivations key store paths on normalized output content, stopping rebuild cascades when outputs match.</text>
 </svg>

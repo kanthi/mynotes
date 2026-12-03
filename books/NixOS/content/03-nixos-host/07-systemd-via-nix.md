@@ -4,357 +4,145 @@ title: systemd via Nix
 
 # systemd via Nix
 
-**Goal:** Express **systemd services and timers** in NixOS modules—ship one custom service + one timer, and verify units with standard systemd tools.
+NixOS compiles `systemd.services`, `systemd.timers`, `systemd.sockets`, `systemd.targets`, and `systemd.tmpfiles.rules` directly into unit files inside `/nix/store/...-unit-<name>/` and links them into `/etc/systemd/system`. Because every unit file is store-addressed, `nixos-rebuild switch` diffs the old and new unit trees to decide whether to `daemon-reload`, restart, or reload each service.
 
-## Why this day exists
+## Anatomy of a `systemd.services.<name>` declaration
 
-NixOS does not replace systemd; it **generates** units. If you only know `systemctl` on mutable distros, you will fight activation. Today connects module options → unit files → runtime.
-
----
-
-## Theory 1 — Module options generate units
+A minimal, production-grade custom service avoids inline shell scripts with hardcoded `/usr/bin` paths, passes package references via Nix interpolation (`${pkgs.python3}/bin/python3`), and pins runtime state via systemd's native directory directives:
 
 ```nix
-systemd.services.hello-lab = {
-  description = "Day17 hello service";
-  wantedBy = [ "multi-user.target" ];
-  serviceConfig = {
-    Type = "oneshot";
-    ExecStart = "${pkgs.coreutils}/bin/echo hello-from-nix";
+{ pkgs, ... }:
+
+{
+  systemd.services.webhook-relay = {
+    description = "Internal Webhook Relay";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+
+    # NixOS adds these packages to the unit's PATH automatically
+    path = [ pkgs.curl pkgs.jq ];
+
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.python3}/bin/python3 ${./scripts/relay.py}";
+      Restart = "on-failure";
+      RestartSec = "5s";
+
+      # Ephemeral / dynamic user or dedicated system user
+      DynamicUser = true;
+      StateDirectory = "webhook-relay";
+      RuntimeDirectory = "webhook-relay";
+      EnvironmentFile = "/run/secrets/webhook-relay.env";
+    };
   };
-};
+}
 ```
 
-On rebuild, NixOS materializes unit files under the system closure and activates them.
+### `script` vs `serviceConfig.ExecStart`
 
-| You write | systemd sees |
-|-----------|--------------|
-| `systemd.services.<name>` | `name.service` |
-| `systemd.timers.<name>` | `name.timer` |
-| `systemd.user.services…` | user units (later/HM) |
+- **`serviceConfig.ExecStart`**: Executes the target binary directly as PID 1 of the service cgroup. Preferred for compiled binaries and single-command daemons because signals (`SIGTERM`, `SIGHUP`) reach the process without a shell wrapper.
+- **`script`**: NixOS wraps the string in a generated `/nix/store/...-unit-script-<name>` bash script (`set -e` is **not** enabled automatically—add `set -euo pipefail` if needed) and sets `ExecStart` to that wrapper. Use `script` only when pre-flight shell logic is unavoidable; otherwise use `ExecStart` + `ExecStartPre`.
 
----
+> [!WARNING]
+> Never embed secrets inside `systemd.services.<name>.environment` or `script`. Every value in a NixOS unit definition is written in plaintext to `/nix/store`, which is world-readable by any local user. Pass secrets through `serviceConfig.EnvironmentFile` or `serviceConfig.LoadCredential` pointing to runtime-decrypted files under `/run/secrets/`.
 
-## Theory 2 — Service essentials
+## Built-in systemd sandboxing and hardening
 
-| Field | Role |
-|-------|------|
-| `description` | Human text |
-| `wantedBy` | Targets that pull this in |
-| `after` / `requires` / `wants` | Ordering/deps |
-| `serviceConfig.Type` | simple, oneshot, notify, … |
-| `serviceConfig.ExecStart` | Command (prefer **absolute store paths**) |
-| `path` | Extra PATH packages for the unit |
-| `script` | Convenience instead of ExecStart in some cases |
-| `enable` / `wantedBy` | Whether it starts |
-
-### Absolute paths matter
+Apply least-privilege sandboxing inside `serviceConfig` for every network-facing or custom service:
 
 ```nix
-ExecStart = "${pkgs.hello}/bin/hello";
-```
-
-Not bare `hello`—units may not share your interactive PATH.
-
----
-
-## Theory 3 — Timers
-
-```nix
-systemd.services.lab-tick = {
-  serviceConfig.Type = "oneshot";
-  script = ''
-    echo "tick $(date -Is)" >> /var/log/lab-tick.log
-  '';
-};
-
-systemd.timers.lab-tick = {
-  wantedBy = [ "timers.target" ];
-  timerConfig = {
-    OnBootSec = "1min";
-    OnUnitActiveSec = "5min";
-    Unit = "lab-tick.service";
+{
+  systemd.services.webhook-relay.serviceConfig = {
+    NoNewPrivileges = true;
+    PrivateTmp = true;
+    PrivateDevices = true;
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    ProtectKernelTunables = true;
+    ProtectKernelModules = true;
+    ProtectControlGroups = true;
+    RestrictNamespaces = true;
+    RestrictRealtime = true;
+    LockPersonality = true;
+    MemoryDenyWriteExecute = true; # Disable only for JIT runtimes (Node, JVM, V8)
+    CapabilityBoundingSet = "";
+    SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+    SystemCallArchitectures = "native";
   };
-};
+}
 ```
 
-| Timer idea | Example |
-|------------|---------|
-| Calendar | `OnCalendar = "daily"` |
-| After boot | `OnBootSec` |
-| Periodic | `OnUnitActiveSec` |
-
-Prefer timers over classic cron on NixOS unless you have a reason.
-
----
-
-## Theory 4 — State directories and permissions
-
-Services that write state need:
-
-- Writable paths (`/var/lib/…`)
-- Correct `User=` / `Group=`
-- Sometimes `StateDirectory=` in `serviceConfig`
-
-```nix
-serviceConfig = {
-  User = "labbot";
-  StateDirectory = "labbot"; # → /var/lib/labbot
-};
-```
-
-Do not write into the Nix store.
-
----
-
-## Theory 5 — Inspecting generated units
+Audit any unit's effective exposure score (0.0 = maximally hardened, 10.0 = completely exposed) with:
 
 ```bash
-systemctl status lab-tick.timer
-systemctl cat lab-tick.service
-journalctl -u lab-tick.service -n 50
-systemctl list-timers --all | head
+systemd-analyze security webhook-relay.service
 ```
 
-`systemctl cat` shows the unit text—great for verifying Nix rendered what you meant.
+## Timers instead of cron
 
----
-
-## Theory 6 — Relationship to `services.*` high-level modules
-
-High-level modules (`services.nginx`, `services.postgresql`) **wrap** systemd units with options, hardening, and firewall hooks. Custom `systemd.services` is the escape hatch and learning tool.
-
-Pattern:
-
-```text
-prefer services.<known> when it exists
-else systemd.services.<custom>
-```
-
----
-
-## Theory 7 — Failure and rollback
-
-A bad unit can fail activation. Generations still help:
-
-1. Fix config
-2. Or rollback generation
-3. `journalctl -xe` for clues
-
-`test` mode is your friend for unit experiments.
-
----
-
-## Worked examples bank
-
-### Example A — oneshot + timer writing a log
-
-See Theory 3.
-
-### Example B — long-running simple service
+`systemd.timers` replace `services.cron` with structured journald logging, randomized jitter (`RandomizedDelaySec`), missed-run catchup (`Persistent = true`), and dependency ordering:
 
 ```nix
-systemd.services.lab-http-static = {
-  wantedBy = [ "multi-user.target" ];
-  after = [ "network.target" ];
-  serviceConfig = {
-    Type = "simple";
-    ExecStart = "${pkgs.python3}/bin/python3 -m http.server 8000 --bind 127.0.0.1";
-    Restart = "on-failure";
+{ pkgs, ... }:
+
+{
+  systemd.services.prune-artifacts = {
+    description = "Prune stale build artifacts";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.findutils}/bin/find /var/lib/artifacts -type f -mtime +14 -delete";
+    };
   };
-};
-# open firewall only if you intentionally expose it
-```
 
-Bind to localhost for lab safety unless you mean to expose.
-
-### Example C — `path` for tools in script
-
-```nix
-systemd.services.lab-path-demo = {
-  path = [ pkgs.jq pkgs.coreutils ];
-  script = ''
-    echo '{"ok":true}' | jq .
-  '';
-  serviceConfig.Type = "oneshot";
-};
-```
-
----
-
-## Lab 1 — Ship `lab-tick` timer
-
-Add service+timer from Theory 3 (adjust log path permissions—use `StateDirectory` or a path you own).
-
-```bash
-sudo nixos-rebuild switch --flake .#lab
-systemctl status lab-tick.timer
-systemctl start lab-tick.service
-journalctl -u lab-tick.service -n 20
-```
-
----
-
-## Lab 2 — `systemctl cat` literacy
-
-```bash
-systemctl cat lab-tick.service
-systemctl cat lab-tick.timer
-```
-
-Annotate in notes: which lines came from your Nix options.
-
----
-
-## Lab 3 — One long-running service (localhost)
-
-Deploy Example B or simpler. Verify:
-
-```bash
-curl -sS http://127.0.0.1:8000/ | head
-systemctl status lab-http-static
-```
-
-Ensure firewall does **not** expose 8000 unless intentional.
-
----
-
-## Lab 4 — Break ExecStart on purpose
-
-Point `ExecStart` at a missing path, rebuild, watch failure, fix, rebuild. Note whether generation advanced.
-
----
-
-## Lab 5 — Document units in README
-
-```markdown
-## Custom units
-- lab-tick.timer: …
-- lab-http-static.service: …
-```
-
----
-
----
-
-## Theory 8 — Hardening starters for custom units
-
-Even lab units benefit from a few defaults:
-
-```nix
-systemd.services.lab-http-static.serviceConfig = {
-  Type = "simple";
-  ExecStart = "${pkgs.python3}/bin/python3 -m http.server 8000 --bind 127.0.0.1";
-  Restart = "on-failure";
-  # hardening starters (tune per workload)
-  NoNewPrivileges = true;
-  PrivateTmp = true;
-  ProtectSystem = "strict";
-  ProtectHome = true;
-  # ReadWritePaths = [ "/var/lib/lab-http" ]; # if needed
-};
-```
-
-Do not cargo-cult every sandbox flag onto a unit that must write state—pair with `StateDirectory` / `ReadWritePaths`.
-
----
-
-## Theory 9 — `systemd.tmpfiles` for paths units need
-
-```nix
-systemd.tmpfiles.rules = [
-  "d /var/log/lab-tick 0755 root root -"
-];
-```
-
-Creates directories at boot/activation. Prefer `StateDirectory=` when the unit’s runtime user owns the state under `/var/lib`.
-
----
-
-## Theory 10 — Activation vs live `systemctl edit`
-
-| Path | SoT? |
-|------|------|
-| Flake `systemd.services.*` | Yes |
-| `systemctl edit --full` drop-ins | Drift; vanishes from mental model |
-| Hand unit in `/etc/systemd/system` | Fights NixOS activation |
-
-If you must debug live, capture the working unit into the flake before the next rebuild.
-
----
-
-## Worked example D — oneshot with `RemainAfterExit`
-
-```nix
-systemd.services.lab-seed = {
-  wantedBy = [ "multi-user.target" ];
-  serviceConfig = {
-    Type = "oneshot";
-    RemainAfterExit = true;
-    ExecStart = "${pkgs.coreutils}/bin/touch /var/lib/lab-seed/ok";
-    StateDirectory = "lab-seed";
+  systemd.timers.prune-artifacts = {
+    description = "Daily artifact pruning";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "03:30";
+      RandomizedDelaySec = "15m";
+      Persistent = true;
+    };
   };
-};
+}
 ```
 
-Useful for “run once to prepare state” patterns without a long-running daemon.
+Verify timer schedules and next trigger times with `systemctl list-timers --all` and test calendar expressions with `systemd-analyze calendar "03:30"`.
 
----
+## Declarative directories with `systemd.tmpfiles.rules`
 
-## Lab 6 — Timer calendar form
-
-Replace interval timer with:
+When a service needs pre-existing directories, ownership, or permissions outside `StateDirectory=` (which systemd creates automatically under `/var/lib`), declare `systemd.tmpfiles.rules` instead of writing imperative `mkdir`/`chown` activation scripts:
 
 ```nix
-timerConfig.OnCalendar = "*-*-* *:0/15:00"; # every 15 minutes — verify syntax
+{
+  systemd.tmpfiles.rules = [
+    # Type Path                  Mode  User       Group      Age Argument
+    "d     /srv/uploads          0750  app-worker app-worker -   -"
+    "z     /srv/uploads          0750  app-worker app-worker -   -"
+  ];
+}
 ```
 
-```bash
-systemctl cat lab-tick.timer
-systemd-analyze calendar '*-*-* *:0/15:00'
+`d` creates the directory if missing; `z` enforces mode and ownership on existing files/directories on every `systemd-tmpfiles` run.
+
+## Extending upstream NixOS module units
+
+To harden or tweak a unit defined by an upstream NixOS module (for example `services.caddy` or `services.postgresql`), merge attributes directly into `systemd.services.<name>`—the NixOS module system merges attrsets cleanly without duplicating the unit:
+
+```nix
+{
+  systemd.services.caddy.serviceConfig = {
+    LimitNOFILE = 65536;
+    RestartSec = "3s";
+  };
+}
 ```
 
-Document which calendar expression you settled on.
+If an upstream module sets a `serviceConfig` key you need to replace rather than append, use `lib.mkForce`. For details on how NixOS decides whether to reload or restart modified units during `switch`, see [activation, reload, restart, and deprecation](12-activation-reload-restart-deprecation.md).
 
----
+## Failure modes and diagnostics
 
-## Lab 7 — Unit dependency map
-
-For your long-running service, write:
-
-```text
-network.target → lab-http-static.service → (curl clients)
-```
-
-Add `after` / `wants` only when real. Over-`requires` makes boot fragile.
-
-
-## Common gotchas
-
-| Symptom | Theory |
-|---------|--------|
-| `Executable not found` | Need store absolute path or `path` |
-| Timer never fires | not `wantedBy` timers.target |
-| Permission denied writing log | state dir / user |
-| Service works manually not under systemd | PATH / env differences |
-| Forgotten firewall | the networking chapter + service ports |
-
----
-
-## Checkpoint
-
-- [ ] Custom service in flake
-- [ ] Custom timer in flake
-- [ ] `systemctl cat` inspected
-- [ ] journalctl read for your unit
-- [ ] Localhost service verified
-
-### Commit
-
-```bash
-cd ~/nixos-config
-git add .
-git commit -m "day17: systemd services and timers"
-```
-
----
+- **Service fails with `status=203/EXEC` or `No such file or directory`**: Either `ExecStart` references a bare command instead of `${pkgs.<pkg>}/bin/<cmd>`, or a script's shebang points to `/bin/bash` instead of `pkgs.writeShellApplication` / `${pkgs.bash}/bin/bash`.
+- **`status=226/NAMESPACE` on startup**: `ProtectSystem = "strict"` or `ReadWritePaths` conflicts with a path that does not exist yet. Ensure the parent directory exists via `StateDirectory=` or `systemd.tmpfiles.rules`.
+- **`MemoryDenyWriteExecute = true` segfaults JIT runtimes**: V8/Node.js, JVM, LuaJIT, and some Python C extensions allocate W^X memory pages. Remove `MemoryDenyWriteExecute = true` for those runtimes.
+- **Unit does not start on boot despite `enable = true`**: Missing `wantedBy = [ "multi-user.target" ];` (for services) or `wantedBy = [ "timers.target" ];` (for timers). Verify with `systemctl is-enabled <unit>`.

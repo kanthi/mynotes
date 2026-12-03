@@ -4,152 +4,151 @@ title: Debugging and Troubleshooting Production Issues
 
 # Debugging and Troubleshooting Production Issues
 
-“Works on my laptop” is a missing `nix log`. The boring default is: **`nix log` → `journalctl` → `why-depends` → `--show-trace` → rollback — before editing a live unit**.
+Production failures in NixOS systems fall into four distinct layers: **evaluation** (attribute resolution and module merging), **realization** (sandboxed derivation builds), **activation** (`switch-to-configuration` and systemd unit transitions), and **store integrity** (corrupted paths or SQLite lock contention). Isolating which layer failed determines the exact diagnostic toolset to use.
 
-## Mental model
+## Evaluation Debugging
 
-| Symptom | First tool |
-|---|---|
-| Build failed | `nix log /nix/store/…drv` |
-| Eval failed | `--show-trace`, `nix repl .#` |
-| Unit dead after switch | `systemctl status`, `journalctl -u` |
-| Closure huge | `nix path-info -Shr`, `why-depends` |
-| Will not boot | Previous generation in systemd-boot |
+Evaluation errors happen before any compiler runs or any file is downloaded. Common culprits include infinite recursion in NixOS modules, missing attributes after a `flake.lock` update, and unexpected type mismatches.
 
-`vim /etc/systemd/system/foo.service` is undone by the next switch (or by impermanence). Put the flag in Nix. Live drop-ins from `systemctl edit` are unmanaged state.
+### Tracing and Interactive REPL Debugger
 
-The log of a failed build lives in the store. CI can `nix log` the same drv hash the laptop saw. That is the whole point of a content-addressed failed build: the bytes of the log are the same everywhere.
+Run failing evaluations with `--show-trace` to inspect the full call stack, or pass `--debugger` to drop directly into the Nix REPL at the exact frame where an assertion or `throw` fired:
 
-## Worked examples
+```bash
+# Inspect stack trace on an evaluation failure
+nix eval .#nixosConfigurations.prod-01.config.system.build.toplevel.drvPath --show-trace
 
-### Case 1: Build log
+# Drop into an interactive debugger at the point of failure
+nix build .#nixosConfigurations.prod-01.config.system.build.toplevel --debugger
+```
 
-Save as `fail.nix`:
+Inside the `--debugger` prompt, use `:st` to print the stack trace, `:env` to list variables bound in the current lexical scope, and `:p <expr>` to force-print lazy attribute sets.
+
+When debugging lazy Nix expressions without halting execution, insert `lib.traceValSeqN` (or `builtins.trace`) temporarily:
 
 ```nix
-# fail.nix
-{ pkgs ? import <nixpkgs> { } }:
-
-pkgs.runCommand "desk-fail" { } ''
-  echo boom >&2
-  false
-''
+let
+  resolvedPorts = lib.traceValSeqN 2 config.networking.firewall.allowedTCPPorts;
+in
+  resolvedPorts
 ```
+
+`lib.traceValSeqN 2` evaluates the value two levels deep before printing it to `stderr`, preventing `<thunk>` placeholders that obscure nested attribute sets.
+
+### Pinpointing Unexpected Rebuilds and Closure Bloat
+
+When a minor configuration tweak triggers a massive rebuild of `glibc` or `systemd`, compare the old and new `.drv` files with `nix-diff` (from `nixpkgs#nix-diff`):
 
 ```bash
-nix-build fail.nix
-nix log $(nix-instantiate fail.nix)
-nix build .#desk-api --print-build-logs
+nix-diff \
+  /nix/store/aaaa...-nixos-system.drv \
+  /nix/store/bbbb...-nixos-system.drv
 ```
 
-You should see `boom` in the log even after the build is gone from the terminal scrollback. On CI:
+To understand why a production system closure unexpectedly pulls in a heavy runtime dependency (such as `gcc` or `python3`), trace the reference chain with `nix why-depends`:
 
 ```bash
-nix log /nix/store/…-desk-fail.drv
+nix why-depends /run/current-system /nix/store/...-gcc-14.2.0
 ```
 
-### Case 2: Eval trace
+`nix why-depends` prints the exact sequence of store paths and files containing the store hash reference—often revealing an unstripped debug symbol or a wrapper script that embedded a build-time tool.
+
+## Build and Sandbox Failures
+
+When a derivation fails inside its isolated sandbox, Nix discards the temporary build directory unless told otherwise.
+
+### Preserving and Re-Entering Failed Build Sandboxes
+
+Pass `--keep-failed` (`-K`) to retain the sandbox directory on disk, and inspect logs with `nix log`:
 
 ```bash
-nix eval .#nixosConfigurations.app-01.config.networking.hostName --show-trace
+# View the full build log of a failed derivation or store path
+nix log .#packages.x86_64-linux.auth-api
+
+# Rebuild while preserving the build directory on failure
+nix build .#packages.x86_64-linux.auth-api --keep-failed
 ```
 
-Read the **last** frame first. Infinite recursion is usually `rec` + `//` or `final.pkg.overrideAttrs` calling `prev` the wrong way.
-
-```
-error: infinite recursion encountered
-       at /nix/store/…/overlays.nix:4:5
-```
-
-`nix repl .#` then `:lf .` and tab-complete the attr you meant. Do not add `builtins.trace` to production modules and leave it there.
-
-### Case 3: Unit after switch
+Nix prints the preserved directory path (for example, `/tmp/nix-build-auth-api-1.0.drv-0`). Inside that directory, `env-vars` captures every environment variable exported into the builder. To reproduce the failure interactively with the exact build inputs:
 
 ```bash
-systemctl status desk-api --no-pager
-journalctl -u desk-api -n 80 --no-pager
-systemctl cat desk-api
+# Enter a clean shell matching the derivation's buildInputs and nativeBuildInputs
+nix develop .#packages.x86_64-linux.auth-api
+
+# Or inspect the preserved failed build directory with captured environment variables
+mkdir -p /tmp/repro && cp -r /tmp/nix-build-auth-api-1.0.drv-0/* /tmp/repro/
+env -i bash -c 'cd /tmp/repro && source env-vars && unpackPhase && buildPhase'
 ```
 
-`systemctl cat` shows a store path:
+> [!TIP]
+> If a build fails with `hash mismatch in fixed-output derivation`, an upstream tarball or Go/Cargo dependency changed silently or your `vendorHash` is stale. Never copy the reported `got: sha256-...` hash blindly without verifying why the upstream artifact changed.
 
-```
-# /nix/store/…-unit-desk-api.service/desk-api.service
-[Service]
-ExecStart=/nix/store/…-desk-api/bin/desk-api
-```
+## Activation and Systemd Diagnostics
 
-A drop-in from `systemctl edit` appears as `/etc/systemd/system/desk-api.service.d/override.conf`. Delete it and encode the change in the flake. On an ephemeral root it is already gone after reboot — which is why “it worked until reboot” is this bug.
+A NixOS configuration can evaluate and build cleanly yet fail during `nixos-rebuild switch` when `switch-to-configuration` activates new systemd units or runs activation scripts.
 
-### Case 4: Unexpected python in the OS closure
+### Dry-Running Activation Changes
+
+Before applying a risky upgrade to a live host, preview which units will be stopped, restarted, or reloaded:
 
 ```bash
-nix path-info -Shr /run/current-system | tail
-nix why-depends /run/current-system nixpkgs#python3
+nixos-rebuild dry-activate --flake .#prod-01
 ```
 
-Output (shape):
-
-```
-/nix/store/…-nixos-system-app-01-26.05
-└───/nix/store/…-desk-wrapper
-    └───/nix/store/…-python3-3.12.x
-```
-
-Cut the edge (a wrapper, `propagatedBuildInputs`, a shebang). Re-switch. Measure `path-info -Shr` before and after. gcc in the **runtime** closure of `desk-api` is the same class of bug.
-
-### Case 5: Rollback then revert git
+If `switch` fails mid-transition, inspect the activation logs and failed units immediately:
 
 ```bash
-sudo nixos-rebuild list-generations | tail
-sudo nixos-rebuild switch --rollback
-git log -1 --oneline
-git revert HEAD
-colmena apply --dry-run --on app-01
+# Check failed systemd units and recent activation journal entries
+systemctl --failed
+journalctl -b -u "nixos-rebuild*" -u systemd-sysusers -n 100 --no-pager
+
+# Verify unit file syntax and dependency cycles statically
+systemd-analyze verify /etc/systemd/system/auth-api.service
 ```
 
-Rollback without a git revert means the next Colmena apply re-breaks the box. The generation on metal and the flake in git must agree.
-
-If the box will not boot, pick the previous generation in systemd-boot. Then SSH in and revert.
-
-Diff two system closures when “what changed?” is the ticket:
+If a new generation leaves the host degraded (for example, a broken firewall rule or failing database migration), roll back immediately to the previous working generation without rebuilding:
 
 ```bash
-nix-diff /run/current-system /nix/var/nix/profiles/system-43-link
+# List available system generations
+nixos-rebuild list-generations
+
+# Switch back to the previous generation immediately
+sudo /nix/var/nix/profiles/system-42-link/bin/switch-to-configuration switch
 ```
 
-Or, without `nix-diff`:
+## Store Corruption and Daemon Recovery
+
+Sudden power loss, full disks, or buggy filesystem drivers can corrupt files in `/nix/store` or leave stale locks in the Nix SQLite database (`/nix/var/nix/db/db.sqlite`).
+
+### Verifying and Repairing Store Paths
+
+Run `nix-store --verify` to cross-check every path's NAR hash on disk against the Nix database:
 
 ```bash
-nix store diff-closures /run/booted-system /run/current-system
+# Read-only integrity check of the entire store
+sudo nix-store --verify --check-contents
+
+# Repair a corrupted path by re-fetching from configured substituters
+sudo nix-store --repair-path /nix/store/xxxx...-openssl-3.0.14
+
+# Full repair pass across all store paths (slow on large stores)
+sudo nix-store --verify --check-contents --repair
 ```
 
-You should see unit files and store paths, not a wall of llvm.
+> [!WARNING]
+> If a corrupted store path is a locally built derivation not present in any binary cache, `--repair-path` cannot download it and will fail. In that case, delete the path's GC root, run `nix store delete <path>`, and rebuild it from source.
 
-If `switch` failed halfway:
+### Resolving SQLite Lock Contention
+
+Under heavy concurrent builds or abrupt `nix-daemon` kills, clients may report `database is locked` or `cannot open SQLite database`. Check for hung `nix-daemon` worker processes holding file descriptors on `/nix/var/nix/db/db.sqlite`:
 
 ```bash
-systemctl --failed --no-pager
-journalctl -b -p err --no-pager | tail
+sudo fuser -v /nix/var/nix/db/db.sqlite
+sudo systemctl restart nix-daemon
 ```
 
-A failed unit after a successful eval is not a Nix bug — it is the unit. Fix the module, `switch` again. Do not `systemctl reset-failed` and walk away.
+## Common Failure Modes
 
-## The trap
-
-The trap is **`systemctl edit` + reboot “to see.”** Unmanaged state. Impermanence eats it; a persistent root lies to the next apply. The other trap is screenshotting a red CI log instead of `nix log` on the drv.
-
-## The boring rule
-
-- Store logs + journald. Not screenshots.
-- `--show-trace` for eval. `why-depends` for size.
-- Rollback first; bisect the flake second.
-- No live drop-ins. `systemctl cat` must be a store path only.
-- 26.05 `nix log` / `path-info` are enough to start.
-
-## Try this
-
-1. Case 1: `runCommand` with `false`; `nix log` the failed drv.
-2. `systemctl cat sshd` — find `/nix/store`.
-3. `--rollback` after a hostname change on a lab VM, then revert git.
-4. `why-depends` `hello` vs gcc — gcc must not be in the **runtime** closure.
+- **Infinite recursion in `imports` or `mkIf`**: Writing `imports = lib.optionals config.services.foo.enable [ ./foo.nix ];` causes infinite recursion because Nix must evaluate `imports` to know all options before evaluating `config`. Always place `imports` unconditionally and guard module behavior inside `config = lib.mkIf cfg.enable { ... };`.
+- **Impure environment leakage in `nix develop`**: Developers testing fixes inside `nix develop` (which inherits `$HOME`, `$PATH`, and local `~/.config`) may see tests pass locally that fail in `nix build` due to sandbox isolation. Always validate fixes with `nix build --rebuild` or `nix develop --ignore-environment`.
+- **Silent unit restarts skipped due to `X-RestartIfChanged`**: Systemd units configured with `restartIfChanged = false` (common for `postgresql` or `docker` to avoid downtime) will keep running old binaries after `nixos-rebuild switch` until manually restarted or rebooted. Check `systemctl show <unit> -p FragmentPath,ExecMainStartTimestamp` to confirm whether a service is running the new generation's binary.

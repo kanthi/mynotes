@@ -4,302 +4,118 @@ title: Terraform boundary
 
 # Terraform boundary
 
-**Goal:** Draw a clean boundary—**Terraform (or OpenTofu) provisions cloud resources; NixOS owns system configuration**—and produce a sketch you could implement without turning TF into a second module system. Images from the generators chapter + deploy from deploy-rs/Colmena sit on the Nix side; pin OS stories to **26.05**.
+Terraform and OpenTofu manage cloud control-plane APIs—VPCs, subnets, security groups, DNS records, IAM policies, block volumes, and VM instances—whereas NixOS manages everything inside the operating system boundary. Blurring that boundary by running `nixos-rebuild` inside `remote-exec` provisioners or mutating `/etc/nixos` through `cloud-init` shell scripts creates fragile state synchronization bugs. Defining a strict handoff contract keeps both tools deterministic.
 
-> [!NOTE]
-> Full multi-cloud automation is out of scope. A **sharp sketch** with one example resource graph is the bar. Implement only if you already have cloud credentials and want the stretch.
+## Responsibility Split
 
+Each tool has a clear domain of authority:
 
-## Why it matters
+| Layer | Owner | Examples |
+| :--- | :--- | :--- |
+| Cloud network & DNS | Terraform / OpenTofu | VPCs, subnets, NAT gateways, Route53 / Cloudflare records, load balancers |
+| Compute & storage lifecycle | Terraform / OpenTofu | VM instances, attached EBS/Ceph volumes, IAM instance profiles, KMS keys |
+| Partitioning & filesystems | NixOS ([disko](01-disko.md)) | GPT tables, LUKS encryption, ZFS/Btrfs/ext4 layouts |
+| OS & service configuration | NixOS | Kernel sysctls, `systemd` units, packages, local `nftables`, users |
+| Day-2 OS convergence | NixOS fleet tool | [deploy-rs](03-deploy-rs.md), [colmena](04-colmena.md), or `comin` |
 
-Nix people overreach into provisioning; TF people template snowflake user-data forever. The 2026 happy path for many teams:
+> [!IMPORTANT]
+> Never manage the same resource in both places. For example, let Terraform own cloud security groups (macro-level ingress/egress between subnets) and let NixOS own host-level `nftables` (micro-level port binding and loopback isolation), or export Terraform's subnet CIDRs as JSON for NixOS to consume.
 
-```text
-Terraform/OpenTofu: VPC, VM, disks, DNS, IAM, object storage
-        │
-        │  outputs: IP, IDs, SSH target
-        ▼
-Nix flake: Disko/image/deploy-rs/Colmena configure the OS
-```
+## Clean Handoff Patterns
 
-Without a boundary doc, every new hire reinvents the split—and usually badly.
+Two production patterns cleanly connect Terraform/OpenTofu to NixOS without `remote-exec` drift.
 
----
+### Pattern 1: Pre-Built Image + Metadata Handoff
 
-## Theory 1 — Responsibility split
+Build an immutable cloud image with [nixos-generators](06-images-generators.md) in CI, upload it to AWS/GCP/Proxmox, and pass the resulting image ID to Terraform. Terraform provisions the VM from that image and passes only non-secret instance facts (`hostname`, `role`, `private_ip`) via cloud-init user-data or instance metadata tags. Once booted, Day-2 updates flow through `comin` or `colmena`, never through Terraform.
 
-| Concern | Owner | Why |
-|---------|-------|-----|
-| Cloud account / IAM | TF | Lifecycle & policy engines |
-| VM size, subnet, SG | TF | Provider API native |
-| Disk attach / snapshots API | TF | Cloud object model |
-| Packages, services, users | Nix | Pure rebuild story |
-| SSH hardening | Nix | Modules |
-| App releases | Nix / CI | Closures |
-| DNS record for service | Often TF | Or Nix + provider with care |
-| Golden AMI/GCE image build | Nix + CI | Images chapter |
-| Instance launch from image | TF | Provider resource |
+### Pattern 2: OpenTofu + `nixos-anywhere` Bootstrap
 
-**Smell:** 500-line `user_data` shell scripts installing docker by curl.
-
-**Smell:** Nix trying to create AWS VPCs with ad-hoc `runCommand` and keys in the store.
-
----
-
-## Theory 2 — Handoff patterns
-
-### Pattern A — Image + launch
-
-```text
-CI: nix build image → upload AMI/GCE image
-TF: instance from image ID
-Nix: optional second-phase deploy-rs for fast iteration
-```
-
-### Pattern B — Generic distro image + first deploy
-
-```text
-TF: stock NixOS or minimal image + SSH key
-deploy-rs/Colmena: converge to desired closure
-```
-
-### Pattern C — NixOS on metal (no TF)
-
-```text
-Disko + install + deploy-rs
-TF only for adjacent cloud DNS/objects if any
-```
-
-| Pattern | Best when |
-|---------|-----------|
-| A | Immutable cattle, slow-changing base |
-| B | Fast module iteration |
-| C | Homelab / colo |
-
----
-
-## Theory 3 — What to put in TF state vs flake lock
-
-| Artifact | System of record |
-|----------|------------------|
-| VPC ID, instance ID | TF state (remote backend) |
-| nixpkgs rev, module graph | `flake.lock` + git |
-| Deploy proof file | Nix modules |
-| Object storage bucket for backups | TF create; Nix restic config consumes name |
-| DNS API token | Secret manager; neither plaintext git |
-
-Never put TF state in the Nix store. Never put flake lock “truth” only in a random S3 object without git.
-
----
-
-## Theory 4 — OpenTofu vs Terraform
-
-For this book, treat **OpenTofu** and **Terraform** as interchangeable at the boundary level. Choose based on org license/policy. Examples may say TF generically.
+For bare-metal providers or VPS clouds without custom NixOS images (such as Hetzner Cloud or Equinix Metal), OpenTofu provisions the server and network, then hands the IP address to the `nixos-anywhere` Terraform module to install NixOS over SSH on initial creation:
 
 ```hcl
-# versions.tf — illustrative
+# infra/main.tf
 terraform {
-  required_version = ">= 1.6.0"
   required_providers {
-    # provider pins…
-  }
-}
-```
-
----
-
-## Theory 5 — Minimal resource graph (sketch)
-
-```text
-[network]
-  vpc
-  subnet
-  security_group (22 from admin CIDR; 80/443 public if web)
-[compute]
-  instance (ami/image from Nix pipeline or stock)
-  eip / dns A record
-[data]
-  data_volume (optional)
-  backup_bucket
-```
-
-```hcl
-# pseudo-HCL — not a full provider config
-resource "aws_instance" "edge" {
-  ami           = var.nixos_ami # produced by image pipeline
-  instance_type = "t3.small"
-  subnet_id     = aws_subnet.main.id
-  vpc_security_group_ids = [aws_security_group.edge.id]
-  key_name      = var.ssh_key_name # or cloud-init only
-
-  tags = {
-    Role = "edge"
-    Nix  = "flake-managed"
+    hcloud = {
+      source  = "hetznercloud/hcloud"
+      version = "~> 1.49"
+    }
   }
 }
 
-output "edge_ip" {
-  value = aws_instance.edge.public_ip
+resource "hcloud_server" "app" {
+  name        = "app-01"
+  server_type = "cpx21"
+  image       = "debian-12" # Temporary OS pivoted away via kexec
+  location    = "fsn1"
+  ssh_keys    = [var.bootstrap_ssh_key_id]
+}
+
+module "nixos_install" {
+  source = "github.com/nix-community/nixos-anywhere//terraform/all-in-one"
+
+  nixos_system_attr      = "${path.module}/..#nixosConfigurations.app-01.config.system.build.toplevel"
+  nixos_partitioner_attr = "${path.module}/..#nixosConfigurations.app-01.config.system.build.diskoScript"
+  target_host            = hcloud_server.app.ipv4_address
+  instance_id            = hcloud_server.app.id
+
+  # Trigger bootstrap only when the VM instance itself is recreated
+  install_user = "root"
 }
 ```
+
+Binding `instance_id = hcloud_server.app.id` ensures `nixos-anywhere` runs only when Terraform creates or replaces the VM. Subsequent OS updates are deployed with `colmena` or `deploy-rs` rather than `tofu apply`.
+
+## Passing Infrastructure Facts to NixOS
+
+Instead of hardcoding cloud-assigned IPs, bucket names, or volume IDs in two places, export them from OpenTofu as a committed JSON file and read it with `builtins.fromJSON`:
 
 ```bash
-# after apply
-deploy .#edge   # hostname from TF output
+tofu output -json > hosts/app-01/infra-facts.json
 ```
 
----
-
-## Theory 6 — Secrets across the boundary
-
-| Secret | Where |
-|--------|-------|
-| Cloud provider credentials | TF env / CI OIDC—not flake |
-| SSH deploy key | Agent / CI secret—not world-readable |
-| sops age keys | Host persist / secure bootstrap |
-| DB passwords | sops-nix on Nix side after instance exists |
-
-TF `sensitive` outputs still land in state—protect state backends.
-
----
-
-## Theory 7 — Anti-patterns gallery
-
-| Anti-pattern | Prefer |
-|--------------|--------|
-| TF `remote-exec` apt-get | NixOS image + modules |
-| Nix `pkgs.writeScript` creating AWS resources with static keys | TF + IAM roles |
-| Duplicating SG rules in nginx modules only | TF SG + Nix firewall both intentional |
-| Mutating instance packages by hand post-TF | redeploy Nix |
-| One mega root module for all envs | workspaces/stacks + clear envs |
-
----
-
-## Worked example — BOUNDARY.md template
-
-```markdown
-# BOUNDARY.md
-## Owners
-- Cloud resources: Terraform/OpenTofu in repo `infra/`
-- OS/app: Nix flake in repo `nix/`
-
-## Handoff
-1. TF apply → outputs IP, instance id, bucket name
-2. Update flake host inventory / sops if needed
-3. deploy-rs/Colmena apply
-4. Health checks
-
-## Image pipeline
-- Built by: CI job …
-- Consumed by: TF var nixos_ami
-
-## Non-goals
-- TF will not install packages
-- Nix will not create VPCs
-
-## Secrets
-- …
-```
-
----
-
-## Worked example — inventory bridge
+Consume those facts cleanly in NixOS:
 
 ```nix
-# hosts/edge/deployment-ip.nix — generated or hand-updated from TF output
+# hosts/app-01/configuration.nix
+{ ... }:
+let
+  facts = builtins.fromJSON (builtins.readFile ./infra-facts.json);
+in
 {
-  # Prefer automation later; honesty first
-  # deployment target:
-  # networking…
+  networking.hostName = "app-01";
+  services.caddy.virtualHosts."${facts.app_fqdn.value}".extraConfig = ''
+    reverse_proxy 127.0.0.1:8080
+  '';
 }
 ```
 
-```bash
-tofu output -raw edge_ip > /tmp/edge_ip
-# feed deploy hostname
-```
+## Secret Handoff Without State-File Leakage
 
-Automating TF output → flake is optional stretch; **document the manual bridge** first.
+Passing database passwords or TLS private keys from Terraform variables into NixOS evaluation leaks those secrets in two places simultaneously: `terraform.tfstate` (stored in plaintext inside the state JSON) and `/nix/store` (world-readable on the target host).
 
----
+Keep secrets out of both stores:
 
-## Lab — multi-step
+1. **Cloud KMS / IAM**: Terraform creates a KMS key and attaches an IAM role or workload identity to the VM; a NixOS `systemd` service fetches and decrypts secrets at boot.
+2. **Encrypted `sops` / `agenix` bootstrap**: Terraform injects only a public `age` recipient key or provisions an ephemeral bootstrap key via `extra_files` outside `/nix/store`, while the encrypted `.yaml` or `.age` payloads live in Git.
 
-Suggested notes: `~/lab/nixos/ops/terraform`
+## Failure Modes
 
-### Step 1 — Write BOUNDARY.md
+### Out-of-Band `nixos-rebuild` Fighting Terraform Triggers
 
-Fill the template even with zero cloud resources.
+If a Terraform module triggers `nixos-rebuild` whenever a `.nix` file hash changes, running `colmena` or `deploy-rs` out-of-band causes `tofu plan` to attempt reverting the host on the next infrastructure run.
 
-### Step 2 — Draw resource graph
+**Mitigation**: Scope Terraform's `nixos-anywhere` trigger strictly to `instance_id` (VM creation/replacement), and disable `nixos-rebuild` inside Terraform once Day-0 provisioning is complete.
 
-ASCII or mermaid for one environment (lab).
+### Host Key Mismatch After VM Replacement
 
-### Step 3 — Choose pattern A/B/C
+When Terraform destroys and recreates a VM at the same Elastic IP or DNS name, `nixos-anywhere` generates or installs a new SSH host key, causing subsequent `deploy-rs` or `colmena` runs to fail host-key verification.
 
-Record why for your context.
+**Mitigation**: Either preserve the host's SSH identity via `--extra-files` from a secrets manager during bootstrap, or update `known_hosts` automatically as part of your replacement pipeline.
 
-### Step 4 — Optional implement
+### Secrets Embedded in `infra-facts.json`
 
-If credentials exist: one VM + SG + output IP; deploy Nix once.
+Running `tofu output -json > infra-facts.json` when Terraform outputs include `sensitive = true` values writes plaintext credentials into your Git repository and `/nix/store`.
 
-### Step 5 — User-data audit
-
-If any user-data remains, cap it at <20 lines or delete.
-
-### Step 6 — State backend note
-
-Where would state live? Who accesses it?
-
-### Step 7 — Failure story
-
-“TF created VM, deploy failed”—recovery steps.
-
-### Step 8 — Stretch destroy
-
-`tofu destroy` only for disposable lab; never prod without ceremony.
-
----
-
-## Exercises
-
-1. Assign 15 concerns to TF vs Nix vs Shared in a table.
-2. Rewrite a fictional 80-line user-data into image+modules bullets.
-3. Design IAM least privilege for CI that builds AMIs.
-4. Explain why flake lock is not TF state (one paragraph).
-5. Multi-env: how do you stop lab AMI IDs leaking into prod TF?
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Drift: hand-edited security group | TF is source; import or recreate |
-| Deploy to wrong IP | Outputs + inventory discipline |
-| Secrets in TF console output logs | sensitive + log hygiene |
-| NixOS firewall vs cloud SG confusion | Both; document layers |
-| AMI stale | Image pipeline cadence |
-| Two teams, no BOUNDARY.md | Write it |
-| `remote-exec` growth | Delete; bake image |
-
----
-
-## Checkpoint
-
-- [ ] BOUNDARY.md written
-- [ ] Resource graph sketched
-- [ ] Pattern A/B/C chosen
-- [ ] Handoff steps listed
-- [ ] Optional real TF apply or explicit skip
-- [ ] User-data policy stated
-- [ ] State backend thought through
-
-### Commit
-
-```bash
-git add .
-git commit -m "ops: terraform/nix boundary sketch"
-```
-
-Write three personal gotchas before nixosTest.
+**Mitigation**: Keep `infra-facts.json` strictly limited to non-secret topology metadata (IPs, FQDNs, region names, disk device IDs) and fail CI if any sensitive output is serialized into Nix inputs.

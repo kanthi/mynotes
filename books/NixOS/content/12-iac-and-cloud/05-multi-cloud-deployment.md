@@ -4,151 +4,137 @@ title: Multi-Cloud Deployment Patterns
 
 # Multi-Cloud Deployment Patterns
 
-Two clouds is two IAM models, two images, two outages. The boring default is: **one cloud until you have a written reason; if you must span, one flake with two `nixosConfigurations` and two tofu roots — not a unified abstraction layer**.
+Multi-cloud architectures fail most often not from hypervisor differences, but from configuration drift between providers: divergent OS packages, inconsistent firewall rules, and incompatible deployment pipelines per cloud. NixOS eliminates OS-level drift by compiling every host's closure from a single flake, isolating cloud-specific hardware and metadata plumbing into thin provider modules while sharing identical application, security, and observability profiles across AWS, GCP, Azure, and bare-metal providers.
 
-## Mental model
+## Composing Provider-Agnostic Host Profiles
 
-NixOS **closures** are cloud-agnostic. **Images and metadata** are not. An AWS AMI is not a GCP image. `nixos-generators` emits per-format artifacts from the **same** modules.
+Structure `flake.nix` around a strict separation between **roles** (what the machine runs) and **providers** (where the machine boots). A role module never imports cloud-specific kernel parameters or metadata agents; a provider module never configures application services.
 
+```text
+flake.nix
+├── modules/
+│   ├── roles/
+│   │   ├── base.nix          # Hardening, SSH, nix settings, Prometheus node_exporter
+│   │   ├── ingress-proxy.nix # Caddy/Envoy, BGP/Anycast or Tailscale exit
+│   │   └── k8s-worker.nix    # containerd, kubelet, kernel sysctls
+│   └── providers/
+│       ├── aws-ec2.nix       # amazon-image.nix, ENA/NVMe, IMDSv2
+│       ├── gcp-ce.nix        # google-compute-image.nix, google-guest-agent
+│       └── hetzner.nix       # qemu-guest.nix, disko GPT/UEFI
+└── hosts/
+    ├── edge-aws-use1/default.nix
+    ├── edge-gcp-usw1/default.nix
+    └── edge-hetzner-fsn1/default.nix
 ```
-modules/desk-api.nix
-    ├── nixosConfigurations.desk-aws   → amazon image
-    └── nixosConfigurations.desk-gcp   → gce image
-tofu/aws/   state in s3://desk-tf-state/aws
-tofu/gcp/   state in gcs://desk-tf-state/gcp
-```
 
-Do not share state files across clouds. Do not `for_each` `{aws, gcp}` in one root. A lock in the wrong cloud is an outage in the right one.
-
-WireGuard between clouds is a mesh, not a reason to invent a “cloud-agnostic” Nix wrapper.
-
-## Worked examples
-
-### Case 1: Shared module, two hosts
-
-Save as `flake.nix`:
+Each host entry point composes one provider module, one or more role modules, and host-specific identity metadata:
 
 ```nix
-# flake.nix
+# hosts/edge-aws-use1/default.nix
+{ ... }:
 {
-  description = "Desk two-cloud (only if you must)";
+  imports = [
+    ../../modules/providers/aws-ec2.nix
+    ../../modules/roles/base.nix
+    ../../modules/roles/ingress-proxy.nix
+  ];
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  networking.hostName = "edge-aws-use1";
+  myOrg.mesh.overlayIp = "100.64.10.11";
+  myOrg.mesh.region = "us-east-1";
+}
+```
 
-  outputs = { self, nixpkgs }:
-    let
-      mk = name: extra: nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        modules = [
-          ./modules/common.nix
-          extra
-          { networking.hostName = name; }
-        ];
-      };
-    in
-    {
-      nixosConfigurations = {
-        desk-aws = mk "desk-aws" ./hosts/aws.nix;
-        desk-gcp = mk "desk-gcp" ./hosts/gcp.nix;
-      };
+```nix
+# hosts/edge-hetzner-fsn1/default.nix
+{ ... }:
+{
+  imports = [
+    ../../modules/providers/hetzner.nix
+    ../../modules/roles/base.nix
+    ../../modules/roles/ingress-proxy.nix
+  ];
+
+  networking.hostName = "edge-hetzner-fsn1";
+  myOrg.mesh.overlayIp = "100.64.20.11";
+  myOrg.mesh.region = "fsn1";
+}
+```
+
+Because both hosts evaluate against the exact same `nixpkgs` pin in `flake.lock`, `edge-aws-use1` and `edge-hetzner-fsn1` run bit-for-bit identical userland binaries, TLS libraries, and `systemd` unit definitions.
+
+## OpenTofu-to-NixOS Handoff Patterns
+
+In multi-cloud deployments, OpenTofu owns cloud primitives (VPCs, subnets, security groups, load balancers, DNS records, block volumes) while NixOS owns everything inside the guest OS. Three handoff patterns connect them cleanly:
+
+1. **Pre-baked Image IDs**: CI builds `amazonImage` / `googleComputeImage` / `azureImage`, uploads them, and writes a `manifest.json` (or outputs AMI/image IDs) consumed by OpenTofu `variables`. Best for autoscaling groups where instances must boot ready to serve without waiting for `nixos-rebuild`.
+2. **Generic Base Image + `nixos-anywhere`**: OpenTofu provisions an instance from a stock Ubuntu/Debian or minimal NixOS image and passes its public IP via `terraform output -json` to `nixos-anywhere`. Best for stateful pets (databases, ingress nodes) across heterogeneous providers like Hetzner + AWS.
+3. **Pull-on-Boot via Binary Cache**: A minimal NixOS image boots with a `systemd` oneshot that fetches the host closure from a shared binary cache (`attic` or S3-backed cache) and runs `nixos-rebuild switch --flake ...`.
+
+> [!TIP]
+> Avoid `remote-exec` provisioners inside OpenTofu `.tf` files for NixOS deployments. Keep OpenTofu pure to cloud API state, export `outputs` as JSON, and trigger `nixos-anywhere` or `colmena` as a separate pipeline stage. That prevents partial OS failures from tainting OpenTofu state.
+
+## Cross-Cloud Overlay Networking and MTU Discipline
+
+Cloud VPC peering across different vendors (AWS Transit Gateway to GCP Cloud Router) requires redundant IPSec tunnels, BGP ASNs, and per-GB egress charges for control-plane chatter. A WireGuard-based overlay mesh (managed declaratively via `networking.wireguard` or Tailscale/Headscale) decouples node-to-node communication from underlying cloud VPC topologies.
+
+```nix
+# modules/roles/mesh-wireguard.nix
+{ config, lib, ... }:
+let
+  cfg = config.myOrg.mesh;
+in
+{
+  options.myOrg.mesh = {
+    overlayIp = lib.mkOption { type = lib.types.str; };
+    region = lib.mkOption { type = lib.types.str; };
+  };
+
+  config = {
+    networking.wireguard.interfaces.wg0 = {
+      ips = [ "${cfg.overlayIp}/16" ];
+      listenPort = 51820;
+      privateKeyFile = config.sops.secrets."wireguard/private_key".path;
+      # Clamp MTU below 1500 (AWS/GCP default) and 1450 (Azure/tunnelled networks)
+      mtu = 1380;
+      peers = [
+        {
+          publicKey = "PEER_PUBLIC_KEY_BASE64=";
+          allowedIPs = [ "100.64.0.0/16" ];
+          endpoint = "edge-hetzner-fsn1.example.net:51820";
+          persistentKeepalive = 25;
+        }
+      ];
     };
+
+    networking.firewall.allowedUDPPorts = [ 51820 ];
+  };
 }
 ```
 
-Save as `modules/common.nix`:
+> [!WARNING]
+> Asymmetric MTU blackholing is the #1 silent failure in multi-cloud overlays. Azure VMs often enforce a 1400–1450 byte path MTU across VNet gateways, while AWS VPCs default to 1500 or 9001. Setting `mtu = 1380` on `wg0` (or `1280` when IPv6 outer encapsulation is used) prevents fragmented TLS handshakes and stalled `nix copy` transfers over the mesh.
 
-```nix
-# modules/common.nix
-{
-  system.stateVersion = "26.05";
-  services.openssh.enable = true;
-  services.openssh.settings.PasswordAuthentication = false;
-  networking.firewall.enable = true;
-  # desk-api service lives here
-}
-```
+## Portable Secrets Distribution Across Clouds
 
-`aws.nix` / `gcp.nix` own disks, metadata, and the provider's idea of a NIC. `common.nix` owns users, sshd, desk-api.
+Relying on cloud-specific secret managers (AWS Secrets Manager, GCP Secret Manager, Azure Key Vault) forces every role module to carry vendor SDKs and IAM glue. Instead, encrypt secrets in Git using `sops-nix` or `agenix` with host-derived `ssh_to_age` keys, or use a hybrid approach where each cloud's KMS only unseals a single bootstrap key.
 
-### Case 2: Same birth, two clouds
+- **Static / Git-encrypted (`sops-nix`)**: Zero external runtime dependency; works identically on AWS, GCP, Hetzner, and on-prem Proxmox. Ideal for WireGuard keys, TLS origin certificates, and database passwords.
+- **Dynamic / Short-lived (`vault` / OpenBao + SPIFFE)**: Used for rotating database credentials and cloud API tokens across clouds without storing long-lived secrets in Git.
 
-`stateVersion` is birth, not channel. If both hosts are new on 26.05:
+## Binary Cache Placement and Egress Cost Control
 
-```nix
-# already in common.nix
-{ system.stateVersion = "26.05"; }
-```
+Running `nix build` or pulling closures directly from `cache.nixos.org` across dozens of cloud VMs wastes bandwidth and risks rate limits. Worse, serving a single central binary cache from AWS `us-east-1` to GCP and Hetzner triggers AWS internet egress charges ($0.09/GB).
 
-If `desk-aws` was born on 24.11, leave **that** host at `"24.11"` and only set `"26.05"` on the new GCP box. Copy-pasting `stateVersion` across clouds is how you skip a migration.
+To control cost and latency:
+1. Build all host closures once in CI (on x86_64 and aarch64 builders) and push to a single S3-compatible object store with cheap/zero egress (such as Cloudflare R2 or Backblaze B2) or run a regional pull-through cache (`attic` or `harmonia` + Nginx caching proxy) in each cloud region.
+2. Push pre-built closures from CI to target hosts over SSH/overlay only for changed store paths (`colmena apply` or `deploy-rs`), which transfers only the delta rather than pulling full closures.
 
-### Case 3: Images from the generator, not a conversion script
+## Failure Modes and Mitigation
 
-```bash
-nix build .#amazon
-nix build .#gce
-```
-
-Typical artifacts (names follow your generator pin):
-
-```
-result/nixos-amazon-image-26.05.vhd
-result/nixos-image-26.05-x86_64-linux.raw.tar.gz
-```
-
-Do not convert an AMI to GCE with a random script if the generator already has `gce` / `googleComputeImage`. Two formats, one module set.
-
-### Case 4: Separate tofu directories
-
-```
-tofu/aws/main.tf
-tofu/aws/backend.tf    # bucket desk-tf-state, key desk/aws
-tofu/gcp/main.tf
-tofu/gcp/backend.tf    # bucket desk-tf-state, key desk/gcp
-```
-
-Save as `tofu/aws/backend.tf`:
-
-```hcl
-# tofu/aws/backend.tf
-terraform {
-  backend "s3" {
-    bucket = "desk-tf-state"
-    key    = "desk/aws/terraform.tfstate"
-    region = "eu-central-1"
-  }
-}
-```
-
-Different backends. Different credentials. Apply from `tofu/aws` never loads GCP state.
-
-### Case 5: WireGuard between clouds, not a service mesh
-
-If the only reason for two clouds is “HA,” a WireGuard mesh (`10.100.0.0/24`, `/32` peers) plus Colmena is enough. `desk-aws` is `10.100.0.11`, `desk-gcp` is `10.100.0.12`. UDP 51820 on each public NIC. Postgres still only on `wg0`.
-
-Multi-cloud Kubernetes is not a first project. It is a second control plane, a second IAM, and a second way to lose DNS.
-
-```bash
-ls tofu/aws tofu/gcp
-test ! -f tofu/terraform.tfstate && echo 'no shared state at tofu/ (good)'
-```
-
-If a single `terraform.tfstate` sits at `tofu/`, you already merged the roots. Split them before the next apply.
-
-## The trap
-
-The trap is **a “cloud-agnostic” Nix wrapper** that hides AMI vs GCE differences until `tofu apply`. Keep the differences in `aws.nix` / `gcp.nix` where you can read them. The other trap is one terraform state that `for_each`s both clouds.
-
-## The boring rule
-
-- One cloud first. Write the sentence that justifies the second.
-- Same NixOS modules; different image formats and tofu roots.
-- `stateVersion` per host birth — not “whatever the other cloud has.”
-- No shared terraform state.
-- Mesh if you need routing; not a service mesh across clouds on day one.
-
-## Try this
-
-1. List what actually differs between two clouds for the desk (image, IP, disk, IAM).
-2. Draw two tofu dirs on paper. Do not merge them.
-3. Build `.#amazon` and `.#gce` from one module set.
-4. Write the one-sentence reason you need the second cloud — or delete the work.
+| Failure Mode | Root Cause | Mitigation |
+| :--- | :--- | :--- |
+| Provider-specific module breaks another cloud | Importing `amazon-image.nix` in a shared `roles/base.nix` | Enforce `modules/providers/*` vs `modules/roles/*` separation in flake checks |
+| Split-brain DNS during cloud failover | Long TTLs on cloud DNS records (`300s+`) | Keep failover DNS TTLs at `30s`, driven by active health checks |
+| Asymmetric routing drops mesh traffic | Cloud security groups block UDP 51820 or stateful NAT expires | Enable `persistentKeepalive = 25` and open UDP 51820 symmetrically |
+| `nix-build` OOM on small multi-cloud instances | Evaluating/building large closures on 1 GB RAM edge VMs | Build on CI/dedicated builders; deploy closures via `colmena` (`--build-on-target` disabled) |

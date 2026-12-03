@@ -4,339 +4,155 @@ title: A data service pattern
 
 # A data service pattern
 
-**Goal:** Run **one** data service—**PostgreSQL** by default—declaratively on NixOS: module options, state directories, app role/auth via secrets paths, and a written backup story (even if automation is minimal).
+Stateless web applications can be replaced wholesale on every `nixos-rebuild switch`, because their entire runtime state lives in `/nix/store` and ephemeral `/run` directories. Stateful data services—PostgreSQL, Valkey/Redis, ClickHouse, or object stores—split across two worlds: immutable binaries, extensions, and configuration in `/nix/store`, and mutable on-disk data directories in `/var/lib`. Production data service modules on NixOS must keep those two layers decoupled so package updates never corrupt data formats, backups are automated and testable, and local access uses Unix sockets with peer authentication instead of static passwords.
 
-> [!IMPORTANT]
-> DB passwords go through **sops-nix paths**, not Nix strings. Examples use placeholders and path references only.
+## Declarative PostgreSQL configuration
 
-
-## Why this chapter exists
-
-Application servers without state are easy. Real systems need **durable data**:
-
-| Concern | NixOS angle |
-|---------|-------------|
-| Package + unit | `services.postgresql` module |
-| State location | `services.postgresql.dataDir` / ensure on persistent disk |
-| Auth | peer/scram; password files from secrets |
-| Network exposure | localhost first (firewall discipline) |
-| Backups | Not automatic just because Nix is declarative |
-
-Nix rebuilds the **software and config**; it does not magically version your rows.
-
----
-
-## Theory 1 — One DB only (pattern depth)
-
-Depth > zoo. We use PostgreSQL. If you already run another engine at work, the pattern transfers: module → state dir → credentials → firewall → backups.
-
----
-
-## Theory 2 — Minimal PostgreSQL module
+PostgreSQL on NixOS (`services.postgresql`) demonstrates every core principle of the data service pattern: pin the major engine version explicitly, bundle extensions declaratively in the engine closure, prefer peer authentication over `/run/postgresql`, and tune memory and WAL settings in Nix.
 
 ```nix
-# modules/services/postgres.nix
 { config, pkgs, ... }:
 {
   services.postgresql = {
     enable = true;
-    package = pkgs.postgresql_16; # pick a version available on 26.05 pin
-    ensureDatabases = [ "labapp" ];
+
+    # Always pin the major version explicitly to prevent accidental major bumps
+    # across nixpkgs channel or flake updates
+    package = pkgs.postgresql_17;
+
+    # Extensions are compiled against the exact PostgreSQL derivation
+    extensions = ps: with ps; [
+      pgvector
+      pg_stat_statements
+    ];
+
+    ensureDatabases = [ "appdb" ];
     ensureUsers = [
       {
-        name = "labapp";
+        name = "appuser";
         ensureDBOwnership = true;
       }
+      {
+        name = "backup_ro";
+        ensureClauses = {
+          login = true;
+        };
+      }
     ];
+
+    # Peer auth over Unix socket for local systemd units; SCRAM-SHA-256 for any TCP
+    authentication = pkgs.lib.mkOverride 10 ''
+      # TYPE  DATABASE        USER            ADDRESS                 METHOD
+      local   all             postgres                                peer
+      local   sameuser        all                                     peer
+      host    all             all             127.0.0.1/32            scram-sha-256
+      host    all             all             ::1/128                 scram-sha-256
+    '';
+
     settings = {
-      # listen_addresses = "localhost"; # confirm option name on your version
+      listen_addresses = "127.0.0.1";
+      port = 5432;
+      max_connections = 200;
+
+      # Memory tuning (example for a 16 GiB RAM host)
+      shared_buffers = "4GB";
+      effective_cache_size = "12GB";
+      work_mem = "16MB";
+      maintenance_work_mem = "512MB";
+
+      # WAL and observability
+      wal_level = "replica";
+      max_wal_size = "4GB";
+      checkpoint_completion_target = 0.9;
+      shared_preload_libraries = "pg_stat_statements";
+      log_min_duration_statement = 250;
     };
   };
 
-  # Do NOT open 5432 on the host firewall for world access in the default lab.
+  # Protect PostgreSQL from the kernel OOM killer under memory pressure
+  systemd.services.postgresql.serviceConfig.OOMScoreAdjust = -900;
 }
 ```
 
-Verify option names against [search.nixos.org](https://search.nixos.org/options) for 26.05.
+> [!IMPORTANT]
+> When an application service runs as `User = "appuser"` on the same NixOS host, peer authentication lets it connect to `postgresql:///appdb?host=/run/postgresql` with zero database passwords on disk. Only enable TCP `scram-sha-256` when remote clients or containers must connect over the network.
 
----
+## Storage layout and lifecycle hooks
 
-## Theory 3 — State directories and disk
+Data directories must survive OS reinstalls, rollbacks, and disk-space pressure from `/nix/store` builds:
 
-PostgreSQL data lives **outside** the Nix store (mutable).
+- **Dedicated mount or dataset**: Mount `/var/lib/postgresql` on its own volume or ZFS/Btrfs dataset. On ZFS, set `recordsize=8K` (matching PostgreSQL's 8 KiB pages), `compression=lz4`, and `atime=off`. On Btrfs, avoid copy-on-write fragmentation on active WAL/heap files or use `ext4`/`xfs` for predictable IOPS.
+- **Idempotent schema initialization**: `services.postgresql.initialScript` runs **only** when `PGDATA` is initialized for the very first time (`initdb`). Never rely on `initialScript` to apply schema changes to an existing cluster; run application migrations (such as `sqlx migrate run` or `alembic upgrade head`) in an `ExecStartPre` or dedicated oneshot systemd unit ordered `After = [ "postgresql.service" ]`.
 
-| Question | Answer you must know |
-|----------|----------------------|
-| Where is `dataDir`? | Document path |
-| Is it on the disk that survives reinstall? | Ops/impermanence later |
-| What happens on rollback of *system* generation? | Software rolls back; **data may not** |
+## Automated backups and PITR
 
-Impermanence hosts need explicit persistence for DB dirs—note the footgun now.
-
-```bash
-sudo -u postgres psql -c 'SHOW data_directory;'
-```
-
----
-
-## Theory 4 — Credentials
-
-Patterns:
-
-1. **Peer auth** for local system users (good for admin)
-2. **SCRAM password** for app users—password from sops at runtime
-3. **Socket-only** access for local apps
-
-Sketch with sops (illustrative—align with module capabilities):
+Logical dumps (`services.postgresqlBackup`) are simple to restore across major versions, while continuous WAL archiving (`pgbackrest` or `wal-g`) provides Point-in-Time Recovery (PITR) for large databases.
 
 ```nix
-sops.secrets."postgres/labapp_password" = {
-  owner = "postgres";
-  mode = "0400";
-};
-
-# Prefer module-supported passwordFile style options when available.
-# If you script role passwords, run a oneshot that reads the secret path
-# and does not print it.
-```
-
-Never:
-
-```nix
-# BAD
-# services.postgresql.ensureUsers = [{ name = "labapp"; password = "secret"; }];
-```
-
----
-
-## Theory 5 — App connection story
-
-App config should receive:
-
-- Host: `127.0.0.1` or socket
-- DB name: `labapp`
-- User: `labapp`
-- Password: from env file populated at activation from sops
-
-Your TLS front door proxy does **not** replace DB auth. Backend talks to DB on localhost; users talk to proxy on 443.
-
----
-
-## Theory 6 — Backup thought (required cognitive work)
-
-Even a one-node lab needs a plan:
-
-| Element | Example |
-|---------|---------|
-| What | `pg_dump` of `labapp` |
-| When | nightly timer (system or user) |
-| Where | `/var/backups/postgres/` on another disk or remote |
-| Encryption | restic/age to remote (secrets via sops) |
-| Restore test | once per quarter / before capstone |
-
-```bash
-sudo -u postgres pg_dump labapp > /tmp/labapp-dump.sql
-# store off-box in real life; scrub /tmp later
-```
-
----
-
-## Theory 7 — Upgrades
-
-Postgres major upgrades are **not** “change package attr and forget.” They need dump/restore or `pg_upgrade` procedures. Pin a major version intentionally; schedule upgrades.
-
----
-
-## Theory 8 — `ensureDatabases` vs migrations
-
-`ensureDatabases` / `ensureUsers` create **empty** roles/DBs. Application schema is **not** Nix’s job by default.
-
-| Layer | Owner |
-|-------|-------|
-| Package + unit + listen policy | NixOS module |
-| Roles/DBs existence | ensure* options / oneshots |
-| Schema / migrations | App tooling (flyway, django, …) |
-| Data | Backups |
-
----
-
-## Theory 9 — Socket vs TCP local connections
-
-Postgres often exposes a Unix socket under `/run/postgresql`. Local admin via `sudo -u postgres psql` uses peer auth. Apps may use:
-
-```text
-host=127.0.0.1 port=5432
-# or host=/run/postgresql
-```
-
-Pick one, document in `docs/data-service.md`, match app secret env.
-
----
-
-## Worked example — Service + docs
-
-```text
-modules/services/postgres.nix
-docs/data-service.md
-  - version
-  - dataDir
-  - DB/user names
-  - auth method
-  - backup sketch
-  - restore sketch
-```
-
----
-
-## Worked example — Timer sketch for dumps (optional)
-
-```nix
-{ pkgs, ... }:
+{ ... }:
 {
-  systemd.services.labapp-pg-dump = {
-    serviceConfig = {
-      Type = "oneshot";
-      User = "postgres";
-      ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.postgresql}/bin/pg_dump labapp | ${pkgs.gzip}/bin/gzip -c > /var/backups/labapp.sql.gz'";
-    };
+  services.postgresqlBackup = {
+    enable = true;
+    databases = [ "appdb" ];
+    location = "/var/backup/postgresql";
+    startAt = "*-*-* 02:15:00";
+    compression = "zstd";
+    pgdumpOptions = "--format=custom --no-owner";
   };
-  # + timer + StateDirectory/tmpfiles for /var/backups
 }
 ```
 
-Wire carefully (permissions, disk space). Even a commented sketch in the flake beats “we’ll back up later.”
+Pair local dumps with an off-host backup tool (such as `services.restic.backups`) that snapshots `/var/backup/postgresql` after the dump timer finishes.
 
----
+## Safe major version upgrades
 
-## Exercises
+Unlike minor patch updates (`17.1` -> `17.2`), bumping `services.postgresql.package` from `postgresql_16` to `postgresql_17` changes the on-disk catalog format. `postgresql.service` will refuse to start against an older `PGDATA` directory.
 
-### Exercise 1 — Enable PostgreSQL
-
-Add module; rebuild; verify unit:
+Perform major upgrades explicitly with `pg_upgrade` using a temporary Nix shell containing both the old and new server binaries:
 
 ```bash
-sudo systemctl status postgresql
-sudo -u postgres psql -c '\l'
+# 1. Stop writers and PostgreSQL
+sudo systemctl stop myapp.service postgresql.service
+
+# 2. Initialize the new data directory with the target major version
+sudo -u postgres mkdir -p /var/lib/postgresql/17
+sudo -u postgres $(nix build --no-link --print-out-paths nixpkgs#postgresql_17)/bin/initdb -D /var/lib/postgresql/17
+
+# 3. Run pg_upgrade --check before touching production data
+sudo -u postgres $(nix build --no-link --print-out-paths nixpkgs#postgresql_17)/bin/pg_upgrade \
+  --old-bindir=$(nix build --no-link --print-out-paths nixpkgs#postgresql_16)/bin \
+  --new-bindir=$(nix build --no-link --print-out-paths nixpkgs#postgresql_17)/bin \
+  --old-datadir=/var/lib/postgresql/16 \
+  --new-datadir=/var/lib/postgresql/17 \
+  --link --check
 ```
 
-### Exercise 2 — Database and role
+Once `--check` passes, re-run without `--check`, switch `services.postgresql.package = pkgs.postgresql_17;` in your NixOS configuration, run `nixos-rebuild switch`, and execute `vacuumdb --all --analyze-in-stages`.
 
-Confirm `labapp` DB and user via `ensure*` options. Connect:
+## Operational verification
 
 ```bash
-sudo -u postgres psql -d labapp -c 'SELECT 1;'
+# Confirm PostgreSQL socket readiness and active version
+pg_isready -h /run/postgresql
+sudo -u postgres psql -c "SELECT version();"
+
+# Verify declared extensions and database ownership
+sudo -u postgres psql -d appdb -c "\dx"
+sudo -u postgres psql -c "\l+"
+
+# Inspect systemd cgroup memory usage and OOM score
+systemctl show postgresql.service -p MainPID,MemoryCurrent,OOMScoreAdjust
+cat /proc/$(systemctl show -p MainPID --value postgresql.service)/oom_score_adj
+
+# Test backup integrity by listing archive contents
+pg_restore --list /var/backup/postgresql/appdb.custom | head -n 20
 ```
 
-### Exercise 3 — Wire a secret password path
+## Failure-mode analysis
 
-Create sops secret placeholder for app password. Configure the safest supported method for your module version. Prove app user can authenticate **without** password living in the flake as plaintext.
+1. **Unpinned major version bump on flake update**: Leaving `services.postgresql.package` unset lets NixOS default to `pkgs.postgresql`, which advances across NixOS releases (for example, 24.11 to 25.05/25.11). A `nixos-rebuild switch` then fails mid-activation when the new binary rejects the old `PGDATA` format. Always pin `package = pkgs.postgresql_17;` explicitly.
+2. **Broken `ensureUsers` / `initialScript` assumptions**: `ensureUsers` and `ensureDatabases` run on every `postgresql.service` start, whereas `initialScript` runs only on an empty `PGDATA`. Putting `CREATE EXTENSION` or role grants inside `initialScript` means existing databases never receive them.
+3. **OOM kill during memory spike**: Without `OOMScoreAdjust = -900`, the Linux OOM killer scores PostgreSQL's large `shared_buffers` process as the top candidate during a memory spike, triggering an unclean shutdown and slow crash recovery.
+4. **Unverified backup rot**: A misconfigured `pg_dump` permission or full `/var/backup` disk can leave empty files while the timer exits or goes unnoticed. Monitor `systemctl status postgresqlBackup-*.service` and periodically run `pg_restore` into an ephemeral test instance.
 
-### Exercise 4 — Network posture
-
-```bash
-ss -tulpn | grep 5432 || true
-```
-
-Confirm listening on localhost (or document intentional LAN bind). Ensure firewall does not expose 5432 publicly.
-
-Update `docs/ports.md`.
-
-### Exercise 5 — Manual dump
-
-```bash
-sudo -u postgres pg_dump labapp | head
-```
-
-Write restore commands in `docs/data-service.md`.
-
-### Exercise 6 — Failure narrative
-
-Answer:
-
-1. System generation rollback after a bad app deploy—does data revert?
-2. Disk failure—what is lost without backups?
-3. Secret rotation steps for DB password
-
-### Exercise 7 — Schema independence proof
-
-```bash
-sudo -u postgres psql -d labapp -c "CREATE TABLE lab_demo(id int);"
-sudo -u postgres psql -d labapp -c '\dt'
-sudo nixos-rebuild switch --flake .#lab
-sudo -u postgres psql -d labapp -c '\dt'
-```
-
-Table should still exist—state ≠ generation.
-
-### Exercise 8 — Document restore dry-run
-
-```bash
-# restore sketch
-# sudo -u postgres psql -d labapp < labapp-dump.sql
-```
-
-### Exercise 9 — dataDir documentation
-
-```bash
-sudo -u postgres psql -c 'SHOW data_directory;'
-```
-
-Record in docs.
-
-### Exercise 10 — Peer auth admin path
-
-Document how you admin without password in git (`sudo -u postgres psql`).
-
-### Exercise 11 — Package pin note
-
-Write which `postgresql_*` package attr you chose and why you will not casual-bump majors.
-
-### Exercise 12 — Backup location permissions
-
-```bash
-sudo mkdir -p /var/backups/postgres
-# ownership suitable for dump user
-```
-
-### Exercise 13 — App connection string template
-
-Write a template with **path** reference to password file—not the password.
-
-### Exercise 14 — ports.md final for DB
-
-Confirm 5432 is localhost-only in docs and reality.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Data in store myth | Data is on mutable disk |
-| Open 5432 to world | Bind localhost; close firewall |
-| Password in nix | sops path / peer auth |
-| Major version bump casual | Plan dump/restore |
-| No backup thought | Exercises 5–6 required |
-| Proxying Postgres over HTTP | Wrong layer; don’t |
-| ensure* expected to migrate schema | Use app migrations |
-| Rollback “restored” DB | Generations ≠ data |
-| Dump committed with secrets | Scrub; don’t commit dumps |
-
----
-
-## Checkpoint
-
-- [ ] PostgreSQL enabled declaratively
-- [ ] App DB + user exist
-- [ ] Auth without plaintext secret in git
-- [ ] Localhost exposure default
-- [ ] Manual dump performed once
-- [ ] Backup/restore story written
-- [ ] ports.md updated
-- [ ] Schema-vs-generation understood
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
+For filesystem mount options and `stateVersion` interactions, see [filesystems](../03-nixos-host/11-filesystems.md) and [state version](../03-nixos-host/18-state-version.md). For exporting PostgreSQL metrics to Prometheus, see [observability](10-observability.md).

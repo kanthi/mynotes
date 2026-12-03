@@ -4,226 +4,160 @@ title: Store, profiles, and GC on Linux
 
 # Store, profiles, and GC on Linux
 
-**Goal:** Operate `/nix/store` confidently on Fedora: see what a **profile** is, what keeps paths alive (**GC roots**), and how to garbage-collect without deleting tomorrow’s work.
+Every package, library, configuration file, and build artifact managed by Nix lives in `/nix/store`, indexed by `/nix/var/nix/db/db.sqlite`, and exposed to users through atomic symlink trees called profiles. Understanding how store paths, profiles, GC roots, and garbage collection interact prevents disk exhaustion and keeps rollbacks reliable.
 
-This is the same store model as NixOS—only the set of roots differs (no bootloader generations yet).
+## Anatomy of `/nix` on a Linux host
 
----
-
-## Why this chapter matters
-
-On Fedora, nothing forces you to be declarative. The fastest way to recreate “npm global hell” is:
-
-```bash
-nix profile install nixpkgs#tool-a
-nix profile install nixpkgs#tool-b
-# …six months, no locks, no notes…
-```
-
-Learn **roots** early and you will treat profiles as a **small** personal toolkit and flakes as the real project SoT—exactly the habit NixOS rewards.
-
----
-
-## Store anatomy (quick ops view)
-
-```bash
-ls /nix/store | head
-nix path-info nixpkgs#hello
-nix path-info -r $(nix build nixpkgs#hello --print-out-paths) | wc -l
-```
-
-| Idea | Meaning |
-|------|---------|
-| Store path | `/nix/store/<hash>-name` content-addressed build result |
-| Closure | Path + all runtime references |
-| GC root | A pointer that says “do not delete this closure” |
-| Profile | User (or system) generation of linked apps—**a GC root** |
-
-Diagram:
+A multi-user Nix installation creates four core directories under `/nix`:
 
 ```text
-~/.nix-profile  ──► /nix/var/nix/profiles/per-user/$USER/profile
-                              │
-                              ▼
-                     generation-42-link  ──► store paths
+/nix/
+├── store/                  # Immutable, content-addressed packages (<hash>-<name>)
+└── var/nix/
+    ├── db/db.sqlite        # SQLite metadata: references, valid paths, NAR hashes
+    ├── profiles/           # System-wide and per-user generation symlinks
+    └── gcroots/            # Symlinks marking store paths as live (protected from GC)
 ```
 
----
+In multi-user mode, `/nix/store` has sticky permissions (`1775`, `root:nixbld`), and files inside each store path are read-only (`0444` or `0555`). Unprivileged users never write directly to `/nix/store`; `nix-daemon` performs all builds, substitutions, and deletions on their behalf.
 
-## Profiles: what they are for
+> [!CAUTION]
+> Never delete directories inside `/nix/store` manually with `rm -rf`. Removing a store path without updating `/nix/var/nix/db/db.sqlite` leaves dangling references in the database and breaks subsequent builds. Always use `nix store gc` or `nix store delete`.
 
-### Inspect
+## Profiles and atomic generations
+
+A profile is a versioned symlink farm that merges chosen store paths into a single `bin/`, `lib/`, and `share/` tree. Modern Nix places user profiles under XDG state directories while maintaining `~/.nix-profile` for compatibility:
+
+```text
+~/.nix-profile
+  -> ~/.local/state/nix/profiles/profile
+  -> profile-4-link
+  -> /nix/store/k9m2...-user-environment
+```
+
+Each change to a profile creates a new numbered generation (`profile-5-link`) and atomically swaps the `profile` symlink with `renameat2`/`rename(2)`. Running processes continue using their open file descriptors to the previous generation, while new commands immediately resolve the updated binaries.
+
+### Managing user profiles with `nix profile`
+
+The modern `nix profile` subcommands manage imperative user packages without editing global `/usr`:
 
 ```bash
+# Install packages into the user profile
+nix profile install nixpkgs#ripgrep nixpkgs#jq
+
+# List installed packages, store paths, and flake references
 nix profile list
-readlink -f ~/.nix-profile
-ls -l /nix/var/nix/profiles/per-user/$USER/ | tail
+
+# Upgrade all packages (or a single named entry)
+nix profile upgrade --all
+
+# Inspect generation history and roll back one generation
+nix profile history
+nix profile rollback
 ```
 
-### Install / remove (modern)
+To remove a package, pass its index or name shown by `nix profile list`:
 
 ```bash
-nix profile install nixpkgs#ripgrep nixpkgs#fd
-rg --version
-fd --version
-
-nix profile list
-nix profile remove …   # use the index/name from list — check `nix profile remove --help`
-```
-
-### Upgrade
-
-```bash
-nix profile upgrade
-# or reinstall from a pinned flake input instead of floating nixpkgs#
+nix profile remove jq
 ```
 
 > [!TIP]
-> **Bridge habit:** keep the imperative profile **thin** (editor, rg, direnv). Put project tools in **devShells**. On NixOS you will barely need `nix profile` at all.
+> Reserve `nix profile install` for personal CLI utilities you want everywhere. Project-specific compilers and libraries belong in a repository's `flake.nix` `devShell` (see [Daily CLI, flakes, and devShells](04-daily-cli-and-devshells.md)) so they do not drift across machines.
 
+## GC roots: what keeps a store path alive
 
----
+Nix garbage collection uses mark-and-sweep reachability. A store path is **live** if it is reachable in the dependency graph from any symlink under `/nix/var/nix/gcroots/`.
 
-## Other roots you will meet
+Common GC root sources on a Linux workstation:
 
-| Root kind | Example | Created by |
-|-----------|---------|------------|
-| User profile | `~/.nix-profile` | `nix profile` |
-| Result symlink | `./result` | `nix build` in a directory |
-| direnv | nix-direnv GC roots | `use flake` + allow |
-| Home Manager | HM profile generations | `home-manager switch` |
-| NixOS system | `/run/current-system` | `nixos-rebuild` (**later**) |
+1. **Active and historical profile generations** under `/nix/var/nix/profiles/` and `~/.local/state/nix/profiles/`.
+2. **Build output symlinks** (`./result`) created by `nix build` or `nix-build`. Nix registers a symlink in `/nix/var/nix/gcroots/auto/` pointing back to your `./result` link.
+3. **Indirect roots** created by `nix-direnv` (`.direnv/`) or `nix develop --profile` to cache project `devShell`s against garbage collection.
+4. **Running processes**: `nix-daemon` scans `/proc/*/maps`, `/proc/*/fd`, and `/proc/*/exe` during GC so binaries currently executing are not deleted mid-run.
+
+To trace exactly why a store path cannot be garbage-collected, query its roots and closure size:
 
 ```bash
-# List roots (classic tool still useful)
-sudo nix-store --gc --print-roots 2>/dev/null | head -50
-# or
-nix-store --gc --print-roots 2>/dev/null | head -50
+# Find every GC root keeping a specific store path alive
+nix-store --query --roots /nix/store/...-ripgrep-14.1.1
+
+# Print human-readable closure size (self and total transitive dependencies)
+nix path-info -rsSh ~/.nix-profile
 ```
 
-Find who pins a path:
+## Garbage collection and store optimization
+
+Garbage collection only deletes store paths that are unreachable from all GC roots. Running `nix store gc` while keeping 50 old profile generations or dozens of `./result` symlinks will reclaim very little space.
+
+### Reclaiming space safely
+
+Delete old profile generations first, then run garbage collection:
 
 ```bash
-# After building hello to ./result
-nix build nixpkgs#hello
-nix-store --query --roots $(readlink -f result) || true
-```
+# Drop user profile generations older than 14 days
+nix profile wipe-history --older-than 14d
 
----
-
-## Garbage collection
-
-### Safe everyday
-
-```bash
-# Delete unreachable paths
+# Remove unreachable store paths
 nix store gc
-# or
-nix-collect-garbage
 ```
 
-### Delete old profile generations
+For a complete sweep across both your user profile and the system default profile (where `nix` itself is updated), run `nix-collect-garbage` as both user and `root`:
 
 ```bash
-# User profiles / HM generations (read manpages for exact flags on your version)
-nix-collect-garbage -d
-# Older alias many still use:
-# nix-env --delete-generations old
+# Clean user generations and run GC
+nix-collect-garbage --delete-older-than 14d
+
+# Clean root/system generations (e.g. /nix/var/nix/profiles/default)
+sudo nix-collect-garbage --delete-older-than 14d
 ```
 
-> [!WARNING]
-> `nix-collect-garbage -d` is aggressive on **generations**. Fine on a lab account; think twice if you rely on rolling back HM quickly.
+### Deduplicating identical files
 
-
-### Disk pressure playbook
+Across multiple generations of `nixpkgs`, thousands of files (headers, locale data, scripts) are byte-for-byte identical across different store paths. Hard-linking identical files under `/nix/store/.links` typically reclaims 15–30% of `/nix/store` disk usage:
 
 ```bash
-df -h /nix
-nix path-info -Sh /nix/var/nix/profiles/per-user/$USER/profile 2>/dev/null || true
-# Find large paths (nix-tree if installed)
-nix run nixpkgs#nix-tree
+# One-time deduplication pass
+nix store optimise
 ```
 
-Optional: set free-space goals in `nix.conf` (daemon may need system file):
+To automate deduplication and disk-pressure GC in `/etc/nix/nix.custom.conf` (or `/etc/nix/nix.conf`):
 
 ```text
-min-free = 1073741824
-max-free = 5368709120
+# Hard-link identical files automatically on new store writes
+auto-optimise-store = true
+
+# Trigger GC automatically when free space drops below 5 GiB,
+# stopping once 20 GiB is free
+min-free = 5368709120
+max-free = 21474836480
 ```
 
----
+Restart `nix-daemon.service` after updating `nix.conf`.
 
-## Channels vs flakes (on Fedora)
+## Common failure modes
 
-Fedora users sometimes enable channels by habit. **This book’s default is flakes + locks.**
+### `/nix/store` stays large after running `nix store gc`
 
-| Approach | Pinning | Team repro |
-|----------|---------|------------|
-| Channels + `nix-env` | Floating | Weak |
-| `nix profile install nixpkgs#foo` without lock | Floating nixpkgs | Weak |
-| Project `flake.lock` | Strong | Strong |
-| HM flake input lock | Strong | Strong |
+When `nix store gc` frees almost nothing, stale indirect GC roots are usually holding old closures alive. List all indirect roots and their targets:
 
 ```bash
-# Prefer explicit flake refs in projects
-nix flake metadata .
+ls -la /nix/var/nix/gcroots/auto/
 ```
 
-You may still see `nix-channel` on old blog posts—literacy only ([Classic CLI](../01-concepts/09-classic-cli-literacy.md)).
+Remove obsolete `./result` symlinks (or stale `.direnv/` directories in archived repositories) and rerun `nix store gc`. Also verify whether `root` holds old generations in `/nix/var/nix/profiles/default` that an unprivileged `nix-collect-garbage -d` cannot remove.
 
----
+### `No space left on device` during a large build
 
-## Binary caches
-
-Default substitutes (cache.nixos.org) keep Fedora+Nix usable.
+If a build fills the filesystem before `min-free` triggers, run a bounded GC pass or remove build artifacts first:
 
 ```bash
-nix show-config | rg substituter
-# First download of a big stdenv is slow; later hits cache
+# Delete unreachable paths up to a target freed byte count (e.g., 10 GiB)
+nix store gc --max 10737418240
 ```
 
-Later: Cachix/Attic in packaging/ops parts. On a laptop, don’t disable substitutes “for purity cosplay” unless studying FODs.
+If `/nix` shares `/` with `/var/log` and `/home`, consider placing `/nix` on a dedicated partition or Btrfs subvolume with a quota, or monitoring `df -h /nix` via a systemd timer.
 
----
+### `error: profile '...' is incompatible with 'nix profile'`
 
-## Worked lab: profile vs shell
-
-```bash
-cd ~/lab/nixos-book/nix-on-linux
-mkdir -p store-lab && cd store-lab
-
-# A) Ephemeral — disappears when shell exits (no profile pollution)
-nix shell nixpkgs#jq --command jq --version
-
-# B) Build root in cwd
-nix build nixpkgs#jq
-ls -l result
-./result/bin/jq --version
-
-# C) Profile (persistent)
-nix profile install nixpkgs#jq
-command -v jq
-
-# Clean lab build root
-rm -f result
-nix store gc
-```
-
-Write three sentences in your journal: what remained after each of A/B/C.
-
----
-
-## Checkpoint
-
-- [ ] You can define store path, closure, GC root
-- [ ] `nix profile list` is intentional and small
-- [ ] You can find roots and run `nix store gc` safely
-- [ ] You prefer flake locks over channels for projects
-
----
-
-## Further depth
-
-- [Store and closures](../01-concepts/02-store-and-closures.md)
-- [Daily CLI and devShells](04-daily-cli-and-devshells.md)
-- NixOS-side roots: [Rebuild and generations](../03-nixos-host/03-rebuild-and-generations.md)
+Users migrating from classic `nix-env -i` to `nix profile install` encounter a manifest format mismatch (`manifest.nix` vs `manifest.json`). Either migrate the existing profile with `nix profile list` (modern Nix converts or reports the legacy manifest) or remove legacy `nix-env` entries with `nix-env -e '.*'` before using `nix profile install`.

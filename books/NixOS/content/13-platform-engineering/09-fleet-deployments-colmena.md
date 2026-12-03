@@ -4,161 +4,182 @@ title: Fleet Deployments with Colmena
 
 # Fleet Deployments with Colmena
 
-`for h in hosts; do nixos-rebuild --flake .#$h --target-host …; done` forgets a flag and leaves one box on last week's generation. The boring default is: **Colmena with one hive in the flake, SSH from `ops-01`, `--on` for canaries, and the same nixpkgs 26.05 lock the laptop uses**.
+Colmena is a stateless, Nix-native deployment tool designed for managing fleets of NixOS machines in parallel. Instead of maintaining an imperative inventory database or running heavyweight agents on target hosts, Colmena evaluates a single Nix expression—called a **hive**—locally, builds system closures in parallel (locally or via remote builders), pushes closures over SSH, and invokes `switch-to-configuration` across nodes concurrently.
 
-## Mental model
+## Hive Architecture and Flake Integration
 
-Colmena evals a hive (host → modules + `deployment.targetHost`), realises each closure (locally or on a builder), copies it over SSH, and activates. Rollback is the previous NixOS generation on that host — not a restore CD.
-
-```
-ops-01  colmena apply --on app-01
-             │  build + copy
-             ▼
-        app-01  switch-to-configuration
-```
-
-Tags (`@app`, `@db`) are how you canary a role without typing every hostname. Parallel apply is for **stateless** boxes. Serial the node that owns the database.
-
-`deployment.buildOnTarget = true` compiles on the host. The boring default is the opposite: build on `ops-01` (or the remote builder), copy the result. Laptops do not compile kernels.
-
-## Worked examples
-
-### Case 1: Hive in the flake
-
-Save as `flake.nix`:
+A Colmena hive defines shared defaults (`defaults`), global Nixpkgs/evaluation metadata (`meta`), and per-node NixOS configurations. When invoked from a Nix flake, Colmena reads the `colmena` or `colmenaHive` flake output. Using `colmena.lib.makeHive` ensures `nix flake check` and `colmena` share the exact same pinned inputs.
 
 ```nix
 # flake.nix
 {
-  description = "Desk fleet hive";
+  description = "Production NixOS Fleet";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    colmena = {
-      meta = {
-        nixpkgs = import nixpkgs { system = "x86_64-linux"; };
-      };
-
-      defaults = { pkgs, ... }: {
-        system.stateVersion = "26.05";
-        environment.systemPackages = [ pkgs.vim ];
-        services.openssh.enable = true;
-        services.openssh.settings.PasswordAuthentication = false;
-        networking.firewall.enable = true;
-      };
-
-      app-01 = { name, ... }: {
-        deployment.targetHost = "10.100.0.11";
-        deployment.targetUser = "root";
-        deployment.tags = [ "app" ];
-        networking.hostName = name;
-        imports = [ ./hosts/app-01.nix ];
-      };
-
-      app-02 = { name, ... }: {
-        deployment.targetHost = "10.100.0.12";
-        deployment.targetUser = "root";
-        deployment.tags = [ "app" ];
-        networking.hostName = name;
-        imports = [ ./hosts/app-02.nix ];
-      };
-
-      db-01 = { name, ... }: {
-        deployment.targetHost = "10.100.0.21";
-        deployment.targetUser = "root";
-        deployment.tags = [ "db" ];
-        networking.hostName = name;
-        imports = [ ./hosts/db-01.nix ];
-      };
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    colmena.url = "github:zhaofengli/colmena";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
+
+  outputs = { self, nixpkgs, colmena, sops-nix, ... }:
+    let
+      system = "x86_64-linux";
+    in {
+      colmenaHive = colmena.lib.makeHive {
+        meta = {
+          nixpkgs = import nixpkgs { inherit system; };
+          # Optional: override nixpkgs per node for mixed architectures
+          nodeNixpkgs = {
+            edge-arm-01 = import nixpkgs { system = "aarch64-linux"; };
+          };
+          specialArgs = {
+            inherit sops-nix;
+          };
+        };
+
+        defaults = { pkgs, ... }: {
+          imports = [
+            sops-nix.nixosModules.sops
+            ./modules/base.nix
+          ];
+          deployment = {
+            targetUser = "deploy";
+            privilegeEscalationCommand = [ "sudo" "-H" "--" ];
+            replaceUnknownProfiles = true;
+          };
+        };
+
+        canary-01 = {
+          deployment = {
+            targetHost = "10.20.1.10";
+            tags = [ "canary" "api" ];
+          };
+          imports = [ ./hosts/canary-01.nix ];
+        };
+
+        prod-api-01 = {
+          deployment = {
+            targetHost = "10.20.2.11";
+            tags = [ "prod" "api" ];
+          };
+          imports = [ ./hosts/prod-api-01.nix ];
+        };
+
+        edge-arm-01 = {
+          deployment = {
+            targetHost = "10.20.3.20";
+            tags = [ "edge" "arm64" ];
+            # Build directly on the aarch64 host if no local binfmt/remote builder exists
+            buildOnTarget = true;
+          };
+          imports = [ ./hosts/edge-arm-01.nix ];
+        };
+      };
+    };
 }
 ```
 
+> [!NOTE]
+> `deployment.replaceUnknownProfiles = true;` permits Colmena to replace a system profile that was previously updated manually via `nixos-rebuild`. Keep this `true` for fleet-managed hosts, or `false` if operators must be prevented from overwriting ad-hoc local recovery states.
+
+## Tagging, Selection, and Phased Rollouts
+
+Never push an unverified change to an entire fleet in one command. Colmena's `--on` selector supports node names, glob patterns, and `@tag` filters so rollouts progress through rings:
+
 ```bash
-nix shell nixpkgs#colmena --command colmena eval -E '{ nodes }: builtins.attrNames nodes'
+# 1. Dry-run activation on the canary ring
+colmena apply dry-activate --on @canary
+
+# 2. Deploy to canary nodes and retain local build result symlinks
+colmena apply switch --on @canary --keep-result
+
+# 3. Verify health across the canary ring before proceeding
+colmena exec --on @canary -- systemctl is-system-running
+
+# 4. Roll out to production API nodes with bounded SSH concurrency
+colmena apply switch --on @api --parallel 4
 ```
 
-You should see `app-01`, `app-02`, `db-01`. Exact attr names follow the Colmena pin on 26.05 (`colmena --help`). Newer Colmena also accepts `colmenaHive` + `colmena.lib.makeHive` — if `colmena eval` says the flake attr moved, use that shape. The idea is still host → SSH target.
+### Activation Goals
+
+Colmena maps directly to NixOS activation goals:
+- `colmena apply switch`: Builds, copies, sets the bootloader default, and activates immediately.
+- `colmena apply boot`: Builds, copies, and sets the bootloader default without live activation—ideal for major `glibc`, `systemd`, or kernel upgrades followed by a coordinated rolling reboot.
+- `colmena apply test`: Activates live without modifying bootloader entries; a reboot reverts to the prior generation.
+- `colmena apply dry-activate`: Prints unit transitions without mutating system state.
+- `colmena build`: Evaluates and builds closures without SSHing to target hosts, useful in CI pipelines.
+
+## Secret Distribution with `deployment.keys`
+
+Colmena provides a built-in `deployment.keys` mechanism that uploads secrets over SSH into a `tmpfs` directory (default `/run/keys`) during deployment, avoiding `/nix/store` exposure entirely.
 
 ```nix
-# hive extras
 {
-  deployment.allowLocalDeployment = true; # ops-01 applying itself
-  deployment.keys."wg-priv" = {
-    keyFile = "/run/secrets/wireguard/private";
+  deployment.keys."api-tls.key" = {
+    # Evaluated locally at deploy time; never enters /nix/store
+    keyFile = ./secrets/prod-api-01-tls.key;
     destDir = "/run/keys";
+    user = "nginx";
+    group = "nginx";
+    permissions = "0400";
+    # Upload before systemd units restart during activation
+    uploadAt = "pre-activation";
+  };
+
+  services.nginx.virtualHosts."api.internal".sslCertificateKey = "/run/keys/api-tls.key";
+
+  # Ensure nginx waits until Colmena finishes writing keys
+  systemd.services.nginx = {
+    after = [ "api-tls.key-key.service" ];
+    wants = [ "api-tls.key-key.service" ];
   };
 }
 ```
 
-Prefer sops-nix on the **target** over Colmena `deployment.keys` when you already have sops. Two secret planes is two rekeys.
+> [!WARNING]
+> Keys uploaded with `deployment.keys` live in `/run/keys` (`tmpfs`) and are **not** persisted across reboots unless `destDir` points to persistent disk or the host is re-deployed. For unattended reboots (e.g., power recovery or autoscaling), prefer [sops-nix](../05-services-and-security/02-sops-nix.md) or [agenix](../05-services-and-security/03-agenix.md), which decrypt from persistent disk at boot.
 
-### Case 2: Canary, then the rest of the tag
+For dynamic secrets fetched from a vault at deploy time, `keyCommand` executes locally on the operator/CI machine and streams stdout to the target:
+
+```nix
+{
+  deployment.keys."db-password" = {
+    keyCommand = [ "op" "read" "op://Production/Postgres/password" ];
+    user = "postgres";
+    permissions = "0400";
+  };
+}
+```
+
+## Heterogeneous Architectures and Binary Caches
+
+When deploying to `aarch64-linux` hosts from an `x86_64-linux` workstation or CI runner, you have three options:
+1. **Remote builder**: Configure `nix.buildMachines` on the deployer so Nix offloads `aarch64-linux` derivations transparently.
+2. **Target-side build**: Set `deployment.buildOnTarget = true;` on the node. Colmena copies the `.drv` to the target and runs `nix-store --realise` there.
+3. **Binary cache pre-population**: Build all closures in CI (`colmena build`), push them to an internal cache (such as Harmonia or S3), and let targets pull pre-built paths during `colmena apply`.
+
+## Operational Commands for Fleet Inspection
 
 ```bash
-colmena apply --on app-01
-# watch desk-api metrics / journalctl -u desk-api
-colmena apply --on @app
+# Run an ad-hoc diagnostic command across all tagged nodes in parallel
+colmena exec --on @prod -- "uptime && df -h /boot /nix"
+
+# Evaluate node configurations without building derivations
+colmena eval -E '{ nodes, ... }: builtins.attrNames nodes'
+
+# Upload only keys without rebuilding the full NixOS closure
+colmena upload-keys --on @api
 ```
 
-Do not `--on @all` for a kernel bump. `db-01` is a separate `--on db-01` after the apps are healthy.
+## Failure-Mode Analysis
 
-### Case 3: Dry-run before activate
-
-```bash
-colmena apply --dry-run --on app-01
-```
-
-Eval + build, no `switch`. If the dry-run fails, git is wrong — not the host.
-
-```
-[app-01] Built /nix/store/7q1a…-nixos-system-app-01-26.05
-[app-01] (dry run; not activating)
-```
-
-### Case 4: Build where the CPU is
-
-Keep `deployment.buildOnTarget = false` (the default). Point the hive machine at the same remote builder as `nix.buildMachines` on `ops-01`. Confirm:
-
-```bash
-nix show-config | grep -E 'builders|max-jobs'
-```
-
-`--max-jobs 0` on the laptop forces remote realisation. A canary that compiles LLVM on `app-01` is a production incident.
-
-### Case 5: Activation failure is a generation, not a brick
-
-```
-[app-01] Built /nix/store/7q1a…-nixos-system-app-01-26.05
-[app-01] Activation failed
-```
-
-The previous generation is still the boot default unless you passed a reboot-into-new-generation flag (`reboot` / `apply-local --reboot` on your pin). On the host:
-
-```bash
-ssh root@10.100.0.11 'systemctl is-system-running; nixos-rebuild list-generations | tail'
-```
-
-Roll back on the box (`nixos-rebuild switch --rollback` or Colmena's rollback flag on your pin), then revert the git commit so the hive and the metal agree.
-
-## The trap
-
-The trap is **applying every host in parallel while a shared Postgres migration runs**. Stateless `desk-api` boxes can fan out. The stateful node is serial, after the migration is in the module and the backup snapshot exists.
-
-## The boring rule
-
-- One hive, one 26.05 lock, SSH from `ops-01`.
-- Canary `--on app-01`, then `--on @app`. Never `@all` for kernels.
-- Dry-run first. Build off the target.
-- Stateful hosts serial. Stateless hosts tagged.
-- Rollback is the previous generation, then a git revert so the hive matches.
-- One secret system (sops on the host). Colmena `deployment.keys` only if you do not have sops yet.
-
-## Try this
-
-1. `nix shell nixpkgs#colmena --command colmena --help`.
-2. Apply to a single lab VM with `--dry-run`, then without.
-3. Break a unit on purpose, apply, roll back on the VM, revert git.
-4. Write `docs/fleet.md`: which tags may run in parallel, which host is serial.
+| Failure Mode | Root Cause | Symptom | Resolution |
+| :--- | :--- | :--- | :--- |
+| Partial fleet failure mid-rollout | One host unreachable or `switch-to-configuration` fails on a single node | Remaining nodes complete; failed node stays on prior generation | Fix the failing node's config or connectivity and re-run `colmena apply --on <node>` |
+| Service starts before `deployment.keys` exists | Missing systemd `after`/`wants` dependency on `<name>-key.service` | Service crashes with `ENOENT` reading `/run/keys/<name>` | Add `after = [ "<name>-key.service" ];` and `wants = [ "<name>-key.service" ];` |
+| Secrets disappear after host reboot | `deployment.keys` defaults to `/run/keys` (`tmpfs`) | Services fail to start after unattended reboot | Switch boot-critical secrets to `sops-nix`/`agenix`, or run `colmena upload-keys` in post-boot automation |
+| SSH connection exhaustion on large fleets | Default parallelism opens too many concurrent SSH sessions to bastion/hosts | `ssh_exchange_identification` or `Connection reset by peer` | Bound concurrency with `--parallel 5` and configure `ControlMaster auto` in `~/.ssh/config` |
+| Evaluation OOM on deployer | Evaluating 50+ distinct `nixpkgs` instances (`nodeNixpkgs` per host) | `colmena` process killed by OOM killer during evaluation | Share a single `meta.nixpkgs` across homogeneous nodes instead of per-node `import nixpkgs` |

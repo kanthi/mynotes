@@ -4,322 +4,120 @@ title: Secure Boot and TPM (awareness)
 
 # Secure Boot and TPM (awareness)
 
-**Goal:** Document and, if hardware allows, implement a **Lanzaboote** Secure Boot path and/or TPM-backed LUKS unlock—or produce a lab-limits dossier that is honest about what you cannot do on VMs.
+Full-disk encryption (LUKS2) protects data at rest when a machine is powered off, but without verified boot an attacker with brief physical access can tamper with the unencrypted `/boot` partition, replace the initrd or kernel, and capture the LUKS passphrase on the next boot. Secure Boot and TPM2 measured boot close that gap by verifying cryptographic signatures before execution and binding disk decryption keys to the exact measured boot state.
 
-> [!IMPORTANT]
-> Copy-paste without the upstream guide bricks boots. Treat this day as **process + documentation** first; enable on a **disposable** machine second. Recovery USB and recovery keys before enrollment.
+## Chain of Trust on NixOS
 
+A verified boot chain links four layers:
 
-## Why this day exists
+1. **UEFI Firmware** verifies the bootloader signature against keys stored in NVRAM (`PK`, `KEK`, `db`, `dbx`).
+2. **Unified Kernel Image (UKI)** bundles `systemd-stub`, the Linux kernel, the initrd, and the kernel command line into a single PE binary signed with your Secure Boot key. Signing the UKI prevents an attacker from swapping an initrd or appending `init=/bin/sh` to the kernel command line.
+3. **TPM2 Measured Boot** hashes each stage into Platform Configuration Registers (PCRs): firmware and Secure Boot state into PCRs `0–7`, and OS/UKI/kernel command-line measurements into PCRs `8–15`.
+4. **Stage-1 `systemd-cryptsetup`** requests the LUKS2 volume key from the TPM2 chip, which releases it only if the current PCR values match the enrolled policy.
 
-Fleet images and metal boxes increasingly expect **Secure Boot** and disk encryption that does not beg for a passphrase at every reboot in a datacenter. NixOS’s community answer for SB is primarily **Lanzaboote** (uki/systemd-boot + signed generations). TPM2 unlock pairs with LUKS (the Disko chapter Disko often declares the encrypted volumes).
+> [!NOTE]
+> Standard NixOS `systemd-boot` does **not** support Secure Boot out of the box because NixOS generates new kernel, initrd, and boot entry paths on every rebuild. Signing those artifacts dynamically requires **Lanzaboote**.
 
-Capstone B (stretch) lists SB/TPM; Capstone A does not require full enablement—but Stage VI experts must know the **path** and the **failure modes**.
+## Enabling Secure Boot with Lanzaboote
 
----
+[Lanzaboote](https://github.com/nix-community/lanzaboote) replaces `systemd-boot` as the NixOS boot loader module, generating and signing UKIs automatically during `nixos-rebuild switch` or `boot`.
 
-## Theory 1 — Problem statement
+### Step 1: Generate Secure Boot Keys Before Enabling
 
-| Threat | Control |
-|--------|---------|
-| Evil maid bootloader swap | Secure Boot + enrolled keys |
-| Disk theft | LUKS (or vendor disk encryption—know the difference) |
-| Passphrase at scale | TPM2 PCR-bound unlock (with enrollment process) |
-| Unsigned kernel modules policies | SB + your key hierarchy |
-| Silent rollback to unsigned attacker kernel | Sign **each** generation you boot |
+Install `sbctl` temporarily and create your local PKI bundle at `/var/lib/sbctl`:
 
-NixOS’s generation model must **sign** new boots—not only ship a distro shim forever. That is why Lanzaboote exists relative to “turn on SB and hope.”
+```bash
+sudo nix shell nixpkgs#sbctl -c sbctl create-keys
+```
 
----
+### Step 2: Configure the Flake and NixOS Module
 
-## Theory 2 — Lanzaboote overview (2026)
-
-[Lanzaboote](https://github.com/nix-community/lanzaboote) integrates Secure Boot with NixOS (systemd-boot oriented flows).
-
-Typical story (always verify against **current** README for your pin):
-
-1. Enable Secure Boot in firmware (setup mode / enroll keys carefully)
-2. Generate or enroll machine keys (PK/KEK/db as relevant to the guide)
-3. Import Lanzaboote NixOS modules so boots are signed
-4. Keep recovery path (USB installer + known recovery keys)
-5. Re-test boot after **each** major change before trusting prod
+Add `lanzaboote` to your `flake.nix` inputs and replace `boot.loader.systemd-boot.enable` with `boot.lanzaboote`:
 
 ```nix
-# Conceptual only — follow current Lanzaboote README for 26.05-compatible paths
+{ inputs, lib, pkgs, ... }:
 {
-  imports = [ lanzaboote.nixosModules.lanzaboote ];
-  boot.loader.systemd-boot.enable = lib.mkForce false; # lanzaboote replaces aspects
+  imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
+
+  # Lanzaboote replaces systemd-boot; force false to avoid module conflicts
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.loader.efi.canTouchEfiVariables = true;
+
   boot.lanzaboote = {
     enable = true;
-    pkiBundle = "/etc/secureboot"; # path patterns per docs
+    pkiBundle = "/var/lib/sbctl";
+  };
+
+  environment.systemPackages = [ pkgs.sbctl ];
+}
+```
+
+### Step 3: Build, Verify, and Enroll Keys
+
+Rebuild with `boot` (or `switch`), verify that all EFI binaries are signed, then reboot into UEFI Setup Mode and enroll your keys:
+
+```bash
+sudo nixos-rebuild boot --flake .#myhost
+sudo sbctl verify
+```
+
+After rebooting into UEFI firmware settings, clear existing Secure Boot keys to enter **Setup Mode**, boot back into NixOS, and enroll your keys:
+
+```bash
+# Include --microsoft on laptops/workstations with dGPU, dock, or NVMe Option ROMs
+sudo sbctl enroll-keys --microsoft
+```
+
+Reboot and confirm Secure Boot is active:
+
+```bash
+bootctl status
+```
+
+> [!CAUTION]
+> Never run `sbctl enroll-keys` without `--microsoft` on consumer laptops, workstations, or servers with discrete GPUs, Thunderbolt controllers, or third-party NICs unless you have verified that none of their UEFI Option ROMs are signed by the Microsoft 3rd Party UEFI CA. Omitting `--microsoft` on such hardware can prevent the display from initializing during POST, leaving you unable to enter UEFI setup.
+
+## TPM2 Integration and LUKS2 Auto-Unlock
+
+With Secure Boot active and `boot.initrd.systemd.enable = true` (systemd stage-1), you can bind LUKS2 decryption to the TPM2 chip:
+
+```nix
+{
+  boot.initrd.systemd.enable = true;
+
+  security.tpm2 = {
+    enable = true;
+    pkcs11.enable = true;
+    tctiEnvironment.enable = true;
   };
 }
 ```
 
-Flake input sketch:
+Enroll the TPM2 device into an existing LUKS2 partition while keeping your recovery passphrase in slot 0:
 
-```nix
-# inputs.lanzaboote.url = "github:nix-community/lanzaboote/…";
-# inputs.lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
+```bash
+# Bind to PCR 0 (firmware), PCR 2 (Option ROMs), PCR 7 (Secure Boot state),
+# and PCR 12 (kernel command line)
+sudo systemd-cryptenroll \
+  --tpm2-device=auto \
+  --tpm2-pcrs=0+2+7+12 \
+  /dev/nvme0n1p2
 ```
+
+### Choosing PCRs: Security vs. Upgrade Friction
+
+| PCR | What It Measures | Trade-off on NixOS |
+| :--- | :--- | :--- |
+| `0`, `2` | UEFI firmware and Option ROMs | Stable until a BIOS/UEFI firmware update. |
+| `7` | Secure Boot state and enrolled certificates (`PK`, `KEK`, `db`, `dbx`) | Stable across NixOS rebuilds; breaks if Secure Boot is disabled or `dbx` updates. |
+| `11` | Unified Kernel Image sections (kernel, initrd, stub) | Changes on **every** NixOS kernel or initrd rebuild unless using signed PCR policies (`systemd-pcrlock`). |
+| `12` | Overridden kernel command line and credentials | Stable if cmdline is baked into the signed UKI. |
 
 > [!WARNING]
-> Firmware Setup Mode, key enrollment, and Microsoft/3rd-party key politics vary by vendor. Laptop OEM SB is not the same as a server you control end-to-end.
+> If you bind directly to PCR `4` or `11` without signed PCR policies, every kernel update changes the PCR value and forces a manual LUKS recovery passphrase entry on the next boot. Always retain a strong passphrase or recovery key in a separate LUKS keyslot before enrolling TPM2.
 
+## Failure Modes and Operational Awareness
 
----
-
-## Theory 3 — TPM2 + LUKS
-
-Goals:
-
-- Unlock root (or data) volume without typing a passphrase every boot
-- Still retain a **recovery passphrase** or recovery key file offline
-- Survive policy: which PCRs bind the sealed key
-
-```nix
-# Sketch — systemd-cryptenroll / auto-unlock patterns evolve
-{
-  boot.initrd.systemd.enable = true; # often required for modern enroll flows
-  # boot.initrd.luks.devices."crypted".crypttabExtraOpts = [ "tpm2-device=auto" ];
-  # Exact options: verify on your nixpkgs 26.05 pin and systemd version
-}
-```
-
-Manual enrollment often looks like:
-
-```bash
-# list TPM
-systemd-cryptenroll --tpm2-device=list
-ls /sys/class/tpm
-
-# enroll (EXAMPLE — adjust device + PCR set per threat model)
-# systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/nvme0n1p2
-```
-
-### PCR trade-offs
-
-| Choice | Security | Fragility |
-|--------|----------|-----------|
-| Fewer PCRs | Weaker binding | Survives more firmware changes |
-| PCR 7 (Secure Boot state) common | Ties to SB | Firmware/SB policy changes may require re-enroll |
-| Many PCRs | Stronger | Breaks after BIOS updates more often |
-
-**Document which PCRs** and the **re-enroll procedure** after BIOS updates. Never TPM-only without recovery credentials.
-
----
-
-## Theory 4 — VM lab limits
-
-| Environment | Secure Boot | TPM |
-|-------------|-------------|-----|
-| Bare metal modern laptop | Often yes | Often yes |
-| Cloud VM | Sometimes virtual SB/TPM | Vendor-specific |
-| libvirt QEMU | Emulated possible | swtpm possible |
-| Nested cheap VPS | Often no | Often no |
-
-### QEMU/swtpm note (advanced lab)
-
-You *can* practice pieces with OVMF Secure Boot and swtpm—but it is a project of its own. Stage VI accepts a **document-only track** if hardware refuses you. Do not fake “SB enabled” in notes without evidence.
-
----
-
-## Theory 5 — Recovery & break-glass
-
-| Asset | Storage |
-|-------|---------|
-| Disk recovery key / passphrase | Password manager / sealed paper / offline encrypted store |
-| SB setup mode knowledge | Runbook steps |
-| Unsigned rescue ISO / installer USB | Physical media |
-| Age/sops keys | Separate from disk encryption keys |
-| Old generation unsigned | Know when SB will **reject** boot |
-
-```text
-Failure Friday scenario:
-  BIOS update → PCR mismatch → TPM unlock fails
-  → boot installer USB
-  → unlock with recovery key
-  → re-enroll TPM
-  → document time-to-recover
-```
-
-Never enroll TPM-only without a recovery passphrase backup you have **tested**.
-
----
-
-## Theory 6 — Relation to Disko, deploy, and images
-
-| Concern | Link |
-|---------|------|
-| LUKS layout | the Disko chapter Disko declares partitions; TPM enroll often **post-install** |
-| Impermanence | the impermanence chapter: encrypted root + persist datasets |
-| Images | the images/generators chapter generators may not equal metal SB story |
-| Deploy | Remote deploy does not replace firmware SB enrollment |
-| Capstone B | Fleet policy: which classes require SB |
-
-Write one paragraph: **which host classes** require SB vs best-effort.
-
----
-
-## Worked example — dossier template
-
-```markdown
-# SECUREBOOT-TPM.md
-
-## Hardware
-- Machine:
-- Firmware vendor/version:
-- Firmware SB state: SetupMode / User / Disabled / Unknown
-- TPM: 2.0 visible? (commands + output summary)
-- Lab type: metal / libvirt / cloud
-
-## Goals
-- [ ] Secure Boot with Lanzaboote
-- [ ] LUKS passphrase only
-- [ ] LUKS + TPM2
-- [ ] Document-only (limits)
-
-## Upstream sources
-- Lanzaboote README URL + commit/date consulted:
-- NixOS wiki / manual notes:
-
-## Steps performed
-1. …
-2. …
-
-## Recovery
-- Recovery key location (not the key itself):
-- USB installer location:
-- Re-enroll after BIOS update:
-- Estimated RTO if TPM fails:
-
-## Residual risks
-- …
-
-## Fleet policy
-- Host classes requiring SB:
-- Best-effort only:
-```
-
----
-
-## Lab — multi-step
-
-Suggested notes: `~/lab/nixos/ch68`
-
-### Step 1 — Probe hardware
-
-```bash
-mkdir -p ~/lab/nixos/ch68
-bootctl status 2>/dev/null | tee ~/lab/nixos/ch68/bootctl.txt || true
-efi-readvar 2>/dev/null | tee ~/lab/nixos/ch68/efi-vars.txt || true
-ls -la /sys/class/tpm 2>&1 | tee ~/lab/nixos/ch68/tpm-sysfs.txt
-systemd-cryptenroll --tpm2-device=list 2>&1 | tee ~/lab/nixos/ch68/tpm-list.txt || true
-```
-
-### Step 2 — Choose track
-
-| Track | Criteria |
-|-------|----------|
-| **A** | Metal + SB available → Lanzaboote guided enable on **disposable** |
-| **B** | TPM + LUKS available → enroll with recovery key tested |
-| **C** | VM only → emulate with swtpm **or** document-only dossier |
-
-Write the track choice first; do not improvise on your daily driver.
-
-### Step 3 — Read upstream (required even for Track C)
-
-Open current Lanzaboote README + Secure Boot notes relevant to your generation. Save URLs in the dossier. Take notes—do not invent key enrollment sequences from memory.
-
-### Step 4 — Recovery assets first
-
-Before any enrollment:
-
-1. Confirm installer USB or rescue media boots
-2. Confirm LUKS recovery key unlocks (lab disk)
-3. Write locations in dossier
-
-### Step 5 — Implement or simulate
-
-If A/B: snapshot/backup first; proceed carefully; capture commands and outcomes.
-If C: write why cloud images still matter (signed provenance vs local SB) and what you would do on metal.
-
-### Step 6 — Failure plan drill (written)
-
-Write the exact steps to boot installer and decrypt disk if TPM fails after firmware update. Include who holds recovery keys.
-
-### Step 7 — Link Disko / LUKS
-
-Map where LUKS is declared and whether TPM enroll is post-install only. Note declarative limits honestly.
-
-### Step 8 — Fleet policy paragraph
-
-Which host classes require SB? Which are best-effort? Capstone A vs B expectations.
-
-### Step 9 — Tabletop: evil maid + firmware update
-
-Write answers in the dossier (no need to re-brick hardware):
-
-1. Attacker replaces bootloader on stolen laptop with SB off historically—what changes with Lanzaboote enrolled?
-2. After OEM BIOS update, TPM unlock fails at initrd—ordered recovery steps?
-3. How do age/sops keys relate to disk recovery keys (separate custody)?
-4. Can deploy-rs fix a machine that will not boot? (Usually no—firmware/recovery path first.)
-
-### Step 10 — Capstone A vs B honesty line
-
-One sentence each:
-
-- Capstone A: SB/TPM **not required**—document limits OK.
-- Capstone B: which pieces become mandatory for *your* stretch goals?
-
----
-
-## Worked example — recovery USB checklist
-
-```markdown
-## Recovery USB
-- [ ] Boots on target hardware (tested date: …)
-- [ ] Contains or can fetch flake tools / nix installer as needed
-- [ ] Operator knows LUKS recovery unlock command
-- [ ] Network plan if flake must be cloned (ethernet? Wi-Fi firmware?)
-- [ ] Time estimate from power-on to decrypted root shell: …
-```
-
-If you never tested the USB on this machine, Track A/B is incomplete even if enrollment “worked once.”
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Bricked boot | Installer USB; setup mode; recover keys |
-| PCR mismatch after update | Re-enroll; reconsider PCR set |
-| Lost recovery key | Undecryptable disk; prevention only |
-| Enabled SB without signing new gens | Use Lanzaboote properly |
-| Assumed cloud disk encryption = LUKS | Understand vendor encryption separately |
-| Experiment on only laptop | Use disposable or accept data-loss risk consciously |
-| Docs lag code | Date-stamp upstream guide you followed |
-
----
-
-## Checkpoint
-
-- [ ] Hardware probed with saved outputs
-- [ ] Track A/B/C completed with artifacts
-- [ ] `SECUREBOOT-TPM.md` filled
-- [ ] Recovery path written **and** assets exist
-- [ ] No production host left without recovery keys
-- [ ] Upstream sources recorded
-- [ ] Tabletop answers written
-- [ ] Recovery USB checklist honest
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "day68: secure boot / TPM path dossier"
-```
-
-Write three personal gotchas before continuing.
+- **ESP space exhaustion**: Each Lanzaboote UKI bundles kernel + initrd into a single `.efi` file (often 40–80 MiB). Keep `boot.loader.systemd-boot.configurationLimit = 5;` (Lanzaboote honors this setting) on systems with a 512 MiB `/boot` partition.
+- **Firmware updates**: Applying a `fwupd` BIOS update changes PCR `0`. Suspend TPM2 auto-unlock or have the LUKS recovery passphrase ready before rebooting into a firmware flash, then re-enroll with `systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=0+2+7+12`.
+- **Backup of `/var/lib/sbctl`**: Losing `/var/lib/sbctl` does not lock you out of the OS immediately, but you will be unable to sign new UKIs until you re-enter UEFI Setup Mode and enroll a new keypair.

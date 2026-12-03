@@ -4,285 +4,154 @@ title: Downstream Package Sets and Upstream Flow
 
 # Downstream Package Sets and Upstream Flow
 
-**Goal:** Master the operational craft of maintaining a production downstream package distribution (such as Flox, enterprise internal catalogs, or specialized distributions) layered on top of fast-moving upstream Nixpkgs, navigating channel synchronization, staging progression, patch lifecycle management, and upstreaming contributions.
+Organizations running NixOS in production inevitably accumulate packages and fixes that do not yet exist in upstream `nixpkgs`: proprietary internal services, hardware vendor board-support packages, pre-release language toolchains, and emergency bugfix patches. Treating those additions as a permanent fork of `nixpkgs` creates crushing merge conflicts and forfeits upstream binary cache hits. Treating them as a structured downstream package set with a disciplined **carry → upstream → retire** loop keeps your `flake.lock` clean and your binary cache hit rate high.
 
-## Why it matters
+## Structuring a Downstream Package Set
 
-Consuming public `nixpkgs` directly works for personal workstations and small services. But shipping software products, developer platforms, or hardened runtime environments requires owning a **downstream package set**. 
-
-Upstream Nixpkgs merges hundreds of commits daily across more than 100,000 packages. If you fork the tree blindly, you drown in rebase conflicts. If you rely solely on static overlays, evaluation performance degrades and subtle ABI mismatches slip into production. Engineering organizations like Flox, Chainguard, and enterprise platform teams maintain downstream distributions that remain pinned, patched, and reproducible while moving continuously with upstream innovation.
-
----
-
-## The Upstream Ingestion & Staging Topology
-
-Nixpkgs does not release packages on a per-package versioning cadence. Instead, it operates continuous integration loops that progress changes through branches and channels based on the blast radius of each change:
+A maintainable downstream repository separates **new packages** from **modifications to upstream packages**:
 
 ```text
-  Individual PRs (Low Blast Radius, < 500 rebuilds)
-       │
-       ▼
-  ┌──────────────────────────────────────────────────────────────┐
-  │ master branch (Direct commits for non-mass rebuilds)         │
-  └──────────────────────────────┬───────────────────────────────┘
-                                 │
-  Mass Rebuild PRs (> 500 rebuilds, glibc, stdenv, rust, python)
-       │
-       ▼
-  ┌──────────────────────────────┴───────────────────────────────┐
-  │ staging (Batched changes undergoing continuous realization)  │
-  └──────────────────────────────┬───────────────────────────────┘
-                                 │ Staging freeze
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────┐
-  │ staging-next (Evaluation stability & Hydra build farm check) │
-  └──────────────────────────────┬───────────────────────────────┘
-                                 │ Merged back to master
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────┐
-  │ Hydra Jobset Evaluation (trunk-combined / nixos:trunk-combined)│
-  └──────────────────────────────┬───────────────────────────────┘
-                                 │ Tests pass + Channel bump
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────┐
-  │ Channels (nixpkgs-unstable, nixos-unstable, nixos-26.05)     │
-  └──────────────────────────────┬───────────────────────────────┘
-                                 │ Downstream Sync
-                                 ▼
-  ┌──────────────────────────────────────────────────────────────┐
-  │ Downstream Distribution (Carried Patches + Security Overlays)│
-  └──────────────────────────────────────────────────────────────┘
+company-pkgs/
+├── flake.nix
+├── flake.lock
+├── pkgs/
+│   └── by-name/
+│       ├── ac/
+│       │   └── acme-agent/
+│       │       └── package.nix
+│       └── op/
+│           └── ops-cli/
+│               └── package.nix
+├── overlays/
+│   ├── fixes.nix          # Temporary upstream workarounds (tracked for retirement)
+│   └── default.nix        # Combines pkgs/by-name + fixes
+└── checks/
+    └── stale-overrides.nix
 ```
 
-### Upstream Branch and Channel Semantics
-
-Understanding where upstream packages live is essential for deciding where to track, where to rebase, and where to submit patches:
-
-| Branch / Channel | Purpose | Invalidation Scope | Downstream Role |
-|------------------|---------|--------------------|-----------------|
-| `master` | Primary trunk for day-to-day updates | Rebuilds < 500 dependents | Target for bug fixes and non-mass package updates |
-| `staging` | Staging area for major toolchains and libraries | Affects thousands of derivations | Rebase point only when testing major toolchain transitions |
-| `staging-next` | Stabilizing batch before merging into master | Build verification | Early warning system for upcoming rebuild freezes |
-| `nixpkgs-unstable` | Rolling channel bumped once Hydra completes tests | Stable rolling binary cache | Primary upstream tracking branch for developer tools |
-| `nixos-unstable` | Rolling channel validated by full NixOS VM tests | Fully verified system closures | Upstream tracking branch for full OS images and runtimes |
-| `nixos-26.05` | Pinned stable release branch with backports | Conservative, stable ABI | Base for production fleets requiring minimal churn |
-
-> [!IMPORTANT]
-> Never track raw `master` directly in unattended production pipelines. Upstream `master` often moves faster than Hydra binary caches can build. Pointing a downstream pipeline at `master` causes local build farms to compile Chromium, LibreOffice, or Glibc from source when caches are missed. Track channel branches (`nixpkgs-unstable` or `nixos-unstable`), which only advance after Hydra has populated the public binary cache.
-
----
-
-## Downstream Architecture: Forks vs. Overlays vs. Package Slices
-
-When architecting a downstream distribution, you have three primary architectural choices:
-
-| Architecture | Mechanism | Strengths | Failure Modes & Costs |
-|--------------|-----------|-----------|------------------------|
-| **Pure Overlay Tree** | Downstream flake imports upstream nixpkgs and applies an overlay list | Trivial to update upstream pin; zero Git merge conflicts | High eval latency; fragile `overrideAttrs` across deep dependency trees; no structural reorganization |
-| **Downstream Monorepo Fork** | Full Git clone of nixpkgs with downstream commits on a tracking branch | Complete control over package layout; instant tree-wide modifications | Extreme Git rebase friction; git log divergence; high maintenance overhead |
-| **Hybrid Layered Distribution (Flox-style)** | Independent downstream package catalog consuming upstream via locked flakes, with selective in-tree overlays and custom builder engines | Clean isolation; modular package definitions; decoupled CI; explicit provenance | Requires dedicated tooling to re-evaluate downstream expressions against upstream changes |
-
-### The Hybrid Downstream Flake Pattern
-
-The modern industry standard separates downstream proprietary packages and customized open-source packages into an explicit flake catalog:
+Nixpkgs 26.05 provides `lib.packagesFromDirectoryRecursive`, which mirrors `nixpkgs/pkgs/by-name` without maintaining a manual `all-packages.nix` index:
 
 ```nix
-# downstream/flake.nix
-{
-  description = "Enterprise Secure Downstream Package Distribution";
-
-  inputs = {
-    # Pin to a validated upstream channel commit
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
+# overlays/default.nix
+{ lib }:
+final: prev:
+let
+  localPackages = lib.packagesFromDirectoryRecursive {
+    callPackage = final.callPackage;
+    directory = ../pkgs/by-name;
   };
-
-  outputs = { self, nixpkgs, flake-utils }:
-    flake-utils.lib.eachDefaultSystem (system:
-      let
-        # Layer downstream overrides cleanly
-        pkgs = import nixpkgs {
-          inherit system;
-          config = {
-            allowUnfree = false;
-            permittedInsecurePackages = [];
-          };
-          overlays = [
-            (import ./overlays/security-patches.nix)
-            (import ./overlays/custom-toolchains.nix)
-            (import ./overlays/enterprise-packages.nix)
-          ];
-        };
-      in {
-        packages = {
-          # Export downstream-maintained packages
-          secure-ripgrep = pkgs.secure-ripgrep;
-          custom-proxy   = pkgs.custom-proxy;
-          data-pipeline  = pkgs.data-pipeline;
-        };
-
-        # Export overlays so consumers can integrate into existing hosts
-        overlays.default = nixpkgs.lib.composeManyExtensions [
-          (import ./overlays/security-patches.nix)
-          (import ./overlays/custom-toolchains.nix)
-          (import ./overlays/enterprise-packages.nix)
-        ];
-      }
-    );
-}
+  fixes = import ./fixes.nix final prev;
+in
+localPackages // fixes
 ```
 
----
+When exposing your package set in `flake.nix`, distinguish between `packages` and `legacyPackages`:
 
-## The Patch Lifecycle: Carry, Upstream, Retire
-
-Carrying private patches indefinitely without upstreaming them is the fastest way to accumulate crippling technical debt. Every local patch is a future merge conflict when upstream refactors.
-
-```text
- ┌────────────────┐       ┌─────────────────┐       ┌─────────────────┐
- │ 1. CARRY       │       │ 2. UPSTREAM     │       │ 3. RETIRE       │
- │ Apply local    │ ────> │ Open PR to      │ ────> │ Upstream merged │
- │ patch in       │       │ Nixpkgs master  │       │ & channel bumped│
- │ downstream     │       │ (by-name)       │       │ Drop local fix  │
- └────────────────┘       └─────────────────┘       └─────────────────┘
-```
-
-### Stage 1: Carrying a Downstream Patch Safely
-
-When applying a downstream fix, write the override defensively. Never assume upstream attributes or patches won't change:
+- **`packages.<system>`** must be a flat attribute set whose values are strictly derivations (`nix flake check` enforces this). Expose your primary internal deliverables here.
+- **`legacyPackages.<system>`** accepts nested attribute sets (such as `python3Packages` or `pkgsCross`) and non-derivation helpers without failing `nix flake check`.
+- **`overlays.default`** exposes the composable overlay for downstream NixOS host flakes and developer shells ([Fixing Packages with Overlays](14-overlays-fix-everything.md)).
 
 ```nix
-# overlays/security-patches.nix
-final: prev: {
-  openssl_3 = prev.openssl_3.overrideAttrs (oldAttrs: {
-    pname = "${oldAttrs.pname or "openssl"}-downstream-patched";
+{
+  description = "Downstream package set";
 
-    # Preserve all existing patches and append downstream security fix
-    patches = (oldAttrs.patches or []) ++ [
-      (final.fetchpatch {
-        name = "CVE-2026-9999-session-ticket-validation.patch";
-        url = "https://internal-security.corp/patches/openssl-cve-2026-9999.patch";
-        hash = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
-      })
-    ];
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
-    # Record provenance in passthru for supply-chain audits
-    passthru = (oldAttrs.passthru or {}) // {
-      downstreamPatched = true;
-      carriedPatchTicket = "SEC-4892";
-      upstreamTrackingPr = "https://github.com/NixOS/nixpkgs/pull/345678";
-    };
-  });
-}
-```
-
-### Stage 2: Upstreaming to Upstream Nixpkgs
-
-When upstreaming your changes to Nixpkgs, adhere to the upstream repository standards:
-
-1. **Use `pkgs/by-name`:** Modern Nixpkgs mandates placing new packages in `pkgs/by-name/<aa>/<pname>/package.nix`.
-2. **Commit Style:** Adhere strictly to the conventional commit pattern used by Nixpkgs committers:
-   - `<pname>: <version> -> <new-version>`
-   - `<pname>: fix build on aarch64-linux`
-   - `<pname>: fix CVE-2026-XXXX`
-3. **Run Nixpkgs Architecture Checks:**
-   ```bash
-   # Validate by-name and formatting conventions
-   nix-shell maintainers/scripts/check-by-name.sh
-   nix-shell -p nixfmt-rfc-style --run "nixfmt-rfc-style pkgs/by-name/my/mypackage/package.nix"
-   ```
-
-### Stage 3: Retiring Downstream Overrides
-
-To prevent dead code and maintain clean evaluation graphs, downstream teams implement automated retirement guards:
-
-```nix
-# overlays/retirement-guards.nix
-final: prev: {
-  curl = 
+  outputs = { self, nixpkgs }:
     let
-      # If upstream has already upgraded to 8.12.0 or higher, alert or retire
-      upstreamVersion = prev.curl.version;
-      needsRetirement = builtins.compareVersions upstreamVersion "8.12.0" >= 0;
+      systems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs systems;
     in
-      if needsRetirement then
-        # Warn or pass through unchanged
-        builtins.trace "WARNING: Downstream patch on curl can be retired; upstream is at ${upstreamVersion}" prev.curl
-      else
-        prev.curl.overrideAttrs (old: {
-          patches = (old.patches or []) ++ [ ./patches/curl-http2-downgrade-fix.patch ];
-        });
+    {
+      overlays.default = import ./overlays/default.nix { inherit (nixpkgs) lib; };
+
+      legacyPackages = forAllSystems (system:
+        import nixpkgs {
+          inherit system;
+          overlays = [ self.overlays.default ];
+        }
+      );
+
+      packages = forAllSystems (system: {
+        inherit (self.legacyPackages.${system}) acme-agent ops-cli;
+      });
+    };
 }
 ```
 
----
+> [!TIP]
+> In consumer flakes (such as fleet NixOS configurations or application repos), always declare `inputs.company-pkgs.inputs.nixpkgs.follows = "nixpkgs";` so your hosts and downstream package set evaluate against a single pinned `nixpkgs` revision rather than evaluating two copies of `nixpkgs`.
 
-## Upstream Synchronization and Rebase Runbook
+## Upstream Branches, Channels, and Staging Cadence
 
-Downstream maintainers execute regular sync cycles (weekly or bi-weekly). When synchronizing:
+Knowing where your `flake.lock` pin sits in Nixpkgs' branch topology prevents wasted work and surprise mass rebuilds:
 
-```text
-[Fetch Upstream Remote] ──> [Run Lock Diff] ──> [Evaluate Package Set] ──> [Matrix Build in CI] ──> [Promote Channel]
+| Branch / Channel | Purpose | Rebuild Characteristics | When to Track Downstream |
+| :--- | :--- | :--- | :--- |
+| **`nixos-26.05`** | Stable release branch; receives bugfixes and security backports | Low churn; high binary cache stability | Production servers, appliances, long-lived hosts |
+| **`nixos-unstable`** | Rolling branch gated by Hydra `tested` jobset (NixOS VM tests pass) | Moderate churn; advances every few days | Developer workstations, CI tooling, fast-moving services |
+| **`nixpkgs-unstable`** | Rolling branch gated only by package builds (no NixOS VM tests) | Higher churn; packages may land before NixOS module fixes | Standalone CLI/library packaging on macOS or non-NixOS Linux |
+| **`staging` / `staging-next`** | Batching branch for mass-rebuild PRs (`stdenv`, `openssl`, `glibc`, `llvm`) | Massive rebuilds; not cached until merged to `master` | Never pin in production; target PRs here when modifying `stdenv` |
+
+If you maintain a downstream team ([Running a Nixpkgs Team](13-running-a-nixpkgs-team.md)), avoid tracking `master` directly in production `flake.lock` files. Commits on `master` have not yet cleared Hydra's channel jobsets, meaning `nix build` will fall back to compiling packages locally until Hydra finishes caching them.
+
+## The Carry → Upstream → Retire Lifecycle
+
+Every temporary fix in `overlays/fixes.nix` is technical debt. Without a retirement mechanism, downstream overlays accumulate dead patches that silently shadow newer upstream versions for years.
+
+### 1. Carry with Explicit Metadata
+
+Every entry in `overlays/fixes.nix` must document *why* it exists, the *upstream PR or issue*, and the *exact condition* under which it can be deleted:
+
+```nix
+# overlays/fixes.nix
+final: prev: {
+  # Upstream PR: https://github.com/NixOS/nixpkgs/pull/391042
+  # Reason: Backport fix for systemd socket activation race in 2.4.1
+  # Retire when: prev.example-daemon.version >= "2.4.2"
+  example-daemon =
+    assert final.lib.assertMsg
+      (final.lib.versionOlder prev.example-daemon.version "2.4.2")
+      "Retire example-daemon overlay: upstream is now ${prev.example-daemon.version}";
+    prev.example-daemon.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        ../patches/example-daemon-socket-race.patch
+      ];
+    });
+}
 ```
 
-### 1. Inspect What Changed Between Channel Bumps
+The `lib.assertMsg` guard turns silent staleness into a loud evaluation error the moment `nix flake update` pulls in `example-daemon >= 2.4.2`. Instead of accidentally pinning old patches over a new release, CI fails immediately with a clear message telling the engineer to delete the override.
 
-```bash
-# Compare flake lock inputs before updating
-nix flake lock --update-input nixpkgs
+### 2. Upstream to Nixpkgs Standards
 
-# Run nvd (Nix Version Diff) against the evaluated outputs
-nix-shell -p nvd --run "nvd diff /nix/var/nix/profiles/downstream-prod-12-link ./result"
+When a package or fix is not proprietary, upstreaming it eliminates your maintenance cost permanently:
+
+1. Place new packages under `pkgs/by-name/<two-letter-prefix>/<pname>/package.nix` ([Navigating Nixpkgs](08-nixpkgs-layout.md)).
+2. Populate `meta` completely (`description`, `homepage`, `license`, `maintainers`, `mainProgram`, `platforms`).
+3. Include `passthru.updateScript` (such as `nix-update-script { }`) and `passthru.tests` (smoke tests or `testers.testVersion`) so upstream bots can keep the package current.
+4. Run `nixpkgs-review rev HEAD` locally to verify all reverse dependencies build before opening the PR.
+
+### 3. Retire on Channel Advancement
+
+Once the upstream PR lands and reaches your tracked channel (`nixos-26.05` or `nixos-unstable`), your `nix flake update` pipeline triggers the `assertMsg` check, you delete the overlay stanza and patch file in the same PR that updates `flake.lock`, and your hosts switch seamlessly to upstream binary caches.
+
+## When Overlays Are Not Enough: `applyPatches` on `nixpkgs`
+
+Overlays can modify `pkgs` attributes, `lib`, and even swap packages used by NixOS modules, but they **cannot** patch NixOS module definitions (`nixos/modules/...`) or `pkgs/top-level/stage.nix` before `nixpkgs` is imported.
+
+When an urgent NixOS module bug blocks a release before the upstream PR merges, avoid maintaining a long-lived Git fork of `nixpkgs`. Instead, apply the upstream `.patch` dynamically to the `nixpkgs` flake input using `pkgs.applyPatches` in a bootstrap wrapper, or use `disabledModules` + an imported fixed module file in your NixOS configuration:
+
+```nix
+# Preferred for NixOS module fixes: disable the buggy upstream module and import the patched copy
+{ modulesPath, ... }:
+{
+  disabledModules = [ "services/monitoring/prometheus/exporters/node.nix" ];
+  imports = [ ./modules/fixed-node-exporter.nix ];
+}
 ```
 
-The `nvd` tool prints a clean breakdown of package version transitions:
-```text
-<<< /nix/var/nix/profiles/downstream-prod-12-link
->>> ./result
-[C] .curl: 8.10.1 -> 8.11.0
-[U] .glibc: 2.40 -> 2.40-36 (rebuilds 4,210 packages)
-[+] .new-utility: 1.0.0
-[-] .deprecated-lib: 0.8.2
-```
+Using `disabledModules` keeps `flake.lock` pointing at pristine upstream `nixpkgs`, preserves 100% of upstream binary cache hits, and makes retiring the workaround a two-line deletion once `flake.lock` advances.
 
-### 2. Identifying Mass Rebuild Cascades
-
-Before merging an upstream bump, check how many downstream packages will need local compilation:
-
-```bash
-# Query the closure size and check substitutability against upstream cache
-nix path-info --recursive --size --closure-size .#packages.x86_64-linux.my-product
-
-# Verify if upstream binary cache already has the paths
-nix check-substituters .#packages.x86_64-linux.my-product
-```
-
-If substitute check fails for fundamental dependencies (`glibc`, `openssl`), upstream Hydra has not finished publishing cache entries for your system architecture. Halt the synchronization until the cache is fully populated.
-
----
-
-## Comparing Distribution Engineering Models
-
-Understanding traditional Linux packaging paradigms helps communicate tradeoffs to infrastructure and security leaders:
-
-| Dimension | Red Hat (RPM / Koji) | Debian / Ubuntu (deb / Launchpad) | Alpine / Wolfi (apk / Melange) | Nixpkgs / Flox (Nix / Hydra) |
-|-----------|----------------------|-----------------------------------|--------------------------------|------------------------------|
-| **Package Unit** | SPEC file + tarball + patches | `debian/rules` + control files | YAML declarative pipelines | Declarative Nix expressions (`package.nix`) |
-| **Dependency Model** | Global system namespace (`/usr`) | Global system namespace (`/usr`) | Minimal chroot filesystem root | Content-addressed cryptographic store paths (`/nix/store`) |
-| **Coexistence** | Multi-version conflict hell | Alternatives system (`update-alternatives`) | Single version per container | Arbitrary side-by-side multi-version closures |
-| **Build System** | Koji build farm (mock chroots) | Launchpad / sbuild | Ephemeral bubblewrap / docker | Hermetic unshare sandboxes (`stdenv`) |
-| **Channel Promotion** | Bodhi update gates | Testing migration (`excuses`) | Rolling git tags | Hydra jobset evaluation + test suite gates |
-
----
-
-## Checkpoint & Self-Review
-
-Before shipping a downstream package set sync:
-
-- [ ] Upstream pin references a channel branch (`nixpkgs-unstable`, `nixos-unstable`, or `nixos-26.05`), never unverified `master`.
-- [ ] Every carried patch contains a tracking header (CVE number, internal ticket, upstream PR URL).
-- [ ] Carried patches append to `oldAttrs.patches or []` rather than overwriting upstream patches.
-- [ ] Upstream package submissions adhere to `pkgs/by-name` sharding conventions.
-- [ ] Downstream expressions include automated version retirement traces.
-- [ ] Evaluation diff (`nvd`) verified before pushing to downstream binary caches.
-- [ ] No undeclared build-time substituter misses on fundamental base libraries.
+> [!WARNING]
+> Avoid `builtins.fetchGit` or `builtins.fetchTarball` inside `overlays/` to pull unpinned branches. Unpinned fetchers break pure flake evaluation (`--pure-eval`), defeat `flake.lock` auditing, and cause non-deterministic CI failures when upstream force-pushes.

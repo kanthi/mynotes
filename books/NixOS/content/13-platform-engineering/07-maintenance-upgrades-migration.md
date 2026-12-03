@@ -4,154 +4,161 @@ title: Maintenance, Upgrades, and Migration
 
 # Maintenance, Upgrades, and Migration
 
-`nix flake update` on Friday without a plan is a weekend. The boring default is: **pin `nixos-26.05`, bump in a dedicated PR, `flake check` + one lab host, then Colmena — never bump `stateVersion` in that same PR**.
+Operating NixOS in production over multi-year lifecycles requires disciplined lockfile hygiene, deliberate release upgrades, and safe state migrations. Because NixOS separates stateless system closures (`/nix/store`) from mutable runtime state (`/var/lib`, `/etc/ssh`, databases), upgrades are atomic at the binary layer—but stateful migrations still require explicit operational care.
 
-## Mental model
+## Flake Lockfile Hygiene and Update Cadence
 
-| Move | What changes |
-|---|---|
-| `nix flake update nixpkgs` | Same train, newer commit |
-| `nixos-25.11` → `nixos-26.05` | Release upgrade; read the notes |
-| `stateVersion` | Almost never |
+A `flake.lock` file pins every input (`nixpkgs`, `home-manager`, `disko`, `sops-nix`) to an exact Git revision and NAR hash. Treat lockfile updates like dependency upgrades in application code: scoped, tested in CI, and reviewed before rollout.
 
-25.11 is EOL. New hosts: `"26.05"`. Old hosts: change the **input**, keep their birth `stateVersion`.
+### Selective vs. Full Updates
 
-The 26.05 **channel** ships Nix **2.34**; this book’s CLI baseline is **2.35+** via the installer or `nix.package`. Do not confuse those in the upgrade PR: bumping the channel does not magically bump the daemon.
+Running `nix flake update` without arguments bumps every input simultaneously, making regression bisection difficult. Update individual inputs selectively:
 
-Home Manager's `release-26.05` follows the same train. HM 24.11 + nixpkgs 26.05 is eval pain.
+```bash
+# Update only a security-critical overlay or application input
+nix flake update auth-api
 
-## Worked examples
+# Update nixpkgs on its own PR so kernel/glibc diffs are isolated
+nix flake update nixpkgs
+```
 
-### Case 1: Lock bump inside 26.05
+Automate weekly `nixpkgs` PRs in CI so your fleet never falls two releases behind, and inspect closure diffs before merging:
 
-Save as the existing `flake.nix` input (already on 26.05):
+```bash
+# Build current main vs. updated branch and inspect package version deltas
+nix build .#nixosConfigurations.prod-01.config.system.build.toplevel -o result-new
+nvd diff /run/current-system ./result-new
+```
+
+`nvd diff` (or `nix store diff-closures`) lists every added, removed, and upgraded package—highlighting kernel, `systemd`, `openssl`, and `postgresql` version jumps at a glance.
+
+## Safe NixOS Release Upgrades
+
+NixOS releases twice yearly (`YY.05` and `YY.11`), with each release receiving security backports for roughly seven months. Upgrading between releases involves changing the `nixpkgs` branch in `flake.nix`, updating `flake.lock`, and addressing release-notes deprecations.
+
+```nix
+# flake.nix
+inputs = {
+  nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  # Matching release branch for home-manager
+  home-manager = {
+    url = "github:nix-community/home-manager/release-25.11";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+};
+```
+
+### The `system.stateVersion` Invariant
+
+`system.stateVersion` records the NixOS release under which the host was **originally provisioned**, not the release it is currently running. NixOS modules inspect `system.stateVersion` to preserve backwards-compatible defaults for stateful subsystems—most importantly database major versions (`services.postgresql.package`), default filesystem paths, and UID/GID allocations.
+
+> [!CAUTION]
+> Never bump `system.stateVersion` during a routine NixOS upgrade. Changing `system.stateVersion` from `"24.11"` to `"25.11"` can silently switch `services.postgresql.package` from PostgreSQL 16 to 17, causing `postgresql.service` to fail on boot because the on-disk `/var/lib/postgresql/16` data directory is incompatible with PostgreSQL 17 binaries.
+
+### Upgrading Stateful Services (PostgreSQL Example)
+
+When you intentionally upgrade a stateful database major version, perform an explicit `pg_upgrade` migration rather than relying on `stateVersion` changes:
+
+1. Pin the current package explicitly in `services.postgresql.package = pkgs.postgresql_16;` before upgrading NixOS.
+2. Dump or prepare a staging snapshot, then run a dedicated `upgrade-pg-cluster` script using `pkgs.postgresql_17`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Stop PostgreSQL before running pg_upgrade
+sudo systemctl stop postgresql
+
+OLD_BIN="/nix/store/...-postgresql-16.x/bin"
+NEW_BIN="/nix/store/...-postgresql-17.x/bin"
+OLD_DATA="/var/lib/postgresql/16"
+NEW_DATA="/var/lib/postgresql/17"
+
+sudo install -d -m 0700 -o postgres -g postgres "$NEW_DATA"
+sudo -u postgres "$NEW_BIN/initdb" -D "$NEW_DATA" --encoding=UTF8 --locale=C.UTF-8
+
+sudo -u postgres "$NEW_BIN/pg_upgrade" \
+  --old-bindir="$OLD_BIN" \
+  --new-bindir="$NEW_BIN" \
+  --old-datadir="$OLD_DATA" \
+  --new-datadir="$NEW_DATA" \
+  --link
+```
+
+3. Update `services.postgresql.package = pkgs.postgresql_17;`, run `nixos-rebuild switch`, and verify queries before deleting `/var/lib/postgresql/16`.
+
+### `nixos-rebuild boot` vs. `switch`
+
+For minor package updates, `nixos-rebuild switch` activates changes live. For major release upgrades that swap `glibc`, `systemd`, or the Linux kernel, prefer `nixos-rebuild boot` followed by a planned reboot:
+
+```bash
+# Stage the new generation as the next boot target without disrupting running PIDs
+sudo nixos-rebuild boot --flake .#prod-01
+sudo systemctl reboot
+```
+
+`boot` avoids transient mismatches where long-running daemons still hold old NSS/PAM shared libraries while `systemd` has already reloaded unit definitions.
+
+## Migrating Legacy Systems to Declarative Flakes
+
+Teams adopting NixOS or migrating older `/etc/nixos/configuration.nix` hosts to a unified flake monorepo should migrate incrementally rather than rewriting everything at once.
+
+### Phase 1: Wrap Existing `configuration.nix` in a Flake
+
+Keep `configuration.nix` and `hardware-configuration.nix` intact and expose them through `flake.nix`:
 
 ```nix
 # flake.nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+
+  outputs = { self, nixpkgs }: {
+    nixosConfigurations.legacy-app-01 = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./hosts/legacy-app-01/configuration.nix
+        ./hosts/legacy-app-01/hardware-configuration.nix
+      ];
+    };
+  };
 }
 ```
 
-```bash
-nix flake update nixpkgs
-nix flake metadata
-nix flake check -L
-sudo nixos-rebuild dry-activate --flake .#desk-lab
-```
+### Phase 2: Extract Shared Modules and Secrets
 
-Read which units restart. Switch the lab. Then Colmena `--on app-01`, then the rest. One commit, one PR, changelog the rev.
+Move duplicated firewall, SSH, monitoring, and user rules out of per-host `configuration.nix` files into reusable modules under `modules/`. Replace imperative `/etc` secrets or manual `scp` steps with `sops-nix` or `agenix` encrypted at rest in Git.
 
-### Case 2: Release upgrade
+### Phase 3: Automate Provisioning and Disk Layouts
+
+For new hosts replacing legacy pets, replace manual partitioning with declarative `disko` layouts and `nixos-anywhere` so any machine can be reprovisioned from bare metal in minutes.
+
+## Garbage Collection and Boot Partition Hygiene
+
+Unbounded generations eventually exhaust either `/` (`/nix/store`) or `/boot` (the EFI System Partition, often only 512 MB–1 GB).
+
+Configure automated retention policies on every NixOS host:
 
 ```nix
-# flake.nix — was nixos-25.11
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  inputs.home-manager.url = "github:nix-community/home-manager/release-26.05";
-  inputs.home-manager.inputs.nixpkgs.follows = "nixpkgs";
+  # Keep at most 10 boot entries on /boot so the ESP never fills up
+  boot.loader.systemd-boot.configurationLimit = 10;
+
+  # Prune old store paths weekly while retaining the last 14 days of generations
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
+  nix.settings.auto-optimise-store = true;
 }
 ```
 
-`git diff flake.lock` is huge. Run VM tests. Stage-1 systemd is **default** on 26.05 — if you still set `boot.initrd.systemd.enable` by hand, read that chapter before the fleet apply.
+> [!WARNING]
+> Never run `nix-collect-garbage -d` immediately before a kernel or bootloader upgrade. Deleting all old generations removes your ability to select a known-good kernel from the boot menu if the new generation fails to mount `/` or initialize networking.
 
-```bash
-nix flake check -L
-nixos-rebuild dry-activate --flake .#desk-lab
-```
+## Common Failure Modes
 
-### Case 3: `stateVersion` stays
-
-Save as `hosts/app-01.nix` for a box born on 25.11:
-
-```nix
-# hosts/app-01.nix
-{
-  system.stateVersion = "25.11"; # born on 25.11; input is 26.05
-}
-```
-
-Still correct. Do not “tidy” it to `"26.05"` in the lock-bump PR. Database dirs and module defaults then migrate on a surprise.
-
-New metal:
-
-```nix
-# hosts/app-03.nix
-{
-  system.stateVersion = "26.05";
-}
-```
-
-Birth, not channel.
-
-### Case 4: Home Manager follows the same train
-
-```nix
-# flake.nix
-{
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  inputs.home-manager.url = "github:nix-community/home-manager/release-26.05";
-  inputs.home-manager.inputs.nixpkgs.follows = "nixpkgs";
-}
-```
-
-```bash
-nix flake metadata
-```
-
-One nixpkgs. `home.stateVersion` is also birth (`"25.11"` on an old user, `"26.05"` on a new one). Same rule as the system.
-
-### Case 5: Record the lock
-
-Save as a changelog line, not a wiki:
-
-```markdown
-# CHANGELOG.md
-- 2026-09-10: nixpkgs 26.05.<rev> on desk-lab, then app-01 (Colmena).
-  stateVersion unchanged. Nix CLI still 2.35+ via nix.package.
-```
-
-If you cannot name the lock in prod, you cannot roll back with confidence.
-
-```bash
-git show HEAD:flake.lock | jq -r '.nodes.nixpkgs.locked.rev'
-```
-
-Paste **that** rev, not “we updated nixpkgs.” A Colmena rollback without this line in git is a generation the next apply will overwrite.
-
-Do not bump Home Manager in the same PR as nixpkgs unless you must. Two diffs, two rollbacks:
-
-```bash
-nix flake update nixpkgs
-nix flake check -L
-# merge, then:
-nix flake update home-manager
-nix flake check -L
-```
-
-HM `release-26.05` already `follows` nixpkgs; updating HM alone is usually a module-fix, not a stdenv rebuild.
-
-```bash
-nix flake metadata --json | jq -r '.locks.nodes.nixpkgs.locked.rev'
-```
-
-Paste that rev into the changelog.
-
-## The trap
-
-The trap is **changing `stateVersion` to match the channel**. Channel bump ≠ stateVersion bump. The other trap is `nix flake update` with no arguments on Friday, which also bumps every other input you forgot you had.
-
-## The boring rule
-
-- 26.05 train. Lock PRs, not surprise `update`.
-- Lab, then canary, then fleet.
-- `stateVersion` / `home.stateVersion` is birth.
-- HM release matches nixpkgs release. `follows`.
-- Changelog the rev. Channel Nix 2.34 ≠ CLI 2.35+.
-
-## Try this
-
-1. `nix flake metadata` — write the locked date and rev.
-2. `dry-activate` after a lock bump; list units that would restart.
-3. `git grep stateVersion` — none “updated” to 26.05 on old hosts without notes.
-4. Skim 26.05 release notes for one module you use (Caddy, postgres, sshd).
+- **`/boot` full during `nixos-rebuild switch`**: When the EFI System Partition runs out of space, `systemd-boot` or `grub` installation aborts mid-switch, leaving an incomplete boot entry. Lower `boot.loader.systemd-boot.configurationLimit` to `5`–`10`, run `nix-collect-garbage --delete-older-than 7d`, and re-run `nixos-rebuild boot`.
+- **Renamed or removed NixOS options on upgrade**: Major releases remove deprecated module options (for example, `services.xserver.enable` sub-options or renamed service settings). Run `nix-eval-jobs` against all `nixosConfigurations` in CI immediately after bumping `nixpkgs` to catch `The option ... does not exist` errors across the entire fleet at once.
+- **Unpinned `channels` overriding flake expectations**: Legacy scripts calling `nix-shell -p ...` without flakes read `<nixpkgs>` from root's `nix-channel` rather than your `flake.lock`. Align `nix.registry.nixpkgs.flake = inputs.nixpkgs;` and set `nix.nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];` so ad-hoc CLI commands on the host match the system's pinned `nixpkgs` revision.

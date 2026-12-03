@@ -4,334 +4,160 @@ title: CI pipelines for flakes
 
 # CI pipelines for flakes
 
-**Goal:** Run your flake checks/builds on **GitHub Actions** (or GitLab) with a modern Nix installer, optional **Cachix/Attic** push, and a PR-shaped workflow that fails on regressions.
+A flake repository pins its inputs in `flake.lock` and declares its buildable outputs under `checks`, `packages`, `devShells`, and `nixosConfigurations`. Continuous integration for a Nix flake turns that declarative graph into automated verification: every pull request evaluates the flake, builds changed derivations, runs NixOS integration tests, and populates a shared binary cache so developer workstations and production hosts download prebuilt store paths instead of compiling locally.
+
+## Evaluation vs. Realization in CI
+
+Nix separates **evaluation** (computing the derivation graph in `.drv` files) from **realization** (building those derivations inside sandboxes to produce `/nix/store` outputs). CI pipelines fail or stall when they treat both phases identically:
+
+- **Evaluation** is single-threaded per `nix` process and memory-hungry when a flake defines dozens of `nixosConfigurations`. Evaluating 30 hosts sequentially in one `nix flake check` call can exceed a 7 GB GitHub-hosted runner's RAM.
+- **Realization** is embarrassingly parallel across independent derivations and benefits from remote builders, binary caches, and `nix-fast-build` / `nix-eval-jobs`.
+
+```bash
+# Evaluate all checks for the current system without building them
+nix eval --json .#checks.x86_64-linux --apply builtins.attrNames
+
+# Run full flake checks (evaluates all systems, builds current system)
+nix flake check --keep-going --print-build-logs
+```
 
 > [!NOTE]
-> If tests only run on your laptop, they are hobbies. 2026 default shape: **forge CI + flakes + binary cache**. Baseline nixpkgs: **26.05**.
+> `nix flake check` evaluates `nixosConfigurations` only if you wire them into `checks.<system>` (for example via `deploy-rs` checks or a custom `checks.x86_64-linux.<host> = self.nixosConfigurations.<host>.config.system.build.toplevel;` mapping). Without that wiring, a broken NixOS module option can merge cleanly.
 
+## GitHub Actions Architecture
 
-## Why this day exists
+Modern Nix flake pipelines in 2025–2026 rely on three core building blocks: a fast Nix installer, a binary cache layer, and parallel evaluation/building.
 
-Stage V packages and Stage VI modules become team infrastructure only when a clean runner reproduces them. CI also forces purity: “works on my machine” impurities die in public logs. Capstone the capstone harden chapter reuses this muscle.
+### Baseline Workflow with Determinate Nix and Magic Nix Cache
 
----
-
-## Theory 1 — Minimal trustworthy pipeline
-
-```text
-checkout → install Nix → (auth cache) → nix flake check / build → (push cache)
-```
-
-| Job / step | Purpose |
-|------------|---------|
-| `checkout` | Source + lockfile |
-| `install Nix` | Known installer; flakes enabled |
-| `cache auth` | Pull/push substitutes |
-| `check` | `nix flake check` or selected checks |
-| `build-pkg` | Stage V package |
-| `build-hosts` | Optional toplevel builds |
-
-### Trust boundaries
-
-| Surface | Rule |
-|---------|------|
-| PR from fork | Often **no** secret cache write tokens |
-| `main` | May push cache |
-| Logs | Never print age keys, Cachix tokens, SSH keys |
-| `trusted-users` | Do not weaken developer laptops for CI |
-
----
-
-## Theory 2 — GitHub Actions workflow (2026-shaped)
+The following workflow installs Nix, restores and saves store paths via GitHub Actions cache (`magic-nix-cache-action`), audits `flake.lock` with `flake-checker-action`, and runs `nix flake check`:
 
 ```yaml
-# .github/workflows/nix.yml
-name: nix
+name: Flake CI
 
 on:
-  push:
-    branches: [ main ]
   pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  # id-token: write  # if using OIDC for caches later
-
-concurrency:
-  group: nix-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  push:
+    branches: [main]
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
-        # pin to a reviewed tag in real repos
+        uses: DeterminateSystems/nix-installer-action@v17
 
-      - name: Magic Nix Cache (optional)
-        uses: DeterminateSystems/magic-nix-cache-action@main
-        # or Cachix below
+      - name: Setup Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@v13
 
-      # - uses: cachix/cachix-action@v15
-      #   with:
-      #     name: myorg
-      #     authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Check flake.lock health
+        uses: DeterminateSystems/flake-checker-action@v10
 
-      - name: Flake metadata
-        run: nix flake metadata
+      - name: Run flake checks
+        run: nix flake check --all-systems --no-build
 
-      - name: Selected checks
+      - name: Build x86_64-linux checks and hosts
+        run: nix build --no-link --print-build-logs .#checks.x86_64-linux.all
+```
+
+`nix flake check --all-systems --no-build` catches evaluation errors on `aarch64-linux` or `aarch64-darwin` even when running on an `x86_64-linux` runner, while the build step realizes only the runner's native architecture.
+
+### Parallelizing Multi-Host Builds with `nix-fast-build`
+
+For repositories with many NixOS hosts or VM tests, `nix-fast-build` wraps `nix-eval-jobs` (multi-process evaluation) and `nix-output-monitor` (`nom`) to evaluate each attribute in a bounded worker pool and stream builds as soon as evaluation finishes:
+
+```bash
+# Evaluate and build all x86_64-linux checks with 4 eval workers
+nix run nixpkgs#nix-fast-build -- \
+  --flake .#checks.x86_64-linux \
+  --eval-workers 4 \
+  --eval-max-memory-size 2048 \
+  --no-nom
+```
+
+Setting `--eval-max-memory-size 2048` caps each worker at 2 GiB so a runaway NixOS module evaluation fails fast instead of triggering the Linux OOM killer on the entire runner.
+
+## Binary Cache Publishing and Signing
+
+`magic-nix-cache-action` accelerates CI-to-CI runs within GitHub Actions, but production hosts and developer laptops need a persistent binary cache such as Cachix, Attic, Harmonia, or an S3 bucket.
+
+### Signing and Pushing from Trusted Branches
+
+Generate a signing keypair once on an admin workstation:
+
+```bash
+nix key generate-secret --key-name infra-cache-1 > cache-secret.key
+nix key convert-secret-to-public < cache-secret.key > cache-public.key
+```
+
+Store `cache-secret.key` in CI secrets (`NIX_CACHE_SIGNING_KEY`) and distribute the public key to every host via `nix.settings.trusted-public-keys`. In CI, push only after builds succeed on `main` (never from untrusted fork pull requests):
+
+```yaml
+      - name: Push built closures to S3 binary cache
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          SIGNING_KEY: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
         run: |
-          nix build -L \
-            .#checks.x86_64-linux.cooltool-runs \
-            .#checks.x86_64-linux.ssh-hardening
-
-      - name: Build package
-        run: nix build .#cooltool -L
-
-      - name: Build edge toplevel (optional, heavy)
-        run: nix build .#nixosConfigurations.edge.config.system.build.toplevel -L
+          printf '%s\n' "$SIGNING_KEY" > /tmp/cache-secret.key
+          chmod 600 /tmp/cache-secret.key
+          nix store sign --recursive --key-file /tmp/cache-secret.key ./result
+          nix copy --to "s3://my-nix-cache?region=us-east-1" ./result
+          rm -f /tmp/cache-secret.key
 ```
 
-> [!WARNING]
-> **Pin action versions** to tags or SHAs you have reviewed. Versions above are illustrative—confirm current upstream tags when you wire the repo. Freeze pins harder by the multi-node bar chapter for Capstone.
+> [!CAUTION]
+> Never expose binary cache signing keys or write tokens to `pull_request` jobs from forks, and never use `pull_request_target` to check out and evaluate untrusted PR code. Evaluating a flake can execute arbitrary code via Import From Derivation (IFD) or `--impure` builtins, allowing a malicious PR to exfiltrate workflow secrets.
 
+## Automated `flake.lock` Updates
 
----
+Keeping `nixpkgs` and input flakes current without breaking production requires separating lockfile updates from deployment:
 
-## Theory 3 — Cachix (and friends) in CI
-
-```yaml
-- uses: cachix/install-nix-action@v31
-  with:
-    nix_path: nixpkgs=channel:nixos-26.05
-- uses: cachix/cachix-action@v15
-  with:
-    name: myorg
-    authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
-    # signingKey: '${{ secrets.CACHIX_SIGNING_KEY }}'  # if used
-- run: nix build .#cooltool -L
-```
-
-### House rules
-
-| Rule | Why |
-|------|-----|
-| Push from CI (common) | Shared binaries; less laptop upload chaos |
-| Separate PR vs main push rights | Abuse / token theft mitigation |
-| Public keys on consumers | Lab + admin `substituters` + `trusted-public-keys` |
-| Never commit private signing keys | Rotate immediately if leaked |
-
-### Alternatives
-
-| Tool | Notes |
-|------|-------|
-| Cachix | Hosted; simple |
-| Attic | Self-hosted multi-tenant cache |
-| Harmonia | Serve local store as binary cache |
-| Magic Nix Cache | UX-oriented GitHub cache integration |
-
-Any one done well beats none.
-
----
-
-## Theory 4 — What not to run on free runners
-
-| Heavy | Strategy |
-|-------|----------|
-| Full nixosTest matrix | Linux job; fewer nodes; path filters |
-| Multiple toplevels | Build one primary host per PR |
-| Nested KVM | May work on GH-hosted; else self-hosted runner |
-| Secret full decrypt | Dummy configs for CI (the more tests chapter) |
-| Unbounded `flake check` | Select attrs until budget known |
+1. A scheduled workflow runs `nix flake update` (or `nix flake update nixpkgs`) and opens a pull request.
+2. The standard `Flake CI` workflow runs against that PR, building all `nixosConfigurations` and VM tests (see [NixOS integration tests](08-nixos-tests.md)) and pushing to the binary cache.
+3. Optionally, a post-build step posts a closure diff (using `nvd` or `nix store diff-closures`) as a PR comment so reviewers see exact kernel, systemd, and package version changes before merging.
 
 ```yaml
+name: Update flake.lock
+
 on:
-  pull_request:
-    paths:
-      - 'flake.nix'
-      - 'flake.lock'
-      - 'modules/**'
-      - 'hosts/**'
-      - 'pkgs/**'
-      - 'tests/**'
-      - '.github/workflows/nix.yml'
-```
+  schedule:
+    - cron: "0 6 * * 1" # Every Monday at 06:00 UTC
+  workflow_dispatch:
 
-### Timeouts and disks
-
-```yaml
 jobs:
-  check:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      # …
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@v17
+      - name: Update flake inputs
+        run: nix flake update --commit-lock-file
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(flake): update flake.lock"
+          title: "chore(flake): weekly flake.lock update"
+          branch: chore/flake-update
+          delete-branch: true
 ```
 
-Out-of-disk: slim checks, GC mid-job only if needed, or larger runners.
+## Failure Modes and Debugging
 
----
-
-## Theory 5 — GitLab CI sketch
-
-```yaml
-# .gitlab-ci.yml (sketch)
-image: debian:bookworm
-variables:
-  NIX_CONFIG: "experimental-features = nix-command flakes"
-before_script:
-  - apt-get update && apt-get install -y curl xz-utils
-  # install Nix via official/Determinate method — prefer current docs
-  - nix flake metadata
-check:
-  script:
-    - nix flake check -L
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-```
-
-Prefer maintained install methods over ancient `nixos/nix` container tags when flakes misbehave.
-
----
-
-## Theory 6 — CI vs deploy
-
-| Pattern | the CI pipelines chapter stance |
-|---------|----------------|
-| CI verifies build/check | **Default** |
-| CI pushes cache | Preferred |
-| CI deploys to lab | Optional later; protect with environments |
-| CI holds prod SSH keys | High risk; avoid early |
-
-Human or gated CD **deploy** after green checks is enough for Stage VI. Capstone the capstone harden chapter revisits.
-
----
-
-## Worked example — selected checks job
-
-```yaml
-- name: Fast checks
-  run: |
-    set -euo pipefail
-    nix build -L \
-      .#checks.x86_64-linux.cooltool-runs \
-      .#checks.x86_64-linux.ssh-hardening
-- name: Optional full check
-  if: github.ref == 'refs/heads/main'
-  run: nix flake check -L
-```
-
-Split fast PR signal from heavier main-branch verification when needed.
-
----
-
-## Worked example — intentional red PR
-
-```bash
-# on a branch: break a check assertion or package
-git checkout -b ci/red-test
-# … introduce fail …
-git commit -am "ci: temporary red"
-git push -u origin ci/red-test
-# open PR → confirm CI red
-# fix → confirm green
-```
-
-If you cannot get a red PR, the workflow is not protecting you.
-
----
-
-## Lab — multi-step
-
-Suggested notes: `~/lab/nixos/ch66`
-
-### Step 1 — Add workflow file
-
-Commit `.github/workflows/nix.yml` (or GitLab equivalent) to your lab flake repo. Use path filters if monorepo.
-
-### Step 2 — First green CI
-
-Push branch; fix until green on a clean runner. Paste run URL into notes.
-
-```bash
-mkdir -p ~/lab/nixos/ch66
-echo "CI_URL=…" > ~/lab/nixos/ch66/ci-url.txt
-```
-
-### Step 3 — Wire cache
-
-Cachix **or** Magic Nix Cache **or** Attic. Confirm second run is faster or shows substitutes.
-
-### Step 4 — PR simulation
-
-Open PR that breaks a check; confirm CI red; fix; green.
-
-### Step 5 — Secrets hygiene
-
-Ensure tokens only in forge secrets; scan workflow for accidental `echo` of secrets.
-
-### Step 6 — Consumer config
-
-Add substituter public keys to lab/admin Nix config; rebuild or set user `nix.conf`.
-
-### Step 7 — Document runner needs
-
-KVM? memory? timeout? Write `docs/CI.md` with:
-
-| Topic | Content |
-|-------|---------|
-| Triggers | PR/main |
-| Commands | exact `nix build` lines |
-| Cache | name + public key |
-| Limits | known failures without KVM |
-| Non-goals | deploy-from-CI policy |
-
-### Step 8 — Status badge (optional)
-
-README badge for the workflow—only if green is honest.
-
-### Step 9 — Deploy from CI? (decide)
-
-Write the choice: verify-only vs gated deploy. Default for this day: **verify-only**.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Flakes disabled | Installer action enables; set `NIX_CONFIG` |
-| Disk full on runner | Slim checks; larger runner; GC carefully |
-| Unpinned actions | Pin majors/SHAs per org policy |
-| Cache not used | Public key / auth; path existence; wrong cache name |
-| VM tests fail without KVM | Self-hosted or reduce tests |
-| Monorepo wrong cwd | `defaults.run.working-directory` / filters |
-| Fork PRs leaking write tokens | Restrict secret access |
-| IFD / eval forever | Fix expressions; select attrs |
-
----
-
-## Checkpoint
-
-- [ ] Workflow exists and runs on PR/push
-- [ ] At least one Nix build/check green in CI
-- [ ] Intentional red PR observed
-- [ ] Cache strategy configured or explicitly deferred with reason
-- [ ] `docs/CI.md` notes runner limits and commands
-- [ ] Tokens not in git
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "day66: GitHub Actions Nix CI pipeline"
-```
-
-Write three personal gotchas before continuing.
+| Failure Mode | Symptom | Root Cause & Fix |
+| :--- | :--- | :--- |
+| **Eval OOM kill** | Runner exits with code `137` during `nix flake check` | Single `nix` process evaluating too many hosts. Switch to `nix-fast-build` / `nix-eval-jobs` with `--eval-max-memory-size`. |
+| **Dirty tree / missing files** | `error: path '/nix/store/...-source/hosts/new.nix' does not exist` | Flakes only copy git-tracked files into the store. Run `git add` on new files before evaluating, even in CI if a prior step generates files. |
+| **IFD timeout or stall** | Evaluation hangs fetching/compiling tools mid-eval | Import From Derivation forces builds during evaluation. Eliminate IFD in `checks` or pre-populate the binary cache. |
+| **Untrusted substituter warning** | `ignoring untrusted substituter` in logs | Runner's `nix.conf` lacks the user in `trusted-users` or lacks the cache key in `trusted-public-keys`. Configure `extra-conf` in `nix-installer-action`. |
+| **Cross-arch build failure** | `a aarch64-linux system is required to build` | `nix flake check` tried to build a non-native `checks.<system>`. Use `--no-build` for `--all-systems` or add `binfmt` / remote `aarch64-linux` builders. |

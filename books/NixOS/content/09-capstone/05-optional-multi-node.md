@@ -4,222 +4,99 @@ title: 'Capstone: optional multi-node bar'
 
 # Capstone: optional multi-node bar
 
-**Goal:** **Feature freeze** the Capstone A MVP—no new services or toys—only bugfixes, doc fixes, and checklist honesty—so disaster recovery tests a **stable, tagged** artifact. Optionally add a second node **only if** Capstone A is already green and hardware allows.
+Before wiping a disk in a disaster recovery drill, the repository needs an immutable, tagged baseline. Feature freeze discipline stops scope creep, locks `flake.lock` inputs, and records any known waivers in `docs/GAPS.md`. If hardware headroom allows, this stage is also the controlled gate for adding a second target node (`nix-target-02`) without destabilizing the primary host.
 
-> [!IMPORTANT]
-> After the freeze tag, the only legitimate code changes before wipe are **P0 blockers** that make rebuild or health checks impossible. Everything else goes in `docs/POST-FREEZE.md`.
+## Feature freeze and baseline tagging
 
+A disaster recovery drill tests whether a **known** commit rebuilds a host from bare disk. Running a wipe against a moving `capstone-a` branch invalidates timing measurements and makes post-mortem debugging impossible when a build fails mid-recovery.
 
-## Why this chapter exists
+Execute the freeze checklist in sequence:
 
-Wipe/rebuild against a moving target is chaos. Freeze creates a known baseline: annotated git tag, green CI, known gaps **explicitly waived** with risk. Without freeze, disaster-recovery drills measure luck, not process.
-
-Experts freeze early relative to demos. Amateurs keep “just one more module” until the disk wipe and then invent history.
-
----
-
-## Theory 1 — What “freeze” means
-
-| Allowed | Forbidden |
-|---------|-----------|
-| Bugfixes for P0/P1 with issue id | New apps / node roles / hostnames |
-| Doc corrections that match code | “Quick” plugin or package installs |
-| Test stability fixes (flakes, waits) | Refactors without bug id |
-| Checklist updates (honest ticks) | Starting Capstone B |
-| Dependency bumps **only** if build broken | Casual `nix flake update` |
-| Typo-level RUNBOOK fixes | New sops keys without re-documenting DR |
-
-### Freeze is a social contract with yourself
-
-If Capstone is a solo lab, freeze still matters: during DR you will be tired and tempted to “fix while rebuilding.” The tag is the line between **recovering a known system** and **redesigning under fire**.
-
-### Tag shape
+1. **Verify clean working tree**: Confirm `git status` is clean and no untracked secrets or temporary overrides remain.
+2. **Audit `flake.lock` freshness**: Run `nix flake metadata` to record exact `nixpkgs`, `disko`, and `sops-nix` revisions. Do not run `nix flake update` after this point until DR completes.
+3. **Run full verification**: Execute `nix flake check --print-build-logs` and confirm all evaluation and `nixosTest` checks pass.
+4. **Record waivers**: Move any deferred ideas (HA PostgreSQL, BGP routing, secondary regions) into `docs/POST-FREEZE.md` and verify `docs/GAPS.md` lists only accepted waivers.
+5. **Create an annotated git tag**:
 
 ```bash
-git tag -a capstone-a-freeze -m "Capstone A feature freeze"
-git push origin capstone-a-freeze  # if remote exists
-git rev-parse capstone-a-freeze
+git tag -a capstone-a-v1.0 -m "Capstone A feature freeze: green flake checks, secrets, deploy-rs, runbook"
+git push origin capstone-a-v1.0
 ```
 
-Record tag SHA in `docs/CAPSTONE-A.md`.
-
----
-
-## Theory 2 — Waiver register
-
-Every unticked Capstone A row at freeze needs one of:
-
-| Disposition | Meaning |
-|-------------|---------|
-| **Done** | Proof command recorded |
-| **Waived** | Explicit risk + why DR still valid |
-| **Blocker** | Must fix before freeze tag |
-
-```markdown
-# docs/POST-FREEZE.md / freeze waivers
-| Item | Disposition | Risk | Owner |
-|------|-------------|------|-------|
-| CI cache push | Waived | Slower rebuilds | you |
-```
-
----
-
-## Theory 3 — Optional multi-node bar
-
-Capstone A is **single-node sufficient**. Multi-node is optional prestige:
-
-| Optional | Description |
-|----------|-------------|
-| Second guest | `deploy-a` or similar with shared modules |
-| Client/server test | nixosTest multi-node |
-| Distinct roles | edge vs data |
-
-### Elitebook 16 GB guidance
-
-| Config | Advice |
-|--------|--------|
-| Host + 1 guest 4–6 GB | Capstone A default |
-| Host + 2 guests | Only if you drop desktop/k3s toys |
-| Nested heavy tests | Prefer serial; lower max-jobs |
-
-Do **not** add a second node if it risks freeze honesty or disk pressure before DR.
-
-### Shared modules pattern
-
-```text
-modules/common.nix
-modules/roles/edge.nix
-modules/roles/data.nix
-hosts/lab/…
-hosts/deploy-a/…   # optional
-```
-
-Avoid copy-paste hosts that drift.
-
----
-
-## Theory 4 — Freeze gate commands
+Save the tag metadata and closure hash to `~/lab/nixos/capstone/freeze/`:
 
 ```bash
-nix flake metadata
-nix build .#nixosConfigurations.lab.config.system.build.toplevel -L
-nix flake check -L   # or specific checks
-# deploy once more if remote path is Capstone-critical
-systemctl --failed   # on lab
+git show capstone-a-v1.0 --stat > ~/lab/nixos/capstone/freeze/tag-summary.txt
+nix flake metadata --json > ~/lab/nixos/capstone/freeze/flake-metadata.json
 ```
 
-All green → tag. Any red → fix or waive with eyes open.
+> [!CAUTION]
+> Never perform a destructive wipe-and-rebuild drill without a pushed annotated freeze tag and an offline backup of your `age` operator key and host SSH keys. If the local disk is wiped before keys are exported, encrypted secrets in git become permanently unrecoverable.
 
----
+## Deciding on a second node
 
-## Concrete freeze checklist
+Adding a second node (`nix-target-02`, `10.77.0.21`) validates that shared modules under `modules/nixos/` truly abstract host identity rather than relying on implicit assumptions about `nix-target-01`. However, on a 16 GB RAM lab host (such as the HP EliteBook 2570p profile), running `nix-dev` plus two target VMs simultaneously can exhaust memory and trigger OOM kills during parallel builds.
 
-- [ ] CAPSTONE-A honest ticks
-- [ ] Waivers written
-- [ ] CI green on freeze commit
-- [ ] RUNBOOK matches freeze tag
-- [ ] Offline keys verified present
-- [ ] VM snapshot `pre-dr` taken
-- [ ] `git tag -a capstone-a-freeze`
-- [ ] POST-FREEZE.md for deferred ideas
+| Condition | Action |
+| :--- | :--- |
+| Primary host `nix-target-01` has any open P0 gap or failing `nixosTest` | Skip multi-node; fix Capstone A first |
+| Lab hypervisor has < 24 GB RAM or < 20 GB free disk | Skip multi-node or test `nix-target-02` only as a `nixosTest` VM |
+| Capstone A is green and hypervisor has sufficient RAM/disk | Add `nix-target-02` as a lightweight secondary node sharing `modules/nixos/` |
 
----
+## Adding nix-target-02 cleanly
 
-## Lab 0 — Workspace
+If you proceed with the optional second node, share role modules (`base.nix`, `users.nix`, `ssh-hardening.nix`) and isolate per-host values in `hosts/nix-target-02/default.nix`. Each host must have its own `age` recipient in `.sops.yaml` so compromising `nix-target-02` does not expose secrets belonging to `nix-target-01`.
+
+```nix
+# flake.nix (multi-node excerpt)
+nixosConfigurations = {
+  nix-target-01 = nixpkgs.lib.nixosSystem {
+    inherit system;
+    modules = [
+      disko.nixosModules.disko
+      sops-nix.nixosModules.sops
+      ./hosts/nix-target-01/default.nix
+      ./modules/nixos/base.nix
+      ./modules/nixos/users.nix
+      ./modules/nixos/capstone-app.nix
+      ./modules/nixos/front-door.nix
+    ];
+  };
+
+  nix-target-02 = nixpkgs.lib.nixosSystem {
+    inherit system;
+    modules = [
+      disko.nixosModules.disko
+      sops-nix.nixosModules.sops
+      ./hosts/nix-target-02/default.nix
+      ./modules/nixos/base.nix
+      ./modules/nixos/users.nix
+    ];
+  };
+};
+```
+
+Extend `deploy.nodes` in `flake.nix` to include `nix-target-02` and deploy both nodes sequentially or via `colmena` (see [Colmena](../07-ops-and-fleet/04-colmena.md)):
 
 ```bash
-mkdir -p ~/lab/nixos/capstone/freeze
-cd /path/to/capstone-flake
+nix run nixpkgs#deploy-rs -- .#nix-target-02
 ```
 
----
+### Validating cross-node separation
 
-## Lab 1 — Honesty pass on CAPSTONE-A
-
-For each box: done with proof, waived, or blocker. No “partial” without a sentence.
-
----
-
-## Lab 2 — Green suite at freeze
+Confirm that `nix-target-02` receives base hardening and user accounts without pulling in `capstone-app` secrets:
 
 ```bash
-nix build .#nixosConfigurations.lab.config.system.build.toplevel -L \
-  2>&1 | tee ~/lab/nixos/capstone/freeze/toplevel.log
-nix flake check -L 2>&1 | tee ~/lab/nixos/capstone/freeze/check.log
+ssh ops@10.77.0.21 "systemctl is-active sshd && test ! -e /run/secrets/app_api_token && echo PASS"
 ```
 
----
+## Freeze and multi-node failure modes
 
-## Lab 3 — Tag
+| Failure symptom | Underlying cause | Fix |
+| :--- | :--- | :--- |
+| `nix flake check` fails after adding `nix-target-02` | Shared module hardcodes `nix-target-01` hostname or IP | Parameterize via `lib.mkOption` and set per-host values in `hosts/<name>/` |
+| `nix-target-02` cannot decrypt its own `sops` file | `.sops.yaml` creation rule regex only matches `nix-target-01.yaml` | Add a host-specific `path_regex` rule and scan `nix-target-02` SSH host key |
+| Hypervisor OOM-kills QEMU guest during dual-node deploy | Insufficient RAM for simultaneous evaluation and two running VMs | Set `nix.settings.max-jobs = 2;` or evaluate on `nix-dev` before activating |
+| Scope creep delays DR drill indefinitely | Unplanned features added directly to `capstone-a` | Move new features to `docs/POST-FREEZE.md` and tag `capstone-a-v1.0` |
 
-```bash
-git status
-git tag -a capstone-a-freeze -m "Capstone A feature freeze $(date -I)"
-git show capstone-a-freeze --stat | tee ~/lab/nixos/capstone/freeze/tag.show
-```
-
----
-
-## Lab 4 — Optional second node (only if A green)
-
-1. Snapshot first.
-2. Add host with shared modules.
-3. Deploy or rebuild.
-4. Document network and secrets recipients.
-5. If it destabilizes freeze, **revert** and leave as POST-FREEZE.
-
----
-
-## Lab 5 — Snapshot for DR
-
-```bash
-# virsh snapshot-create-as lab pre-dr --disk-only --atomic
-# or hypervisor UI
-```
-
-Confirm you can revert without using DR path (sanity).
-
----
-
-## Lab 6 — Freeze announcement (to yourself)
-
-Write 10 lines in NOTES: what is in, what is out, tag SHA, next step = DR wipe.
-
----
-
-## Common gotchas
-
-| Mistake | Fix |
-|---------|-----|
-| Tagging red CI | Fix or waive first |
-| Freeze then “one more feature” | POST-FREEZE.md |
-| Multi-node thrash on 16 GB | Defer |
-| No snapshot before DR | Snapshot now |
-| Lost tag SHA | Record in CAPSTONE-A |
-
----
-
-## Checkpoint
-
-- [ ] Honest CAPSTONE-A + waivers
-- [ ] Green build/check logs
-- [ ] `capstone-a-freeze` annotated tag
-- [ ] pre-dr snapshot
-- [ ] Optional multi-node either done or deferred
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "capstone: feature freeze readiness"
-# tag after this commit if clean
-```
-
-Write three personal gotchas before continuing.
-
----
-
-## Next
-
-→ **[Disaster recovery](06-disaster-recovery.md)** — wipe and rebuild from flake + keys.
+With the freeze tag pushed and any optional second node validated, proceed to [Disaster recovery notes](06-disaster-recovery.md) to execute a timed wipe-and-rebuild drill.

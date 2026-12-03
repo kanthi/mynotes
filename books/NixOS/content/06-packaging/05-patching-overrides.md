@@ -4,468 +4,191 @@ title: Patching and overrides
 
 # Patching and overrides
 
-**Goal:** Fix or pin packages with `overrideAttrs`, `patches`, and overlays—without maintaining a permanent hard fork of nixpkgs.
+Copying an entire nixpkgs derivation into your repository whenever you need a compile flag, a security patch, or a newer version forces you to maintain that copy forever. Nixpkgs provides three composable mechanisms—`.override`, `.overrideAttrs`, and overlays—that let you apply surgical modifications while inheriting all upstream updates.
 
-## Why it matters
+## Choosing between `.override`, `.overrideAttrs`, and overlays
 
-Upstream will be wrong for your window of time: a CVE pin, a broken release, a flag your hardware needs. The professional skill is **minimal, reviewable deltas** that compose, not copy-pasting half of nixpkgs into your flake.
+| Mechanism | What it modifies | Rebuilds dependents? | Typical use case |
+| :--- | :--- | :--- | :--- |
+| `.override` | Function arguments passed by `callPackage` | Only if applied inside an overlay | Enabling optional features (`withWayland = true`), swapping dependencies (`openssl = pkgs.libressl`) |
+| `.overrideAttrs` | Attributes passed to `stdenv.mkDerivation` | Only if applied inside an overlay | Updating `version`/`src`, adding `patches`, changing `cmakeFlags`, `postPatch`, or `NIX_CFLAGS_COMPILE` |
+| Overlay (`final: prev: ...`) | The `pkgs` attribute set itself | Yes—every package in `pkgs` sees the new version | System-wide patches, pinning a library version across all consumers |
 
----
+## Using `.override` for `callPackage` arguments
 
-## Theory 1 — Three layers of change
-
-| Mechanism | Scope | Reuse | Maintenance |
-|-----------|-------|-------|-------------|
-| **`override` / `overrideAttrs`** | One package instance | Call-site | Low–medium |
-| **Overlay** | Package set view for a flake/host | Shared modules | Medium |
-| **Fork / `fetch` your tree** | Anything | High control | High—avoid until needed |
-
-```text
-nixpkgs  →  overlay(s)  →  pkgs.yourTool
-                ↑
-         overrideAttrs / patches
-```
-
-Overlays reshape `pkgs` for everyone who shares that package set. Call-site overrides affect one reference. Choose the smallest scope that works.
-
----
-
-## Theory 2 — `overrideAttrs`
+Every package defined with `{ stdenv, lib, enableFeature ? false, ... }:` and instantiated via `callPackage` exposes `.override`. Calling `.override` re-evaluates the package function with the updated argument set:
 
 ```nix
-pkgs.hello.overrideAttrs (old: {
-  patches = (old.patches or []) ++ [ ./patches/hello-msg.patch ];
-  postPatch = (old.postPatch or "") + ''
-    echo "packaging-craft" >> README
-  '';
-})
-```
+# Enable an optional boolean flag or swap an input dependency
+my-ffmpeg = pkgs.ffmpeg.override {
+  withUnfree = true;
+};
 
-| Form | Notes |
-|------|-------|
-| `overrideAttrs (old: { … })` | Preferred; see previous attrs |
-| `overrideAttrs { … }` | Easy to drop old patches by mistake |
-| `package.override { stdenv = …; }` | Change **callPackage** args (dependencies), not phases |
-
-### `override` vs `overrideAttrs`
-
-```nix
-# Change dependencies / function args
-pkgs.ffmpeg.override { withXcb = true; }
-
-# Change derivation attributes / phases
-pkgs.ffmpeg.overrideAttrs (old: {
-  configureFlags = (old.configureFlags or []) ++ [ "--enable-something" ];
-})
-```
-
-Language builders often expose both (e.g. `overridePythonAttrs`).
-
-### Composing safely
-
-```nix
-old.patches or []           # never assume patches exists
-(old.postPatch or "") + ''  # string concat for hooks
-(old.nativeBuildInputs or []) ++ [ pkgs.foo ]
-```
-
-Dropping upstream patches by accident is a classic security and build break.
-
----
-
-## Theory 3 — Patches as first-class inputs
-
-```nix
-stdenv.mkDerivation {
-  # …
-  patches = [
-    ./patches/0001-fix-build-on-musl.patch
-    (fetchpatch {
-      url = "https://github.com/org/proj/commit/abc123.patch";
-      hash = "sha256-…";
-    })
-  ];
-}
-```
-
-| Practice | Why |
-|----------|-----|
-| Numbered filenames | Apply order is list order |
-| Keep patches small | Rebase pain scales with hunk size |
-| Prefer upstream PRs | Local patches rot on every release |
-| Test without patch once | Confirm the patch is still required |
-| Record expiry | “Remove when nixpkgs ≥ rev …” |
-
-`patchPhase` applies these automatically; fail logs show hunk rejects.
-
-### Generating a patch
-
-```bash
-# Against unpacked sources or a git checkout of upstream
-diff -u a/file b/file > patches/0001-msg.patch
-# or
-git format-patch -1 HEAD --stdout > patches/0001-msg.patch
-```
-
-Refresh patches when you bump `src.rev`—do not force with weaker reject settings as policy.
-
----
-
-## Theory 4 — Overlay composition
-
-```nix
-# overlays/hello-patch.nix
-final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [ ../patches/hello-msg.patch ];
-  });
-}
-```
-
-```nix
-# flake.nix fragment
-pkgs = import nixpkgs {
-  inherit system;
-  overlays = [
-    (import ./overlays/hello-patch.nix)
-    (import ./overlays/my-tool.nix)
-  ];
+my-curl = pkgs.curl.override {
+  http3Support = true;
 };
 ```
 
-### Order matters
+`.override` only works for parameters declared in the package's top-level function header (`{ pkgs, lib, foo ? ... }:`). Passing an attribute that is not a parameter of that function throws an evaluation error (`called with unexpected argument`).
 
-```text
-overlay1 final:prev → overlay2 final:prev → …
-```
+## Using `.overrideAttrs` and `finalAttrs`
 
-Later overlays see earlier results via the fixed-point.
-Use **`final`** when depending on other packages you also overlay; use **`prev`** to modify the incoming package without recursion traps.
+`.overrideAttrs` modifies the attribute set passed to `stdenv.mkDerivation`. Modern nixpkgs derivations use the fixed-point `finalAttrs` form:
 
 ```nix
-final: prev: {
-  myApp = prev.myApp.overrideAttrs (_: { /* … */ });
-  # depend on overlaid hello:
-  myAppWrapped = final.hello;
-}
-```
-
-### Infinite recursion patterns
-
-```nix
-# BAD
-final: prev: {
-  hello = final.hello.overrideAttrs (…); # often loops
-}
-
-# GOOD
-final: prev: {
-  hello = prev.hello.overrideAttrs (…);
-}
-```
-
-### NixOS / HM consumption
-
-```nix
-nixpkgs.overlays = [
-  (import ./overlays/hello-patch.nix)
-];
-```
-
-Ensure the **same** `pkgs` instance that builds your host sees the overlay. A second `import nixpkgs { }` without overlays silently ignores your work.
-
----
-
-## Theory 5 — Pinning and “don’t rebuild the world”
-
-| Goal | Technique |
-|------|-----------|
-| One package newer than channel | Overlay with `fetchFromGitHub` src bump + hashes |
-| One package older (pin) | Overlay src to known-good rev; note security debt |
-| Only your app sees the change | Don’t put overlay in global NixOS; inject via `callPackage` scope |
-| Temporary CI fix | Overlay in flake only; ticket to drop it |
-
-```nix
-final: prev: {
-  curl = prev.curl.overrideAttrs (old: rec {
-    version = "8.11.1";
-    src = prev.fetchurl {
-      url = "https://curl.se/download/curl-${version}.tar.bz2";
-      hash = "sha256-…";
-    };
-  });
-}
-```
-
-Bumping shared libraries can rebuild huge closures—check before celebrating:
-
-```bash
-nix why-depends .#myService .#openssl
-nix build .#myService --dry-run 2>&1 | head
-```
-
----
-
-## Theory 6 — Scoped injection without global overlays
-
-```nix
-# Only this package sees a special dependency
-pkgs.callPackage ./pkgs/mytool.nix {
-  openssl = pkgs.openssl.override { … };
-}
-```
-
-```nix
-# Overlay adds your package without changing world openssl
-final: prev: {
-  mytool = final.callPackage ../pkgs/mytool.nix { };
-}
-```
-
-Prefer **narrow** scope for experimental flags; global overlays for org-wide pins with review.
-
----
-
-## Theory 7 — Language-specific override helpers
-
-| Ecosystem | Helper | Example use |
-|-----------|--------|-------------|
-| Generic | `overrideAttrs` | phases, patches, env |
-| Generic | `override` | `callPackage` parameters |
-| Python | `overridePythonAttrs` | `doCheck`, deps |
-| Haskell | `overrideCabal` (ecosystem) | when you live there |
-| Node | often `overrideAttrs` | `npmDepsHash`, patches |
-
-```nix
-python3.pkgs.numpy.overridePythonAttrs (old: {
-  doCheck = false;
-})
-```
-
----
-
-## Theory 8 — In-depth override & patching mechanics (26.05)
-
-### 1. Two-argument `overrideAttrs (finalAttrs: prevAttrs: ...)`
-
-When a package was written with `stdenv.mkDerivation (finalAttrs: { ... })`, the **two-argument** `overrideAttrs` form lets you update `version` and have `src`, `name`, and `passthru` recompute cleanly against `finalAttrs`:
-
-```nix
-pkgs.ripgrep.overrideAttrs (finalAttrs: prevAttrs: {
-  version = "14.1.1";
-  src = pkgs.fetchFromGitHub {
-    owner = "BurntSushi";
-    repo = "ripgrep";
-    rev = finalAttrs.version;
-    hash = "sha256-...";
+stdenv.mkDerivation (finalAttrs: {
+  pname = "example";
+  version = "1.0.0";
+  src = fetchFromGitHub {
+    owner = "example";
+    repo = "example";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   };
-  patches = (prevAttrs.patches or [ ]) ++ [ ./patches/0001-local-tweak.patch ];
 })
 ```
 
-> [!WARNING]
-> **Avoid `overrideDerivation`:** The legacy `overrideDerivation` function bypasses `mkDerivation`'s argument processing (so changing `buildInputs` or `version` does *not* re-run `stdenv` attribute normalization). Always use `override` (for `callPackage` args) or `overrideAttrs` (for `mkDerivation` attrs).
+When you override a `finalAttrs`-style derivation, pass a two-argument function `(finalAttrs: previousAttrs: { ... })` (or single-argument `previousAttrs: { ... }` when you do not need `finalAttrs`):
 
-### 2. `substituteInPlace` and `replaceVars` (replacing `substituteAll`)
+```nix
+example-bumped = pkgs.example.overrideAttrs (finalAttrs: previousAttrs: {
+  version = "1.1.0";
+  src = pkgs.fetchFromGitHub {
+    owner = "example";
+    repo = "example";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+  };
+  patches = (previousAttrs.patches or [ ]) ++ [
+    ./fix-build.patch
+  ];
+});
+```
 
-For tiny path or constant substitutions inside source files, maintaining a `.patch` file that breaks on surrounding context changes is fragile. Use Nixpkgs's built-in substitution helpers:
+Using `finalAttrs.version` inside `src` ensures that if a second `.overrideAttrs` later changes `version` to `"1.2.0"`, the `tag` expression updates automatically instead of staying pinned to `"1.1.0"`.
 
-- **`substituteInPlace`** (in `postPatch`) with **`--replace-fail`** (never legacy `--replace`, which silently succeeds if the target string disappears in an upstream upgrade!):
-  ```nix
-  postPatch = ''
-    substituteInPlace src/config.c \
-      --replace-fail "/usr/bin/env" "${coreutils}/bin/env"
-  '';
-  ```
-- **`replaceVars`** (in `patches` or `src` templates, replacing deprecated `substituteAll`): interpolates `@var@` placeholders at build time and fails loudly if any placeholder is left unsubstituted:
-  ```nix
-  patches = [
-    (replaceVars ./patches/hardcode-store-paths.patch {
-      inherit bash coreutils;
+> [!NOTE]
+> Always append to `(previousAttrs.patches or [ ])` rather than overwriting `patches = [ ... ]`, unless you intentionally want to drop upstream nixpkgs patches.
+
+## Source patching patterns
+
+### `patches` and `fetchpatch2`
+
+Apply local `.patch` / `.diff` files or upstream PR/commit patches directly in `patches`:
+
+```nix
+  patches = (previousAttrs.patches or [ ]) ++ [
+    ./0001-respect-xdg-config.patch
+    (pkgs.fetchpatch2 {
+      url = "https://github.com/example/example/commit/deadbeef1234.patch";
+      hash = "sha256-CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=";
     })
   ];
-  ```
-
-### 3. Scoped package sets with `lib.makeScope` and `overrideScope`
-
-When maintaining a family of interdependent internal packages (e.g., a shared library `libacme` plus three daemons that link it), `lib.makeScope` creates an isolated mini-fixed-point that consumers can override without touching global `pkgs`:
-
-```nix
-acmeScope = lib.makeScope pkgs.newScope (self: {
-  libacme = self.callPackage ./pkgs/libacme.nix { };
-  acme-server = self.callPackage ./pkgs/acme-server.nix { };
-  acme-cli = self.callPackage ./pkgs/acme-cli.nix { };
-});
-
-# Override libacme ONLY inside acmeScope — acme-server and acme-cli pick it up automatically
-acmeDebug = acmeScope.overrideScope (final: prev: {
-  libacme = prev.libacme.overrideAttrs { dontStrip = true; };
-});
 ```
 
----
+Prefer `fetchpatch2` over `fetchpatch` in new code: `fetchpatch2` normalizes diffs more consistently across upstream `git` formatting changes.
 
-## Worked examples
+### `postPatch` and `substituteInPlace`
 
-### Example A — local patch on `hello`
-
-```diff
-# patches/hello-msg.patch
---- a/src/hello.c
-+++ b/src/hello.c
-@@ -59,7 +59,7 @@
--  printf ("Hello, world!\n");
-+  printf ("Hello, packaging craft!\n");
-```
-
-(Exact hunks must match the version you patch—regenerate against real sources.)
+For small, single-line edits (replacing hardcoded `/usr/bin` paths or version strings), `substituteInPlace` in `postPatch` is more resilient across version bumps than a unified diff with line numbers:
 
 ```nix
-# overlays/hello-craft.nix
+  postPatch = (previousAttrs.postPatch or "") + ''
+    substituteInPlace src/main.c \
+      --replace-fail "/usr/bin/env python3" "${pkgs.python3}/bin/python3"
+  '';
+```
+
+Always use `--replace-fail` (or `--replace-warn` when optional) instead of the legacy `--replace`. `--replace-fail` aborts the build immediately if upstream refactored the target string, preventing silent no-op patches.
+
+## Overlays: propagating changes across `pkgs`
+
+An overlay is a function `final: prev: { ... }` where `prev` holds the package set before your overlay and `final` holds the fixed-point package set after all overlays are applied.
+
+```nix
+# overlays/default.nix
 final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [ ../patches/hello-msg.patch ];
+  # 1. Modify an existing package using prev to avoid infinite recursion
+  ripgrep = prev.ripgrep.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./rg-custom.patch ];
   });
+
+  # 2. Override a callPackage argument while pulling new dependencies from final
+  curl = prev.curl.override {
+    openssl = final.openssl;
+  };
+
+  # 3. Override a language-set package cleanly
+  pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+    (pyFinal: pyPrev: {
+      httpx = pyPrev.httpx.overridePythonAttrs (old: {
+        doCheck = false;
+      });
+    })
+  ];
 }
 ```
 
-### Example B — overlay adding your ecosystem A package
+> [!CAUTION]
+> Inside an overlay, never define `foo = final.foo.overrideAttrs ...;`. Referencing `final.foo` inside the definition of `foo` creates an infinite recursion loop (`infinite recursion encountered`). Always start from `prev.foo`, and use `final` only for *other* packages you pass into `foo`.
+
+## Language-ecosystem override traps
+
+Language builders wrap `stdenv.mkDerivation` and create inner FODs (`cargoDeps`, `goModules`, `npmDeps`). Overriding `src` and `cargoHash` directly inside `.overrideAttrs` does **not** automatically regenerate `cargoDeps`, because `cargoDeps` was already evaluated when `buildRustPackage` ran!
+
+### Overriding `buildRustPackage` source
+
+Pass a new `cargoDeps` created with `rustPlatform.fetchCargoVendor` inside `.overrideAttrs`:
 
 ```nix
-final: prev: {
-  hello-go = prev.callPackage ../pkgs/hello-go.nix { };
-}
+my-rust-pkg = pkgs.some-rust-pkg.overrideAttrs (finalAttrs: previousAttrs: {
+  version = "2.0.0";
+  src = pkgs.fetchFromGitHub {
+    owner = "example";
+    repo = "some-rust-pkg";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  };
+  cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
+    inherit (finalAttrs) pname version src;
+    hash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+  };
+});
 ```
 
-### Example C — `packageOverrides` legacy note
+### Overriding `buildGoModule` source
 
-Older blogs use `packageOverrides`. Prefer **overlays** in modern flakes; recognize the old name when reading.
-
-### Example D — flake export
+For `buildGoModule`, overriding `src` requires updating `goModules` (or passing `vendorHash` via `.override` if the package exposes it, though `goModules` override is universal):
 
 ```nix
-{
-  description = "overrides lab";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  outputs = { self, nixpkgs }:
-    let
-      system = "x86_64-linux";
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [ (import ./overlays/hello-craft.nix) ];
-      };
-    in {
-      packages.${system}.hello = pkgs.hello;
-      packages.${system}.hello-callsite =
-        (import nixpkgs { inherit system; }).hello.overrideAttrs (old: {
-          patches = (old.patches or []) ++ [ ./patches/hello-msg.patch ];
-        });
-    };
-}
+my-go-pkg = pkgs.some-go-pkg.overrideAttrs (finalAttrs: previousAttrs: {
+  version = "2.0.0";
+  src = pkgs.fetchFromGitHub {
+    owner = "example";
+    repo = "some-go-pkg";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  };
+  # Rebuild the goModules FOD for the new src
+  goModules = (previousAttrs.goModules.overrideAttrs (_: {
+    inherit (finalAttrs) src;
+    outputHash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+  }));
+});
 ```
 
----
+### Overriding Python packages
 
-## Lab — multi-step
+Use `.overridePythonAttrs` (not `.overrideAttrs`) for Python packages built with `buildPythonPackage` or `buildPythonApplication`, because `overridePythonAttrs` preserves Python-specific hooks and `pythonImportsCheck`.
 
-Suggested workspace: `~/lab/nixos/packaging/overrides`
+## Failure modes and diagnostics
 
-### Step 1 — Baseline
+- **Infinite recursion in overlays**: Caused by `foo = final.foo.override ...` or overriding a core bootstrap dependency like `stdenv` or `glibc` without care. Switch self-references to `prev.foo`.
+- **Overlay triggers massive rebuilds**: Overriding a foundational library (`openssl`, `zlib`, `systemd`) in an overlay invalidates binary cache hits for every package that depends on it. If only one service needs a patched library, override it locally with `.override` rather than globally in an overlay.
+- **Stale `cargoDeps` / `npmDeps` after `src` bump**: If you bump `src` in `.overrideAttrs` without updating `cargoDeps` or `npmDeps`, Cargo/npm fails with missing crate/package errors because it is still using the old version's vendored FOD.
 
-```bash
-nix build nixpkgs#hello -o baseline-hello
-./baseline-hello/bin/hello
-```
+## Cross-references
 
-### Step 2 — Write a patch
-
-Create a minimal patch (message change or README touch). If patching C is painful on your platform, patch a script package you own from the stdenv chapter instead.
-
-### Step 3 — `overrideAttrs` only (no overlay)
-
-```nix
-pkgs.hello.overrideAttrs (old: {
-  patches = (old.patches or []) ++ [ ./patches/hello-msg.patch ];
-})
-```
-
-```bash
-nix build .#hello-patched -L
-./result/bin/hello
-```
-
-### Step 4 — Promote to overlay
-
-Move the same change to `overlays/…`. Import overlay into flake `pkgs`. Confirm drv path differs from unpatched when appropriate.
-
-### Step 5 — Stack two overlays
-
-1. Overlay patches `hello`
-2. Overlay adds `myTool` depending on `final.hello`
-
-Prove `myTool` sees the patched hello if it references it (even a trivial wrap).
-
-### Step 6 — Dependency override
-
-Pick a package with a boolean flag (choose something not enormous if you can):
-
-```nix
-pkgs.ffmpeg_7.override { /* one flag — or smaller package */ }
-```
-
-Build **or** evaluate and document why you stopped short if closure is huge.
-
-### Step 7 — Maintenance note
-
-In `NOTES.md`: expiry conditions for the patch (“remove when nixpkgs ≥ rev …” / “upstream PR #”).
-
-### Step 8 — Intentional drop of upstream patches
-
-Temporarily set `patches = [ ./only-ours.patch ];` without `old.patches`. Observe risk; restore proper composition.
-
----
-
-## Exercises
-
-1. Write a table: call-site override vs overlay vs nixpkgs PR—when each wins.
-2. Refresh a patch against a newer `hello` version; document the conflict resolution.
-3. Use `lib.optionals stdenv.isLinux` for a Linux-only patch.
-4. Find a package in your flake that should **not** use a global overlay; refactor to call-site.
-5. Draft a PR description as if upstreaming your patch (problem, approach, testing).
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Patch rejects | Refresh patch against actual `src` version |
-| Overlay silently not applied | Ensure same `pkgs` instance reaches the host/package |
-| Infinite recursion in overlay | Use `prev` for the package you modify |
-| Dropped upstream patches | Always `(old.patches or []) ++ [ ours ]` |
-| Rebuilt half of nixpkgs | You overrode a low-level lib; narrow scope |
-| Unmaintainable mega-patch | Split; upstream; or wait for release |
-| Darwin vs Linux patch drift | Conditional patches with `lib.optionals` |
-| Two nixpkgs imports, one overlay | Unify package set construction |
-| Security pin without expiry note | Add ticket date and risk acceptance |
-
----
-
-## Checkpoint
-
-- [ ] `overrideAttrs` patch builds and changes behavior
-- [ ] Overlay form works from flake
-- [ ] Two overlays composed with known order
-- [ ] Difference `override` vs `overrideAttrs` written down
-- [ ] Patch expiry / upstream plan noted
-- [ ] Avoided infinite recursion pattern
-- [ ] Understood blast radius of low-level library overrides
-
-### Commit
-
-```bash
-git add .
-git commit -m "packaging: patches, overrideAttrs, overlays"
-```
-
-Write three personal gotchas before multiple outputs.
+- Deeper overlay composition patterns: [Fixing packages with overlays](14-overlays-fix-everything.md)
+- Rust, Go, Python, and Node.js builders: [Language ecosystems (part A)](03-language-ecosystems-a.md), [Language ecosystems (part B)](04-language-ecosystems-b.md)
+- Inspecting resulting derivation attributes: [Debugging builds](07-debug-builds.md)

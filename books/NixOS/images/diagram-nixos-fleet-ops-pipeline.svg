@@ -1,34 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 230" role="img" aria-label="Production NixOS fleet operations pipeline from flake eval to binary cache and canary switch" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="820" height="230" fill="#ffffff" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">NixOS Production Fleet Pipeline: Build Once, Cache, Canary, Switch</text>
-  <rect x="25" y="70" width="165" height="100" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="107.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">CI Eval &amp; Build</text>
-  <text x="107.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">nix flake check</text>
-  <text x="107.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Builds toplevel</text>
-  <text x="107.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">on fast builder</text>
-  <rect x="225" y="70" width="175" height="100" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="312.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Binary Cache</text>
-  <text x="312.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Attic / Harmonia</text>
-  <text x="312.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Signed .narinfo</text>
-  <text x="312.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Zero target builds</text>
-  <rect x="435" y="70" width="165" height="100" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="517.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Canary Group</text>
-  <text x="517.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">deploy-rs / colmena</text>
-  <text x="517.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Magic rollback</text>
-  <text x="517.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Health gate</text>
-  <rect x="635" y="70" width="160" height="100" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="715.0" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Fleet Rollout</text>
-  <text x="715.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Atomic symlink swap</text>
-  <text x="715.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Bootloader fallback</text>
-  <text x="715.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Zero config drift</text>
-  <line x1="190" y1="120" x2="225" y2="120" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="207" y="110" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85"></text>
-  <line x1="400" y1="120" x2="435" y2="120" stroke="#c0392b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <text x="417" y="110" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b"></text>
-  <line x1="600" y1="120" x2="635" y2="120" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="617" y="110" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85"></text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Production NixOS fleet operations pipeline from flake eval to binary cache and canary switch" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Production NixOS Fleet Operations Pipeline</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">From flake evaluation and remote build to binary cache, canary switch, and fleet rollout</text>
+<path d="M 180 128 H 245" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="174.0" y="86.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="212" y="105.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">drv</text>
+<path d="M 385 128 H 455" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="379.0" y="86.0" width="82" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="420" y="105.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">push NAR</text>
+<path d="M 611 128 H 675" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="605.0" y="86.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="643" y="105.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">pull</text>
+<path d="M 533 210 V 278" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="474.0" y="228.0" width="118" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="533" y="247.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">fetch closure</text>
+<path d="M 733 210 V 316 H 610" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="624.0" y="249.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="690" y="268.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">pass -&gt; promote</text>
+<path d="M 463 316 H 371" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="343.5" y="332.0" width="147" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="417" y="351.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">fail -&gt; boot prev</text>
+<rect x="30" y="90" width="150" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 108 L 30 99 Q 30 90 39 90 L 171 90 Q 180 90 180 99 L 180 108 Z" fill="#e8eef5"/>
+<line x1="30" y1="108" x2="180" y2="108" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="99" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="99" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="99" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="124" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nix eval</text>
+<text x="40" y="139" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">flake.nixosConfigs</text>
+<text x="40" y="154" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  .prod-web</text>
+<text x="105.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Flake Eval</text>
+<text x="105.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">pure evaluation</text>
+<rect x="245" y="90" width="140" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="256.0" y="99.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="319.0" y="99.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="256.0" y="132.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="319.0" y="132.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="315.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. CI Builder</text>
+<text x="315.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">nix build --store</text>
+<path d="M 490.1 152.8 H 577.9 C 595.4 152.8 605.1 141.3 605.1 128.0 C 605.1 115.6 595.4 107.0 581.8 107.0 C 576.9 94.7 562.2 89.9 546.6 93.7 C 536.9 89.0 517.4 89.9 509.6 103.2 C 492.1 99.4 476.4 109.0 476.4 124.2 C 464.8 126.1 460.9 135.6 464.8 144.2 C 468.6 150.9 478.4 152.8 490.1 152.8 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="499.0" y="123.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="524.0" y="123.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="549.0" y="123.80000000000001" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="533.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Binary Cache</text>
+<text x="533.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Attic / S3 + sigs</text>
+<rect x="675" y="90" width="116" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="687" y="101" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="692" y1="104" x2="692" y2="110" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="697" y1="104" x2="697" y2="110" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="702" y1="104" x2="702" y2="110" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="707" y1="104" x2="707" y2="110" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="717" y="103.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="773" cy="107" r="2.3" fill="#22c55e"/>
+<rect x="687" y="119" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="692" y1="122" x2="692" y2="128" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="697" y1="122" x2="697" y2="128" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="702" y1="122" x2="702" y2="128" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="707" y1="122" x2="707" y2="128" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="717" y="121.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="773" cy="125" r="2.3" fill="#3b82f6"/>
+<rect x="687" y="137" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="692" y1="140" x2="692" y2="146" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="697" y1="140" x2="697" y2="146" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="702" y1="140" x2="702" y2="146" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="707" y1="140" x2="707" y2="146" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="717" y="139.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="773" cy="143" r="2.3" fill="#b7791f"/>
+<text x="733.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. Canary Host</text>
+<text x="733.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">switch &amp; health</text>
+<rect x="245" y="278" width="126" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="308.0" cy="316.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="308.0" cy="316.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="317.0" y1="316.0" x2="324.0" y2="316.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="308.0" y1="325.0" x2="308.0" y2="332.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="299.0" y1="316.0" x2="292.0" y2="316.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="308.0" y1="307.0" x2="308.0" y2="300.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="308.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Rollback Guard</text>
+<text x="308.0" y="385" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">previous generation</text>
+<rect x="463" y="278" width="147" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="475" y="289" width="123" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="480" y1="292" x2="480" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="485" y1="292" x2="485" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="490" y1="292" x2="490" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="495" y1="292" x2="495" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="505" y="291.5" width="73" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="592" cy="295" r="2.3" fill="#22c55e"/>
+<rect x="475" y="307" width="123" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="480" y1="310" x2="480" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="485" y1="310" x2="485" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="490" y1="310" x2="490" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="495" y1="310" x2="495" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="505" y="309.5" width="73" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="592" cy="313" r="2.3" fill="#3b82f6"/>
+<rect x="475" y="325" width="123" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="480" y1="328" x2="480" y2="334" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="485" y1="328" x2="485" y2="334" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="490" y1="328" x2="490" y2="334" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="495" y1="328" x2="495" y2="334" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="505" y="327.5" width="73" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="592" cy="331" r="2.3" fill="#2f855a"/>
+<text x="536.5" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">5. Fleet Wave</text>
+<text x="536.5" y="385" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">colmena / deploy-rs</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Evaluate once, build and sign into a binary cache, verify on a canary, then roll out to the fleet.</text>
 </svg>

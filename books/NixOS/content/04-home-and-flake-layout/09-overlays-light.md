@@ -4,403 +4,122 @@ title: Overlays (light introduction)
 
 # Overlays (light introduction)
 
-**Goal:** Apply a **small overlay** so the same package change is visible to the NixOS host and to devShells—without forking nixpkgs or cargo-culting overlay stacks.
+An overlay is a function that modifies or extends the Nixpkgs package set before packages are evaluated. In Nixpkgs, packages are not independent islands: `curl` depends on `openssl`, `git` depends on `curl`, and `nixos-rebuild` depends on `git`. An overlay intercepts that dependency graph at a single fixed point so every downstream package automatically receives your modified package—or your newly added custom package—without forking Nixpkgs.
 
-> [!IMPORTANT]
-> Overlays are sharp tools. Prefer **options**, **package overrides in a single module**, or **upstream pins** when they suffice. This chapter teaches the mechanism so you are not helpless—not so every problem becomes an overlay.
+## Anatomy of an overlay
 
-
-## Why this chapter exists
-
-Sooner or later you need:
-
-- A newer/older minor of one tool than nixpkgs 26.05 ships
-- A one-line patch to a package you use
-- A renamed or wrapped package for your lab
-
-Overlays let you modify the `pkgs` fixed-point. Done lightly, they are elegant. Done heavily, they make upgrades impossible.
-
-Large third-party overlays (for example **[nix-ros-overlay](../06-packaging/12-ros2-nix-ros-overlay.md)** for ROS 2) use the same mechanism at ecosystem scale: you import *their* overlay and usually **`nixpkgs.follows`** their pin so the world stays coherent.
-
----
-
-## Theory 1 — What an overlay is
-
-An overlay is a function:
+An overlay is a Nix function of two arguments, conventionally named `final` and `prev` (in older codebases, `self` and `super`):
 
 ```nix
 final: prev: {
-  # new or overridden attrs
-}
-```
+  # Add a new package using dependencies from `final`
+  my-tool = final.callPackage ./pkgs/my-tool.nix { };
 
-| Argument | Meaning |
-|----------|---------|
-| `prev` | Package set **before** this overlay |
-| `final` | Package set **after** all overlays (fixed-point)—use for deps on other overridden pkgs |
-
-```nix
-final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    # example: add a patch or change configure flags
+  # Modify an existing package using the original from `prev`
+  ripgrep = prev.ripgrep.overrideAttrs (old: {
+    doCheck = false;
   });
 }
 ```
 
-### Fixed-point intuition
+The distinction between `final` and `prev` is the core rule of overlays:
 
-```text
-pkgs = fix (self: vanilla // overlay1 self vanilla // overlay2 self …)
-```
+- **`prev`** is the Nixpkgs attribute set *before* your overlay is applied. Always pull the original package you are modifying from `prev` (for example, `prev.ripgrep.overrideAttrs`).
+- **`final`** is the Nixpkgs attribute set *after* all overlays have been composed into a fixed point. Always pull dependencies for a package from `final` (for example, `final.callPackage` or `final.openssl`), so that if another overlay changes `openssl`, your package picks up that change too.
 
-You rarely write `fix` yourself; Nixpkgs applies `overlays` for you.
+> [!CAUTION]
+> Writing `ripgrep = final.ripgrep.overrideAttrs ...` causes infinite recursion (`infinite recursion encountered`), because evaluating `final.ripgrep` requires evaluating your overlay's `ripgrep` attribute, which references `final.ripgrep` again. Always read the base attribute from `prev`.
 
----
+## `override` vs. `overrideAttrs`
 
-## Theory 2 — Wiring overlays on NixOS
+Overlays commonly use two different override mechanisms depending on whether you are changing Nix function arguments or the underlying derivation attributes:
+
+| Mechanism | What it changes | Example |
+| :--- | :--- | :--- |
+| `.override { ... }` | Arguments passed to the package's Nix function (`callPackage` inputs, feature flags) | `prev.neovim.override { withPython3 = false; }` |
+| `.overrideAttrs (old: { ... })` | Attributes passed to `mkDerivation` (`src`, `version`, `patches`, `buildInputs`, `configureFlags`) | `prev.hello.overrideAttrs (old: { patches = (old.patches or []) ++ [ ./fix.patch ]; })` |
+
+When patching a package or bumping its source tarball, `.overrideAttrs` is the right tool. When toggling a build-time dependency or feature flag exposed at the top of `default.nix`, `.override` is cleaner and avoids duplicating build phases.
 
 ```nix
-# modules/common/nixpkgs.nix
-{ ... }:
+final: prev: {
+  # Swap a dependency via .override
+  gitMinimal = prev.git.override {
+    guiSupport = false;
+    perlSupport = false;
+  };
+
+  # Apply a local patch via .overrideAttrs
+  tmux = prev.tmux.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./patches/tmux-osc52.patch ];
+  });
+}
+```
+
+## Applying overlays in flakes and NixOS
+
+There are two standard places to apply an overlay in a flake-based repository: inside a NixOS/Home Manager configuration via `nixpkgs.overlays`, or by instantiating `pkgs` explicitly in `flake.nix`.
+
+### Inside NixOS (`nixpkgs.overlays`)
+
+```nix
+# hosts/workstation/default.nix
+{ inputs, ... }:
 {
   nixpkgs.overlays = [
-    (import ../../overlays/hello-lab.nix)
-    # or inline:
-    # (final: prev: { ... })
+    inputs.self.overlays.default
+    inputs.rust-overlay.overlays.default
   ];
+
+  environment.systemPackages = [ pkgs.my-tool ];
 }
 ```
 
-With `home-manager.useGlobalPkgs = true`, HM sees the same overlayed `pkgs`. That is why the Home Manager chapter set that flag.
+### Exporting an overlay from `flake.nix`
 
-### Flake-level pkgs for shells/checks
-
-```nix
-pkgsFor = system: import nixpkgs {
-  inherit system;
-  overlays = [
-    (import ./overlays/hello-lab.nix)
-  ];
-};
-```
-
-**Consistency rule:** the overlay list used for `nixosConfigurations` should match the list used for `devShells` / `checks` when you care about the same tools—or document intentional differences.
-
----
-
-## Theory 3 — `overrideAttrs` vs `override` vs new package
-
-| Tool | When |
-|------|------|
-| `pkg.override { ... }` | Change `callPackage` parameters |
-| `pkg.overrideAttrs` | Change derivation attributes (patches, version, src) |
-| New attr `final.mytool = ...` | Add a package name without clobbering |
-
-Example patch (illustrative):
+If your flake defines custom packages or patches that other flakes or host configs should consume, expose them under `overlays.default`:
 
 ```nix
-# overlays/hello.nix
-final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [
-      # ./patches/hello-example.patch
-    ];
-  });
-}
-```
-
-If you do not have a real patch, use a **harmless visible change**—or prefer adding a **wrapper** package instead of mutating `hello`:
-
-```nix
-final: prev: {
-  hello-lab = prev.writeShellScriptBin "hello-lab" ''
-    echo "lab overlay wrapper"
-    exec ${prev.hello}/bin/hello "$@"
-  '';
-}
-```
-
-Wrappers are often safer than overriding core packages.
-
-### Universal patching vs. forks
-
-In traditional engineering, patching a dependency or stripping an unsafe feature requires forking the upstream repository and maintaining a separate artifact repository. In Nix, an overlay redefines the package for all consumers without maintaining a permanent fork. Common high-leverage use cases include:
-
-- **Fleet-wide security hotfixes:** Patching a critical dependency (e.g., OpenSSL) across every application linked against it with a single overlay.
-- **Agent sandbox guardrails (capability truncation):** Patching tools like `git` at the source code level to physically disable dangerous flags like `--force` in automated agent environments.
-
-See **[AI Agent Sandboxes, Loop Engineering, and Universal Overlays](../13-platform-engineering/12-agent-sandboxes-loop-engineering-and-overlays.md)** for full implementations.
-
----
-
-## Theory 4 — Composition order
-
-```nix
-nixpkgs.overlays = [ overlayA overlayB ];
-```
-
-Later overlays see earlier results via `prev` chain. Conflicts: last writer wins for the same attr. Keep **one file per concern** and a short list.
-
-```nix
-# overlays/default.nix
-[
-  (import ./hello-lab.nix)
-  # (import ./mypackage.nix)
-]
-```
-
-```nix
-nixpkgs.overlays = import ../../overlays/default.nix;
-```
-
----
-
-## Theory 5 — When not to overlay
-
-| Need | Prefer |
-|------|--------|
-| Enable a service option | NixOS module option |
-| Package only for one project | Project `devShell` / `packages` |
-| Temporary try | `nix shell` / branch pin |
-| Huge fork of desktop stack | Separate nixpkgs input (advanced) |
-| One CLI flag | Wrapper script in module |
-
-Overlays that rewrite half of `python3Packages` are packaging-part territory—and often a mistake for hosts.
-
----
-
-## Theory 6 — Pinning a package from another nixpkgs (light)
-
-Sometimes you want one package from a newer pin without moving the whole OS:
-
-```nix
-# advanced sketch — use sparingly
-# inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-# final: prev: {
-#   fancy = inputs.nixpkgs-unstable.legacyPackages.${prev.system}.fancy;
-# }
-```
-
-Costs: two package graphs, closure size, ABI surprises. In this chapter, a **wrapper** or small `overrideAttrs` is enough.
-
----
-
-## Theory 7 — Overlays vs `packageOverrides` (classic)
-
-Older NixOS configs used `nixpkgs.config.packageOverrides`. Prefer **`nixpkgs.overlays`** in modern flakes. If you find both, consolidate.
-
----
-
-## Theory 8 — Infinite recursion patterns
-
-| Anti-pattern | Why |
-|--------------|-----|
-| `final.foo = final.foo.override…` carelessly | Wrong fixed-point use |
-| Overlay imports a module that imports pkgs that need the overlay | Cycles |
-| Using `final` where `prev` suffices | Accidental recursion |
-
-**Rule of thumb:** take base package from `prev`; reach for `final` only when depending on another **new** attr you defined in the same overlay set.
-
-```nix
-final: prev: {
-  myLib = prev.callPackage ./mylib { };
-  myApp = prev.callPackage ./myapp { inherit (final) myLib; };
-}
-```
-
----
-
-## Worked example — Shared overlay module
-
-```text
-overlays/
-  default.nix      # composes list
-  hello-lab.nix
-modules/common/nixpkgs.nix
-```
-
-```nix
-# overlays/default.nix
-[
-  (import ./hello-lab.nix)
-]
-```
-
-```nix
-# overlays/hello-lab.nix
-final: prev: {
-  hello-lab = prev.writeShellScriptBin "hello-lab" ''
-    echo "hello from lab overlay"
-    exec ${prev.hello}/bin/hello "$@"
-  '';
-}
-```
-
-```nix
-# modules/common/nixpkgs.nix
-{ ... }:
 {
-  nixpkgs.overlays = import ../../overlays/default.nix;
+  outputs = { self, nixpkgs, ... }: {
+    overlays.default = final: prev: {
+      my-tool = final.callPackage ./pkgs/my-tool.nix { };
+    };
+
+    packages.x86_64-linux.my-tool =
+      let
+        pkgs = import nixpkgs {
+          system = "x86_64-linux";
+          overlays = [ self.overlays.default ];
+        };
+      in
+      pkgs.my-tool;
+  };
 }
 ```
 
-In a module that receives `pkgs`:
+> [!WARNING]
+> Do not set `nixpkgs.overlays` inside a reusable NixOS module that you publish to others unless the module's purpose is explicitly to inject that overlay. Mutating `nixpkgs.overlays` globally in a shared module surprises downstream consumers and can cause unexpected rebuilds.
 
-```nix
-{ pkgs, ... }:
-{
-  environment.systemPackages = [ pkgs.hello-lab ];
-}
-```
+## When NOT to write an overlay
 
-And in flake `pkgsFor`, import the same overlay list for shells/checks.
+Overlays are often overused where a simpler mechanism works better:
 
----
+1. **You only need a newer or custom package on your host**: Reference `inputs.my-flake.packages.${pkgs.stdenv.hostPlatform.system}.my-tool` directly in `environment.systemPackages` or `home.packages`. No overlay is required, and nothing in Nixpkgs is re-evaluated.
+2. **You only need a package in a `devShell`**: Pass `inputs.rust-overlay.packages.${system}.default` or call `pkgs.callPackage ./pkgs/my-tool.nix { }` directly inside `mkShell { packages = [ ... ]; }`.
+3. **You want to pin a single package to an older/newer Nixpkgs**: Import a second Nixpkgs input (`pkgs-unstable = import nixpkgs-unstable { inherit system; };`) and pull `pkgs-unstable.neovim` directly rather than trying to graft it into your stable `pkgs` via an overlay. Mixing derivations across Nixpkgs versions via overlays often breaks ABI or `lib` assumptions.
 
-## Worked example — HM sees the overlay
+Reserve overlays for cases where **downstream packages in Nixpkgs must rebuild against your change** (for example, patching a shared C library, replacing a compiler toolchain, or adding a package that other NixOS modules look up by name on `pkgs`).
 
-```nix
-# homes/alice/programs.nix fragment
-{ pkgs, ... }:
-{
-  home.packages = [ pkgs.hello-lab ];
-}
-```
+## Common failure modes
 
-Requires `home-manager.useGlobalPkgs = true`.
+- **Accidental world rebuilds**: Overriding a foundational package such as `openssl`, `glibc`, `zlib`, or `python3` in `nixpkgs.overlays` invalidates the Nix store hashes of thousands of downstream derivations. Your machine will bypass `cache.nixos.org` and compile Chromium, LLVM, and systemd from source. If you only need a patched `openssl` for one binary, override it locally (`my-app = prev.my-app.override { openssl = patchedOpenssl; };`) instead of replacing `openssl` globally.
+- **Infinite recursion from `pkgs.lib` or `final` misuse**: Modifying `lib` inside an overlay or referencing `final.<attr>` inside the definition of `<attr>` triggers `infinite recursion encountered`. Keep `lib` extensions separate or use `prev.lib.extend`, and always anchor overrides on `prev`.
+- **Order-dependent overlays**: Two overlays that both modify the same package or depend on each other's additions are sensitive to their order in the `nixpkgs.overlays` list. Keep overlays small, namespace custom packages, and avoid assuming another overlay has already run unless you compose them explicitly with `nixpkgs.lib.composeManyExtensions`.
+- **Impure or system-hardcoded overlays**: Hardcoding `"x86_64-linux"` or `pkgs.stdenv.hostPlatform` assumptions inside an overlay breaks cross-compilation and multi-arch flakes. Always use `final.callPackage` and `final.stdenv` rather than importing `nixpkgs` inside the overlay body.
 
----
+## Related chapters
 
-## Exercises
-
-### Exercise 1 — Create overlay file
-
-```bash
-mkdir -p overlays
-# add hello-lab.nix and default.nix as above
-```
-
-### Exercise 2 — Attach to NixOS
-
-Import overlay list via `nixpkgs.overlays`. Add `pkgs.hello-lab` to system or HM packages. Rebuild:
-
-```bash
-sudo nixos-rebuild switch --flake .#lab
-hello-lab
-```
-
-### Exercise 3 — Attach to devShell / checks pkgs
-
-Ensure `pkgsFor` (or flake-parts `pkgs`) uses the same overlays.
-
-```bash
-nix develop -c hello-lab
-```
-
-If only system has it, fix the flake pkgs construction.
-
-### Exercise 4 — Prove HM sees it (if useGlobalPkgs)
-
-```nix
-home.packages = [ pkgs.hello-lab ];
-```
-
-Rebuild; as user `command -v hello-lab`.
-
-### Exercise 5 — Intentional override discipline
-
-Journal:
-
-1. What you overlaid/wrapped and why
-2. How you will remove it when upstream catches up
-3. Whether a project-only shell would have been enough
-
-### Exercise 6 — Negative space
-
-Find one change you *could* do with an overlay but will do with a module option instead. Write it down—builds judgment.
-
-### Exercise 7 — Composition list
-
-Add a second tiny wrapper (`cowsay-lab` or similar). Confirm both appear. Practice ordering in `overlays/default.nix`.
-
-### Exercise 8 — Failure: overlay not wired
-
-Temporarily remove overlay from `pkgsFor` only; observe shell missing package while system has it. Restore consistency.
-
-### Exercise 9 — Document overlays
-
-Add `docs/overlays.md`: list each overlay, purpose, removal criteria.
-
-### Exercise 10 — Check integration
-
-If you have flake checks, add a check that builds `pkgs.hello-lab` or run it in the shell check path.
-
-### Exercise 11 — Prefer wrapper over override
-
-If you mutated `hello`, convert to `hello-lab` wrapper instead. Rebuild.
-
-### Exercise 12 — Search before overlay
-
-For one real need, search nixpkgs options / HM options first. Only overlay if no option exists.
-
-### Exercise 13 — Recursion caution note
-
-Write two sentences in `docs/overlays.md` about `final` vs `prev`.
-
-### Exercise 14 — Upgrade readiness
-
-When nixpkgs updates, re-run `hello-lab` and note if still needed.
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| `pkgs.hello-lab` missing | Overlay not wired into that pkgs import |
-| HM doesn’t see overlay | `useGlobalPkgs` false or separate pkgs |
-| Infinite recursion in overlay | Using `final` incorrectly; simplify |
-| Overlay only on system | Wire flake `pkgsFor` too |
-| Overlaying all of nixpkgs for fun | Revert; minimize surface |
-| Patch path wrong | Path relative to overlay file / flake root |
-| Two competing overlay lists | One source of truth |
-| Clobbering upstream attr accidentally | Prefer new attr names |
-| Project-only need in host overlay | Move to project flake |
-| Forgot removal plan | Document in docs/overlays.md |
-
----
-
-## Checkpoint
-
-- [ ] Overlay or wrapper package defined in repo
-- [ ] Visible on NixOS host packages
-- [ ] Visible in devShell **or** documented intentional difference
-- [ ] HM consistency verified if applicable
-- [ ] Removal plan written
-- [ ] Judgment note: when not to overlay
-- [ ] Single overlay composition list
-- [ ] Docs list active overlays
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
-
-## Part close-out
-
-You now have:
-
-| Capability | Chapter |
-|------------|---------|
-| Scalable repo layout | Flake repository layout |
-| Deliberate pins | Lock file discipline |
-| User plane via HM module | Home Manager + files + services |
-| Project toolchains | direnv + devShells |
-| Multi-output style | flake-parts or hand-rolled |
-| Quality gates | Flake checks |
-| Light package tweaks | Overlays |
-
-Next part: **Services and security patterns**—secrets, hardening, firewall, TLS, data services, containers, observability—on top of this shape.
-
----
+- [Flake layout](01-flake-layout.md) for where `overlays/` lives in a repository.
+- [Flake checks](08-flake-checks.md) for testing overlay-modified packages in CI.
+- [Packages and programs](../03-nixos-host/06-packages-and-programs.md) for consuming overlaid packages in NixOS hosts.

@@ -4,438 +4,143 @@ title: Users and access
 
 # Users and access
 
-**Goal:** Declare users and remote access properly—**SSH keys** as the default remote path, non-root admin via `wheel`, and no long-lived plaintext password habits in the flake.
+Declarative user management ensures `/etc/passwd`, `/etc/shadow`, `/etc/group`, and SSH authorized keys match the NixOS configuration on every activation. Leaving accounts mutable (`useradd`, `passwd`) introduces hidden local state that breaks reproducibility and masks unauthorized access.
 
-## Why this chapter matters
+## `users.mutableUsers = false` vs `true`
 
-Most early NixOS grief is lockouts and sloppy auth: root password only, keys never deployed, secrets pasted into world-readable store paths. Fix access patterns before opening the host to a network.
-
-Ops motivation: access policy is production policy. A lab that practices key-only SSH and console recovery trains the same habits you need on real hosts.
-
----
-
-## Theory 1 — Declarative users
+By default, NixOS sets `users.mutableUsers = true`, which allows imperative commands (`passwd`, `usermod`, `useradd`) to persist alongside Nix-declared users. For servers and managed workstations, set `users.mutableUsers = false`:
 
 ```nix
-users.users.alice = {
-  isNormalUser = true;
-  extraGroups = [ "wheel" "networkmanager" ];
-  openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAA… comment"
-  ];
-};
-```
+{ pkgs, ... }:
 
-| Field | Role |
-|-------|------|
-| `isNormalUser` | Normal account defaults (home, shell group, …) |
-| `isSystemUser` | Service accounts |
-| `extraGroups` | Group membership |
-| `uid` / `group` | Pin when needed |
-| `shell` | e.g. `pkgs.zsh` |
-| `hashedPassword` / `initialHashedPassword` | Password auth |
-| `openssh.authorizedKeys.keys` | SSH public keys |
-| `description` | GECOS / human label |
+{
+  users.mutableUsers = false;
 
-### System users (preview)
-
-```nix
-users.users.labbot = {
-  isSystemUser = true;
-  group = "labbot";
-};
-users.groups.labbot = {};
-```
-
-Service bots do not belong in `wheel`.
-
----
-
-## Theory 2 — Root vs wheel admin
-
-| Pattern | Notes |
-|---------|-------|
-| Root login over SSH | Discourage; often disable |
-| User in `wheel` + sudo | Preferred admin path |
-| Passwordless sudo | Convenient lab; tighten later |
-
-```nix
-security.sudo.wheelNeedsPassword = true; # or false for lab convenience
-```
-
-```nix
-services.openssh.settings = {
-  PermitRootLogin = "no";
-  PasswordAuthentication = false;
-};
-```
-
-Exact option paths can vary slightly by release—prefer `services.openssh.settings.*` on modern NixOS; verify with docs/`man configuration.nix` / `nixos-option` / search.nixos.org **26.05**.
-
-### Order of hardening
-
-1. Key login works for wheel user
-2. Disable password SSH
-3. Disable root SSH
-4. Consider `mutableUsers = false`
-
-Never reverse the order on a remote-only host without console.
-
----
-
-## Theory 3 — Passwords and the store
-
-| Approach | Store risk |
-|----------|------------|
-| `initialPassword = "secret"` | **Password may land in store/world-readable eval** — lab only, rotate |
-| `hashedPassword = "…"` | Hash still visible in store; better than plaintext but not a secret manager |
-| SSH keys only | Public keys are public; private keys never in flake |
-| sops-nix / agenix later | Services and security part |
-
-**House rule now:** SSH public keys in git are fine; **private keys and live passwords are not**.
-
-Generate hash on the machine if you need password console login:
-
-```bash
-mkpasswd -m sha-512
-# or openssl passwd -6
-```
-
-### Why the store leaks matter
-
-NixOS evaluation materializes values into the store. Anything in the flake that is a secret string is a secret management failure—even if file mode looks fine in git.
-
----
-
-## Theory 4 — SSH service basics
-
-```nix
-services.openssh = {
-  enable = true;
-  ports = [ 22 ];
-  settings = {
-    PasswordAuthentication = false;
-    KbdInteractiveAuthentication = false;
-    PermitRootLogin = "no";
+  users.users.ops = {
+    isNormalUser = true;
+    description = "Operations Administrator";
+    extraGroups = [ "wheel" "systemd-journal" ];
+    shell = pkgs.zsh;
+    # Prefer hashedPasswordFile (via sops-nix or agenix) over inline hashedPassword
+    hashedPasswordFile = "/run/secrets/ops-password-hash";
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyDataHere ops@workstation"
+    ];
   };
-};
+
+  # Lock root password login while keeping emergency console access controllable
+  users.users.root.hashedPassword = "!";
+}
 ```
 
-Firewall must allow the port (networking chapter)—if SSH dies after firewall work, check both.
+With `users.mutableUsers = false`:
+- `/etc/passwd` and `/etc/shadow` are regenerated from Nix expressions on every `switch`.
+- Any imperative user created via `useradd` is deleted on the next activation.
+- Any `passwd` change made at runtime is overwritten on the next activation.
 
-### Host keys vs user keys
+> [!CAUTION]
+> Setting `users.mutableUsers = false` without defining at least one `wheel` user's `hashedPassword` / `hashedPasswordFile` (or `openssh.authorizedKeys.keys` plus passwordless sudo if appropriate) locks you out of `sudo` and local TTY login. Always verify a working login and `sudo` path before disconnecting.
 
-| Key type | Purpose |
-|----------|---------|
-| SSH **host** keys | Identify the machine to clients |
-| User **authorized** keys | Authenticate users to the machine |
-| Your laptop private key | Stays on client |
+### Generating password hashes safely
 
-Host keys live under `/etc/ssh` and are part of machine identity—backup/restore stories later (filesystems chapter).
+Never store plaintext passwords in Nix files—every Nix string evaluated into a derivation or `/etc` file is world-readable inside `/nix/store`. Generate a `yescrypt` (`$y$...`) or `SHA-512` (`$6$...`) hash locally and either encrypt it with [sops-nix](../05-services-and-security/02-sops-nix.md) / [agenix](../05-services-and-security/03-agenix.md) into `hashedPasswordFile`, or (only for non-sensitive lab environments) use `hashedPassword`:
 
----
+```bash
+# Generate a yescrypt hash interactively without leaving the password in shell history
+mkpasswd -m yescrypt
+```
 
-## Theory 5 — Authorized keys on NixOS
+## Privilege escalation: `sudo`, `sudo-rs`, and `doas`
+
+NixOS enables `security.sudo` by default for members of `wheel`. Harden `sudo` or switch to `sudo-rs` (Rust implementation available in `nixpkgs`) or `doas`:
 
 ```nix
-users.users.alice.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA… alice@laptop" ];
-# or
-# users.users.alice.openssh.authorizedKeys.keyFiles = [ ./keys/alice.pub ];
+{
+  security.sudo = {
+    enable = true;
+    wheelNeedsPassword = true;
+    execWheelOnly = true;
+    extraConfig = ''
+      Defaults timestamp_timeout=5
+      Defaults env_reset
+    '';
+  };
+}
 ```
 
-Prefer **one key per line**, full public key material, no wrapping. A truncated key fails as “Permission denied (publickey).”
+`execWheelOnly = true` restricts the `sudo` binary's permissions (`04750`, group `wheel`) so non-`wheel` users and compromised service accounts cannot even execute `sudo` to probe for CVEs.
 
-NixOS often manages authorized keys under `/etc/ssh/authorized_keys.d` rather than only `~/.ssh/authorized_keys`—verify on your host.
+If you manage headless servers where operators authenticate exclusively via hardware-backed SSH keys (FIDO2/YubiKey) and need non-interactive deployment via `nixos-rebuild --sudo`, scope passwordless sudo tightly or require `wheelNeedsPassword = true` and pass `--ask-sudo-password` during interactive deploys.
 
-### Client config hygiene
+## Hardening `services.openssh`
 
-```sshconfig
-Host nixlab
-  HostName 192.0.2.10
-  User alice
-  IdentityFile ~/.ssh/id_ed25519_nixlab
-  IdentitiesOnly yes
-```
-
-`IdentitiesOnly yes` avoids offering the wrong key and hitting `MaxAuthTries`.
-
----
-
-## Theory 6 — Groups you will actually use
-
-| Group | Common reason |
-|-------|----------------|
-| `wheel` | sudo |
-| `networkmanager` | NM control (if NM) |
-| `docker` / `podman` | Containers later—grant carefully |
-| `video` / `input` | Desktop labs |
-
-Least privilege: do not dump every group on the admin user “just in case.”
-
----
-
-## Theory 7 — Home directories and mutability
-
-Declarative users create homes per policy. Files inside homes are **state**. Rolling back system generations does not reset `~/.ssh` edits. Home Manager (later part) manages dotfiles; this chapter is raw user access only.
-
-### `mutableUsers`
+A production SSH daemon configuration disables password authentication, root login, and legacy cryptographic primitives:
 
 ```nix
-users.mutableUsers = false; # strong: only flake defines users/passwords
-# users.mutableUsers = true;  # imperative passwd may persist
+{
+  services.openssh = {
+    enable = true;
+    openFirewall = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      AuthenticationMethods = "publickey";
+      AllowGroups = [ "wheel" ];
+      X11Forwarding = false;
+      AllowTcpForwarding = "no";
+      MaxAuthTries = 3;
+      LoginGraceTime = 30;
+      KexAlgorithms = [
+        "mlkem768x25519-sha256"
+        "sntrup761x25519-sha512@openssh.com"
+        "curve25519-sha256"
+      ];
+      Ciphers = [
+        "chacha20-poly1305@openssh.com"
+        "aes256-gcm@openssh.com"
+      ];
+    };
+  };
+}
 ```
 
-| Setting | Effect |
-|---------|--------|
-| `true` | Imperative drift possible |
-| `false` | Users/passwords from config (hashed) |
+> [!NOTE]
+> `mlkem768x25519-sha256` (hybrid post-quantum key exchange, standardized in OpenSSH 9.9+) is supported on modern 2025–2026 NixOS hosts (`nixos-25.05` and `nixos-unstable`). If older SSH clients must connect, keep `curve25519-sha256` in `KexAlgorithms` as a fallback.
 
-For a lab that teaches flakes as SoT, consider `false` once SSH keys work—know that password changes then require a rebuild.
+### Declarative authorized keys and `nix.settings.trusted-users`
 
----
-
-## Theory 8 — Sudo and elevation patterns
-
-| Pattern | Lab use |
-|---------|---------|
-| `wheelNeedsPassword = true` | Safer habit |
-| passwordless sudo | Faster drills; note risk |
-| `sudo -u` service users | Later service chapters |
-
-Prefer proving `sudo -v` works before disabling other access methods.
-
----
-
-## Theory 9 — Debugging SSH failures
-
-From client:
-
-```bash
-ssh -vvv -i ~/.ssh/id_ed25519_nixlab alice@<vm-ip> 2>&1 | tail -40
-```
-
-On host:
-
-```bash
-sudo journalctl -u sshd -n 50 --no-pager
-ss -ltn | grep 22
-```
-
-| Symptom | Checks |
-|---------|--------|
-| Connection refused | sshd down / wrong IP / firewall |
-| Permission denied (publickey) | key material, user, identities |
-| Auth succeeds, sudo fails | wheel membership |
-
----
-
-## Theory 10 — Audit checklist for flakes
-
-```bash
-cd ~/nixos-config
-rg -n "initialPassword|password\s*=" || true
-rg -n "BEGIN OPENSSH PRIVATE KEY" || true
-rg -n "PRIVATE KEY" || true
-```
-
-Rotate anything that ever landed in git history.
-
----
-
-## Worked examples bank
-
-### Example A — Admin user with key
+Adding a user to `wheel` grants `sudo`, which grants root. Adding a user to `nix.settings.trusted-users` also grants **root-equivalent** privileges because trusted users can configure arbitrary Nix substituters, post-build hooks, and build sandboxes:
 
 ```nix
-users.users.alice = {
-  isNormalUser = true;
-  extraGroups = [ "wheel" ];
-  openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyMaterial alice@laptop"
-  ];
-};
+{
+  nix.settings.trusted-users = [ "root" "@wheel" ];
+}
 ```
 
-### Example B — Disable password SSH
+Never grant `trusted-users` to unprivileged application accounts or CI runners that do not already have root-level trust.
+
+## System users and declarative UID/GID allocation
+
+Daemons should run under dedicated unprivileged accounts (`isSystemUser = true`) with static `group` names. NixOS modules automatically create system users and allocate UIDs/GIDs deterministically or via `ids.uids` / `ids.gids`:
 
 ```nix
-services.openssh.enable = true;
-services.openssh.settings.PasswordAuthentication = false;
+{
+  users.users.app-worker = {
+    isSystemUser = true;
+    group = "app-worker";
+    home = "/var/lib/app-worker";
+    createHome = true;
+  };
+  users.groups.app-worker = { };
+}
 ```
 
-### Example C — Console password without storing plaintext
+If a shared NFS/Ceph volume requires identical numeric UIDs across multiple hosts, pin `uid` and `gid` explicitly rather than relying on dynamic allocation order.
 
-```nix
-users.users.alice.hashedPassword = "$6$…"; # from mkpasswd
-```
+## Failure modes and diagnostics
 
-### Example D — System user for a service (preview)
-
-```nix
-users.users.labbot = {
-  isSystemUser = true;
-  group = "labbot";
-  description = "Lab automation user";
-};
-users.groups.labbot = {};
-```
-
-### Example E — Key file in repo
-
-```nix
-users.users.alice.openssh.authorizedKeys.keyFiles = [
-  ./keys/alice.pub
-];
-```
-
-Ensure `./keys/alice.pub` is git-tracked (public only).
-
----
-
-## Lab 1 — Generate a lab keypair on the **client**
-
-On your workstation (not necessarily the VM):
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_nixlab -C "nixlab"
-cat ~/.ssh/id_ed25519_nixlab.pub
-```
-
-Copy the **public** key into the flake. Never commit the private key.
-
----
-
-## Lab 2 — Wire user + SSH into flake
-
-Edit `hosts/lab/configuration.nix`:
-
-1. Admin user with `wheel`
-2. `openssh.authorizedKeys.keys`
-3. SSH enabled
-4. Prefer `PasswordAuthentication = false` once key login works
-5. `PermitRootLogin = "no"` when ready
-
-```bash
-cd ~/nixos-config
-sudo nixos-rebuild switch --flake .#lab
-```
-
-From client:
-
-```bash
-ssh -i ~/.ssh/id_ed25519_nixlab alice@<vm-ip>
-```
-
----
-
-## Lab 3 — Verify identity paths
-
-On host:
-
-```bash
-whoami
-groups
-sudo -v
-ss -ltn | grep -E ':22'
-```
-
-On client: confirm you did **not** need a password for SSH (if disabled).
-
----
-
-## Lab 4 — Lockout drill (console required)
-
-**Snapshot first.**
-
-1. Misconfigure authorized key (truncate key).
-2. Rebuild.
-3. Confirm SSH fails.
-4. Fix via **console**, rebuild.
-
-Write the recovery path on your rollback card.
-
----
-
-## Lab 5 — Audit flake for secret smells
-
-```bash
-cd ~/nixos-config
-rg -n "initialPassword|password\s*=" || true
-rg -n "BEGIN OPENSSH PRIVATE KEY" || true
-```
-
-Remove plaintext habits. Document any temporary lab exceptions.
-
----
-
-## Lab 6 — `users.mutableUsers` experiment (optional, snapshot)
-
-1. Note current `mutableUsers`
-2. Set explicitly in flake
-3. Rebuild
-4. Document whether `passwd` changes survive the next rebuild
-
-Revert if the policy is too strict for console-only recovery yet.
-
----
-
-## Lab 7 — SSH hard fail checklist
-
-Run the verbose client + journalctl flow from Theory 9. Write the actual authorized_keys path you observed.
-
----
-
-## Exercises
-
-1. Add a second non-admin user with a different key.
-2. Move public keys to `keyFiles` and rebuild.
-3. Toggle `wheelNeedsPassword` and document UX impact.
-4. Attempt root SSH after `PermitRootLogin = "no"`; confirm failure.
-5. Create a system user; prove it has no login shell access as intended.
-6. Document host key fingerprints for your SSH `known_hosts` process.
-7. Practice recovery: break sudo group membership; fix on console.
-8. Write an access policy paragraph for this lab (who, how, exceptions).
-9. Scan git history for accidental secrets if you ever committed them.
-10. Align firewall chapter: ensure port 22 allowed after hardening.
-11. Compare password hash approaches; choose one documented method.
-12. Update `docs/rollback.md` with SSH lockout recovery steps.
-13. Explain store visibility of `hashedPassword` to a peer.
-14. Prepare for Home Manager later: list dotfiles you will *not* put in the system flake.
-
----
-
-## Common pitfalls
-
-| Symptom | Theory |
-|---------|--------|
-| Key in flake but SSH password still works | PasswordAuthentication still on |
-| Permission denied (publickey) | Wrong user, wrong key, typo in key line |
-| Locked out | Console + rollback |
-| Password in git history | Rotate; rewrite history if needed; prefer never |
-| Root SSH only | Add wheel user before disabling root |
-| Private key committed | Emergency rotation |
-| Wrong authorized_keys path assumptions | NixOS managed paths |
-| `mutableUsers` surprise | Policy mismatch with passwd |
-
----
-
-## Checkpoint
-
-- [ ] Declarative non-root admin user
-- [ ] SSH key login works
-- [ ] Password SSH disabled (or explicitly justified)
-- [ ] Root SSH disabled or justified
-- [ ] No private keys in repo
-- [ ] Lockout recovery tested on console
-- [ ] Secret audit clean
-
----
-
-## Further depth (this book)
-
-| Topic | Chapter / part |
-|-------|----------------|
-| Firewall for SSH | [Networking and firewall](05-networking-firewall.md) |
-| Host keys as state | [Filesystems and state](11-filesystems.md) |
-| Secrets management | Services and security: sops/agenix |
-| User dotfiles | Home Manager chapters |
+- **Locked out after setting `users.mutableUsers = false`**: Boot into a previous working generation from the boot menu, or boot with `init=/bin/sh` / live ISO to inspect `/etc/shadow` and `users.users.<name>`.
+- **`sudo: unknown user` or `sudo` fails for a new group**: Verify the user's `extraGroups` includes `"wheel"` and re-login (SSH/TTY) so the new session picks up updated supplementary groups (`id`).
+- **`sshd` rejects login despite valid key**: Check `AllowGroups` in `services.openssh.settings` and verify permissions on `/etc/ssh/authorized_keys.d/<user>` (managed automatically by NixOS when `openssh.authorizedKeys.keys` is used). Inspect live logs with `journalctl -u sshd -n 50`.
+- **Shell not in `/etc/shells` error**: Setting `users.users.ops.shell = pkgs.zsh;` without enabling `programs.zsh.enable = true;` fails because `zsh` is not registered in `/etc/shells`. Always enable the corresponding `programs.<shell>.enable = true;` module.

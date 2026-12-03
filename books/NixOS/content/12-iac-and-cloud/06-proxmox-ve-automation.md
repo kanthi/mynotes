@@ -4,234 +4,235 @@ title: Proxmox VE Templates and OpenTofu Rollout
 
 # Proxmox VE Templates and OpenTofu Rollout
 
-Proxmox VE is a rock-solid hypervisor in public-sector, edge, and homelab racks, but its web UI invites click-ops drift. The boring default when your target hypervisor is Proxmox is: **build your NixOS guest template with `nixos-generators`, pin the `bpg/proxmox` provider in `pkgs.opentofu.withPlugins`, and provision both NixOS and Talos VMs through `tofu apply` without touching the browser**.
+Automating Proxmox VE with NixOS eliminates manual ISO clicking and mutable cloud-image patching. Nix builds deterministic VMA/qcow2 VM templates and LXC rootfs tarballs directly from a flake, while OpenTofu (`bpg/proxmox` provider) provisions clones, attaches VirtIO-SCSI storage and VLANs, injects first-boot cloud-init metadata, and hands off live hosts to `colmena` or `nixos-rebuild`.
 
-## Mental model
+## Building Deterministic Proxmox VM and LXC Images
 
-You do not need to replace Proxmox on the bare metal when the customer or hardware contract mandates Proxmox VE + Ceph. Instead, treat Proxmox purely as an API endpoint (port `8006/tcp`). Nix builds deterministic VM artifacts (`.vma.zst` or `.qcow2`) and provides an offline-capable OpenTofu wrapper that clones or boots those artifacts into running guests.
+`nixpkgs` ships dedicated virtualisation modules for both Proxmox KVM virtual machines (`proxmox-image.nix`) and Proxmox LXC containers (`proxmox-lxc.nix`).
 
-```text
-nixos-generators (format = "proxmox")
-    │
-    ▼
-nixos-template.vma.zst  ──►  Proxmox Storage (local-lvm / ceph-rbd)
-                                 │
-nix develop (tofu + bpg/proxmox) │
-    │                            ▼
-    └──► tofu apply  ──►  Clone NixOS VM (ID 9000 → 101) + Cloud-Init
-                     ──►  Boot Talos VM (ID 201..204) from ISO/qcow2
-```
+### KVM VM Image (`VMA` / `qcow2`)
 
-| Guest Type on Proxmox | Image Source | Day-1 Bootstrap | Day-2 Management |
-|---|---|---|---|
-| **NixOS Service / Seed VM** | `nixos-generators` (`proxmox` VMA or `qcow2`) | Cloud-Init injects SSH key + static IP | Colmena / `deploy-rs` over SSH |
-| **Talos Kubernetes Node** | Talos Factory ISO or `nocloud` qcow2 | `talosctl apply-config --insecure` | `talosctl` over TCP 50000 |
-
-## Worked examples
-
-### Case 1: Building a NixOS Proxmox template in a flake
-
-A NixOS guest on Proxmox needs `qemu-guest-agent` so the Proxmox API can read its IP interfaces and execute clean shutdowns, plus `cloud-init` (or static kernel networking) so OpenTofu can assign per-clone addresses.
-
-Save as `modules/proxmox-guest.nix`:
+`proxmox-image.nix` produces a `.vma.zst` archive (`system.build.VMA`) that Proxmox restores natively via `qmrestore` with preconfigured VirtIO-SCSI controllers, serial console, and `qemu-guest-agent`.
 
 ```nix
-# modules/proxmox-guest.nix
-{ modulesPath, ... }:
+# modules/proxmox/vm-template.nix
+{ modulesPath, pkgs, ... }:
 {
   imports = [
     "${modulesPath}/virtualisation/proxmox-image.nix"
   ];
 
-  system.stateVersion = "26.05";
+  proxmox = {
+    qemuConf = {
+      cores = 2;
+      memory = 2048;
+      scsihw = "virtio-scsi-single";
+      net0 = "virtio=00:00:00:00:00:00,bridge=vmbr0,firewall=1";
+      bios = "ovmf";
+      ostype = "l26";
+    };
+  };
+
   services.qemuGuest.enable = true;
+
+  # Allow cloud-init only for first-boot IP, hostname, and SSH key injection
   services.cloud-init = {
     enable = true;
     network.enable = true;
+    settings = {
+      cloud_init_modules = [
+        "seed_random"
+        "growpart"
+        "resizefs"
+        "set_hostname"
+        "ssh"
+      ];
+      cloud_config_modules = [ ];
+      cloud_final_modules = [ ];
+    };
   };
+
+  boot.growPartition = true;
 
   services.openssh = {
     enable = true;
     settings.PasswordAuthentication = false;
   };
 
-  networking.firewall.enable = true;
+  environment.systemPackages = with pkgs; [
+    curl
+    htop
+    jq
+  ];
+
+  system.stateVersion = "25.11";
 }
 ```
 
-Expose the VMA archive as a flake package:
-
-```nix
-# fragment in flake.nix outputs
-packages.x86_64-linux.proxmox-template = (nixpkgs.lib.nixosSystem {
-  system = "x86_64-linux";
-  modules = [ ./modules/proxmox-guest.nix ];
-}).config.system.build.VMA;
-```
-
-Build the archive and restore it once as template ID `9000` on a Proxmox node:
+Build and register the template on a Proxmox node:
 
 ```bash
-nix build .#proxmox-template
-ls -lh result/vzdump-qemu-*.vma.zst
-
-# On the Proxmox host (or via automated upload):
-qmrestore vzdump-qemu-nixos-26.05.vma.zst 9000 --storage ceph-vm
-qm template 9000
+nix build .#packages.x86_64-linux.proxmox-vma
+scp result/*.vma.zst root@pve01.lab.internal:/var/lib/vz/dump/nixos-25.11-template.vma.zst
+ssh root@pve01.lab.internal '
+  qmrestore /var/lib/vz/dump/nixos-25.11-template.vma.zst 9000 --storage local-lvm --unique &&
+  qm set 9000 --name nixos-25-11-tpl --ide2 local-lvm:cloudinit &&
+  qm template 9000
+'
 ```
 
-### Case 2: OpenTofu with the pinned `bpg/proxmox` provider
+> [!TIP]
+> Pass `--unique` to `qmrestore` when recreating a template VM so Proxmox generates fresh MAC addresses, or clear the MAC address before converting to a template. Reused MAC addresses across clones cause ARP collisions on `vmbr0`.
 
-Consistent with the [OpenTofu chapter](02-opentofu-integration.md), wrap `pkgs.opentofu` with `withPlugins` so `tofu init` never hits the internet on an air-gapped or restricted network.
+### LXC Container Tarball
 
-Save in `flake.nix`:
+For lightweight workloads that do not require kernel isolation, `proxmox-lxc.nix` builds a `.tar.xz` rootfs (`system.build.tarball`):
 
 ```nix
-# devShell fragment in flake.nix
-let
-  pkgs = nixpkgs.legacyPackages.x86_64-linux;
-  tofu = pkgs.opentofu.withPlugins (p: [
-    p.bpg_proxmox
-    p.random
-    p.local
-  ]);
-in
+# modules/proxmox/lxc-template.nix
+{ modulesPath, ... }:
 {
-  devShells.x86_64-linux.default = pkgs.mkShell {
-    packages = [ tofu pkgs.sops pkgs.jq ];
+  imports = [
+    "${modulesPath}/virtualisation/proxmox-lxc.nix"
+  ];
+
+  proxmoxLXC = {
+    privileged = false;
+    manageNetwork = false;
   };
+
+  services.openssh.enable = true;
+  system.stateVersion = "25.11";
 }
 ```
 
-Verify offline initialization:
+Upload the resulting tarball to `/var/lib/vz/template/cache/nixos-25.11-x86_64.tar.xz` on Proxmox and reference it as `ostemplate` in OpenTofu.
 
-```bash
-nix develop --command tofu init -input=false
-```
+## Driving Proxmox VE with OpenTofu (`bpg/proxmox`)
 
-### Case 3: Least-privilege Proxmox API token via SOPS
-
-Never put `root@pam` passwords into OpenTofu variables. Create a dedicated role and API token on Proxmox (`terraform@pve!automation`) with `VM.Allocate`, `VM.Clone`, `VM.Config.*`, `VM.PowerMgmt`, and `Datastore.AllocateSpace`, then store the token in SOPS.
-
-Export the token into the shell at apply time without touching disk:
-
-```bash
-eval "$(sops -d --output-type dotenv secrets/proxmox.sops.yaml | sed 's/^/export /')"
-# Exports PROXMOX_VE_ENDPOINT="https://pve-01.desk.internal:8006/"
-# and PROXMOX_VE_API_TOKEN="terraform@pve!automation=xxxxxxxx-xxxx-..."
-nix develop --command tofu plan
-```
-
-### Case 4: Provisioning a NixOS bastion and Talos nodes together
-
-Save as `tofu/proxmox/main.tf`:
+The `bpg/proxmox` provider supports modern Proxmox VE 8.x/9.x APIs, cloud-init drives, PCIe passthrough, and `discard` / `iothread` disk options. Package OpenTofu and providers via Nix (see [OpenTofu Integration](02-opentofu-integration.md)) so every operator runs the exact same provider binary.
 
 ```hcl
-# tofu/proxmox/main.tf
+# infra/proxmox/providers.tf
 terraform {
+  required_version = ">= 1.8.0"
   required_providers {
     proxmox = {
-      source = "bpg/proxmox"
+      source  = "bpg/proxmox"
+      version = "~> 0.78"
     }
   }
 }
 
 provider "proxmox" {
-  insecure = false
-}
+  endpoint  = var.proxmox_endpoint
+  api_token = var.proxmox_api_token
+  insecure  = false
 
-resource "proxmox_virtual_environment_vm" "nixos_ops" {
-  name      = "ops-01"
-  node_name = "pve-01"
-  vm_id     = 101
-
-  agent {
-    enabled = true
+  ssh {
+    agent    = true
+    username = "terraform"
   }
+}
+```
+
+Clone the NixOS template into a production VM with VirtIO-SCSI `discard = "on"` (essential for thin-provisioned LVM/ZFS/Ceph RBD storage) and `iothread = true`:
+
+```hcl
+# infra/proxmox/vms.tf
+resource "proxmox_virtual_environment_vm" "k8s_worker" {
+  for_each = var.workers
+
+  name        = each.key
+  node_name   = each.value.pve_node
+  vm_id       = each.value.vm_id
+  description = "Managed by OpenTofu + NixOS"
 
   clone {
     vm_id = 9000
     full  = true
   }
 
+  agent {
+    enabled = true
+    timeout = "2m"
+  }
+
   cpu {
-    cores = 4
+    cores = each.value.cores
     type  = "host"
   }
 
   memory {
-    dedicated = 8192
+    dedicated = each.value.memory_mb
+  }
+
+  scsi_hardware = "virtio-scsi-single"
+
+  disk {
+    datastore_id = each.value.datastore
+    interface    = "scsi0"
+    size         = each.value.disk_gb
+    discard      = "on"
+    iothread     = true
+    ssd          = true
   }
 
   network_device {
-    bridge = "vmbr0"
+    bridge  = "vmbr0"
+    vlan_id = each.value.vlan_id
+    model   = "virtio"
   }
 
   initialization {
+    datastore_id = each.value.datastore
     ip_config {
       ipv4 {
-        address = "10.100.10.30/24"
-        gateway = "10.100.10.1"
+        address = "${each.value.ip}/24"
+        gateway = var.gateway_ip
       }
     }
+    dns {
+      servers = var.dns_servers
+    }
     user_account {
-      username = "ops"
-      keys     = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ops@desk"]
+      username = "deploy"
+      keys     = [var.deploy_ssh_pubkey]
     }
   }
-}
 
-resource "proxmox_virtual_environment_vm" "talos_cp" {
-  count     = 3
-  name      = "cp-0${count.index + 1}"
-  node_name = "pve-0${count.index + 1}"
-  vm_id     = 201 + count.index
-
-  cpu {
-    cores = 4
-    type  = "host"
-  }
-
-  memory {
-    dedicated = 8192
-  }
-
-  disk {
-    datastore_id = "ceph-vm"
-    interface    = "scsi0"
-    size         = 64
-    file_format  = "raw"
-  }
-
-  cdrom {
-    file_id = "cephfs:iso/talos-v1.9.4-metal-amd64.iso"
-  }
-
-  network_device {
-    bridge = "vmbr0"
+  lifecycle {
+    ignore_changes = [
+      clone,
+      initialization[0].user_account,
+    ]
   }
 }
 ```
 
-Notice `node_name = "pve-0${count.index + 1}"` on the Talos control-plane VMs: each control-plane node lands on a different physical Proxmox host, and their virtual disks live on the shared `ceph-vm` RBD pool. Once `ops-01` boots from template `9000`, Colmena immediately takes over its full NixOS configuration.
+> [!IMPORTANT]
+> Set `ignore_changes` on `clone` and `initialization[0].user_account` once the VM is provisioned, or use a dedicated Day-2 NixOS deployment tool (`colmena` / `nixos-rebuild`). Otherwise, rotating an SSH key in OpenTofu triggers unnecessary cloud-init disk replacement or VM recreation.
 
-## The trap
+## Automated Template Pipelines and Day-2 NixOS Rollout
 
-The trap is **enabling `agent { enabled = true }` in OpenTofu while `services.qemuGuest.enable` is false in the VM**. OpenTofu will wait 15 minutes for the QEMU Guest Agent to report an IP address over the virtio-serial socket and then fail the apply. Always enable `services.qemuGuest.enable = true` in the NixOS template, and install the `siderolabs/qemu-guest-agent` system extension in your Talos image schematic if you enable the agent flag on Talos VMs.
+Once OpenTofu finishes creating the VM and reports its IP via `qemu-guest-agent`, transition immediately from template state to the host's dedicated NixOS configuration:
 
-The second trap is **leaving Cloud-Init enabled forever after Colmena takes over**. If Cloud-Init re-runs on a later boot with stale Proxmox metadata, it can overwrite `/etc/ssh/authorized_keys` or routes. Use Cloud-Init for the initial clone birth, or disable `services.cloud-init.network.enable` once your declarative NixOS networking module is active.
+```bash
+tofu apply -auto-approve
+tofu output -json worker_ips | jq -r 'to_entries[] | "\(.key) \(.value)"' | while read -r host ip; do
+  nixos-rebuild switch --flake ".#${host}" --target-host "deploy@${ip}" --sudo
+done
+```
 
-## The boring rule
+For fleets larger than a handful of VMs, replace the loop with [Fleet Deployments with Colmena](../13-platform-engineering/09-fleet-deployments-colmena.md) consuming OpenTofu's JSON output as its node list.
 
-- Build the NixOS Proxmox base template from the flake (`proxmox-image.nix`), never from a hand-installed ISO.
-- Always set `services.qemuGuest.enable = true` on NixOS Proxmox guests.
-- Pin `bpg_proxmox` via `pkgs.opentofu.withPlugins`.
-- Authenticate with a scoped Proxmox API token decrypted from SOPS into environment variables (`PROXMOX_VE_API_TOKEN`), never `root@pam`.
-- Spread `cp-01..03` across `pve-01..03` backed by shared Ceph storage.
+### Alternative: Zero-Template `nixos-anywhere` Rollout
 
-## Try this
+If maintaining Proxmox templates adds unwanted CI overhead, OpenTofu can boot VMs from a stock Debian cloud image or live ISO and hand off to `nixos-anywhere` with `disko` partitioning. That trades slightly slower provisioning (2–4 minutes per VM instead of 20 seconds for a linked/full clone) for zero template storage management.
 
-1. Inspect `nixpkgs/nixos/modules/virtualisation/proxmox-image.nix` to see what disk layout and serial console flags it sets by default.
-2. Run `nix develop --command tofu providers` in the Proxmox OpenTofu directory and confirm `bpg/proxmox` resolves from `/nix/store`.
-3. Write a `tofu plan` check that asserts no VM uses `root@pam` or plaintext passwords in `.tf` files.
-4. Trace what happens when `ops-01` is destroyed and re-cloned: OpenTofu recreates VM `101`, Cloud-Init sets `10.100.10.30`, and `colmena apply --on ops-01` converges the host in under two minutes.
+## Failure Modes and Hardening
+
+- **QEMU guest agent timeout during `tofu apply`**: If `services.qemuGuest.enable = true` is omitted from the template or `virtio_console` is missing in initrd, OpenTofu blocks waiting for an IP address until `agent.timeout` expires. Always verify `qm agent <vmid> ping` succeeds on the template before cloning.
+- **Cloud-init race with `systemd-networkd`**: When both `networking.dhcp` and `services.cloud-init.network.enable = true` are active, `systemd-networkd` may race with cloud-init's generated `/etc/systemd/network/` units. Disable `networking.useDHCP` when cloud-init manages the primary interface, or use static DHCP reservations keyed on MAC address and disable `cloud-init.network.enable`.
+- **Bloated thin pools / Ceph RBD images**: Without `discard = "on"` on the Proxmox `disk` block and `services.fstrim.enable = true` inside NixOS, deleted Nix store paths (`nix-collect-garbage`) are never reclaimed on the underlying Proxmox storage. Enable both in every VM template.
+- **Proxmox API token privilege creep**: Do not grant the OpenTofu API token `Administrator` on `/`. Create a dedicated `opentofu@pve` role with `VM.Allocate`, `VM.Clone`, `VM.Config.*`, `VM.PowerMgmt`, `Datastore.AllocateSpace`, and `SDN.Use` scoped to the target pool.

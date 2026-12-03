@@ -4,443 +4,171 @@ title: Flake-defined hosts
 
 # Flake-defined hosts
 
-**Goal:** Manage the lab host with a **flake** (`nixosConfigurations`) from first ownership—`nixos-rebuild switch --flake .#<host>` is the source of truth.
+A flake-defined NixOS host replaces implicit channel state (`NIX_PATH`, `/root/.nix-defexpr`) with an explicit, content-locked dependency graph in `flake.nix` and `flake.lock`. Every evaluation of `nixosConfigurations.<hostname>` resolves the exact same `nixpkgs` revision, third-party modules, and system architecture regardless of which machine runs the evaluator.
 
-> [!TIP]
-> **Do not** invest weeks in non-flake `/etc/nixos` only to rewrite. Migrate now while the config is small.
+## Anatomy of `flake.nix` for a NixOS host
 
-
-## Why this chapter matters
-
-A NixOS system without a flake pin drifts like a channel laptop. Flakes give you:
-
-- Locked nixpkgs (and later inputs)
-- Named hosts in one repo
-- A rebuild command you can document and automate
-
-Ops motivation: the host becomes a git review unit. Incident response is “what changed in the flake?” not “what did someone type on the box?”
-
----
-
-## Theory 1 — `nixosConfigurations` output
+`nixpkgs.lib.nixosSystem` is the entry point that evaluates a list of NixOS modules into a system closure (`config.system.build.toplevel`). In a minimal single-host repository, `flake.nix` declares inputs, outputs, and the host's module list:
 
 ```nix
-outputs = { self, nixpkgs, ... }: {
-  nixosConfigurations.lab = nixpkgs.lib.nixosSystem {
-    system = "x86_64-linux";
-    modules = [
-      ./hosts/lab/configuration.nix
-      ./hosts/lab/hardware-configuration.nix
-    ];
+{
+  description = "Production NixOS host configuration";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    # Unstable channel for selectively pulling newer packages without upgrading the whole OS
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
-};
-```
 
-| Piece | Role |
-|-------|------|
-| `nixosSystem` | Module system entry for a host |
-| `system` | CPU-OS triple for packages |
-| `modules` | List of NixOS modules (files/functions) |
-| attr name `lab` | Host id in `.#lab` |
-
-Rebuild:
-
-```bash
-sudo nixos-rebuild switch --flake /path/to/repo#lab
-# or from repo:
-sudo nixos-rebuild switch --flake .#lab
-```
-
-### Evaluation sketch
-
-```text
-flake inputs (locked nixpkgs)
-        │
-        ▼
-nixosSystem { modules }
-        │
-        ▼
-merged config → system derivation (toplevel)
-        │
-        ▼
-realize + activate → new generation
-```
-
----
-
-## Theory 2 — Where the flake lives
-
-| Location | Pros | Cons |
-|----------|------|------|
-| `/etc/nixos/flake.nix` | Simple path | Mixed with generated hardware; git harder |
-| `/home/you/nixos-config` git repo | Proper history | Need path on rebuild |
-| Separate git + copy | Flexible | Sync discipline |
-
-**Recommended for this book:** git repo in your home (or shared path), rebuild with explicit flake path. Optionally symlink strategy later.
-
-### Sudo and paths
-
-Under `sudo`, `.` may not be where you think. Prefer:
-
-```bash
-sudo nixos-rebuild switch --flake /home/alice/nixos-config#lab
-```
-
-or always `cd` to the repo with a documented absolute path.
-
----
-
-## Theory 3 — Module list composition
-
-```nix
-modules = [
-  ./hardware-configuration.nix
-  ./configuration.nix
-  ./modules/ssh.nix      # later
-];
-```
-
-Each module is typically:
-
-```nix
-{ config, lib, pkgs, ... }: {
-  # options / config
+  outputs = { self, nixpkgs, nixpkgs-unstable, ... }@inputs:
+    let
+      system = "x86_64-linux";
+      # Pass unstable pkgs cleanly via specialArgs without mutating global nixpkgs
+      unstablePkgs = import nixpkgs-unstable {
+        inherit system;
+        config.allowUnfree = false;
+      };
+    in
+    {
+      nixosConfigurations.edge-01 = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = {
+          inherit inputs unstablePkgs;
+        };
+        modules = [
+          ./hosts/edge-01/configuration.nix
+          ./hosts/edge-01/hardware-configuration.nix
+        ];
+      };
+    };
 }
 ```
 
-Or a plain attrset in simple files. Modules-as-consumer and custom-modules chapters deepen this; here: **imports work**.
+> [!NOTE]
+> `system` passed directly to `nixpkgs.lib.nixosSystem` sets `pkgs.stdenv.hostPlatform.system` in `nixpkgs` 24.11 and earlier, and remains supported, though setting `nixpkgs.hostPlatform = "x86_64-linux";` inside the host's module configuration is preferred in 2025–2026 because it keeps architecture ownership inside the module system rather than the top-level flake glue.
 
-### `imports` inside configuration.nix
+### `specialArgs` vs `_module.args`
+
+Both `specialArgs` and `_module.args` inject extra arguments into NixOS modules, but they operate at different phases of module evaluation:
+
+| Mechanism | Evaluation Phase | Safe for `imports`? | Risk of Infinite Recursion |
+| :--- | :--- | :--- | :--- |
+| `specialArgs` | Before module fixed-point | Yes | Low (evaluated outside `config`) |
+| `_module.args` | Inside module fixed-point | No | High if referenced in `imports` |
+
+Use `specialArgs` for `inputs`, flake-level helpers, or pre-instantiated package sets such as `unstablePkgs`. Never pass `config`-derived values through `specialArgs`, and never use `_module.args` for anything needed inside an `imports = [ ... ];` list—doing so triggers `infinite recursion encountered` during `nixos-rebuild`.
+
+## Host directory layout and `hardware-configuration.nix`
+
+Separating hardware discovery from policy keeps host definitions portable across VMs, bare metal, and cloud instances:
+
+```text
+.
+├── flake.nix
+├── flake.lock
+├── hosts/
+│   └── edge-01/
+│       ├── configuration.nix
+│       └── hardware-configuration.nix
+└── modules/
+    └── base.nix
+```
+
+`nixos-generate-config` writes `hardware-configuration.nix` during [host installation](01-install.md). Commit it to Git, and inspect it before trusting it in production:
 
 ```nix
+# hosts/edge-01/hardware-configuration.nix
+{ config, lib, pkgs, modulesPath, ... }:
+
 {
   imports = [
-    ./hardware-configuration.nix
-    ../../modules/common.nix
+    (modulesPath + "/installer/scan/not-detected.nix")
   ];
-}
-```
 
-Either list modules in `flake.nix` or nest via `imports`—pick a convention and stick to it.
+  boot.initrd.availableKernelModules = [ "nvme" "xhci_hpd" "ahci" "usb_storage" "sd_mod" ];
+  boot.initrd.kernelModules = [ ];
+  boot.kernelModules = [ "kvm-amd" ];
+  boot.extraModulePackages = [ ];
 
----
-
-## Theory 4 — Minimal flake host contents
-
-### `flake.nix`
-
-```nix
-{
-  description = "lab flake host";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    nixosConfigurations.lab = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux"; # match your VM
-      modules = [
-        ./hosts/lab/configuration.nix
-        ./hosts/lab/hardware-configuration.nix
-      ];
-    };
-  };
-}
-```
-
-### `hosts/lab/configuration.nix`
-
-```nix
-{ config, lib, pkgs, ... }: {
-  networking.hostName = "lab";
-
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
-
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
-
-  time.timeZone = "UTC";
-
-  users.users.alice = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" ];
+  fileSystems."/" = {
+    device = "/dev/disk/by-uuid/7c4f2e1a-9b3d-4a21-8e1c-1234567890ab";
+    fsType = "ext4";
   };
 
-  environment.systemPackages = with pkgs; [ vim git ];
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-uuid/ABCD-1234";
+    fsType = "vfat";
+    options = [ "fmask=0077" "dmask=0077" ];
+  };
 
-  services.openssh.enable = true;
+  swapDevices = [ ];
 
-  system.stateVersion = "26.05";
+  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+  hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }
 ```
 
-### `hardware-configuration.nix`
+> [!WARNING]
+> Do not re-run `nixos-generate-config` blindly on an existing host without `--no-filesystems` or reviewing the diff. If you later adopt `disko` or custom ZFS/Btrfs mount options, `nixos-generate-config` will overwrite carefully tuned `fileSystems` attributes with raw UUID mounts.
 
-Copy from the machine’s generated file—**do not invent UUIDs**.
+## Pure evaluation and Git staging
 
----
-
-## Theory 5 — First rebuild flow
-
-```text
-edit flake modules
-    ↓
-nixos-rebuild switch --flake .#lab
-    ↓
-eval modules → system derivation → realize → activate
-    ↓
-new system generation
-```
-
-| Outcome | Meaning |
-|---------|---------|
-| Success | New generation is current |
-| Eval error | Fix Nix before build |
-| Build error | Package/build failure |
-| Activation error | System may be partially switched—read output carefully |
-
-### Safe preview builds
+Flakes enforce pure evaluation: Nix copies the repository into `/nix/store` before evaluating `flake.nix`. When the directory is a Git repository, Nix only copies files **tracked by Git** (staged or committed). Untracked files do not exist from the evaluator's perspective.
 
 ```bash
-nixos-rebuild build --flake .#lab
-nix build .#nixosConfigurations.lab.config.system.build.toplevel
+# Stage a newly created host file before evaluating
+git add hosts/edge-01/configuration.nix
+
+# Verify the flake evaluates cleanly without building the full closure
+nix flake check --no-build
+nix eval .#nixosConfigurations.edge-01.config.system.stateVersion
 ```
 
-Build without activating when you want a cheap check.
+If you forget `git add`, `nixos-rebuild` fails with a misleading `path '/nix/store/...-source/hosts/edge-01/configuration.nix' does not exist` error even though `ls` shows the file on disk.
 
----
+> [!TIP]
+> You do not need to `git commit` while iterating locally—`git add` (including `git add -N` for intent-to-add) makes a file visible to the flake evaluator. Commit once `nixos-rebuild build` or `nix flake check` passes.
 
-## Theory 6 — `specialArgs` / `extraSpecialArgs` (preview)
+## Locking, updating, and pinning inputs
 
-```nix
-nixpkgs.lib.nixosSystem {
-  specialArgs = { inherit inputs; };
-  modules = [ … ];
-}
+`flake.lock` records the exact Git commit hash, NAR hash, and timestamp of every input. Never edit `flake.lock` by hand. Use `nix flake update` selectively so upgrades remain auditable:
+
+```bash
+# Update a single input (e.g., only unstable packages, leaving nixos-25.05 untouched)
+nix flake update nixpkgs-unstable
+
+# Update all inputs and inspect what changed
+nix flake update
+git diff flake.lock
 ```
 
-Used later to pass flake inputs into modules. Not required for the minimal host.
-
----
-
-## Theory 7 — Hostname vs flake attribute
-
-| Name | Where |
-|------|-------|
-| `networking.hostName` | OS hostname |
-| `nixosConfigurations.lab` | Flake attribute |
-
-They **may** match but are not required to. Document both in README.
-
----
-
-## Theory 8 — Git discipline for hosts
-
-| Commit | Why |
-|--------|-----|
-| `flake.nix` + modules | Policy history |
-| `flake.lock` | Pin truth |
-| `hardware-configuration.nix` | Machine facts (lab OK to commit) |
-
-Do **not** commit secrets. Public SSH keys are fine; private keys are not.
-
-### Flake purity reminder
-
-Untracked module files may not appear in evaluation—`git add` them.
-
----
-
-## Theory 9 — Multiple hosts (preview)
+When multiple third-party flakes (such as `home-manager`, `sops-nix`, or `disko`) each declare their own `nixpkgs` input, evaluation pulls multiple copies of `nixpkgs` into `/nix/store` and increases memory usage. Deduplicate them with `.follows`:
 
 ```nix
-nixosConfigurations = {
-  lab = nixpkgs.lib.nixosSystem { … };
-  # laptop = nixpkgs.lib.nixosSystem { … };
+inputs = {
+  nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+  disko = {
+    url = "github:nix-community/disko";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
 };
 ```
 
-Share modules via `modules/common.nix`. Fleet tooling comes in Ops part; structure starts now.
+For multi-host repositories, see [flake layout](../04-home-and-flake-layout/01-flake-layout.md) and [lock discipline](../04-home-and-flake-layout/02-lock-discipline.md).
 
----
+## Eliminating `/etc/nixos` drift
 
-## Theory 10 — Leaving installer `/etc/nixos` behind
-
-| Approach | Notes |
-|----------|-------|
-| Ignore `/etc/nixos` after migration | Flake repo is SoT |
-| README warning | Prevent future-you editing wrong tree |
-| Optional pointer file | Comment-only reminder |
-
-Avoid maintaining two competing configs.
-
----
-
-## Worked examples bank
-
-### Example A — Build without switching (safe)
+Once a host is managed from a Git-backed flake (for example `/srv/nixos-config` or `~/infra/nixos`), `/etc/nixos/configuration.nix` becomes stale legacy state. Either remove `/etc/nixos/configuration.nix` or replace `/etc/nixos` with a symlink—or point `nixos-rebuild` explicitly at the repository:
 
 ```bash
-nixos-rebuild build --flake .#lab
-# or
-nix build .#nixosConfigurations.lab.config.system.build.toplevel
+sudo nixos-rebuild switch --flake /srv/nixos-config#edge-01
 ```
 
-### Example B — Switch
+If the system's `networking.hostName` matches the attribute name under `nixosConfigurations`, `--flake /srv/nixos-config` resolves `#$(hostname)` automatically. Explicitly specifying `#edge-01` is safer in automation and remote deployments because it prevents accidental deployment to the wrong host if `networking.hostName` has not been set yet.
 
-```bash
-sudo nixos-rebuild switch --flake .#lab
-```
+## Failure modes and diagnostics
 
-### Example C — Show config value
-
-```bash
-nix eval .#nixosConfigurations.lab.config.networking.hostName
-```
-
-### Example D — Show system path
-
-```bash
-nix eval --raw .#nixosConfigurations.lab.config.system.build.toplevel
-```
-
-### Example E — Trace eval errors
-
-```bash
-nixos-rebuild build --flake .#lab --show-trace
-```
-
----
-
-## Lab 1 — Repository layout on the lab host
-
-```bash
-mkdir -p ~/nixos-config/hosts/lab
-cd ~/nixos-config
-git init
-```
-
-```bash
-sudo cp /etc/nixos/hardware-configuration.nix ~/nixos-config/hosts/lab/
-sudo chown "$USER":"$USER" ~/nixos-config/hosts/lab/hardware-configuration.nix
-```
-
-Write `flake.nix` + `hosts/lab/configuration.nix` (adapt user, system, boot).
-
-```bash
-git add .
-nix flake lock
-git add flake.lock
-git commit -m "initial nixosConfigurations.lab"
-```
-
----
-
-## Lab 2 — First flake rebuild
-
-```bash
-cd ~/nixos-config
-sudo nixos-rebuild switch --flake .#lab
-```
-
-Verify:
-
-```bash
-nixos-version
-hostname
-nix eval .#nixosConfigurations.lab.config.networking.hostName
-```
-
----
-
-## Lab 3 — Prove flake is authority
-
-1. Change a harmless package in `environment.systemPackages` (add `htop`).
-2. Rebuild switch.
-3. Confirm `htop` available.
-4. Commit.
-
-Avoid editing `/etc/nixos/configuration.nix` as the long-term path—if installer files remain, leave a comment in README: **flake repo is SoT**.
-
----
-
-## Lab 4 — README for future you
-
-`README.md`:
-
-```markdown
-# nixos-config
-
-## Rebuild
-sudo nixos-rebuild switch --flake .#lab
-
-## Host
-- flake attr: lab
-- hostname: lab
-- nixpkgs: 26.05 (see flake.lock)
-```
-
----
-
-## Lab 5 — Optional: match `/etc/nixos` to flake
-
-Some prefer keeping only a stub under `/etc/nixos`. Simplest reliable approach:
-
-```bash
-cd ~/nixos-config && sudo nixos-rebuild switch --flake .#lab
-```
-
-Do **not** create circular confusion between two live configs.
-
----
-
-## Exercises
-
-1. Eval three config values with `nix eval` (hostname, stateVersion, openssh enable).
-2. Break a module path on purpose; fix via `--show-trace`.
-3. Add a second module file for packages only; import it.
-4. Record locked nixpkgs rev in README from `nix flake metadata`.
-5. Rebuild with absolute flake path under sudo.
-6. Compare installer config vs flake config—list deltas.
-7. Sketch multi-host layout for lab + future laptop.
-8. Measure toplevel path size with `nix path-info -Sh` after build.
-9. Ensure `flake.lock` is never gitignored.
-10. Write a one-line alias `nrs` for rebuild (shell config later via HM).
-11. Deliberately leave a file untracked; observe flake missing-file behavior.
-12. Document `system` triple and why it must match the VM.
-
----
-
-## Common pitfalls
-
-| Symptom | Theory |
-|---------|--------|
-| Absolute import paths broken | Prefer relative module paths in repo |
-| Wrong `system` | Eval/build target mismatch |
-| hardware config not updated after disk change | Regenerate carefully |
-| `experimental-features` missing | Rebuild cannot use flakes cleanly |
-| Dirty git / missing files | Flake file inclusion |
-| `stateVersion` folklore | Set to install release; read release notes before changing |
-| Sudo cwd confusion | Absolute flake URI |
-| Editing `/etc/nixos` by habit | Flake is SoT |
-
----
-
-## Checkpoint
-
-- [ ] `nixosConfigurations.<host>` exists
-- [ ] `hardware-configuration.nix` imported from flake repo
-- [ ] `switch --flake .#host` succeeded
-- [ ] Lock committed
-- [ ] README documents rebuild
-- [ ] Small declarative change proven
-
----
-
-## Further depth (this book)
-
-| Topic | Chapter |
-|-------|---------|
-| Rebuild modes / rollback | [Rebuild modes and generations](03-rebuild-and-generations.md) |
-| Users/SSH | [Users and access](04-users-and-access.md) |
-| Module literacy | [Modules as a consumer](08-modules-as-consumer.md) |
-| Custom modules | [Writing custom modules](09-custom-modules.md) |
-| Advanced flake layout | Home and flake layout part |
+- **Untracked file error (`does not exist` inside `/nix/store/...-source`)**: Caused by creating a `.nix` file in a Git repo without running `git add`. Fix with `git add <file>` and re-run evaluation.
+- **Channel fallback or `NIX_PATH` mismatch**: If `nixos-rebuild` runs without `--flake` and `/etc/nixos/flake.nix` does not exist, it falls back to legacy channels (`nix-channel`). Guard against this by deleting `/etc/nixos/configuration.nix` and setting `nix.channel.enable = false;` in the host config.
+- **Input divergence (`follows` mismatch)**: Pinning a third-party flake's `nixpkgs` to an older release branch via `.follows` can break modules that rely on newer `lib` functions. If `nix flake check` fails inside a third-party module after adding `.follows`, check that module's supported NixOS release branch.
+- **Unfree package evaluation failure**: Evaluating with `nixpkgs.config.allowUnfree = true;` inside a host module does not affect separate `import nixpkgs-unstable` calls in `flake.nix`. Configure `allowUnfree` (or `allowUnfreePredicate`) explicitly in both places if needed.

@@ -4,348 +4,129 @@ title: deploy-rs
 
 # deploy-rs
 
-**Goal:** Deploy a flake-defined NixOS host to a remote machine with **deploy-rs**, understand activation profiles, and succeed at least once end-to-end over SSH. Target config: **NixOS 26.05**.
+Running `nixos-rebuild switch --target-host` over SSH has two production hazards: it only manages the `system` profile, and if the new configuration breaks `sshd`, `nftables`, or routing, the host is stranded until someone attaches a serial console or IPMI.
 
-> [!NOTE]
-> `nixos-rebuild --target-host` works; fleets still standardize on deploy tools for profiles, magic rollback, and multi-node later. **deploy-rs** is a common choice for small-to-medium flakes before (or beside) Colmena.
+`deploy-rs` solves both problems with a stateless Rust CLI that builds closures, copies them over SSH (`nix copy`), activates arbitrary Nix profiles on the target, and enforces a two-phase handshake (**magicRollback**) that automatically reverts the host if your SSH connection does not survive activation.
 
+![deploy-rs push deployment flow from local flake evaluation and closure copy over SSH to remote profile activation and magicRollback confirmation](../../images/nix-deploy-flow.svg)
 
-![Deploy flow](../../images/nix-deploy-flow.svg)
+## Flake configuration
 
-## Why it matters
-
-Pushing a closure and activating it **without** sitting on the machine is the core of fleet ops. This chapter installs the boring muscle memory: SSH auth, profile activation, proof file, second delta, and a safe failure story.
-
----
-
-## Theory 1 — Deploy pipeline
-
-```text
-local eval (flake) → build (local/remote) → copy closure → activate → health check → keep/rollback
-```
-
-| Step | Failure mode |
-|------|----------------|
-| Eval | Module errors |
-| Build | Compile / missing cache |
-| Copy | SSH/disk |
-| Activate | Boot/switch scripts fail |
-| Confirm | Custom checks fail → auto rollback (when configured) |
-
-Understanding *where* it failed is half the job—read the stage in the log before rewriting modules blindly.
-
-```text
-deploy-rs
-  builds profile path P (NixOS system)
-  copies closure of P to target
-  activates P (switch-to-configuration)
-  optional confirm / magic rollback window
-```
-
----
-
-## Theory 2 — Flake skeleton with deploy-rs
+Add `deploy-rs` to your `flake.nix` inputs, define a `deploy` output attribute set, and wire `deployChecks` into `checks` so `nix flake check` validates your deployment schema before you ever push:
 
 ```nix
 {
-  description = "deploy-rs lab";
-
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    deploy-rs.url = "github:serokell/deploy-rs/v1.0.0";
-    deploy-rs.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    deploy-rs = {
+      url = "github:serokell/deploy-rs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, deploy-rs, ... }:
     let
       system = "x86_64-linux";
-    in {
-      nixosConfigurations.lab-vm = nixpkgs.lib.nixosSystem {
+    in
+    {
+      nixosConfigurations.edge-01 = nixpkgs.lib.nixosSystem {
         inherit system;
-        modules = [ ./hosts/lab-vm/configuration.nix ];
+        modules = [ ./hosts/edge-01/configuration.nix ];
       };
 
-      deploy.nodes.lab-vm = {
-        hostname = "lab-vm.example.internal"; # or IP
+      deploy.nodes.edge-01 = {
+        hostname = "edge-01.internal.example.net";
+        sshUser = "deploy";
+        user = "root";
+        fastConnection = false;
+        remoteBuild = false;
+        magicRollback = true;
+        autoRollback = true;
+        confirmTimeout = 30;
+
         profiles.system = {
-          user = "root";
-          path = deploy-rs.lib.${system}.activate.nixos
-            self.nixosConfigurations.lab-vm;
+          path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.edge-01;
         };
       };
 
       checks = builtins.mapAttrs
-        (system: deployLib: deployLib.deployChecks self.deploy)
+        (sys: deployLib: deployLib.deployChecks self.deploy)
         deploy-rs.lib;
     };
 }
 ```
 
-```bash
-nix shell github:serokell/deploy-rs -c deploy .#lab-vm
-# or after packaging deploy-rs in a shell:
-deploy .#lab-vm
-```
+> [!NOTE]
+> `deployChecks` runs schema validation and verifies that every `path` in `self.deploy.nodes` evaluates to a valid activation derivation. If you cross-deploy from an `aarch64-darwin` laptop to `x86_64-linux` servers, ensure `deploy-rs.lib.x86_64-linux.activate.nixos` is used for the target profile while your local `nix flake check` only evaluates checks for your host system (or runs on a Linux CI runner).
 
-Pin via flake input so CI and laptop match. Exact CLI entrypoints: prefer current serokell docs for your pin.
+## How `magicRollback` prevents lockouts
 
----
+Unlike `nixos-rebuild`, `deploy-rs` splits activation into an optimistic switch followed by an explicit confirmation:
 
-## Theory 3 — SSH prerequisites
+1. **Pre-flight:** `deploy` builds the target profile closure locally (or remotely with `remoteBuild = true`) and pushes it to the target store via `nix copy`.
+2. **Forked watchdog:** On the target host, the `deploy-rs` activator creates a temporary lock/canary file and forks a background watchdog timer (`confirmTimeout`, default `30` seconds).
+3. **Activation:** The activator switches `/nix/var/nix/profiles/system` and runs `switch-to-configuration switch`.
+4. **Confirmation:** Once activation finishes, the local `deploy` process opens a fresh SSH command to delete the canary file on the target.
+5. **Automatic rollback:** If the new firewall rule, `systemd-networkd` config, or `sshd` change severed connectivity, the confirmation command never arrives. When `confirmTimeout` expires, the remote watchdog restores the previous profile symlink and re-runs `switch-to-configuration switch` on the old generation.
 
-```bash
-ssh root@lab-vm.example.internal nix --version
-# or deploy user with passwordless sudo / root activation per your policy
-```
+> [!IMPORTANT]
+> If `deploy` connects over a VPN (WireGuard or Tailscale) that restarts during `switch-to-configuration`, re-establishing the tunnel can take 15-45 seconds. Increase `confirmTimeout = 60;` (or `90`) on VPN-managed hosts so `magicRollback` does not trigger a false-positive rollback while the tunnel is negotiating.
 
-| Requirement | Notes |
-|-------------|-------|
-| Nix on target | NixOS has it; confirm version band |
-| Flakes enabled | On target as needed for activation |
-| Disk space | Closures are large first time |
-| Network to substituters | Or pre-pushed cache |
-| Non-interactive auth | Keys, not passwords |
-| Same arch (or builder) | Arch mismatch fails painfully |
+## Day-to-day CLI workflow
 
-```nix
-# target snippets
-services.openssh.enable = true;
-users.users.root.openssh.authorizedKeys.keys = [
-  "ssh-ed25519 AAAA… deploy"
-];
-# Prefer dedicated deploy key; hardening still applies
-system.stateVersion = "26.05";
-```
-
----
-
-## Theory 4 — Magic rollback / confirmation
-
-deploy-rs can require confirmation that the new system is healthy; if SSH dies, it rolls back. Read current serokell docs for `confirmTimeout` / magic-rollback options for your version—**enable something** before testing firewall changes remotely.
-
-```nix
-deploy.nodes.lab-vm = {
-  hostname = "192.0.2.50";
-  # sshOpts = [ "-p" "22" ];
-  profiles.system = {
-    user = "root";
-    path = deploy-rs.lib.x86_64-linux.activate.nixos
-      self.nixosConfigurations.lab-vm;
-    # magicRollback / confirmTimeout per current docs
-  };
-};
-```
-
-Always keep a **console/VNC** path on the first remote firewall experiment. Magic rollback is not a substitute for out-of-band access.
-
-| If this fails… | Look at |
-|----------------|---------|
-| Eval on laptop | modules, flake inputs |
-| Build | caches, builders, arch |
-| Copy | SSH, disk, bandwidth |
-| Activate | systemd, scripts, secrets paths |
-| Confirm timeout | network cut by your own firewall |
-
----
-
-## Theory 5 — Build locality
-
-| Mode | Idea |
-|------|------|
-| Build local, copy | Laptop/CI builds; target only activates |
-| Build on target | Sometimes via remote builder / deploy options |
-| Build on remote builder + cache | Packaging machinery |
-
-For lab: local build + copy is fine if architectures match. Cross-arch without a builder is pain—fix remote builders first if needed.
-
-### Cache interaction
-
-Deploy once with cold cache (or after GC on target), once with warm substitutes. Record wall times. Deploy without cache is a social incident for fleets.
-
----
-
-## Theory 6 — Profiles beyond `system`
-
-deploy-rs supports multiple **profiles** per node (system is the common first). Later you might activate user/home profiles; master **one** system profile end-to-end first.
-
-| Profile idea | Role |
-|--------------|------|
-| `system` | NixOS activation |
-| Future custom | App-only activations (advanced) |
-
-Do not invent multi-profile complexity until single profile is boring.
-
----
-
-## Theory 7 — vs `nixos-rebuild --target-host`
+Run `deploy` directly from the flake or install it in your `devShell`:
 
 ```bash
-nixos-rebuild switch --flake .#lab-vm --target-host root@lab-vm
+# Deploy all profiles on all nodes (runs flake checks first)
+nix run github:serokell/deploy-rs -- .
+
+# Deploy a single node
+nix run github:serokell/deploy-rs -- .#edge-01
+
+# Deploy a single profile on a node
+nix run github:serokell/deploy-rs -- .#edge-01.system
+
+# Skip `nix flake check` during rapid iteration
+nix run github:serokell/deploy-rs -- --skip-checks .#edge-01
+
+# Build on the remote target instead of the local workstation (useful from macOS)
+nix run github:serokell/deploy-rs -- --remote-build .#edge-01
+
+# Dry-activate: print what systemd units would restart without switching
+nix run github:serokell/deploy-rs -- --dry-activate .#edge-01
 ```
 
-| Concern | rebuild --target-host | deploy-rs |
-|---------|----------------------|-----------|
-| Built-in | Yes | Flake input |
-| Magic rollback ergonomics | Limited | Stronger story |
-| Multi-node | Manual | `deploy.nodes` |
-| Checks | Manual | `deployChecks` |
-| Learning cost | Low | Medium |
+## Privilege separation (`sshUser` vs `user`)
 
-Write five lines on when you prefer each after you have used both once.
-
----
-
-## Worked example — trivial visible change
+Never SSH directly as `root` in production. Set `sshUser = "deploy"` and `user = "root"`, then grant the `deploy` user passwordless `sudo` (or restrict it to Nix activation commands) and add it to `nix.settings.trusted-users`:
 
 ```nix
-# hosts/lab-vm/configuration.nix
-{ pkgs, ... }:
 {
-  networking.hostName = "lab-vm";
-  environment.systemPackages = [ pkgs.hello pkgs.git ];
-  environment.etc."deploy-proof".text = "deployed-by-deploy-rs\n";
-  services.openssh.enable = true;
-  system.stateVersion = "26.05";
+  users.users.deploy = {
+    isNormalUser = true;
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ops@workstation"
+    ];
+  };
+
+  security.sudo.extraRules = [{
+    users = [ "deploy" ];
+    commands = [{
+      command = "ALL";
+      options = [ "NOPASSWD" ];
+    }];
+  }];
+
+  nix.settings.trusted-users = [ "root" "deploy" ];
 }
 ```
 
-```bash
-deploy .#lab-vm
-ssh lab-vm cat /etc/deploy-proof
-```
+## Failure modes and guardrails
 
-Second deploy: change the text; redeploy; confirm update. Two successful deploys beat one lucky shot.
-
-### Generation awareness
-
-```bash
-ssh lab-vm -- sudo nix-env -p /nix/var/nix/profiles/system --list-generations | tail
-```
-
-Note generation number before/after deploy. You cannot rollback what you never listed.
-
----
-
-## Worked example — RUNBOOK seed
-
-```markdown
-# Deploy lab-vm
-1. VPN/SSH path reachable
-2. nix flake lock status known
-3. deploy .#lab-vm
-4. health: cat /etc/deploy-proof && systemctl is-system-running
-5. if fail: console access; list generations; rollback
-```
-
----
-
-## Lab — multi-step
-
-Suggested notes: `~/lab/nixos/ops/deploy`
-
-### Step 1 — Target ready
-
-Disposable NixOS VM with SSH key auth. Snapshot the VM **before** first deploy.
-
-### Step 2 — Add deploy-rs input
-
-`follows` nixpkgs; lock; commit.
-
-### Step 3 — Wire `deploy.nodes`
-
-Match `nixosConfigurations` name; set hostname/IP. Prefer IP in lab DNS chaos.
-
-### Step 4 — First deploy
-
-```bash
-nix flake check   # includes deployChecks if wired
-deploy .#lab-vm
-# -s / skip-checks flags: know them; don’t live on skip forever
-```
-
-Capture full terminal output in notes.
-
-### Step 5 — Prove activation
-
-```bash
-ssh lab-vm cat /etc/deploy-proof
-ssh lab-vm nixos-version
-ssh lab-vm readlink /run/current-system
-```
-
-### Step 6 — Second deploy delta
-
-Change `environment.etc` text; redeploy; confirm update. Note wall time vs first deploy (cache effects).
-
-### Step 7 — Failure drill (safe)
-
-Deploy a config that adds a harmless broken oneshot **or** bad package, observe failure handling; restore from snapshot if needed. Do **not** lock yourself out on purpose without console.
-
-### Step 8 — Compare one-liner
-
-Once, run classic `nixos-rebuild --target-host`. Write comparison notes.
-
-### Step 9 — Document RUNBOOK seed
-
-As above.
-
-### Step 10 — Generation awareness after deploy
-
-List generations; record numbers.
-
-### Step 11 — Cache interaction
-
-Cold vs warm deploy times.
-
-### Step 12 — Multi-node sketch (optional)
-
-Add a second node attr in `deploy.nodes` even if only one is real—prove eval shape.
-
----
-
-## Exercises
-
-1. Draw the pipeline and mark where magic rollback acts.
-2. Design a deploy key policy (who has it, rotation).
-3. Estimate first-deploy closure size for your lab host (`nix path-info -Sh`).
-4. Write a “deploy failed at copy” runbook paragraph.
-5. Compare deploy-rs vs Colmena for a 2-node vs 20-node mental model (preview).
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Arch mismatch | Build on same system or use remote builder |
-| Permission denied | root keys / sudo deploy user |
-| Out of disk on target | GC; grow disk |
-| Hang on activation | Console; magic rollback timeouts |
-| `deploy` not found | `nix shell` the tool |
-| Hostname DNS | Use IP for lab |
-| Checks fail locally | Fix `deployChecks` or understand impure needs |
-| `follows` forgotten | Mixed nixpkgs between deploy-rs and host |
-| Firewall lockout | Console first; enable magic rollback |
-| Secrets missing on target | sops keys / paths must exist before service start |
-
----
-
-## Checkpoint
-
-- [ ] deploy-rs in flake
-- [ ] Successful remote activation
-- [ ] Visible file/package change verified over SSH
-- [ ] Second delta deploy succeeded
-- [ ] Comparison note vs `nixos-rebuild --target-host`
-- [ ] RUNBOOK seed written
-- [ ] Generation numbers recorded
-- [ ] Magic rollback / confirm awareness
-
-### Commit
-
-```bash
-git add .
-git commit -m "ops: deploy-rs end-to-end"
-```
-
-Write three personal gotchas before Colmena.
+| Failure Mode | Root Cause | Prevention |
+| :--- | :--- | :--- |
+| Deployment hangs indefinitely at activation | `sshUser` requires a `sudo` password without `--interactive-sudo` | Configure `NOPASSWD` for `deploy` (or pass `--interactive-sudo` for one-off manual runs). |
+| `nix copy` rejected by remote daemon | `sshUser` is not listed in `nix.settings.trusted-users` | Add `"deploy"` to `nix.settings.trusted-users` on the target host. |
+| False rollback during `switch-to-configuration` | WireGuard/Tailscale/systemd-networkd restart takes longer than 30s | Increase `confirmTimeout = 60;` and `activationTimeout = 300;` on slow or VPN-routed nodes. |
+| Cross-architecture build fails on macOS | Building `x86_64-linux` derivations locally without a Linux builder | Pass `--remote-build` (or configure a [Nix remote builder](../03-nixos-host/02-flake-host.md)). |
+| `magicRollback` cannot undo non-declarative state | Database schema migration or external API side effect already ran | Keep migrations backward-compatible across N and N-1 releases; never rely on Nix rollback to revert DB schemas. |

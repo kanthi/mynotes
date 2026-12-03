@@ -1,360 +1,207 @@
 ---
 title: Writing custom modules
 ---
-
 # Writing custom modules
 
-**Goal:** Author a **small local module** with `options` + `config`, import it into the host, gate behavior with `mkIf`, and fail early with an **assertion**.
+Custom NixOS modules turn host-specific configuration into reusable, typed interfaces. Instead of copying `systemd.services`, `users.users`, and `networking.firewall` blocks across hosts, a module declares typed `options` with `lib.mkOption` and translates them into system `config` when enabled.
 
-## Why this day exists
+## Anatomy of a custom module
 
-Stage II ends with a production-shaped host—not a 400-line `configuration.nix`. Custom modules are how you name intent (`myLab.monitoring.enable`) instead of scattering unrelated assignments.
-
----
-
-## Theory 1 — Minimal custom module shape
-
-`modules/hello-lab.nix`:
+A self-contained module separates its public interface (`options`) from its implementation (`config`) and validates invariants with `assertions` and `warnings`:
 
 ```nix
 { config, lib, pkgs, ... }:
-let
-  cfg = config.myLab.hello;
-in {
-  options.myLab.hello = {
-    enable = lib.mkEnableOption "hello lab demo module";
 
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.hello;
-      description = "Package providing the hello binary";
+let
+  cfg = config.services.acmeWebhook;
+in
+{
+  options.services.acmeWebhook = {
+    enable = lib.mkEnableOption "the ACME webhook receiver";
+
+    package = lib.mkPackageOption pkgs "hello" { };
+
+    listenAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      description = "IP address the webhook HTTP server binds to.";
     };
 
-    greetInterval = lib.mkOption {
-      type = lib.types.str;
-      default = "hourly";
-      description = "systemd OnCalendar expression for greeting timer";
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 8090;
+      description = "TCP port for incoming webhook requests.";
+    };
+
+    openFirewall = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether to open the configured TCP port in the firewall.";
+    };
+
+    environmentFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      example = "/run/secrets/acme-webhook.env";
+      description = "Optional EnvironmentFile path containing API tokens.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ cfg.package ];
+    assertions = [
+      {
+        assertion = cfg.port >= 1024 || cfg.listenAddress == "127.0.0.1";
+        message = "services.acmeWebhook: privileged ports below 1024 require binding to 127.0.0.1 in this module.";
+      }
+    ];
 
-    systemd.services.my-lab-hello = {
+    systemd.services.acme-webhook = {
+      description = "ACME Webhook Receiver";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+
       serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${cfg.package}/bin/hello";
+        ExecStart = "${lib.getExe cfg.package} --listen ${cfg.listenAddress}:${toString cfg.port}";
+        DynamicUser = true;
+        StateDirectory = "acme-webhook";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
+        CapabilityBoundingSet = "";
+        NoNewPrivileges = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
       };
     };
 
-    systemd.timers.my-lab-hello = {
-      wantedBy = [ "timers.target" ];
-      timerConfig = {
-        OnCalendar = cfg.greetInterval;
-        Persistent = true;
-        Unit = "my-lab-hello.service";
-      };
-    };
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
   };
 }
 ```
 
----
+Notice two load-bearing details in this template:
 
-## Theory 2 — `mkOption` and types (starter set)
+1. `cfg` is bound once in `let` to avoid repeating `config.services.acmeWebhook` throughout `config`.
+2. Every effect inside `config` is wrapped in `lib.mkIf cfg.enable`. Importing a module must never alter a host's behavior until `enable = true` is explicitly set.
 
-| Type | Use |
-|------|-----|
-| `lib.types.bool` | Flags |
-| `lib.types.str` | Strings |
-| `lib.types.int` | Integers |
-| `lib.types.package` | Packages |
-| `lib.types.listOf lib.types.str` | Lists |
-| `lib.types.attrsOf …` | Maps |
-| `lib.types.port` | Ports |
-| `lib.types.nullOr …` | Optional |
+## Option types and submodules
 
-Deep type catalogs come later. Today: **bool + package + str** is enough.
+Choosing strict types from `lib.types` catches configuration errors at evaluation time before building a single derivation.
 
-`mkEnableOption "doc"` → boolean option with standard description pattern.
+| Type | Validates | Example |
+| :--- | :--- | :--- |
+| `types.bool` | Boolean | `true` |
+| `types.str` | String (single or multi-line) | `"edge-01"` |
+| `types.port` | Integer `0..65535` | `8443` |
+| `types.package` | Derivation | `pkgs.caddy` |
+| `types.path` | Filesystem path or store path string | `/run/secrets/key` |
+| `types.enum [ ... ]` | Fixed set of allowed values | `types.enum [ "info" "warn" "error" ]` |
+| `types.nullOr t` | Either `null` or type `t` | `types.nullOr types.path` |
+| `types.listOf t` | Homogeneous list | `types.listOf types.str` |
+| `types.attrsOf t` | Attribute set with homogeneous values | `types.attrsOf types.port` |
 
----
+### Multi-instance options with `types.submodule`
 
-## Theory 3 — `cfg = config.…` pattern
-
-Always bind:
+When a service manages multiple named instances (such as virtual hosts, backup jobs, or tunnels), use `types.attrsOf (types.submodule ...)`. Inside a submodule, the `name` argument automatically receives the attribute key:
 
 ```nix
-let cfg = config.myLab.hello; in …
+{ lib, ... }:
+
+{
+  options.services.backupJobs = lib.mkOption {
+    default = { };
+    description = "Declarative backup targets keyed by job name.";
+    type = lib.types.attrsOf (
+      lib.types.submodule (
+        { name, ... }:
+        {
+          options = {
+            source = lib.mkOption {
+              type = lib.types.path;
+              description = "Directory to archive for job ${name}.";
+            };
+            schedule = lib.mkOption {
+              type = lib.types.str;
+              default = "daily";
+              description = "systemd OnCalendar schedule.";
+            };
+          };
+        }
+      )
+    );
+  };
+}
 ```
 
-Then `mkIf cfg.enable` and read `cfg.package`. Avoid long repeated paths; avoid accidental recursion by not defining options in terms of themselves carelessly.
+Avoid `types.attrs` or `types.anything` for structured configuration. Unstructured attribute sets bypass type checking, skip default merging across modules, and hide typos until runtime.
 
----
+## Generated documentation and `defaultText`
 
-## Theory 4 — Assertions
+When an option's `default` evaluates a `pkgs` attribute or a complex expression, documentation generators (`nixos-options` or `nixosOptionsDoc`) cannot print the raw derivation cleanly. Supply `defaultText = lib.literalExpression "pkgs.hello";` or use `lib.mkPackageOption`, which sets `type`, `default`, and `defaultText` automatically:
+
+```nix
+package = lib.mkPackageOption pkgs "caddy" { };
+```
+
+## Assertions, warnings, and deprecations
+
+Use `assertions` for invalid combinations that must abort evaluation, and `warnings` for soft deprecations or risky settings:
 
 ```nix
 config = lib.mkIf cfg.enable {
   assertions = [
     {
-      assertion = cfg.greetInterval != "";
-      message = "myLab.hello.greetInterval must be non-empty";
+      assertion = cfg.tlsCert != null -> cfg.tlsKey != null;
+      message = "services.myApp: tlsKey must be set when tlsCert is provided.";
     }
   ];
+
+  warnings = lib.optional (cfg.listenAddress == "0.0.0.0" && !cfg.openFirewall)
+    "services.myApp: listening on 0.0.0.0 while openFirewall is false.";
 };
 ```
 
-Assertions fail **evaluation** with a clear message—better than a mysterious empty timer.
-
-Also available: `warnings = [ "…" ];` for non-fatal nags.
-
----
-
-## Theory 5 — Import into the host
-
-`hosts/lab/configuration.nix`:
+When renaming or removing an option in a shared module library, use NixOS's built-in migration helpers in `imports` so downstream hosts receive clear upgrade messages instead of broken evaluations:
 
 ```nix
+{ lib, ... }:
+
 {
   imports = [
-    ./hardware-configuration.nix
-    ../../modules/hello-lab.nix
+    (lib.mkRenamedOptionModule
+      [ "services" "myApp" "listenPort" ]
+      [ "services" "myApp" "port" ])
+    (lib.mkRemovedOptionModule
+      [ "services" "myApp" "legacyMode" ]
+      "Use services.myApp.mode = \"compat\" instead.")
   ];
-
-  myLab.hello.enable = true;
-  # myLab.hello.greetInterval = "daily";
 }
 ```
 
-Or list modules in `flake.nix` `modules = [ … ]`.
+## Testing custom modules
 
----
-
-## Theory 6 — Namespace your options
-
-| Good | Risky |
-|------|-------|
-| `myLab.*` / `myOrg.*` | Top-level inventing `services.foo` that collides |
-| Clear enable flags | Global options without prefix |
-
-Use a personal/org prefix until you contribute upstream.
-
----
-
-## Theory 7 — What to extract first
-
-Extract **cohesive features**, not random lines:
-
-| Good extraction | Weak extraction |
-|-----------------|-----------------|
-| “lab SSH hardening bundle” | One unrelated package |
-| “tick timer feature” | Half a firewall + half a user |
-| “admin tools profile” | Entire host config as one module forever |
-
-God modules become tomorrow’s spaghetti.
-
----
-
-## Worked examples bank
-
-### Example A — Enable site
+Verify custom modules in `flake.nix` checks using `pkgs.testers.runNixOSTest` (or `lib.evalModules` for fast pure-evaluation unit checks). A VM test boots a real NixOS guest with your module enabled and asserts systemd unit health and network behavior:
 
 ```nix
-myLab.hello.enable = true;
-```
-
-### Example B — Assertion trip
-
-Set an invalid option deliberately; rebuild; read error; fix.
-
-### Example C — Package override
-
-```nix
-myLab.hello.package = pkgs.hello; # or another pkg with similar interface carefully
-```
-
----
-
-## Lab 1 — Create module file
-
-```bash
-mkdir -p ~/nixos-config/modules
-# write modules/hello-lab.nix (Theory 1)
-```
-
-Import + enable. Rebuild:
-
-```bash
-cd ~/nixos-config
-sudo nixos-rebuild switch --flake .#lab
-hello
-systemctl list-timers | grep my-lab-hello || true
-```
-
----
-
-## Lab 2 — Add a real assertion
-
-Extend options with something checkable, e.g.:
-
-```nix
-port = lib.mkOption {
-  type = lib.types.port;
-  default = 22;
-};
-```
-
-Assert `port != 0` or that firewall contains the port when a hypothetical service is enabled—keep it simple but real.
-
----
-
-## Lab 3 — Extract something from your host config
-
-Identify 10–40 lines in `configuration.nix` (packages bundle, SSH settings, timer) and move into `modules/<feature>.nix` with an enable flag.
-
-Before/after: host file should get shorter and more intentional.
-
----
-
-## Lab 4 — Disable path
-
-```nix
-myLab.hello.enable = false;
-```
-
-Rebuild; confirm packages/units from the module disappear (or stop being enabled). Re-enable.
-
----
-
-## Lab 5 — Document the module
-
-`modules/README.md`:
-
-```markdown
-# modules
-## hello-lab
-Options: myLab.hello.*
-Purpose: …
-```
-
----
-
----
-
-## Theory 8 — `mkDefault` vs bare assignment (producer side)
-
-Inside your module’s `config`, prefer leaving room for host overrides:
-
-```nix
-config = lib.mkIf cfg.enable {
-  environment.systemPackages = [ cfg.package ];
-  # If you set a global-ish value, consider mkDefault so hosts can override:
-  # networking.firewall.allowPing = lib.mkDefault true;
-};
-```
-
-| Helper | Intent |
-|--------|--------|
-| bare `=` | Force (subject to merge priority rules) |
-| `mkDefault` | Soft default |
-| `mkForce` | Rare; win conflicts deliberately |
-
-the modules as consumer chapter covered consumer-side `mkDefault`; today you **emit** values carefully.
-
----
-
-## Theory 9 — Option descriptions are UX
-
-```nix
-greetInterval = lib.mkOption {
-  type = lib.types.str;
-  default = "hourly";
-  example = "daily";
-  description = ''
-    systemd OnCalendar expression for the greeting timer.
-    Prefer named calendars like hourly/daily while learning.
+pkgs.testers.runNixOSTest {
+  name = "acme-webhook-test";
+  nodes.machine = { ... }: {
+    imports = [ ./modules/acme-webhook.nix ];
+    services.acmeWebhook.enable = true;
+  };
+  testScript = ''
+    machine.wait_for_unit("acme-webhook.service")
+    machine.wait_for_open_port(8090)
   '';
-};
+}
 ```
 
-Future you reads `nixos-option` output under pressure—write for that moment.
+Run it directly via `nix build .#checks.x86_64-linux.acme-webhook-test`.
 
----
+## Common failure modes
 
-## Theory 10 — Module args you receive
-
-```nix
-{ config, lib, pkgs, modulesPath, ... }:
-```
-
-| Arg | Use |
-|-----|-----|
-| `config` | Read final/merged values (`cfg = config.…`) |
-| `lib` | `mkOption`, `mkIf`, `types`, … |
-| `pkgs` | Packages for defaults and units |
-| `modulesPath` | Import nixpkgs NixOS modules by path (advanced) |
-
-Do not add custom top-level args unless you wire `specialArgs` / `_module.args` intentionally (later).
-
----
-
-## Worked example D — warnings for soft policy
-
-```nix
-config = lib.mkIf cfg.enable {
-  warnings =
-    lib.optional (cfg.greetInterval == "minutely")
-      "myLab.hello.greetInterval = minutely will spam logs on the lab host";
-};
-```
-
----
-
-## Lab 6 — `nixos-option` on your option
-
-```bash
-nixos-option myLab.hello.enable
-nixos-option myLab.hello.greetInterval
-```
-
-If the option is missing, the module is not imported into the evaluated system.
-
----
-
-## Lab 7 — Priority conflict drill
-
-Set the same option in host config and inside the module (with/without `mkDefault`). Rebuild and note which wins. Write one sentence on the result in `modules/README.md`.
-
-
-## Common gotchas
-
-| Symptom | Theory |
-|---------|--------|
-| Infinite recursion | options/config cycle |
-| Option not found | Not imported |
-| Type error | Wrong types.* |
-| Module always on | Forgot mkIf |
-| Colliding option names | Namespace |
-| Assertion silent | Not inside merged config properly |
-
----
-
-## Checkpoint
-
-- [ ] Custom module with options + config
-- [ ] `mkIf` on enable
-- [ ] At least one assertion
-- [ ] Imported into host flake
-- [ ] Extracted real config into a feature module
-- [ ] Enable/disable verified
-
-### Commit
-
-```bash
-cd ~/nixos-config
-git add .
-git commit -m "day19: first custom module options assertions"
-```
-
----
+- **Side effects when `enable = false`**: Defining `users.users`, `systemd.services`, or `environment.systemPackages` outside `lib.mkIf cfg.enable` activates those resources on every host that imports the module.
+- **Infinite recursion from `config` in `options`**: Never reference `config` inside an `options` declaration's `default` or `type` unless using `lib.mkDefault` inside `config` instead. Option declarations must be evaluable before `config` is resolved.
+- **Leaking store paths for secrets**: Never accept plaintext secrets in `types.str` options that get interpolated into `ExecStart` or `pkgs.writeText`. Always accept `types.path` (or `types.nullOr types.path`) pointing to runtime files under `/run/secrets/` managed by `sops-nix` or `agenix`.

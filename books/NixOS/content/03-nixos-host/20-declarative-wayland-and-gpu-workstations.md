@@ -4,275 +4,240 @@ title: "Declarative Wayland and GPU workstations"
 
 # Declarative Wayland and GPU workstations
 
-**Goal:** Build a reproducible **NixOS 26.05** desktop and compute workstation with **Wayland** (**GNOME 50**, **KDE Plasma 6**, **Hyprland**, or **Niri**), properly configured **NVIDIA/CUDA** or **AMD/ROCm** graphics drivers, working **`xdg-desktop-portal`** screen sharing and file pickers, and declarative **Flatpak** applications via `nix-flatpak`.
+A reproducible Linux workstation requires declarative coordination across five layers: kernel DRM/KMS drivers, Vulkan and compute ICDs, the Wayland compositor, `xdg-desktop-portal` over D-Bus and PipeWire, and sandboxed desktop applications. On NixOS, leaving any layer to imperative post-install tweaks breaks rollback guarantees and produces silent runtime failures such as black screens after a kernel bump or hanging file-chooser dialogs.
 
-> [!NOTE]
-> For a minimal step-by-step desktop install walk-through from the ISO, see [Minimal ISO to a desktop](../16-misc/03-minimal-iso-to-desktop.md). This chapter covers the **full workstation architecture**—GPU compute, Wayland compositor plumbing, portals, and hybrid app sandboxing.
+![NixOS 26.05 Wayland desktop and GPU workstation stack showing kernel DRM/KMS drivers, Wayland compositor, PipeWire, D-Bus, xdg-desktop-portal, GPU compute ICDs, and sandboxed Flatpak applications](../../images/diagram-nixos-wayland-gpu-stack.svg)
 
-![NixOS 26.05 Wayland desktop and GPU workstation architecture from kernel DRM drivers through compositor, xdg-desktop-portal, and sandboxed apps](../../images/diagram-nixos-wayland-gpu-stack.svg)
+## Graphics stack and kernel DRM/KMS
 
-## Why desktop and GPU configs need structure
-
-Unlike headless servers, workstations combine four tightly coupled layers:
-
-1. **Kernel & DRM/KMS drivers:** Open-source Mesa (`amdgpu`, `i915`/`xe`) or proprietary/open-kernel NVIDIA modules, plus 32-bit Vulkan/OpenGL ICDs for Steam and Wine.
-2. **Display manager & Wayland compositor:** System-level PAM, `polkit`, seat management (`seatd` or `systemd-logind`), and session registration.
-3. **Portals & media routing:** `xdg-desktop-portal` backends and PipeWire/WirePlumber so browsers, OBS, and Flatpaks can capture screens and open native file dialogs.
-4. **User apps & compute toolchains:** Home Manager dotfiles, `cudaSupport`/`rocmSupport` packages, and optional declarative Flatpaks.
-
-Splitting system-owned layers (drivers, display manager, portals) from user-owned layers (keybindings, bars, themes in Home Manager) keeps your host flake debuggable—and lets you boot an alternate [Specialisation](14-specialisations.md) if a GPU driver update misbehaves.
-
-## Display managers and Wayland compositors on NixOS 26.05
-
-NixOS 26.05 offers two main workstation families: **full desktop environments** (batteries included) and **tiling Wayland compositors** (assembled from modular pieces).
-
-| Choice | NixOS module option | Default display manager / greeter | Portal backend | Best fit |
-|--------|---------------------|-----------------------------------|----------------|----------|
-| **GNOME 50** | `services.desktopManager.gnome.enable = true;` | `services.displayManager.gdm.enable = true;` | `xdg-desktop-portal-gnome` (auto-wired) | Turnkey desktop, laptop docks, Wayland polish |
-| **KDE Plasma 6** | `services.desktopManager.plasma6.enable = true;` | `services.displayManager.sddm = { enable = true; wayland.enable = true; };` | `kdePackages.xdg-desktop-portal-kde` (auto-wired) | Multi-monitor HDR/VRR, rich settings UI |
-| **Hyprland** | `programs.hyprland.enable = true;` | `services.displayManager.gdm` or `services.greetd` | `xdg-desktop-portal-hyprland` (auto-wired) | Dynamic tiling, animations, active ecosystem |
-| **Niri** | `programs.niri.enable = true;` | `services.displayManager.gdm` or `services.greetd` | `xdg-desktop-portal-gnome` + `-gtk` | Scrollable-tiling Wayland workflow |
-
-> [!IMPORTANT]
-> **Always enable the compositor at the NixOS system level**, even when you manage `~/.config/hypr/hyprland.conf` or `niri/config.kdl` through Home Manager. `programs.hyprland.enable = true;` and `programs.niri.enable = true;` register `/share/wayland-sessions/*.desktop`, wire `xdg.portal`, enable `security.polkit`, and align graphics/Mesa paths with the host kernel.
-
-For minimal tiling setups without GDM or SDDM, **`greetd`** with `tuigreet` keeps the login path tiny:
+Modern NixOS releases (24.11 through 26.05) unify Mesa, Vulkan, VA-API, and OpenCL ICD wiring under `hardware.graphics`, replacing the legacy `hardware.opengl` namespace. Enabling `hardware.graphics.enable` populates `/run/opengl-driver/lib` with the matching kernel-userspace driver libraries so dynamically linked binaries and Nix-wrapped applications locate the exact GPU userspace stack built for the active generation.
 
 ```nix
-services.greetd = {
-  enable = true;
-  settings.default_session = {
-    command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd start-hyprland";
-    user = "greeter";
-  };
-};
-```
-
-## GPU stack: Mesa/AMD, ROCm, NVIDIA, and CUDA
-
-Modern NixOS configures graphics through **`hardware.graphics`** (which replaced the legacy `hardware.opengl` namespace). Always enable 32-bit compatibility if you run Steam, Wine, or 32-bit proprietary apps:
-
-```nix
-hardware.graphics = {
-  enable = true;
-  enable32Bit = true;
-};
-```
-
-### AMD (RDNA Mesa + ROCm compute)
-
-AMD GPUs use the in-tree `amdgpu` kernel driver and Mesa RADV/RadeonSI user space—no out-of-tree kernel modules required:
-
-```nix
-{ pkgs, ... }:
+# modules/workstation/graphics.nix
+{ config, lib, pkgs, ... }:
 {
-  services.xserver.videoDrivers = [ "modesetting" ]; # or "amdgpu"
-
   hardware.graphics = {
     enable = true;
+    # Required by Steam, Wine/Proton, and 32-bit Vulkan/OpenGL games
     enable32Bit = true;
     extraPackages = with pkgs; [
-      rocmPackages.clr.icd # OpenCL ICD for compute workloads
+      vulkan-loader
+      vulkan-validation-layers
     ];
   };
 
-  # Optional: global ROCm enablement in nixpkgs (triggers source rebuilds for ML/compute packages)
-  # nixpkgs.config.rocmSupport = true;
-
-  # Useful diagnostics and fan/power tuning
-  environment.systemPackages = with pkgs; [ nvtopPackages.amd clinfo vulkan-tools ];
+  environment.systemPackages = with pkgs; [
+    vulkan-tools
+    mesa-demos
+    nvtopPackages.full
+  ];
 }
 ```
 
-### NVIDIA + CUDA (Wayland explicit sync & open kernel modules)
+### AMD and Intel GPUs
 
-On Wayland, **modesetting is mandatory** (`hardware.nvidia.modesetting.enable = true;`). For Turing (RTX 20-series) and newer GPUs, NVIDIA recommends the **open kernel module** (`hardware.nvidia.open = true;`—the default on newer driver branches, and explicit here for clarity):
+For AMD RDNA and CDNA GPUs, load `amdgpu` in stage 1 so Kernel Mode Setting (KMS) initializes before the display manager starts, preventing plymouth or LUKS prompt resolution jumps. Intel Arc and integrated Xe graphics use either `i915` or the newer `xe` kernel driver alongside `intel-media-driver` (`iHD`) for VA-API hardware video decode.
 
 ```nix
+# modules/workstation/gpu-amd.nix
+{ pkgs, ... }:
+{
+  boot.initrd.kernelModules = [ "amdgpu" ];
+
+  hardware.graphics.extraPackages = with pkgs; [
+    rocmPackages.clr.icd
+    libva-vdpau-driver
+    libvdpau-va-gl
+  ];
+
+  # Expose HIP/ROCm libraries at standard paths for ML and compute tools
+  systemd.tmpfiles.rules = [
+    "L+    /opt/rocm/hip   -    -    -     -    ${pkgs.rocmPackages.clr}"
+  ];
+}
+```
+
+> [!TIP]
+> On Intel 12th-gen and newer GPUs, prefer `intel-media-driver` (`LIBVA_DRIVER_NAME=iHD`) over the older `vaapiIntel` (`i965`) driver. Add `vpl-gpu-rt` on Meteor Lake and newer architectures for oneVPL hardware transcoding.
+
+### NVIDIA GPUs and open kernel modules
+
+For Turing (RTX 20xx) and newer GPUs, NVIDIA recommends the open-source kernel module (`hardware.nvidia.open = true`). Proprietary-only GPUs (Pascal/GTX 10xx and older) still require `hardware.nvidia.open = false`. Always enable kernel modesetting so Wayland compositors can acquire DRM planes directly without falling back to software rendering.
+
+```nix
+# modules/workstation/gpu-nvidia.nix
 { config, pkgs, ... }:
 {
-  nixpkgs.config.allowUnfree = true;
-
   services.xserver.videoDrivers = [ "nvidia" ];
-
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
 
   hardware.nvidia = {
     modesetting.enable = true;
-    open = true;               # true for Turing (RTX 20xx)+; false for Pascal/Maxwell
+    open = true;
     nvidiaSettings = true;
-    powerManagement.enable = false; # enable if suspend/resume corrupts VRAM on laptops
+    powerManagement.enable = true;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
 
-  # Optional: expose GPU to Podman/Docker via CDI (Container Device Interface)
+  # Container GPU passthrough for Docker/Podman workloads
   hardware.nvidia-container-toolkit.enable = true;
 }
 ```
 
 > [!WARNING]
-> **The `nixpkgs.config.cudaSupport = true` build trap:** Setting `cudaSupport = true` globally in `nixpkgs.config` forces `ffmpeg`, `opencv`, `pytorch`, `blender`, and dozens of downstream packages to rebuild from source with CUDA enabled—easily burning hours of CPU and tens of gigabytes of `/nix/store`. Either:
-> 1. **Override per package** (`pkgs.blender.override { cudaSupport = true; }`), or
-> 2. **Pair global `cudaSupport = true` with a trusted binary cache** (`nix-community.cachix.org` or your own Attic/Harmonia cache built by CI).
+> Combining `hardware.nvidia.open = true` with a pre-Turing GPU (such as GTX 1080 Ti) causes the `nvidia` kernel module to reject the PCI device at boot, dropping the session to a TTY or `llvmpipe` software rendering. Verify GPU architecture before enabling `open = true`.
 
-## `xdg-desktop-portal`, PipeWire, and Electron/XWayland ergonomics
+## Wayland compositors and display managers
 
-Wayland isolates windows by default, so screen sharing (OBS, Slack, WebRTC in browsers) and native file pickers require **`xdg-desktop-portal`** plus **PipeWire**:
+NixOS decouples display manager selection (`services.displayManager`) from the legacy X11 server module. Whether you run a full desktop environment or a tiling compositor, declare the compositor at the system level so PAM, `polkit`, `gnome-keyring`, and `systemd-logind` session tracking are wired automatically.
+
+### GNOME and KDE Plasma 6
+
+Both GNOME and Plasma 6 ship native Wayland sessions by default in NixOS 25.x/26.x:
 
 ```nix
+# GNOME 50 Wayland workstation
+{
+  services.displayManager.gdm.enable = true;
+  services.desktopManager.gnome.enable = true;
+}
+```
+
+```nix
+# KDE Plasma 6 Wayland workstation
+{
+  services.displayManager.sddm = {
+    enable = true;
+    wayland.enable = true;
+  };
+  services.desktopManager.plasma6.enable = true;
+}
+```
+
+### Tiling compositors with greetd
+
+Standalone compositors such as Hyprland or Sway rely on `greetd` for lightweight session startup and require explicit PAM/lockscreen plumbing (`security.pam.services.hyprlock = {};` or `swaylock = {};`) because no full desktop environment manages the lock agent.
+
+```nix
+# modules/workstation/hyprland.nix
 { pkgs, ... }:
 {
-  # Audio & screen-capture plumbing
+  programs.hyprland = {
+    enable = true;
+    withUWSM = true; # Universal Wayland Session Manager for systemd user units
+    xwayland.enable = true;
+  };
+
+  services.greetd = {
+    enable = true;
+    settings.default_session = {
+      command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd 'uwsm start hyprland-uwsm.desktop'";
+      user = "greeter";
+    };
+  };
+
+  # Native Wayland rendering for Electron and Chromium-based apps
+  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+}
+```
+
+Enabling `withUWSM = true` delegates session startup to `uwsm`, ensuring graphical environment variables (`WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP`) are imported into the `systemd --user` manager before user services launch.
+
+## PipeWire, D-Bus, and xdg-desktop-portal
+
+Wayland isolates clients by design: an application cannot capture the screen, read global keystrokes, or open host files outside its sandbox without mediating through `xdg-desktop-portal` over D-Bus and streaming frames over PipeWire.
+
+```nix
+# modules/workstation/audio-portals.nix
+{ pkgs, ... }:
+{
   security.rtkit.enable = true;
+
   services.pipewire = {
     enable = true;
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
+    jack.enable = true;
   };
 
-  # Portals: pick backends matching your compositor (avoid conflicting duplicates)
   xdg.portal = {
     enable = true;
-    extraPortals = with pkgs; [ xdg-desktop-portal-gtk ];
-    config.common.default = "*";
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-gtk
+      xdg-desktop-portal-hyprland
+    ];
+    # Mandatory since xdg-desktop-portal 1.18+ to avoid ambiguous backend selection
+    config = {
+      common.default = [ "hyprland" "gtk" ];
+      hyprland.default = [ "hyprland" "gtk" ];
+    };
   };
-
-  # Tell Chromium/Electron apps to speak native Wayland instead of XWayland
-  environment.sessionVariables.NIXOS_OZONE_WL = "1";
 }
 ```
 
-Check portal health inside a live session when screen sharing breaks:
+> [!IMPORTANT]
+> Since `xdg-desktop-portal` 1.18, omitting `xdg.portal.config` when multiple portal backends are installed causes portal interfaces (ScreenCast, FileChooser) to fail or time out after 25 seconds because no default backend is selected. Always pin `common.default` or per-desktop defaults explicitly.
 
-```bash
-systemctl --user status xdg-desktop-portal xdg-desktop-portal-hyprland pipewire wireplumber
-echo "$XDG_CURRENT_DESKTOP $WAYLAND_DISPLAY"
-```
+## Sandboxed apps with nix-flatpak
 
-## Declarative Flatpak alongside Nixpkgs (`nix-flatpak`)
-
-Even on NixOS, some proprietary desktop applications (or fast-moving Electron/gaming tools) are cleaner inside a **Flatpak** sandbox than packaged as fragile `buildFHSEnv` wrappers. **`nix-flatpak`** lets you declare Flatpak remotes and applications in Nix while keeping NixOS in charge of the system:
+When proprietary desktop software (Slack, Zoom, Discord, or Steam) requires isolation or unpatched upstream runtimes, `nix-flatpak` declares Flatpak remotes, application IDs, and permission overrides inside NixOS rather than mutating `/var/lib/flatpak` by hand.
 
 ```nix
-# flake.nix input: nix-flatpak.url = "github:gmodena/nix-flatpak";
+# modules/workstation/flatpak.nix
 { inputs, ... }:
 {
   imports = [ inputs.nix-flatpak.nixosModules.nix-flatpak ];
 
-  # Portals are required for Flatpak file pickers & screen sharing
-  xdg.portal.enable = true;
-
   services.flatpak = {
     enable = true;
-    uninstallUnmanaged = true; # convergent: removes Flatpaks not listed below
-    update.auto = {
-      enable = true;
-      onCalendar = "weekly";
-    };
-    remotes = [
-      {
-        name = "flathub";
-        location = "https://dl.flathub.org/repo/flathub.flatpakrepo";
-      }
-    ];
+    update.onActivation = false; # Keep rebuilds deterministic offline
+    remotes = [{
+      name = "flathub";
+      location = "https://dl.flathub.org/repo/flathub.flatpakrepo";
+    }];
     packages = [
       "com.obsproject.Studio"
-      "org.signal.Signal"
+      "us.zoom.Zoom"
     ];
+    overrides = {
+      global = {
+        Context.sockets = [ "wayland" "!x11" "!fallback-x11" ];
+        Environment = {
+          XCURSOR_PATH = "/run/host/user-share/icons:/run/host/share/icons";
+        };
+      };
+    };
   };
 }
 ```
 
-Note the trade-off explained in [NixCon 2025 config & sandboxing](../16-misc/08-nixcon-2025-config-secrets-and-sandboxing.md): **`nix-flatpak` provides convergent state, not bit-for-bit store reproducibility**. Flatpak runtimes live in `/var/lib/flatpak` outside `/nix/store`, and `uninstallUnmanaged = true` prunes imperative `flatpak install` drift on activation.
+Disabling `update.onActivation` prevents `nixos-rebuild switch` from blocking on remote Flathub metadata fetches; schedule updates via `services.flatpak.update.auto.enable = true;` with a systemd timer instead.
 
-## Worked example: modular workstation + fallback specialisation
+## Verification and failure modes
 
-Combine the pieces into `modules/workstation/wayland-gpu.nix`, and add a safe **no-NVIDIA fallback specialisation** (see [Specialisations](14-specialisations.md)) so a broken driver bump never locks you out of a graphical terminal:
+After switching to a new workstation generation, verify each layer from kernel to portal before debugging individual applications:
 
-```nix
-# modules/workstation/wayland-gpu.nix
-{ config, lib, pkgs, ... }:
-{
-  nixpkgs.config.allowUnfree = true;
+```bash
+# 1. Confirm DRM device nodes and active kernel driver
+lspci -k | grep -EA3 'VGA|3D|Display'
+ls -l /dev/dri/
 
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
+# 2. Verify Vulkan ICD discovery and GPU compute
+vulkaninfo --summary
+nvidia-smi  # For NVIDIA hosts; use rocminfo for AMD ROCm
 
-  services.xserver.videoDrivers = lib.mkDefault [ "nvidia" ];
-  hardware.nvidia = {
-    modesetting.enable = true;
-    open = true;
-    nvidiaSettings = true;
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
-  };
-
-  programs.hyprland = {
-    enable = true;
-    withUWSM = true; # systemd-managed Wayland session environment
-    xwayland.enable = true;
-  };
-
-  services.displayManager.gdm = {
-    enable = true;
-    wayland = true;
-  };
-
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
-  };
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = with pkgs; [ xdg-desktop-portal-gtk ];
-  };
-
-  environment.sessionVariables.NIXOS_OZONE_WL = "1";
-
-  # Boot-menu fallback: pure software/iGPU session without proprietary NVIDIA driver
-  specialisation.safe-igpu.configuration = {
-    system.nixos.tags = [ "safe-igpu" ];
-    services.xserver.videoDrivers = lib.mkForce [ "modesetting" ];
-    hardware.nvidia.package = lib.mkForce null;
-    boot.blacklistedKernelModules = [ "nvidia" "nvidia_uvm" "nvidia_drm" "nvidia_modeset" ];
-  };
-}
+# 3. Inspect PipeWire audio/video nodes and active portal services
+wpctl status
+systemctl --user status xdg-desktop-portal.service pipewire.service
+busctl --user list | grep -E 'portal|PipeWire'
 ```
-
-Keep user-specific compositor binds, `waybar`, and terminal styling in Home Manager (`homes/alice/wayland.nix`) so multiple workstations share the same desktop ergonomics regardless of whether the underlying box uses AMD or NVIDIA.
-
-## Common pitfalls
 
 | Symptom | Root cause | Fix |
-|---------|------------|-----|
-| **Black screen or flicker on NVIDIA Wayland** | `hardware.nvidia.modesetting.enable` is `false`, or mismatched `open` flag for GPU generation | Enable `modesetting.enable = true`; verify `open = true` (Turing+) vs `false` (older) |
-| **`nixos-rebuild` compiles PyTorch/FFmpeg for hours** | `nixpkgs.config.cudaSupport = true` set globally without a binary cache | Scope `.override { cudaSupport = true; }` per package or add a CUDA cache |
-| **Browser screen share shows black window or hangs** | Missing `xdg-desktop-portal` backend or `pipewire`, or `$XDG_CURRENT_DESKTOP` unset | Enable `services.pipewire`, `xdg.portal`, and start compositor via DM or `withUWSM = true` |
-| **Steam fails to launch or Vulkan missing** | `hardware.graphics.enable32Bit` left `false`, or `programs.steam.enable` missing | Set `enable32Bit = true` and `programs.steam.enable = true` |
-| **Flatpak apps ignore GTK theme or fail file open** | `xdg.portal.enable` missing or conflicting portal defaults | Enable `xdg.portal` with `xdg-desktop-portal-gtk` alongside compositor portal |
-| **Electron apps blurry on fractional HiDPI** | Running under XWayland instead of native Wayland | Export `NIXOS_OZONE_WL = "1"` in session variables |
+| :--- | :--- | :--- |
+| Black screen or TTY fallback on NVIDIA | Missing `modesetting.enable = true` or wrong `open` flag | Set `modesetting.enable = true`; match `open` to GPU generation |
+| 25-second freeze opening file dialogs | Missing `xdg.portal.config` or dead `dbus` user socket | Define `xdg.portal.config.common.default` and verify `systemctl --user status xdg-desktop-portal` |
+| Blurry Electron/Chromium apps on fractional scaling | Client running under XWayland instead of native Wayland | Export `NIXOS_OZONE_WL=1` in session variables |
+| Screen sharing shows black window in browser | `xdg-desktop-portal` backend lacks PipeWire or compositor mismatch | Ensure `services.pipewire.enable = true` and matching portal package is in `extraPortals` |
+| 32-bit games fail to launch with Vulkan error | Missing 32-bit Mesa/NVIDIA ICDs | Set `hardware.graphics.enable32Bit = true` and `services.pipewire.alsa.support32Bit = true` |
 
-## Checklist
-
-- [ ] `hardware.graphics = { enable = true; enable32Bit = true; };` configured
-- [ ] GPU driver verified (`glxinfo -B` / `vulkaninfo --summary` / `nvidia-smi` or `rocminfo`)
-- [ ] Compositor enabled at the **NixOS** level (`programs.hyprland`, `programs.niri`, `gnome`, or `plasma6`)
-- [ ] PipeWire, `rtkit`, and `xdg.portal` verified with live screen-sharing and file-picker test
-- [ ] `cudaSupport` / `rocmSupport` scoped or backed by a binary cache before full rebuilds
-- [ ] Fallback generation or `specialisation` tested in boot menu
-
-## Sources
-
-- [NixOS Manual — Wayland, GNOME, Plasma, Hyprland, and NVIDIA](https://nixos.org/manual/nixos/stable/) — canonical module option paths on 26.05
-- [NixOS Wiki — NVIDIA, AMD, Wayland, and PipeWire](https://wiki.nixos.org/) — driver matrix, `hardware.graphics`, and UWSM session notes
-- [nix-flatpak repository](https://github.com/gmodena/nix-flatpak) — declarative `services.flatpak` options and `uninstallUnmanaged`
-- [Specialisations](14-specialisations.md) — boot-menu fallback configurations for GPU/kernel experiments
-- [Minimal ISO to a desktop](../16-misc/03-minimal-iso-to-desktop.md) — minimal UEFI + KDE Plasma 6 install walkthrough
+For kernel parameter tuning and initrd module ordering, see [Boot and hardware](10-boot-and-hardware.md). For system-wide package wrappers and program modules, see [Packages and programs](06-packages-and-programs.md).

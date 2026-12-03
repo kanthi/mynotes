@@ -1,77 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 430" role="img" aria-label="system.stateVersion: one string that many module defaults read. Top left, your configuration: nixpkgs follows nixos-26.05, which is what you run and update; system.stateVersion stays 23.11, the release the machine was installed with. An arrow labelled about 48 modules points right to the defaults it selects on this host: PostgreSQL 15 with data in /var/lib/postgresql/15, Vaultwarden data in /var/lib/bitwarden_rs, Dovecot 2.3, Docker live-restore true, software RAID off. Below them, what it does not change: the nixpkgs revision, the kernel, security fixes and every package you did not leave to a stateVersion default. Bottom row, three cards. Bumping without migrating: PostgreSQL starts on a new, empty /var/lib/postgresql/17 and the old data is stranded. A safe bump: diff the generated units for the old and new value, then pin or migrate each difference, then bump, or simply never bump. Per-module stateVersion: services.stalwart.stateVersion since 26.05 lets one service migrate on its own schedule." color-scheme="light">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#3b82c4"/>
-    </marker>
-    <style>
-      /* Light palette (PDF/EPUB + Quarto light).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-      .rack { fill: #dce5ef; stroke: #8fa0b3; stroke-width: 1.4; }
-      .bay { fill: #f7fafc; stroke: #a8b7c8; stroke-width: 1.2; }
-      .warn { fill: #fbe9e7; stroke: #d08770; stroke-width: 1.4; }
-      .ok { fill: #e6f4ea; stroke: #6aa57a; stroke-width: 1.4; }
-    </style>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="720" height="430" rx="16"/>
-  <rect x="0" y="0" width="720" height="430" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="704" height="414" rx="12"/>
-  <text x="360" y="32" text-anchor="middle" class="title">system.stateVersion · one string, many defaults</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">nixos-26.05 (26.05.20261018.8ce7336) · values below evaluated with Nix 2.35.3</text>
-  <rect class="node" x="30" y="64" width="250" height="150" rx="8"/>
-  <text x="155" y="84" text-anchor="middle" class="label">your configuration</text>
-  <text xml:space="preserve" x="44" y="104" text-anchor="start" class="ip">inputs.nixpkgs → nixos-26.05</text>
-  <text xml:space="preserve" x="44" y="120" text-anchor="start" class="muted">  what you run; update freely</text>
-  <text xml:space="preserve" x="44" y="136" text-anchor="start" class="ip"></text>
-  <text xml:space="preserve" x="44" y="152" text-anchor="start" class="ip">system.stateVersion = "23.11"</text>
-  <text xml:space="preserve" x="44" y="168" text-anchor="start" class="muted">  the release this machine was</text>
-  <text xml:space="preserve" x="44" y="184" text-anchor="start" class="muted">  installed with; leave it</text>
-  <path class="link" d="M 284 139 L 362 139" marker-end="url(#arrow)"/>
-  <text x="323" y="128" text-anchor="middle" class="muted">~48 modules</text>
-  <rect class="rack" x="366" y="64" width="324" height="150" rx="8"/>
-  <text x="528" y="84" text-anchor="middle" class="label">defaults it selects here</text>
-  <text xml:space="preserve" x="380" y="104" text-anchor="start" class="ip">postgresql.package   postgresql_15</text>
-  <text xml:space="preserve" x="380" y="120" text-anchor="start" class="ip">  dataDir  /var/lib/postgresql/15</text>
-  <text xml:space="preserve" x="380" y="136" text-anchor="start" class="ip">vaultwarden data     /var/lib/bitwarden_rs</text>
-  <text xml:space="preserve" x="380" y="152" text-anchor="start" class="ip">dovecot2.package     dovecot_2_3</text>
-  <text xml:space="preserve" x="380" y="168" text-anchor="start" class="ip">docker live-restore  true</text>
-  <text xml:space="preserve" x="380" y="184" text-anchor="start" class="ip">boot.swraid.enable   false</text>
-  <text x="360" y="238" text-anchor="middle" class="muted">does not change: nixpkgs revision · kernel · security fixes · any package you pinned yourself</text>
-  <rect class="warn" x="30" y="258" width="210" height="146" rx="8"/>
-  <text x="135" y="278" text-anchor="middle" class="label">bump, no migration</text>
-  <text xml:space="preserve" x="44" y="298" text-anchor="start" class="ip">postgres starts on a new</text>
-  <text xml:space="preserve" x="44" y="314" text-anchor="start" class="ip">  empty …/postgresql/17</text>
-  <text xml:space="preserve" x="44" y="330" text-anchor="start" class="ip">old data: stranded in 15</text>
-  <text xml:space="preserve" x="44" y="346" text-anchor="start" class="ip">vaultwarden: empty vault</text>
-  <text xml:space="preserve" x="44" y="362" text-anchor="start" class="muted">nothing is deleted, but</text>
-  <text xml:space="preserve" x="44" y="378" text-anchor="start" class="muted">the service looks reset</text>
-  <rect class="ok" x="255" y="258" width="210" height="146" rx="8"/>
-  <text x="360" y="278" text-anchor="middle" class="label">safe bump</text>
-  <text xml:space="preserve" x="269" y="298" text-anchor="start" class="ip">1. diff units old vs new</text>
-  <text xml:space="preserve" x="269" y="314" text-anchor="start" class="ip">2. pin or migrate each line</text>
-  <text xml:space="preserve" x="269" y="330" text-anchor="start" class="ip">3. diff again → empty</text>
-  <text xml:space="preserve" x="269" y="346" text-anchor="start" class="ip">4. then bump</text>
-  <text xml:space="preserve" x="269" y="362" text-anchor="start" class="muted">or: never bump; it is not</text>
-  <text xml:space="preserve" x="269" y="378" text-anchor="start" class="muted">an outdated marker</text>
-  <rect class="node" x="480" y="258" width="210" height="146" rx="8"/>
-  <text x="585" y="278" text-anchor="middle" class="label">per-module version</text>
-  <text xml:space="preserve" x="494" y="298" text-anchor="start" class="ip">services.stalwart</text>
-  <text xml:space="preserve" x="494" y="314" text-anchor="start" class="ip">  .stateVersion (26.05)</text>
-  <text xml:space="preserve" x="494" y="330" text-anchor="start" class="ip">required, no default</text>
-  <text xml:space="preserve" x="494" y="346" text-anchor="start" class="ip">one service migrates</text>
-  <text xml:space="preserve" x="494" y="362" text-anchor="start" class="ip">  on its own schedule</text>
-  <text xml:space="preserve" x="494" y="378" text-anchor="start" class="muted">the rest stay on system's</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="system.stateVersion: one string that many module defaults read. Top left, your configuration: nixpkgs follows nixos-26.05, which is what you run and update; system.stateVersion stays 23.11, the release the machine was installed with. An arrow labelled about 48 modules points right to the defaults it selects on this host: PostgreSQL 15 with data in /var/lib/postgresql/15, Vaultwarden data in /var/lib/bitwarden_rs, Dovecot 2.3, Docker live-restore true, software RAID off. Below them, what it does not change: the nixpkgs revision, the kernel, security fixes and every package you did not leave to a stateVersion default. Bottom row, three cards. Bumping without migrating: PostgreSQL starts on a new, empty /var/lib/postgresql/17 and the old data is stranded. A safe bump: diff the generated units for the old and new value, then pin or migrate each difference, then bump, or simply never bump. Per-module stateVersion: services.stalwart.stateVersion since 26.05 lets one service migrate on its own schedule." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">system.stateVersion: One String, Many Defaults</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Pinned at install time to protect stateful data dirs while nixpkgs, kernel, and security fixes roll forward</text>
+<path d="M 270 117 H 370" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="268.0" y="76.0" width="104" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="320" y="95.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">~48 modules</text>
+<rect x="30" y="74" width="240" height="86" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 92 L 30 83 Q 30 74 39 74 L 261 74 Q 270 74 270 83 L 270 92 Z" fill="#e8eef5"/>
+<line x1="30" y1="92" x2="270" y2="92" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="83" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="83" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="83" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="108" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">nixpkgs -&gt; nixos-26.05</text>
+<text x="40" y="123" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">system.stateVersion = &quot;23.11&quot;;</text>
+<text x="40" y="138" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f"># stays pinned at install</text>
+<text x="150.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Your Configuration</text>
+<text x="150.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">updates roll forward</text>
+<rect x="370" y="76" width="420" height="122" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="384" y="65" width="248" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="508.0" y="79.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">SELECTED DEFAULTS (~48 MODULES)</text>
+<text x="392" y="106" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">What 23.11 Selects on This Host</text>
+<text x="392" y="124" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">PostgreSQL 15 (/var/lib/postgresql/15) | Dovecot 2.3</text>
+<text x="392" y="143" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Vaultwarden data dir: /var/lib/bitwarden_rs</text>
+<text x="392" y="158" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Docker live-restore: true  |  Software RAID: off</text>
+<rect x="370" y="222" width="420" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
+<rect x="384" y="211" width="190" height="22" rx="5" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="479.0" y="225.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">WHAT IT DOES NOT CHANGE</text>
+<text x="392" y="252" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Always Follows Your nixpkgs Revision</text>
+<text x="392" y="270" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Kernel, security fixes, and explicitly pinned packages</text>
+<text x="392" y="289" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Only modules without explicit overrides read stateVersion.</text>
+<rect x="30" y="338" width="244" height="116" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="44" y="327" width="130" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="109.0" y="341.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">UNSAFE BUMP</text>
+<text x="52" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Bumping Without Migrating</text>
+<text x="52" y="386" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">PG 17 starts empty in .../17</text>
+<text x="52" y="405" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Old /var/lib/postgresql/15</text>
+<text x="52" y="420" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">data is left stranded.</text>
+<rect x="288" y="338" width="244" height="116" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="302" y="327" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="367.0" y="341.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">SAFE BUMP</text>
+<text x="310" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Diff Units, Pin, or Keep</text>
+<text x="310" y="386" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">diff old vs new -&gt; migrate</text>
+<text x="310" y="405" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Pin or migrate each changed</text>
+<text x="310" y="420" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">default before bumping.</text>
+<rect x="546" y="338" width="244" height="116" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="560" y="327" width="161" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="640.5" y="341.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">PER-MODULE (26.05+)</text>
+<text x="568" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Independent Migration</text>
+<text x="568" y="386" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">services.stalwart.stateVersion</text>
+<text x="568" y="405" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Migrate one service on its</text>
+<text x="568" y="420" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">own schedule.</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Keep system.stateVersion at the install release; upgrade stateful services deliberately.</text>
 </svg>

@@ -4,284 +4,174 @@ title: 'Capstone: harden and document'
 
 # Capstone: harden and document
 
-**Goal:** Make **remote deploy** (deploy-rs **and/or** Colmena) the normal path, and wire **CI** that builds Capstone artifacts and **preferably pushes a binary cache**.
+Manual `nixos-rebuild` invocations over interactive SSH do not scale and lack automatic rollback if a network or firewall change locks out the operator. Hardening the deployment path with `deploy-rs`, enforcing `nixpkgs` build verification in CI, and backing closures with a signed binary cache turns a working host into an auditable delivery pipeline.
 
-> [!NOTE]
-> Baseline: flakes on **nixos-26.05**, secrets already on a path. This chapter is remote delivery + automation—not new app features.
+## Remote deployment with deploy-rs
 
+`deploy-rs` builds the target system closure on the operator workstation (or a designated remote builder), copies only the delta to the target over SSH, activates the new profile, and waits for a confirmation heartbeat. If the operator loses SSH connectivity after activation—for example due to a broken `nftables` rule—`deploy-rs` automatically reverts to the previous generation within its confirmation timeout (`confirmTimeout`).
 
-## Why this chapter exists
-
-`nixos-rebuild --flake` only on the box is not a deploy story. Capstone A requires a deploy path and CI that would catch breakage before you SSH in panic. Cache push turns CI minutes into laptop seconds.
-
----
-
-## Theory 1 — Deploy definition of done
-
-| Item | Done means |
-|------|------------|
-| Tool chosen | deploy-rs **or** Colmena (both OK; **one** is enough for A) |
-| Config in repo | `deploy.nodes` or Colmena hive committed |
-| Auth | SSH key or deploy user documented |
-| Magic | One command updates lab host from admin machine |
-| Failure UX | Partial failure doesn’t leave mystery state; rollback known |
-| Docs | `docs/DEPLOY.md` with command + prerequisites + rollback |
-
-### deploy-rs sketch
+Add a `deploy` output to `flake.nix`:
 
 ```nix
-# flake outputs fragment — follow current deploy-rs docs for 26.05-era usage
+# flake.nix (deploy output excerpt)
+deploy.nodes.nix-target-01 = {
+  hostname = "10.77.0.20";
+  sshUser = "ops";
+  user = "root";
+  fastConnection = true;
+  autoRollback = true;
+  magicRollback = true;
+  confirmTimeout = 30;
+  activationTimeout = 120;
+
+  profiles.system = {
+    path = deploy-rs.lib.x86_64-linux.activate.nixos
+      self.nixosConfigurations.nix-target-01;
+  };
+};
+```
+
+> [!IMPORTANT]
+> Keep `magicRollback = true` and `autoRollback = true` enabled for all production and lab targets. Never disable `magicRollback` to work around a slow activation; instead, increase `activationTimeout` or move heavy one-time migrations out of `system.activationScripts`.
+
+Include `deploy-rs`'s built-in schema validation in `checks.${system}` so `nix flake check` catches malformed node definitions before deployment:
+
+```nix
+# flake.nix (checks excerpt)
+checks.${system} =
+  (deploy-rs.lib.${system}.deployChecks self.deploy)
+  // {
+    eval-target = self.nixosConfigurations.nix-target-01.config.system.build.toplevel;
+  };
+```
+
+Execute a remote deployment and capture the activation log:
+
+```bash
+nix run nixpkgs#deploy-rs -- .#nix-target-01 \
+  2>&1 | tee ~/lab/nixos/capstone/harden/deploy-01.log
+```
+
+## Signing and serving a binary cache
+
+Compiling packages on target nodes wastes disk I/O and CPU on production hosts. In the lab topology, `nix-dev` (`10.77.0.10`) builds closures and serves signed NARs via Harmonia on port `5000`. Target hosts pull pre-built store paths without needing compilers or build-time secrets.
+
+Generate a signing keypair on the builder (`nix-dev`) and configure Harmonia:
+
+```bash
+# On nix-dev (10.77.0.10)
+sudo nix-store --generate-binary-cache-key nix-dev-cache-1 \
+  /var/lib/harmonia/cache-priv-key.pem \
+  /var/lib/harmonia/cache-pub-key.pem
+```
+
+```nix
+# Builder configuration on nix-dev
+services.harmonia = {
+  enable = true;
+  signKeyPaths = [ "/var/lib/harmonia/cache-priv-key.pem" ];
+  settings.bind = "0.0.0.0:5000";
+};
+networking.firewall.allowedTCPPorts = [ 5000 ];
+```
+
+Configure `nix-target-01` to trust the builder's public key and prefer the local cache over upstream `cache.nixos.org` when paths are already built:
+
+```nix
+# modules/nixos/base.nix
+{ ... }:
 {
-  inputs.deploy-rs.url = "github:serokell/deploy-rs";
-  outputs = { self, nixpkgs, deploy-rs, ... }: {
-    nixosConfigurations.lab = /* … */;
-    deploy.nodes.lab = {
-      hostname = "lab.local"; # or IP
-      profiles.system = {
-        user = "root";
-        path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.lab;
-      };
-    };
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    substituters = [
+      "http://10.77.0.10:5000?priority=10"
+      "https://cache.nixos.org?priority=40"
+    ];
+    trusted-public-keys = [
+      "nix-dev-cache-1:EXAMPLE_BASE64_PUBLIC_KEY_HERE="
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    ];
+    trusted-users = [ "root" "ops" ];
   };
 }
 ```
 
-```bash
-deploy .#lab
-# or: nix run github:serokell/deploy-rs -- .#lab
-```
+Document trust boundaries in `docs/TRUST.md`: list every entry in `trusted-public-keys` and `trusted-users`, and note why `ops` is granted `trusted-users` (required for `deploy-rs` / `nix copy` store path registration) and what privilege escalation surface that entails (any user in `trusted-users` can load unsigned store paths or local substituters).
 
-### Colmena sketch
+## Continuous integration checks
 
-```nix
-# hive.nix idea
-{
-  meta.nixpkgs = import (builtins.getFlake "…").inputs.nixpkgs { };
-  lab = { … imports … };
-}
-```
-
-```bash
-colmena apply --on lab
-```
-
-Pick one primary path; document the other as optional.
-
----
-
-## Theory 2 — CI definition of done
-
-| Item | Done means |
-|------|------------|
-| Workflow file | `.github/workflows/ci.yml` (or Forgejo/Gitea equivalent) |
-| Triggers | PR + push to main (or Capstone branch policy) |
-| Build | `nix build` toplevel and/or `nix flake check` |
-| Logs | Failures visible in CI UI |
-| Cache (preferred) | Push to Cachix/Attic/etc. with secrets in CI vault |
-| Pin | Nix installer version documented |
-
-### Minimal workflow sketch
+CI must evaluate the exact locked `flake.lock` on every push and pull request, running `nix flake check` and building the target `toplevel` closure. When using GitHub Actions (or a self-hosted runner on `nix-dev`), pin action versions and push built closures to the binary cache so operators pull cached artifacts immediately after merge.
 
 ```yaml
-name: ci
-on: [push, pull_request]
+# .github/workflows/ci.yml
+name: NixOS Capstone CI
+on:
+  push:
+    branches: [main, capstone-a]
+  pull_request:
+
 jobs:
-  build:
+  check-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v27
-        with:
-          nix_path: nixpkgs=channel:nixos-26.05
-      # - uses: cachix/cachix-action@v15
-      #   with: { name: mycache, authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}' }
-      - run: nix build .#nixosConfigurations.lab.config.system.build.toplevel -L
-      - run: nix flake check -L
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Check flake formatting and evaluations
+        run: nix flake check --print-build-logs
+      - name: Build target system toplevel
+        run: |
+          nix build .#nixosConfigurations.nix-target-01.config.system.build.toplevel \
+            --no-link --print-build-logs
 ```
 
-Adapt for KVM runners if nixosTest requires nested virt; otherwise split fast checks vs nightly tests.
+> [!TIP]
+> If your CI runner lacks KVM (`/dev/kvm`), `nixosTest` VM checks cannot execute there. Split CI into two jobs: `eval-and-build` on standard runners (`nix flake show` + `toplevel` build) and `vm-tests` on a self-hosted runner with nested virtualization enabled (`nix-dev`).
 
----
+## Hardening the target host
 
-## Theory 3 — Cache push value
+Apply baseline systemd and SSH hardening before declaring the host production-ready. Disable root SSH login, disable password authentication, and restrict `sshd` to Ed25519 keys:
 
-| Without project cache | With project cache |
-|-----------------------|--------------------|
-| Every agent rebuilds your overlays | Shared substitutes |
-| Laptop recompiles CI work | Laptop substitutes CI outputs |
-| Slow feedback | Minutes matter less |
+```nix
+# modules/nixos/ssh-hardening.nix
+{ ... }:
+{
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+      X11Forwarding = false;
+      AllowUsers = [ "ops" ];
+    };
+  };
 
-If you cannot push a cache yet, **document waiver** and still build in CI. Preferred: push.
+  services.fail2ban.enable = true;
+}
+```
 
----
-
-## Theory 4 — SSH deploy auth checklist
-
-| Check | Note |
-|-------|------|
-| Deploy key or agent | Non-interactive preferred for CI deploy (optional) |
-| `root` vs sudo user | Match deploy tool docs |
-| Host key verification | known_hosts managed deliberately |
-| Network path | Admin machine can reach lab |
-| Firewall | SSH open; no accidental lockout without console |
-
----
-
-## Theory 5 — RUNBOOK / DEPLOY docs minimum
-
-`docs/DEPLOY.md`:
-
-1. Prerequisites (keys, network, flake path)
-2. Happy path one-liner
-3. Dry-run / build-only variant
-4. Failure symptoms
-5. Rollback pointer (`docs/RUNBOOK.md`)
-6. Who is allowed to deploy
-
----
-
-## Concrete checklists
-
-### Deploy checklist
-
-- [ ] Tool chosen and committed
-- [ ] One-command deploy from admin machine
-- [ ] Deploy log saved
-- [ ] Rollback path written
-- [ ] `docs/DEPLOY.md` complete
-
-### CI checklist
-
-- [ ] Workflow runs on PR
-- [ ] Toplevel or checks green
-- [ ] Cache push **or** explicit waiver
-- [ ] Nix version noted
-- [ ] Badge or URL in CAPSTONE-A
-
----
-
-## Lab 0 — Workspace
+Verify the hardened SSH posture and service sandboxing scores on `nix-target-01`:
 
 ```bash
-mkdir -p ~/lab/nixos/capstone/harden
-cd /path/to/capstone-flake
+ssh ops@10.77.0.20 "systemd-analyze security capstone-app.service | tail -n 5"
 ```
 
-Snapshot lab VM before first remote deploy if deploy is new.
+## Updating DEPLOY.md and TRUST.md
 
----
+Record the operational contract in `docs/DEPLOY.md` so any engineer can deploy without guessing flags:
 
-## Lab 1 — Wire deploy tool
+1. Exact `deploy-rs` command and target profile (`nix run nixpkgs#deploy-rs -- .#nix-target-01`).
+2. Confirmation timeout (`30s`) and how `magicRollback` behaves if SSH drops.
+3. Cache warmup check (`nix path-info --store http://10.77.0.10:5000 ...`) before deploying over slow links.
 
-1. Add deploy-rs or Colmena input.
-2. Point at lab host.
-3. Deploy once from admin machine.
-4. Capture log:
+## Deployment and cache failure modes
 
-```bash
-deploy .#lab 2>&1 | tee ~/lab/nixos/capstone/harden/deploy.log
-```
+| Failure symptom | Underlying cause | Fix |
+| :--- | :--- | :--- |
+| `deploy-rs` fails with `cannot add path '...' because it lacks a signature` | `ops` is missing from `nix.settings.trusted-users` on target | Add `"ops"` to `trusted-users` and bootstrap once as `root` |
+| `magicRollback` triggers even though host is healthy | `confirmTimeout` expired before activation finished or DNS/routing flap | Check `journalctl -u deploy-rs-canary` on target; increase `activationTimeout` |
+| Target ignores Harmonia cache and compiles locally | Missing `?priority=10` or mismatched `trusted-public-keys` | Verify key name prefix matches `nix-store --generate-binary-cache-key` output |
+| CI fails on `nix flake check` with `KVM is not available` | GitHub-hosted runner lacks `/dev/kvm` for `nixosTest` | Route VM checks to a KVM-enabled self-hosted runner or guard in CI matrix |
 
-**Acceptance:** Remote activation succeeds; host healthy after.
-
----
-
-## Lab 2 — CI workflow
-
-1. Add workflow file.
-2. Push branch; observe CI.
-3. Fix until green.
-4. Optionally add Cachix/Attic push.
-
-```bash
-# local parity
-nix build .#nixosConfigurations.lab.config.system.build.toplevel -L
-nix flake check -L
-```
-
----
-
-## Lab 3 — Hardening pass (light)
-
-Do **not** start new apps. Optionally:
-
-- SSH: password auth off if not already
-- Firewall review
-- `systemctl --failed` clean
-- Fail2ban only if already planned
-
-Document changes in ARCHITECTURE.
-
----
-
-## Lab 4 — Docs
-
-| Doc | Update |
-|-----|--------|
-| `docs/DEPLOY.md` | Full path |
-| `docs/RUNBOOK.md` | Deploy + rollback stubs |
-| `docs/CAPSTONE-A.md` | Tick deploy + CI |
-| `docs/TRUST.md` | CI cache keys / trusted-users if changed |
-
----
-
-## Lab 5 — Failure tabletop
-
-Write without executing production:
-
-1. Deploy fails mid-activation → what do you do?
-2. CI red on main → who unblocks?
-3. Cache token leaked → rotation steps
-
----
-
-## Lab 6 — Elitebook admin path
-
-If admin machine is the Elitebook host and target is guest:
-
-```bash
-# from host
-ping -c1 <guest>
-ssh root@<guest> true
-deploy .#lab   # or colmena
-```
-
-**Acceptance:** Works over libvirt network without manual `nixos-rebuild` on guest.
-
----
-
-## Common gotchas
-
-| Symptom | Fix |
-|---------|-----|
-| SSH permission denied | Keys, user, PermitRootLogin policy |
-| deploy evaluates wrong system | system/attr mismatch |
-| CI OOM | lower jobs; cache; split matrix |
-| nixosTest needs KVM on GA | nightly self-hosted or skip in PR |
-| Cache auth fails | secrets scope; trusted-public-keys on consumers |
-
----
-
-## Checkpoint
-
-- [ ] Remote deploy one-liner works
-- [ ] CI builds Capstone artifacts
-- [ ] Cache push or waiver documented
-- [ ] DEPLOY + RUNBOOK updated
-- [ ] CAPSTONE-A ticks with proof
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "capstone: deploy path and CI hardening"
-```
-
-Write three personal gotchas before continuing.
-
----
-
-## Next
-
-→ **[Capstone: prove rebuildability](04-prove-rebuild.md)** — tests, runbook, diagrams.
+With automated deployment, CI, and binary caching verified, proceed to [Prove rebuildability](04-prove-rebuild.md) to write behavioral `nixosTest` suites and complete the operational runbook.

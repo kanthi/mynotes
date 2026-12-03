@@ -1,47 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" role="img" aria-label="NixOS flake repo layout hosts modules homes">
-  <style>
-    .t { font-family: ui-sans-serif, system-ui, sans-serif; fill: #7a8fa6; }
-    .title { font-size: 15px; font-weight: 700; }
-    .label { font-size: 12px; font-weight: 600; }
-    .small { font-size: 11px; opacity: 0.85; }
-    .box { fill: none; stroke: #7a8fa6; stroke-width: 1.6; }
-    .edge { fill: none; stroke: #7a8fa6; stroke-width: 1.4; opacity: 0.85; marker-end: url(#n); }
-  </style>
-  <defs>
-    <marker id="n" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#7a8fa6" opacity="0.85"/>
-    </marker>
-  </defs>
-  <text x="360" y="26" text-anchor="middle" class="t title">Flake monorepo shape (hosts · modules · homes)</text>
-
-  <rect class="box" x="240" y="45" width="240" height="55" rx="10"/>
-  <text x="360" y="70" text-anchor="middle" class="t label">flake.nix + flake.lock</text>
-  <text x="360" y="88" text-anchor="middle" class="t small">thin outputs wiring</text>
-
-  <path class="edge" d="M300,100 V125"/>
-  <path class="edge" d="M360,100 V125"/>
-  <path class="edge" d="M420,100 V125"/>
-  <path class="edge" d="M200,125 H520"/>
-  <path class="edge" d="M200,125 V145"/>
-  <path class="edge" d="M360,125 V145"/>
-  <path class="edge" d="M520,125 V145"/>
-
-  <rect class="box" x="80" y="145" width="180" height="90" rx="10"/>
-  <text x="170" y="175" text-anchor="middle" class="t label">hosts/&lt;name&gt;/</text>
-  <text x="170" y="198" text-anchor="middle" class="t small">one machine truth</text>
-  <text x="170" y="218" text-anchor="middle" class="t small">+ hardware.nix</text>
-
-  <rect class="box" x="280" y="145" width="180" height="90" rx="10"/>
-  <text x="370" y="175" text-anchor="middle" class="t label">modules/</text>
-  <text x="370" y="198" text-anchor="middle" class="t small">roles &amp; policies</text>
-  <text x="370" y="218" text-anchor="middle" class="t small">ssh, harden, web…</text>
-
-  <rect class="box" x="480" y="145" width="180" height="90" rx="10"/>
-  <text x="570" y="175" text-anchor="middle" class="t label">homes/&lt;user&gt;/</text>
-  <text x="570" y="198" text-anchor="middle" class="t small">Home Manager</text>
-  <text x="570" y="218" text-anchor="middle" class="t small">dotfiles &amp; user svcs</text>
-
-  <rect class="box" x="160" y="265" width="400" height="70" rx="10"/>
-  <text x="360" y="295" text-anchor="middle" class="t label">nixosConfigurations.&lt;host&gt; imports host + roles + hm</text>
-  <text x="360" y="318" text-anchor="middle" class="t small">Second host = new hosts/ entry + shared modules — not copy-paste flake.nix</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="NixOS flake repo layout hosts modules homes" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">NixOS Flake Repository Layout</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Dependency direction and change-surface control across hosts, modules, and homes</text>
+<path d="M 410 200 V 224 H 140 V 248" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="164.5" y="196.0" width="161" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="245" y="215.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">nixosConfigurations</text>
+<path d="M 410 200 V 248" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 410 200 V 224 H 673 V 248" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="493.0" y="196.0" width="154" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="570" y="215.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">homeConfigurations</text>
+<path d="M 230 287 H 320" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="237.0" y="248.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="275" y="267.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">imports</text>
+<path d="M 500 287 H 576" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<rect x="500.0" y="248.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="538" y="267.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">wires</text>
+<rect x="310" y="78" width="200" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 310 96 L 310 87 Q 310 78 319 78 L 501 78 Q 510 78 510 87 L 510 96 Z" fill="#e8eef5"/>
+<line x1="310" y1="96" x2="510" y2="96" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="322" cy="87" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="332" cy="87" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="342" cy="87" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="320" y="112" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">inputs.nixpkgs.url = ...</text>
+<text x="320" y="127" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">outputs = { self, ... }:</text>
+<text x="320" y="142" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  nixosConfigurations</text>
+<text x="410.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">flake.nix + flake.lock</text>
+<text x="410.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">pinned inputs &amp; outputs</text>
+<rect x="50" y="248" width="180" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="62" y="259" width="156" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="67" y1="262" x2="67" y2="268" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="262" x2="72" y2="268" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="262" x2="77" y2="268" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="262" x2="82" y2="268" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="92" y="261.5" width="106" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="212" cy="265" r="2.3" fill="#22c55e"/>
+<rect x="62" y="277" width="156" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="67" y1="280" x2="67" y2="286" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="280" x2="72" y2="286" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="280" x2="77" y2="286" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="280" x2="82" y2="286" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="92" y="279.5" width="106" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="212" cy="283" r="2.3" fill="#3b82f6"/>
+<rect x="62" y="295" width="156" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="67" y1="298" x2="67" y2="304" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="298" x2="72" y2="304" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="298" x2="77" y2="304" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="298" x2="82" y2="304" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="92" y="297.5" width="106" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="212" cy="301" r="2.3" fill="#3b82c4"/>
+<text x="140.0" y="342" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">hosts/&lt;name&gt;/</text>
+<text x="140.0" y="357" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">hardware + host-specific</text>
+<path d="M 410.0 259.0 L 438.0 273.0 L 410.0 287.0 L 382.0 273.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 382.0 273.0 L 410.0 287.0 L 410.0 315.0 L 382.0 301.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 438.0 273.0 L 410.0 287.0 L 410.0 315.0 L 438.0 301.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="410.0" cy="273.0" r="3.5" fill="#7c3aed"/>
+<text x="410.0" y="342" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">modules/</text>
+<text x="410.0" y="357" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">reusable NixOS profiles</text>
+<rect x="576" y="248" width="194" height="96" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="590" y="237" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="655.0" y="251.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">HOMES/</text>
+<text x="598" y="278" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">home-manager</text>
+<text x="598" y="296" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">users/&lt;user&gt;@&lt;host&gt;</text>
+<text x="598" y="315" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Dotfiles, shell, editor</text>
+<text x="598" y="330" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Per-user packages</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Keep flake.nix thin: hosts compose shared modules and wire per-user home-manager profiles</text>
 </svg>

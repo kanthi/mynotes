@@ -4,408 +4,83 @@ title: Store and daemon
 
 # Store and daemon
 
-**Goal:** Explain multi-user Nix trust boundaries, GC roots, sandbox isolation on Linux, and substituter signature policy—then prove it by reading a real sandbox build log and mapping live roots on your machine.
+Every Nix build, profile switch, and garbage collection run converges on two components: the **Nix store** (`/nix/store` plus its SQLite metadata database) and **`nix-daemon`**, the privileged worker process that arbitrates mutations to that store. Separating unprivileged evaluation from privileged store operations is what allows multiple users and CI runners to share a single machine without corrupting build outputs or escaping the sandbox.
 
-## Why this chapter exists
+## Store layout and the SQLite metadata database
 
-“It came from the cache” and “sandbox off fixed my build” are not strategies. Capstone CI, remote builders, and disaster recovery all assume you understand **who can write the store**, **what a root pins**, and **what isolation actually guarantees**.
+On disk, `/nix/store` holds immutable files and directories (mode `0444`/`0555`, owned by `root` in multi-user installs). Because filesystem metadata alone cannot track build provenance, cryptographic signatures, or dependency edges efficiently, `nix-daemon` maintains `/nix/var/nix/db/db.sqlite`:
 
----
+- **`ValidPaths`**: Records every registered store path (`path`, `hash` as `sha256:...` of its NAR serialization, `registrationTime`, `deriver`, `narSize`, `ultimate`, `sigs`, and `ca` for content-addressed paths).
+- **`Refs`**: Directed edges (`referrer`, `reference`) recording which store paths contain references to which other store paths. Garbage collection traverses this table—not the filesystem—to compute closures.
+- **`DerivationOutputs`**: Maps `(drv, id) -> path` for quick lookup of built outputs.
 
-## Theory 1 — Single-user vs multi-user
+> [!CAUTION]
+> Never write to `/nix/store` or `/nix/var/nix/db/db.sqlite` directly with shell tools (`cp`, `rm`, `sqlite3` writes). A file placed in `/nix/store` without a `ValidPaths` entry is invisible to Nix and will be overwritten or deleted; deleting a path manually leaves dangling `ValidPaths` rows that break builds until `nix-store --verify --check-contents --repair` is run.
 
-| Mode | Builder identity | Typical install | Risk profile |
-|------|------------------|-----------------|--------------|
-| Single-user | Your UID owns `/nix/store` | Rare on servers; some dev installs | User compromise ≈ store compromise |
-| Multi-user | `nix-daemon` (root) builds; clients speak to daemon | Default multi-user installer / NixOS | Trusted users can influence builds; untrusted cannot freely poison store |
-
-On NixOS you almost always run **multi-user** with `nix-daemon.service`.
+You can safely inspect the store database using Nix's CLI or read-only SQLite queries:
 
 ```bash
-systemctl status nix-daemon
-ps aux | grep '[n]ix-daemon'
+# Inspect store configuration and health
+nix store info --store daemon
+
+# Query full metadata for a store path (NAR hash, size, signatures, references)
+nix path-info --json --sigs --closure-size "$(which bash)" | jq .
+
+# Read-only SQLite inspection of the 5 largest registered store paths
+sqlite3 -readonly /nix/var/nix/db/db.sqlite \
+  "SELECT path, narSize FROM ValidPaths ORDER BY narSize DESC LIMIT 5;"
 ```
 
-Clients (`nix build`, `nixos-rebuild`) send build goals to the daemon over a Unix socket (`/nix/var/nix/daemon-socket/socket`).
+## `nix-daemon` and the worker protocol
 
-### Trusted users
+In a multi-user installation (all NixOS hosts and standard Linux multi-user installs), unprivileged clients never touch `/nix/store` or `db.sqlite` directly. Instead, `NIX_REMOTE=daemon` (the default when `/nix/var/nix/daemon-socket/socket` exists and is writable) routes all store operations over a Unix domain socket.
 
-```nix
-nix.settings.trusted-users = [ "root" "@wheel" ];
-# or classic nix.conf: trusted-users = root @wheel
-```
+When a client connects:
+1. **Handshake**: Client and daemon exchange magic bytes (`0x6e697863` / `0x6478696f`), protocol version (e.g., `1.37`), CPU/OS features, and client `trusted` status.
+2. **RPC opcodes**: The client issues integer worker operations (`wop*`):
+   - `wopIsValidPath` / `wopQueryPathInfo`: Check whether a path exists in `ValidPaths` and retrieve its NAR hash, references, and signatures.
+   - `wopAddToStore` / `wopAddToStoreNar`: Stream local source trees or NARs into `/nix/store`.
+   - `wopBuildDerivation` / `wopBuildPathsWithResults`: Ask the daemon to spawn a sandboxed builder for a `.drv`.
+   - `wopCollectGarbage`: Run mark-and-sweep GC against GC roots in `/nix/var/nix/gcroots/`.
+3. **Log streaming**: During builds, the daemon multiplexes builder stdout/stderr back to the client using `STDERR_NEXT` and `STDERR_READ` frames until `STDERR_LAST` signals completion.
 
-Trusted clients may set extra substituters, import unsigned paths (depending on config), and change certain build parameters. **Do not** put random CI runners in `trusted-users` without understanding that.
+## The trust boundary: `allowed-users` vs `trusted-users`
 
-### Allowed users
+Nix's multi-user security model hinges on two settings in `/etc/nix/nix.conf`:
 
-`allowed-users` gates who may talk to the daemon at all. Default is often `*`.
-
-### Threat sketches
-
-| Actor | Without trusted | With trusted |
-|-------|-----------------|--------------|
-| Unprivileged shell user | Can request builds of known paths; limited conf changes | May configure extra caches, more build power |
-| Compromised CI job as trusted | Can push/pull trust boundaries | Treat as root-adjacent for store policy |
-| Stolen laptop user session | Profile + user roots | Same + any trusted abilities |
-
----
-
-## Theory 2 — Store paths, validity, and roots
-
-### Path anatomy (recall)
-
-```text
-/nix/store/<hash>-<name>
-```
-
-The hash fingerprints the derivation inputs (input-addressed world—the default you live in). The [CA derivations](05-ca-derivations.md) chapter contrasts **content-addressed** experimental paths.
-
-### Validity
-
-A path is **valid** if the daemon registered it (built or substituted). Query:
-
-```bash
-nix path-info /nix/store/…-hello-…
-nix path-info -r /nix/store/…-hello-…   # closure
-nix path-info -S /nix/store/…           # size
-nix path-info --json /nix/store/… | head
-```
-
-### GC roots
-
-Garbage collection deletes **unreferenced** valid paths. Roots include:
-
-| Root class | Examples |
-|------------|----------|
-| Profiles | `/nix/var/nix/profiles/system`, per-user profiles |
-| Generations | System generation symlinks |
-| Result symlinks | `./result`, `./result-1` from `nix build` |
-| Runtime roots | Running processes’ mapped files (when gcroots scanning enabled) |
-| Explicit roots | `nix-store --add-root`, GC root dirs under `/nix/var/nix/gcroots` |
-
-```bash
-nix-store --gc --print-roots | head -50
-# modern:
-nix store gc --dry-run   # careful; prefer print-roots first
-ls -la /nix/var/nix/gcroots/
-ls -la /nix/var/nix/profiles/system* | head
-```
-
-**Teaching point:** deleting a git repo does **not** free its build products if a profile or `result` link still roots them.
-
-### Disk full playbook (operator)
-
-```bash
-df -h /nix
-nix-store --gc --print-dead | head
-# review old system generations before deleting
-sudo nix-collect-garbage -d   # aggressive; know what you destroy
-```
-
-Prefer generation retention policy on lab hosts over panic GC mid-build.
-
----
-
-## Theory 3 — Sandbox (Linux)
-
-### Why sandbox
-
-Builds should see:
-
-- declared inputs only
-- no network (except fixed-output derivations with hashed output)
-- clean env, controlled `/dev`, empty `/build`
-
-So “works on my laptop” impurities become hard errors.
-
-### Mechanisms (Linux)
-
-Rough stack (details evolve; concepts stable):
-
-| Mechanism | Role |
-|-----------|------|
-| User namespaces / uid remap | Build user isolation |
-| Mount namespaces | Private `/`, bind store inputs |
-| PID / IPC / UTS namespaces | Process isolation |
-| Network namespace | No ambient net |
-| Seccomp / syscall filters | Reduce kernel attack surface (where enabled) |
-| `sandbox-paths` | Extra allowed paths (dangerous if wide) |
-
-### Config knobs
-
-```nix
-# NixOS
-nix.settings.sandbox = true;          # true | false | relaxed
-nix.settings.extra-sandbox-paths = [ ];
-# nix.settings.sandbox-fallback = false;
-```
-
-| Value | Meaning |
-|-------|---------|
-| `true` | Full sandbox (preferred) |
-| `relaxed` | Some impurities allowed (debug) |
-| `false` | Off — only for local debugging, never as silent prod default |
-
-```bash
-nix show-config | grep -i sandbox
-# or
-nix config show | grep -i sandbox
-```
-
-### Fixed-output derivations (FOD)
-
-Fetchers (`fetchurl`, etc.) may have network **if** the output hash is fixed. Wrong hash → fail. This is intentional purity for source fetching.
-
-### Nested virt / KVM note
-
-`nixosTest` and some builds need `kvm` features. That is **not** the same as disabling sandbox. Keep sandbox on; provision KVM correctly on the Elitebook/lab host (see front-matter labs).
-
----
-
-## Theory 4 — Substituters and signatures
-
-### Flow
-
-1. Eval produces derivation goals.
-2. Daemon checks local store.
-3. Queries substituters (HTTP binary caches).
-4. Verifies signatures against **trusted public keys**.
-5. Registers paths if valid.
-
-### Trust policy
-
-```nix
-nix.settings = {
-  substituters = [
-    "https://cache.nixos.org"
-    "https://myorg.cachix.org"
-  ];
-  trusted-public-keys = [
-    "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-    "myorg.cachix.org-1:…"
-  ];
-};
-```
-
-| Misconfiguration | Outcome |
-|------------------|---------|
-| Substituter without key | Paths refused (or require trust elevation) |
-| Key without care | You accept binaries from that signer as “as good as build” |
-| `require-sigs = false` | Dangerous; only for isolated experiments |
-
-On NixOS, `nix.settings.require-sigs` should stay **true** in normal life.
-
-### Signing your own cache (awareness)
-
-CI often builds → signs → pushes to Cachix/Attic/Harmonia. Capstone hardening wires this into CI; this chapter only requires **why** the public key is in your flake/host config.
-
----
-
-## Theory 5 — Reading build logs
-
-```bash
-nix build nixpkgs#hello --rebuild   # force local rebuild if substitutes exist
-nix log /nix/store/…-hello-….drv
-# or after failure:
-nix log .#packages.x86_64-linux.default
-```
-
-Sandbox-related failure fingerprints:
-
-| Log signal | Likely cause |
-|------------|--------------|
-| `Network access disabled` / connection errors in non-FOD | Impure net need |
-| `No such file or directory` for `/usr/...` | Hardcoded FHS path |
-| Permission denied under `/nix/store` | Trying to mutate inputs |
-| Hash mismatch | FOD impurity or wrong expected hash |
-| `cannot build … because … is not valid` | Missing input; corrupted store |
-
-`strace` on daemon builds is advanced and rarely needed; prefer log literacy first.
-
----
-
-## Theory 6 — Daemon lifecycle on NixOS
-
-```bash
-systemctl cat nix-daemon.service
-systemctl restart nix-daemon   # after nix.conf / nix.settings changes when needed
-journalctl -u nix-daemon -e --no-pager | tail -100
-```
-
-When settings appear “ignored”: multi-user means **daemon** config, not only user `~/.config/nix/nix.conf` (unless allowed). Prefer declarative `nix.settings` on NixOS hosts.
-
----
-
-## Worked example — Trust interview (self)
-
-Answer in writing:
-
-1. Who can talk to the daemon?
-2. Who is trusted?
-3. Which substituters and which keys?
-4. Is sandbox on?
-5. What is your oldest system generation still rooted?
-6. What would you change before exposing a shared builder on the LAN?
-
-This interview becomes Capstone `TRUST` notes.
-
----
-
-## Lab 0 — Workspace
-
-```bash
-mkdir -p ~/lab/nixos/internals/store-daemon
-cd ~/lab/nixos/internals/store-daemon
-```
-
-Work on a machine with multi-user Nix (NixOS lab VM ideal).
-
----
-
-## Lab 1 — Map live roots
-
-```bash
-nix-store --gc --print-roots 2>/dev/null | tee roots.txt | head -80
-readlink -f /run/current-system || true
-ls -la /nix/var/nix/profiles/ | tee profiles.txt
-```
-
-In `ROOTS.md`, classify **10 roots** into: system generation, user profile, result link, gcroots explicit, other. Explain what would free a path you care about.
-
-**Acceptance:** 10 classified roots; one “how I would free X” paragraph.
-
----
-
-## Lab 2 — Daemon & trust surface
-
-```bash
-systemctl cat nix-daemon.service | tee daemon-unit.txt
-nix config show | tee nix-config.txt
-grep -E 'trusted|substitut|sandbox|require-sigs|allowed' nix-config.txt
-```
-
-Answer in `TRUST.md`:
-
-1. Who is trusted?
-2. Which substituters and keys?
-3. Is sandbox on?
-4. What would you change before exposing a shared builder?
-
----
-
-## Lab 3 — Sandbox log literacy
-
-Force a small local build and capture the log:
-
-```bash
-nix build nixpkgs#hello --rebuild -L 2>&1 | tee hello-rebuild.log
-# find drv / log:
-nix log nixpkgs#hello | tee hello-nix-log.txt
-```
-
-If substitutes always win and `--rebuild` isn’t available in your version, build a tiny local derivation:
-
-```nix
-# tiny.nix
-{ pkgs ? import <nixpkgs> { } }:
-pkgs.runCommand "lab-tiny" { } ''
-  echo hello > $out
-''
-```
-
-```bash
-nix build -f tiny.nix -L 2>&1 | tee tiny.log
-```
-
-Annotate 5 lines in the log (phases, sandbox mentions, store paths).
-
-**Acceptance:** Annotated log snippet in notes.
-
----
-
-## Lab 4 — Optional impurity demo (VM only)
+- **`allowed-users`**: Users permitted to connect to `nix-daemon` at all. They can evaluate expressions, trigger sandboxed builds of pure derivations, and fetch **signed** paths from configured `substituters`. They **cannot** disable the sandbox, add arbitrary unsigned binary caches, or import unsigned NARs.
+- **`trusted-users`**: Users whom `nix-daemon` trusts unconditionally.
 
 > [!WARNING]
-> Do this only on a disposable VM. Re-enable sandbox afterward.
+> Granting a user `trusted-users` access is **equivalent to granting passwordless `root`**. A trusted user can instruct `nix-daemon` to bind-mount host paths into a build sandbox (`extra-sandbox-paths`), disable sandboxing (`--option sandbox false`), or import a trojanized NAR into `/nix/store` that another user or systemd unit later executes.
 
+Keep `trusted-users = [ "root" "@wheel" ]` tightly scoped—never add CI service accounts or unprivileged web runners to `trusted-users` unless you intend them to have full host control. For remote deployment tools (`deploy-rs`, `colmena`, `nixos-rebuild --target-host`), prefer signed binary caches or a dedicated minimal SSH user with `trusted-users` only when strictly required for unsigned local pushes.
 
-1. Note current `sandbox` setting.
-2. Temporarily set `sandbox = false` via `nix.settings` or a one-off documented experiment.
-3. Observe that impure references may start “working.”
-4. **Restore sandbox = true** and rebuild the host.
-5. Record the moral in `TRUST.md`.
+## Linux build sandbox mechanics
 
-Prefer reading docs + logs over leaving sandbox off.
+When `sandbox = true` (the NixOS default), `nix-daemon` isolates every derivation build inside Linux namespaces before executing `builder`:
 
----
+1. **User & UID isolation**: The builder runs as an unprivileged build user (`nixbld1`–`nixbld32`, or dynamic UIDs with `auto-allocate-uids = true`).
+2. **Mount namespace**: A private rootfs is assembled with only `/nix/store` paths declared in `inputDrvs` / `inputSrcs` bind-mounted read-only, a fresh `/build` working directory, minimal `/dev` and `/proc`, and a deterministic `/etc/passwd` + `/etc/group`.
+3. **Network namespace**: A private loopback-only network namespace blocks all outbound and inbound network traffic—except for **fixed-output derivations (FODs)** (which declare `outputHash` + `outputHashAlgo`), where network access is permitted because the output is verified cryptographically against `outputHash`.
+4. **PID & IPC namespaces**: The builder sees only its own process tree and cannot signal or inspect host processes.
 
-## Lab 5 — Signature refusal mental model
+## Store transports in 2025–2026
 
-Write a short scenario (no need to actually serve malware):
+The same store abstraction supports multiple URI schemes via `--store` or `--eval-store`:
 
-> Cache C serves path P signed by key K_bad. Your host only trusts K_official.
+| URI scheme | Transport | Typical use |
+| :--- | :--- | :--- |
+| `daemon` | Unix socket `/nix/var/nix/daemon-socket/socket` | Default multi-user host operations |
+| `local` | Direct filesystem + SQLite (single-user / root) | Container builds or recovery when daemon is down |
+| `ssh-ng://host` | Multiplexed worker protocol over SSH | Remote builders (`nix.buildMachines`) and `nix copy` |
+| `https://cache.example` | HTTP binary cache (`narinfo` + `.nar.zst`/.xz) | Substituters (Cachix, Attic, Harmonia, `cache.nixos.org`) |
+| `s3://bucket` | AWS S3 / S3-compatible object store | Self-hosted binary caches (`nix copy --to s3://...`) |
 
-What should the daemon do? What if you are a `trusted-user` and force import? Document answers—tie to Capstone CI signing later.
+## Operational failure modes
 
----
+- **SQLite `database is locked`**: Occurs when a long-running `nix store gc` holds a write lock while concurrent builds or `nix copy` processes attempt to register paths. Avoid running aggressive cron GC simultaneously with CI builds; prefer `gc.automatic` with `min-free` / `max-free` thresholds or schedule GC during quiet windows.
+- **Orphaned `.lock` files or corrupt store paths**: If `nix-daemon` is `SIGKILL`ed mid-build or the host loses power, a store path may exist on disk without a valid `ValidPaths` entry or with truncated files. Run `sudo nix store verify --all` (or `nix-store --verify --check-contents --repair`) to detect and repair corrupted paths from substituters.
+- **User-namespace exhaustion**: High `max-jobs` values on hosts with strict `user.max_user_namespaces` sysctl limits fail with `clone: No space left on device`. Raise `user.max_user_namespaces` in `boot.kernel.sysctl` on busy build servers.
 
-## Lab 6 — Elitebook / KVM lab acceptance
-
-On the lab host (metal or primary VM):
-
-```bash
-# free space for store + images
-df -h / /nix 2>/dev/null || df -h /
-# nested virt if host is itself a VM
-# egrep -i 'vmx|svm' /proc/cpuinfo | head
-```
-
-**Acceptance criteria (lab readiness):**
-
-- [ ] `nix-daemon` active
-- [ ] `sandbox = true`
-- [ ] `require-sigs` true (or documented exception)
-- [ ] ≥15% free on store filesystem before heavy rebuilds
-- [ ] You know how to open hypervisor console if SSH dies
-
----
-
-## Common gotchas
-
-| Symptom | What to do |
-|---------|------------|
-| `cannot connect to daemon` | `nix-daemon` down; socket perms; single-user mismatch |
-| GC deleted something “needed” | Missing root; reinstall profile / rebuild system |
-| Build needs network mid-compile | Package not pure; fix derivation, don’t disable sandbox forever |
-| `untrusted substituter` | Key missing or not trusted for your user |
-| Rootful Docker “fixed” Nix | Different problem; don’t conflate |
-| Filling disk | Roots + old generations; GC hygiene chapter |
-| Settings ignored | Restart daemon; use declarative `nix.settings` |
-
----
-
-## Checkpoint
-
-- [ ] Multi-user vs single-user explained
-- [ ] `ROOTS.md` with classified roots
-- [ ] `TRUST.md` with trusted-users, keys, sandbox
-- [ ] One build log annotated
-- [ ] Sandbox left **enabled** on lab host
-- [ ] Lab free-space / daemon acceptance ticked
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "lab(nixos): store daemon sandbox and substituter trust"
-```
-
-Write three personal gotchas before continuing.
-
----
-
-## Next
-
-→ **[Nix performance](04-nix-performance.md)** — measure eval vs build, tune jobs/cores, justify settings.
+See [eval-daemon traffic](03b-eval-daemon-traffic.md) for what evaluation sends over the socket before any build starts, [store path computation](03d-store-path-computation.md) for how paths are hashed, and [store profiles and GC](../02-nix-on-linux/03-store-profiles-and-gc.md) for day-to-day garbage collection.

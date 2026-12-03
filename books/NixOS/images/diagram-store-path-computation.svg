@@ -1,89 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 452" role="img" aria-label="Store path calculation: an inner fingerprint (text bytes, NAR, ATerm modulo fixed-output derivations, or fixed:out string) is hashed to a hex inner digest, placed in a fingerprint with type, store directory and name, hashed again, XOR-folded to 20 bytes and encoded in Nix base-32 to form /nix/store/hash-name" color-scheme="light">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11.5px; font-weight: 600; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.6; stroke-linecap: round; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-      .rack { fill: #dce5ef; stroke: #8fa0b3; stroke-width: 1.4; }
-      .bay { fill: #f7fafc; stroke: #a8b7c8; stroke-width: 1.2; }
-      .warn { fill: #fde8e8; stroke: #c17a7a; stroke-width: 1.4; }
-      .ok { fill: #e7f6ee; stroke: #5f9a78; stroke-width: 1.4; }
-    </style>
-    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-      <polygon points="0 0, 8 3, 0 6" fill="#3b82c4"/>
-    </marker>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="720" height="452" rx="16"/>
-  <rect x="0" y="0" width="720" height="452" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="704" height="436" rx="12"/>
-  <text x="360" y="32" text-anchor="middle" class="title">From bytes or a recipe to /nix/store/&lt;32 chars&gt;-name</text>
-  <text x="360" y="50" text-anchor="middle" class="muted">Nix 2.35 store path calculation · two SHA-256 passes, one XOR-fold, one base-32 encoding</text>
-
-  <!-- Inner fingerprints -->
-  <text x="36" y="80" class="label">1 · Inner fingerprint (what is hashed first)</text>
-  <rect class="bubble" x="36" y="90" width="150" height="58" rx="8"/>
-  <text x="111" y="110" text-anchor="middle" class="label">text</text>
-  <text x="111" y="126" text-anchor="middle" class="ip">the file's bytes</text>
-  <text x="111" y="140" text-anchor="middle" class="muted">toFile · every .drv</text>
-  <rect class="bubble" x="198" y="90" width="150" height="58" rx="8"/>
-  <text x="273" y="110" text-anchor="middle" class="label">source</text>
-  <text x="273" y="126" text-anchor="middle" class="ip">NAR serialisation</text>
-  <text x="273" y="140" text-anchor="middle" class="muted">./src · NAR+sha256 FOD</text>
-  <rect class="bubble" x="360" y="90" width="150" height="58" rx="8"/>
-  <text x="435" y="110" text-anchor="middle" class="label">output:out (IA)</text>
-  <text x="435" y="126" text-anchor="middle" class="ip">ATerm modulo FODs</text>
-  <text x="435" y="140" text-anchor="middle" class="muted">hashDerivationModulo</text>
-  <rect class="bubble" x="522" y="90" width="162" height="58" rx="8"/>
-  <text x="603" y="110" text-anchor="middle" class="label">output:out (flat CA)</text>
-  <text x="603" y="126" text-anchor="middle" class="ip">"fixed:out:sha256:&lt;hex&gt;:"</text>
-  <text x="603" y="140" text-anchor="middle" class="muted">fetchurl · --mode flat</text>
-
-  <line class="link" x1="111" y1="148" x2="111" y2="168"/>
-  <line class="link" x1="273" y1="148" x2="273" y2="168"/>
-  <line class="link" x1="435" y1="148" x2="435" y2="168"/>
-  <line class="link" x1="603" y1="148" x2="603" y2="168"/>
-  <line class="link" x1="111" y1="168" x2="603" y2="168"/>
-  <line class="link" x1="360" y1="168" x2="360" y2="184" marker-end="url(#arrow)"/>
-
-  <rect class="node" x="200" y="186" width="320" height="40" rx="8"/>
-  <text x="360" y="204" text-anchor="middle" class="label">2 · inner digest = sha256(inner) as lower-case hex</text>
-  <text x="360" y="218" text-anchor="middle" class="ip">98ea6e4f...1107be4</text>
-  <line class="link" x1="360" y1="226" x2="360" y2="246" marker-end="url(#arrow)"/>
-
-  <rect class="rack" x="60" y="248" width="600" height="52" rx="8"/>
-  <text x="360" y="268" text-anchor="middle" class="label">3 · fingerprint = type ":sha256:" inner-digest ":" store-dir ":" name</text>
-  <text x="360" y="286" text-anchor="middle" class="ip">text:sha256:98ea6e4f...1107be4:/nix/store:hello.txt</text>
-  <line class="link" x1="360" y1="300" x2="360" y2="320" marker-end="url(#arrow)"/>
-
-  <rect class="node" x="36" y="322" width="200" height="46" rx="8"/>
-  <text x="136" y="341" text-anchor="middle" class="label">4 · sha256(fingerprint)</text>
-  <text x="136" y="357" text-anchor="middle" class="ip">32 bytes</text>
-  <line class="link" x1="236" y1="345" x2="258" y2="345" marker-end="url(#arrow)"/>
-  <rect class="node" x="260" y="322" width="200" height="46" rx="8"/>
-  <text x="360" y="341" text-anchor="middle" class="label">5 · XOR-fold to 20 bytes</text>
-  <text x="360" y="357" text-anchor="middle" class="ip">out[i % 20] ^= h[i]</text>
-  <line class="link" x1="460" y1="345" x2="482" y2="345" marker-end="url(#arrow)"/>
-  <rect class="node" x="484" y="322" width="200" height="46" rx="8"/>
-  <text x="584" y="341" text-anchor="middle" class="label">6 · Nix base-32</text>
-  <text x="584" y="357" text-anchor="middle" class="ip">0123456789abcdfghijklmnpqrsvwxyz</text>
-  <line class="link" x1="584" y1="368" x2="584" y2="388" marker-end="url(#arrow)"/>
-
-  <rect class="ok" x="164" y="390" width="520" height="42" rx="8"/>
-  <text x="424" y="409" text-anchor="middle" class="label">/nix/store/0n8rj1cflhzhh0min74l7ml0ck57hkcc-hello.txt</text>
-  <text x="424" y="424" text-anchor="middle" class="muted">store dir and name are inside the hash: rename or relocate = new path</text>
-  <rect class="warn" x="36" y="390" width="120" height="42" rx="8"/>
-  <text x="96" y="409" text-anchor="middle" class="label">type carries refs</text>
-  <text x="96" y="424" text-anchor="middle" class="ip">text:&lt;ref&gt;:&lt;ref&gt;</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Store path calculation: an inner fingerprint (text bytes, NAR, ATerm modulo fixed-output derivations, or fixed:out string) is hashed to a hex inner digest, placed in a fingerprint with type, store directory and name, hashed again, XOR-folded to 20 bytes and encoded in Nix base-32 to form /nix/store/hash-name" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">How Nix Computes a Store Path</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Inner fingerprint -&gt; SHA-256 inner digest -&gt; outer fingerprint -&gt; XOR-fold -&gt; Nix base-32</text>
+<path d="M 256 148 H 332" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="256.0" y="108.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="294" y="127.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">hash</text>
+<path d="M 488 148 H 564" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="478.0" y="108.0" width="96" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="526" y="127.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">hex digest</text>
+<path d="M 674 205 V 280" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="636.0" y="226.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="674" y="245.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">SHA-256</text>
+<path d="M 564 319 H 488" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="488.0" y="279.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="526" y="298.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">32 B</text>
+<path d="M 332 319 H 256" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="242.0" y="279.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="294" y="298.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">20 B -&gt; b32</text>
+<rect x="36" y="95" width="220" height="110" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="50" y="84" width="168" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="134.0" y="98.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">1. INNER FINGERPRINT</text>
+<text x="58" y="125" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Object Representation</text>
+<text x="58" y="143" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">bytes | NAR | fixed:out</text>
+<text x="58" y="162" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">File bytes, NAR stream, or</text>
+<text x="58" y="177" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ATerm modulo FODs</text>
+<rect x="332" y="108" width="156" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="343.0" y="117.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="414.0" y="117.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="343.0" y="152.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="414.0" y="152.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="410.0" y="204" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Inner SHA-256</text>
+<text x="410.0" y="219" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">64-char hex inner digest</text>
+<rect x="564" y="95" width="220" height="110" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="578" y="84" width="168" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="662.0" y="98.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">3. OUTER FINGERPRINT</text>
+<text x="586" y="125" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Type + Store + Name</text>
+<text x="586" y="143" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">type:sha256:hex:/nix/store:name</text>
+<text x="586" y="162" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Binds storeDir and name</text>
+<text x="586" y="177" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Renaming source changes path</text>
+<rect x="36" y="280" width="220" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 36 298 L 36 289 Q 36 280 45 280 L 247 280 Q 256 280 256 289 L 256 298 Z" fill="#e8eef5"/>
+<line x1="36" y1="298" x2="256" y2="298" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="48" cy="289" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="289" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="289" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="314" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Nix base-32 (32 chars):</text>
+<text x="46" y="329" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">0123456789abcdfghijkl...</text>
+<text x="46" y="344" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">/nix/store/&lt;hash&gt;-name</text>
+<text x="146.0" y="374" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">6. Store Path</text>
+<text x="146.0" y="389" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/nix/store/&lt;32b32&gt;-&lt;name&gt;</text>
+<rect x="332" y="281" width="156" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="319.0" r="22" fill="#e8eef5" stroke="#b7791f" stroke-width="1.4"/>
+<path d="M 398.0 319.0 H 422.0 M 410.0 307.0 V 331.0" stroke="#b7791f" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="346" cy="293" r="2.2" fill="#22c55e"/>
+<circle cx="354" cy="293" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="373" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">5. XOR-Fold to 20 B</text>
+<text x="410.0" y="388" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">bytes[0..19] ^ [20..31]</text>
+<rect x="564" y="280" width="220" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="575.0" y="289.0" width="95.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="678.0" y="289.0" width="95.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="575.0" y="323.0" width="95.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="678.0" y="323.0" width="95.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="674.0" y="374" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. Outer SHA-256</text>
+<text x="674.0" y="389" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">32-byte digest of fingerprint</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Every /nix/store/&lt;hash&gt;-&lt;name&gt; path is a deterministic 160-bit Nix base-32 digest</text>
 </svg>

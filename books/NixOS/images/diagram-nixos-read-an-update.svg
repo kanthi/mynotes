@@ -1,65 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Step one: nix flake update, then nixos-rebuild build, which writes ./result and activates nothing. Step two: nix store diff-closures /run/current-system ./result lists every package whose version or size changed; an empty-set sign marks a package added or removed. Step three: for anything surprising, such as openssl going from 3.6.2 to 3.5.9, run nix why-depends --precise ./result on that store path to see which file holds the reference, and read the nixpkgs change that caused it. Then switch, or use boot and reboot for a new kernel or glibc, or revert flake.lock." color-scheme="light">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#3b82c4"/>
-    </marker>
-    <style>
-      /* Light palette (PDF/EPUB + Quarto light).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-      .rack { fill: #dce5ef; stroke: #8fa0b3; stroke-width: 1.4; }
-      .bay { fill: #f7fafc; stroke: #a8b7c8; stroke-width: 1.2; }
-      .warn { fill: #fbe9e7; stroke: #d08770; stroke-width: 1.4; }
-      .ok { fill: #e6f4ea; stroke: #6aa57a; stroke-width: 1.4; }
-    </style>
-  </defs>
-
-  <rect class="canvas" x="0" y="0" width="760" height="440" rx="16"/>
-  <rect x="0" y="0" width="760" height="440" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="744" height="424" rx="12"/>
-  <text x="380" y="32" text-anchor="middle" class="title">Read an update before you switch to it</text>
-  <text x="380" y="48" text-anchor="middle" class="muted">Build the new system, diff its closure against the running one, explain every surprise</text>
-  <rect class="node" x="30" y="70" width="210" height="105" rx="8"/>
-  <text x="135" y="90" text-anchor="middle" class="label">1  build, don't switch</text>
-  <text xml:space="preserve" x="44" y="110" text-anchor="start" class="ip">nix flake update</text>
-  <text xml:space="preserve" x="44" y="126" text-anchor="start" class="ip">nixos-rebuild build</text>
-  <text xml:space="preserve" x="44" y="142" text-anchor="start" class="muted">./result exists;</text>
-  <text xml:space="preserve" x="44" y="158" text-anchor="start" class="muted">nothing activated</text>
-  <rect class="bubble" x="275" y="70" width="210" height="105" rx="8"/>
-  <text x="380" y="90" text-anchor="middle" class="label">2  diff the closures</text>
-  <text xml:space="preserve" x="289" y="110" text-anchor="start" class="ip">nix store diff-closures</text>
-  <text xml:space="preserve" x="289" y="126" text-anchor="start" class="ip">  /run/current-system ./result</text>
-  <text xml:space="preserve" x="289" y="142" text-anchor="start" class="muted">name: old -&gt; new, size</text>
-  <text xml:space="preserve" x="289" y="158" text-anchor="start" class="muted">∅ = added or removed</text>
-  <rect class="warn" x="520" y="70" width="210" height="105" rx="8"/>
-  <text x="625" y="90" text-anchor="middle" class="label">3  explain surprises</text>
-  <text xml:space="preserve" x="534" y="110" text-anchor="start" class="ip">nix why-depends --precise</text>
-  <text xml:space="preserve" x="534" y="126" text-anchor="start" class="ip">  ./result &lt;store path&gt;</text>
-  <text xml:space="preserve" x="534" y="142" text-anchor="start" class="muted">which file references it,</text>
-  <text xml:space="preserve" x="534" y="158" text-anchor="start" class="muted">then the nixpkgs commit</text>
-  <path class="link" d="M240 122 L275 122" marker-end="url(#arrow)"/>
-  <path class="link" d="M485 122 L520 122" marker-end="url(#arrow)"/>
-  <rect class="node" x="30" y="205" width="700" height="120" rx="8"/>
-  <text x="380" y="225" text-anchor="middle" class="label">What this chapter's run showed (nixos-25.11 rev -&gt; nixos-unstable rev, curl + jq + hello)</text>
-  <text xml:space="preserve" x="44" y="245" text-anchor="start" class="ip">openssl: 3.6.2 → 3.5.9      a version that went down: 3.6 removed in nixpkgs (upstream EOL 2026-11-01)</text>
-  <text xml:space="preserve" x="44" y="261" text-anchor="start" class="ip">glibc: 2.40-224 → 2.44-57, 5.1 MiB   gcc: 14.3.0 → 16.2.0, 812.4 KiB</text>
-  <text xml:space="preserve" x="44" y="277" text-anchor="start" class="ip">libssh2: 12.5 KiB           same version, different size: a rebuild</text>
-  <text xml:space="preserve" x="44" y="293" text-anchor="start" class="muted">closure 61.1 MiB → 67.8 MiB (nix path-info -S); 16 changed names out of 28 paths each side</text>
-  <path class="link" d="M380 325 L380 355" marker-end="url(#arrow)"/>
-  <rect class="ok" x="30" y="360" width="700" height="62" rx="8"/>
-  <text x="380" y="380" text-anchor="middle" class="label">Decide</text>
-  <text xml:space="preserve" x="44" y="400" text-anchor="start" class="ip">glibc, kernel or systemd changed: nixos-rebuild boot, reboot in a window   |   only leaf apps: switch</text>
-  <text xml:space="preserve" x="44" y="416" text-anchor="start" class="muted">something you can't explain yet: don't switch; git restore flake.lock and keep running</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Step one: nix flake update, then nixos-rebuild build, which writes ./result and activates nothing. Step two: nix store diff-closures /run/current-system ./result lists every package whose version or size changed; an empty-set sign marks a package added or removed. Step three: for anything surprising, such as openssl going from 3.6.2 to 3.5.9, run nix why-depends --precise ./result on that store path to see which file holds the reference, and read the nixpkgs change that caused it. Then switch, or use boot and reboot for a new kernel or glibc, or revert flake.lock." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Read an Update Before You Switch</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Build ./result safely, diff closures, trace surprising changes with why-depends, then decide</text>
+<path d="M 230 126 H 298" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="223.0" y="84.0" width="82" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="264" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">./result</text>
+<path d="M 514 126 H 582" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="507.0" y="84.0" width="82" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="548" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">anomaly?</text>
+<path d="M 406 212 V 234" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 150 234 H 670" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 150 234 V 262" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 410 234 V 262" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 670 234 V 262" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="34" y="86" width="196" height="80" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 104 L 34 95 Q 34 86 43 86 L 221 86 Q 230 86 230 95 L 230 104 Z" fill="#e8eef5"/>
+<line x1="34" y1="104" x2="230" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nix flake update</text>
+<text x="44" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nixos-rebuild build</text>
+<text x="44" y="150" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  -&gt; ./result (inactive)</text>
+<text x="132.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Build Without Activating</text>
+<text x="132.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">writes ./result only</text>
+<rect x="298" y="86" width="216" height="80" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 298 104 L 298 95 Q 298 86 307 86 L 505 86 Q 514 86 514 95 L 514 104 Z" fill="#e8eef5"/>
+<line x1="298" y1="104" x2="514" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="310" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="320" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="330" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="308" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nix store diff-closures</text>
+<text x="308" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  /run/current-system</text>
+<text x="308" y="150" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  ./result  (∅ = add/rm)</text>
+<text x="406.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Diff Closures</text>
+<text x="406.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">versions &amp; size deltas</text>
+<rect x="582" y="86" width="204" height="80" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 582 104 L 582 95 Q 582 86 591 86 L 777 86 Q 786 86 786 95 L 786 104 Z" fill="#e8eef5"/>
+<line x1="582" y1="104" x2="786" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="594" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="604" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="614" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="592" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ nix why-depends --precise</text>
+<text x="592" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  ./result /nix/store/...</text>
+<text x="592" y="150" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  openssl 3.6.2 -&gt; 3.5.9</text>
+<text x="684.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Explain Surprises</text>
+<text x="684.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">trace reference &amp; PR</text>
+<rect x="34" y="276" width="232" height="122" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="48" y="265" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="113.0" y="279.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">NORMAL UPDATE</text>
+<text x="56" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Switch Live</text>
+<text x="56" y="324" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">nixos-rebuild switch</text>
+<text x="56" y="343" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Userland &amp; unit changes</text>
+<text x="56" y="358" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">take effect immediately.</text>
+<rect x="294" y="276" width="232" height="122" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="308" y="265" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="373.0" y="279.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">KERNEL / GLIBC</text>
+<text x="316" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Boot &amp; Reboot</text>
+<text x="316" y="324" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">nixos-rebuild boot</text>
+<text x="316" y="343" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Stage next generation;</text>
+<text x="316" y="358" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">reboot into new kernel.</text>
+<rect x="554" y="276" width="232" height="122" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="568" y="265" width="147" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="641.5" y="279.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">UNEXPECTED CHANGE</text>
+<text x="576" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Revert Lockfile</text>
+<text x="576" y="324" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">git checkout flake.lock</text>
+<text x="576" y="343" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Abort rollout before any</text>
+<text x="576" y="358" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">system profile changes.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Never switch blind: inspect diff-closures and why-depends against ./result while current-system stays untouched.</text>
 </svg>

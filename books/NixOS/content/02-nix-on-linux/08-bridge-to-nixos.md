@@ -4,167 +4,140 @@ title: Bridge to NixOS
 
 # Bridge to NixOS
 
-**Goal:** Convert Fedora+Nix habits into a first **NixOS** host with minimal conceptual shock—reuse flakes, Home Manager knowledge, and store literacy.
+Moving from Nix on Fedora to NixOS does not require throwing away your configuration or relearning package management. Your `flake.nix`, `flake.lock`, `devShell`s, and Home Manager modules carry over directly; NixOS simply extends the exact same Nix evaluation and `/nix/store` model from `$HOME` and project shells to the kernel, bootloader, `/etc`, and system services.
 
----
+## Fedora + Nix to NixOS translation map
 
-## What stays the same
+Every operational layer you managed with `dnf` and `systemd` on Fedora has a declarative counterpart in NixOS:
 
-| You already do on Fedora | On NixOS |
-|--------------------------|----------|
-| `/nix/store`, closures, GC roots | Identical store model |
-| `nix build` / `run` / `develop` | Identical |
-| `flake.lock` discipline | Identical (+ host config in same monorepo often) |
-| Home Manager modules for git/shell | Same options; different wiring |
-| direnv + project flakes | Identical |
+| Layer | Fedora + Nix | NixOS |
+|-------|--------------|-------|
+| System packages | `sudo dnf install <pkg>` | `environment.systemPackages = [ pkgs.<pkg> ];` |
+| System services | `systemctl enable --now sshd` + `/etc/ssh/sshd_config` | `services.openssh.enable = true;` |
+| Hostname & network | `hostnamectl` / `nmcli` | `networking.hostName`, `networking.networkmanager.enable = true;` |
+| Firewall | `firewall-cmd --add-service=...` | `networking.firewall.allowedTCPPorts = [ ... ];` |
+| Users & groups | `useradd`, `usermod -aG wheel` | `users.users.<name> = { isNormalUser = true; extraGroups = [ "wheel" ]; };` |
+| Nix daemon config | `/etc/nix/nix.conf` | `nix.settings.*` inside NixOS configuration |
+| User environment | Standalone `home-manager switch --flake .#user@host` | `home-manager.nixosModules.home-manager` (applied during `nixos-rebuild`) |
+| OS upgrades & rollbacks | `dnf upgrade` / OSTree deployments | `nix flake update` + `nixos-rebuild switch --flake .#<host>` |
 
----
+## What transfers unchanged vs what changes
 
-## What is new
+### Transfers 1:1
 
-| New concept | Meaning |
-|-------------|---------|
-| `nixosConfigurations` | Flake output describing whole machines |
-| Module system | `services.openssh.enable = true;` merges options |
-| `nixos-rebuild switch --flake` | Activate system generation |
-| Bootloader generations | Roll back from GRUB/systemd-boot |
-| `environment.systemPackages` | System-wide packages (not just profile) |
-| Systemd **system** units via Nix | Beyond user HM services |
-| Disko / fileSystems | Disk layout as code |
+- **`flake.lock` and `nixpkgs` pins**: The same `github:NixOS/nixpkgs/nixos-26.05` input powers both your Fedora Home Manager setup and your NixOS `nixosConfigurations`.
+- **Project `devShell`s and `direnv`**: Every project `flake.nix` works identically on NixOS without modification.
+- **Home Manager modules**: Your `home.nix` (packages, `programs.git`, `programs.bash`, `xdg.configFile`, `systemd.user.services`) transfers directly.
 
-```text
-Fedora era                          NixOS era
-──────────                          ─────────
-dnf upgrade                         nixos-rebuild (flake pin)
-/etc hand edits                     modules in git
-~/.config via HM standalone         HM standalone OR nixos module
-nix profile thin toolkit            systemPackages + HM
-```
+### What changes on NixOS
 
----
+1. **No FHS (`/usr/bin`, `/lib64`)**: NixOS only provides `/bin/sh` and `/usr/bin/env`. Scripts with `#!/bin/bash` or `#!/usr/bin/python3` fail unless rewritten to `#!/usr/bin/env bash` or packaged as a Nix derivation (which runs `patchShebangs`).
+2. **Prebuilt foreign binaries need `nix-ld`**: Downloaded third-party binaries (vendor CLI installers, VS Code Server, Mason LSP binaries) expect `/lib64/ld-linux-x86-64.so.2`. On NixOS, enable `programs.nix-ld.enable = true;` so those binaries find a dynamic linker and base libraries cleanly.
+3. **Drop `targets.genericLinux.enable`**: On NixOS, XDG paths and session variables are wired by the OS itself; remove `targets.genericLinux.enable = true;` when importing `home.nix` into a NixOS host.
+4. **Atomic system generations**: `nixos-rebuild switch` updates `/run/current-system` and writes a new bootloader entry in `/boot`. If a kernel or service change breaks boot, you select the previous generation at the boot menu.
 
-## Recommended transition shapes
+## Structuring a unified multi-host flake
 
-### A — Keep Fedora laptop; NixOS server/lab (common)
-
-- Laptop: this whole **Nix on Linux** part forever
-- Lab VM/metal: NixOS host part
-- Share one git repo:
+You can keep your Fedora workstation (`homeConfigurations`) and your first NixOS host (`nixosConfigurations`) in the same Git repository, sharing common Home Manager modules:
 
 ```text
-flake.nix
-  ├─ devShells
-  ├─ homeConfigurations.alice      # Fedora laptop
-  └─ nixosConfigurations.labbox    # NixOS
+nix-config/
+├── flake.nix
+├── flake.lock
+├── hosts/
+│   └── lab-vm/
+│       ├── configuration.nix
+│       └── hardware-configuration.nix
+└── home/
+    ├── common.nix          # Shared CLI tools, git, shell, editor
+    ├── fedora-ws.nix       # Imports common.nix + targets.genericLinux.enable = true
+    └── nixos-lab.nix       # Imports common.nix (no genericLinux)
 ```
 
-### B — Dual boot / spare disk NixOS
-
-- Practice rebuild/rollback risk-free
-- Port HM modules first; add system modules gradually
-
-### C — Full cutover
-
-- Only after: flake host builds in VM, secrets story exists, backup restore tested
-
----
-
-## Porting checklist (HM → NixOS)
-
-1. **Keep** `programs.*` and `home.packages` modules almost as-is.
-2. **Move** OS concerns out of HM: sound, printing, kernel, networking—use NixOS modules.
-3. **Wire** HM as NixOS module:
-
-```nix
-# sketch — details in Home layout / host parts
-{
-  inputs.home-manager.nixosModules.home-manager
-  {
-    home-manager.useGlobalPkgs = true;
-    home-manager.useUserPackages = true;
-    home-manager.users.alice = import ./home.nix;
-  }
-}
-```
-
-4. **Replace** `nix profile` tools with `environment.systemPackages` or HM packages deliberately.
-5. **Retire** dnf habits for software you now declare—keep mental note of firmware/kernel still “special.”
-
----
-
-## First NixOS learning loop (preview)
-
-Do this on a **VM** (Lab 0), not your only laptop:
-
-1. Install NixOS (graphical or minimal) — [Install](../03-nixos-host/01-install.md)
-2. Put host in a flake — [Flake host](../03-nixos-host/02-flake-host.md)
-3. `nixos-rebuild switch --flake .#hostname`
-4. Break sshd/firewall intentionally; roll back a generation — [Rebuild and generations](../03-nixos-host/03-rebuild-and-generations.md)
-5. Import your HM config
-
-Success metric: **wipe VM disk, rebuild from flake + backup secrets, services return.**
-
----
-
-## Dual-stack monorepo sketch
+Example `flake.nix` supporting both hosts simultaneously:
 
 ```nix
 {
-  description = "Machines and homes";
+  description = "Shared Fedora Home Manager and NixOS host configuration";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
-    home-manager.inputs.nixpkgs.follows = "nixpkgs";
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }: {
-    homeConfigurations.alice = /* Fedora path */;
-    nixosConfigurations.lab = nixpkgs.lib.nixosSystem {
+  outputs =
+    { nixpkgs, home-manager, ... }:
+    let
       system = "x86_64-linux";
-      modules = [ ./hosts/lab/configuration.nix ];
+      pkgs = nixpkgs.legacyPackages.${system};
+    in
+    {
+      # Existing Fedora daily driver
+      homeConfigurations."alice@fedora-ws" = home-manager.lib.homeManagerConfiguration {
+        inherit pkgs;
+        modules = [ ./home/fedora-ws.nix ];
+      };
+
+      # Target NixOS host
+      nixosConfigurations.lab-vm = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ./hosts/lab-vm/configuration.nix
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.users.alice = import ./home/nixos-lab.nix;
+          }
+        ];
+      };
     };
-    devShells.x86_64-linux.default = /* shared */;
-  };
 }
 ```
 
-One mental model: **outputs** are different products from the same factory.
+## Pre-flight test: boot your NixOS host in a VM from Fedora
 
----
+Before wiping hardware or provisioning a server, build and boot your `nixosConfigurations.lab-vm` directly on Fedora using `nix run` (or `nixos-rebuild build-vm` if available). First ensure `hosts/lab-vm/configuration.nix` includes minimal VM-compatible settings (or use `virtualisation.vmVariant` for testing):
 
-## Skills you should already have (gate)
+```bash
+# Build the QEMU VM runner directly from your flake on Fedora
+nix build .#nixosConfigurations.lab-vm.config.system.build.vm
 
-Before NixOS host part, from this bridge path:
+# Launch the ephemeral VM (press Ctrl-A X in serial console or close window to exit)
+./result/bin/run-lab-vm-vm
+```
 
-- [ ] Nix installed via Fedora (or documented equivalent)
-- [ ] Flakes + lock for a real project
-- [ ] direnv workflow
-- [ ] HM standalone generation/rollback
-- [ ] Store GC literacy
-- [ ] Written dnf vs Nix policy
+> [!TIP]
+> `system.build.vm` compiles your exact NixOS configuration—including `home-manager` user profiles, systemd services, and firewall rules—into a bootable QEMU image without partitioning any disk. Remove `./result` and any generated `lab-vm.qcow2` file when finished so you do not leave temporary GC roots behind.
 
----
+## Pre-migration inventory checklist
 
-## Lab
+Run these commands on your Fedora machine before installing NixOS on it so nothing critical is forgotten:
 
-1. Draft `hosts/lab/configuration.nix` **on paper or in git** with only: hostname, user, ssh, firewall—**without** installing yet.
-2. List HM modules you will import unchanged.
-3. Schedule a VM install using Lab 0 chapters.
+```bash
+# 1. List explicitly installed Fedora packages to map to NixOS or Home Manager
+dnf repoquery --userinstalled
 
----
+# 2. Capture custom /etc files and systemd overrides
+sudo find /etc/systemd/system -maxdepth 2 -type f
+sudo ls -la /etc/NetworkManager/system-connections/
 
-## Checkpoint
+# 3. Record storage layout, UUIDs, and LUKS/Btrfs subvolumes
+lsblk -f
+findmnt --real
+```
 
-- [ ] You can list what changes and what does not when moving to NixOS
-- [ ] You have a transition shape (A/B/C) written down
-- [ ] You are ready for part `03-nixos-host/` without relearning store/flakes
+## Failure modes during migration
 
----
+| Failure | Cause | Fix |
+|---------|-------|-----|
+| `targets.genericLinux.enable` conflicts or warnings on NixOS | Importing Fedora-specific `home.nix` unmodified into NixOS | Split shared config into `home/common.nix`; keep `targets.genericLinux` only in `home/fedora-ws.nix` |
+| Duplicate shell init or `home-manager` option collision | Setting `programs.zsh.enable` in both NixOS and Home Manager with conflicting defaults | Manage shell aliases/plugins in Home Manager; on NixOS only set `users.users.<name>.shell = pkgs.zsh;` and `programs.zsh.enable = true;` |
+| Custom script fails with `No such file or directory` on NixOS | Hardcoded `#!/bin/bash` or `#!/usr/bin/python3` | Change shebang to `#!/usr/bin/env bash` or package via `pkgs.writeShellApplication` |
+| Precompiled binary exits `No such file or directory` | Missing `/lib64/ld-linux-x86-64.so.2` | Enable `programs.nix-ld.enable = true;` in `configuration.nix` |
 
-## Further depth
-
-- [NixOS host index](../03-nixos-host/00-index.md)
-- [Flake layout](../04-home-and-flake-layout/01-flake-layout.md)
-- [Home Manager](../04-home-and-flake-layout/03-home-manager.md)
-- Capstone rebuild proof later: `09-capstone/`
+Next: start building and operating your first declarative machine in [NixOS host — install, configure, modules](../03-nixos-host/00-index.md) and [Installing NixOS](../03-nixos-host/01-install.md).

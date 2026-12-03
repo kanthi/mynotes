@@ -4,287 +4,200 @@ title: Shell and Editor Configuration
 
 # Shell and Editor Configuration
 
-**Goal:** Declare complete user workstation environments—interactive shells (Bash, Zsh, Fish), modern prompt engines (Starship), terminal multiplexers (Tmux, Zellij), and code editors (Neovim, Helix, VS Code)—entirely within Home Manager, wiring Language Server Protocol (LSP) binaries and treesitter parsers without mutable runtime state.
+Declarative shell and editor management in Home Manager turns interactive tooling—prompts, completions, keybindings, language servers, and formatters—into reproducible artifacts pinned to `nixpkgs`. Instead of mutating `~/.zshrc` or running imperative plugin installers (`oh-my-zsh`, `mason.nvim`), Home Manager generates read-only configuration files in `/nix/store` and symlinks them into `$HOME` or `$XDG_CONFIG_HOME`.
 
-> [!NOTE]
-> This chapter builds upon `03-home-manager.md` and `04-hm-files-xdg.md`. While previous chapters focused on raw files and user account creation, this chapter covers the deep configuration of daily interactive developer tooling using structured `programs.*` modules.
+## System vs. Home Manager Boundaries
 
+When using Home Manager as a NixOS module, shell responsibilities split cleanly between the system plane and the user plane:
 
-## Why Shell and Editor Declarations Matter
+| Concern | Owner | Reason |
+|---|---|---|
+| Registering `/etc/shells` and login shell | NixOS (`programs.zsh.enable = true;`) | PAM and `chsh` require valid entries in `/etc/shells` |
+| Setting user's default shell | NixOS (`users.users.<name>.shell = pkgs.zsh;`) | Stored in `/etc/passwd` at system activation |
+| User aliases, functions, plugins, prompt | Home Manager (`programs.zsh`) | Per-user preferences that iterate independently of host policy |
+| Session environment variables | Home Manager (`home.sessionVariables`) | Sourced on login and exported to user shells |
 
-Traditional workstation setup relies on mutable imperative managers: `curl | sh` scripts, Oh-My-Zsh plugins, Lazy.nvim downloading git repositories dynamically into `~/.local/share`, or Visual Studio Code extensions updating automatically.
+> [!IMPORTANT]
+> If you enable `programs.zsh.enable = true` only in Home Manager without enabling `programs.zsh.enable = true` in NixOS (or adding `pkgs.zsh` to `environment.shells`), `chsh` and display managers may reject the login shell because it is absent from `/etc/shells`.
 
-This imperative approach breaks in three ways:
-1. **Machine Synchronization Lag:** When setting up a second laptop or pairing station, plugins, themes, and keybindings are inevitably forgotten or drift across machines.
-2. **Missing System Binaries:** An editor configuration that assumes `ripgrep`, `fd`, `clangd`, `pyright`, or `gopls` are installed globally in the system `$PATH` breaks when opened on a minimal host.
-3. **Non-Hermetic Plugin Caching:** A plugin manager that pulls directly from GitHub master branches at startup introduces breaking changes and breaks offline work.
+## Configuring Zsh, Fish, and Modern CLI Tools
 
-By declaring shells, multiplexers, and editors in Home Manager, all binaries, plugins, themes, and configurations become immutable store paths pinned in your flake lockfile.
+Modern Home Manager (24.11 through 26.05) replaced legacy `programs.zsh.initExtra` and `initExtraBeforeCompInit` options with `programs.zsh.initContent` combined with `lib.mkOrder` priorities:
 
----
-
-## Declarative Shell Environments
-
-Home Manager provides dedicated modules for all major interactive shells. Rather than managing complex nested `.bashrc` or `.zshrc` files with raw strings, use typed options.
-
-### Modern Shell Declaration (Bash and Fish)
+- `lib.mkOrder 500` (or `lib.mkBefore`): runs before `compinit` (suitable for `fpath` additions or `p10k` instant prompt).
+- `lib.mkOrder 550`: `compinit` initialization.
+- `lib.mkOrder 1000` (default): standard `.zshrc` configuration.
+- `lib.mkOrder 1500` (or `lib.mkAfter`): runs at the end of `.zshrc`.
 
 ```nix
-# homes/developer/programs/shell.nix
-{ pkgs, ... }: {
-  # Bash configuration
-  programs.bash = {
-    enable = true;
-    enableCompletion = true;
-    historySize = 100000;
-    historyFileSize = 200000;
-    historyControl = [ "ignoredups" "ignorespace" ];
-
-    shellAliases = {
-      ll = "ls -lah --color=auto";
-      g = "git";
-      nr = "nixos-rebuild switch --use-remote-sudo --flake .";
-      nd = "nix develop -c $SHELL";
-    };
-
-    initExtra = ''
-      # Fast vi mode and custom keybindings
-      set -o vi
-      bind '"\e[A": history-search-backward'
-      bind '"\e[B": history-search-forward'
-    '';
+# homes/alice/shell.nix
+{ config, lib, pkgs, ... }:
+{
+  home.sessionVariables = {
+    EDITOR = "nvim";
+    VISUAL = "nvim";
+    MANPAGER = "less -R --use-color -Dd+r -Du+b";
   };
 
-  # Fish configuration (alternative modern interactive shell)
-  programs.fish = {
+  home.sessionPath = [
+    "${config.home.homeDirectory}/.local/bin"
+  ];
+
+  programs.zsh = {
     enable = true;
-    interactiveShellInit = ''
-      set -g fish_greeting "" # suppress greeting banner
-      fish_vi_key_bindings
-    '';
-    shellAliases = {
-      cat = "bat --paging=never";
-      find = "fd";
+    dotDir = "${config.xdg.configHome}/zsh";
+    enableCompletion = true;
+    autosuggestion.enable = true;
+    syntaxHighlighting.enable = true;
+
+    history = {
+      size = 50000;
+      save = 50000;
+      path = "${config.xdg.dataHome}/zsh/history";
+      ignoreDups = true;
+      ignoreSpace = true;
+      share = true;
     };
-    plugins = [
-      {
-        name = "z";
-        src = pkgs.fetchFromGitHub {
-          owner = "jethrokuan";
-          repo = "z";
-          rev = "e0e1b9deb977e84c8298f1caf7c6d467e5b4d460";
-          hash = "sha256-j28y4O9h/P4b41eyvdQdo286q13E8k7i0/U74zQzZ80=";
-        };
-      }
+
+    shellAliases = {
+      ll = "eza -la --git";
+      cat = "bat --paging=never";
+      grep = "rg";
+    };
+
+    initContent = lib.mkMerge [
+      (lib.mkOrder 500 ''
+        # Prevent compinit from complaining about /nix/store directory ownership
+        ZSH_DISABLE_COMPFIX=true
+      '')
+      (lib.mkOrder 1000 ''
+        bindkey -e
+        bindkey '^[[A' history-search-backward
+        bindkey '^[[B' history-search-forward
+      '')
     ];
   };
-}
-```
 
----
-
-## Universal Prompt Engineering with Starship
-
-The `starship` prompt provides a fast, cross-shell prompt written in Rust. Home Manager integrates it directly into Bash, Zsh, and Fish with zero shell-specific boilerplate:
-
-```nix
-# homes/developer/programs/starship.nix
-{ ... }: {
   programs.starship = {
     enable = true;
-    enableBashIntegration = true;
-    enableFishIntegration = true;
     enableZshIntegration = true;
-
     settings = {
       add_newline = false;
-      character = {
-        success_symbol = "[➜](bold green)";
-        error_symbol = "[✗](bold red)";
-      };
-      nix_shell = {
-        symbol = "❄️ ";
-        format = "via [$symbol\\($name\\)]($style) ";
-        style = "bold blue";
-      };
-      git_branch = {
-        symbol = "🌱 ";
-        truncation_length = 24;
-      };
-      directory = {
-        truncation_length = 5;
-        truncate_to_repo = true;
-      };
-      aws.disabled = true;
-      gcloud.disabled = true;
+      nix_shell.symbol = "nix ";
+      direnv.disabled = false;
     };
   };
-}
-```
 
----
-
-## Terminal Multiplexers: Tmux and Zellij
-
-Multiplexers preserve developer sessions across SSH connections and provide split-pane workspaces. Home Manager can configure both traditional `tmux` and modern `zellij`:
-
-```nix
-# homes/developer/programs/multiplexers.nix
-{ pkgs, ... }: {
-  # Traditional tmux with declarative plugins
-  programs.tmux = {
+  programs.atuin = {
     enable = true;
-    shortcut = "a"; # Ctrl-a prefix
-    baseIndex = 1;
-    escapeTime = 0;
-    terminal = "screen-256color";
-    mouse = true;
-    keyMode = "vi";
-
-    plugins = with pkgs.tmuxPlugins; [
-      sensible
-      pain-control
-      yank
-      {
-        plugin = catppuccin;
-        extraConfig = ''
-          set -g @catppuccin_flavor 'mocha'
-          set -g @catppuccin_window_tabs_enabled on
-        '';
-      }
-    ];
-
-    extraConfig = ''
-      # Split panes using | and -
-      bind | split-window -h -c "#{pane_current_path}"
-      bind - split-window -v -c "#{pane_current_path}"
-    '';
-  };
-
-  # Modern Rust-based Zellij
-  programs.zellij = {
-    enable = true;
+    enableZshIntegration = true;
     settings = {
-      theme = "catppuccin-mocha";
-      default_layout = "compact";
-      pane_frames = false;
-      copy_command = "wl-copy";
+      auto_sync = false;
+      style = "compact";
     };
   };
+
+  programs.zoxide = {
+    enable = true;
+    enableZshIntegration = true;
+  };
+
+  programs.fzf = {
+    enable = true;
+    enableZshIntegration = true;
+  };
+
+  home.packages = with pkgs; [
+    bat
+    eza
+    fd
+    ripgrep
+  ];
 }
 ```
 
----
+If you prefer Fish (`programs.fish.enable = true`), Fish's startup model avoids `compinit` overhead and natively supports abbreviations (`shellAbbrs`), which expand inline before execution so shell history records the full command rather than an alias.
 
-## Declarative Editor Mastery: Neovim and Helix
+> [!TIP]
+> Setting `programs.zsh.dotDir = "${config.xdg.configHome}/zsh"` keeps `~/.zshrc` out of `$HOME` by placing Zsh dotfiles under `~/.config/zsh` and writing a minimal `~/.zshenv` that exports `ZDOTDIR`. See [Home files and XDG](04-hm-files-xdg.md) for XDG directory layout conventions.
 
-### Declarative Neovim with Pinned Plugins and Built-in LSPs
+## Declarative Editor Configuration
 
-Rather than letting Neovim execute git clones at runtime, Home Manager's `programs.neovim` builds a hermetic Neovim derivation. It wraps `nvim` with a generated `init.lua` and injects exact language server binaries into its private execution environment:
+NixOS does not provide a global FHS `/usr/lib` or `/lib64/ld-linux-x86-64.so.2`. Consequently, editor plugin managers that download precompiled binaries at runtime—most notably `mason.nvim` for Neovim or marketplace language-server downloads in VS Code—fail with `ENOENT` or `No such file or directory` when executing dynamically linked binaries.
+
+### Neovim with `programs.neovim`
+
+The reliable NixOS pattern is to declare Neovim, its tree-sitter grammars, and all external LSP servers, linters, and formatters in `extraPackages`. That places every binary on Neovim's wrapper `PATH` without polluting the user's global `home.packages`:
 
 ```nix
-# homes/developer/programs/neovim.nix
-{ pkgs, ... }: {
+# homes/alice/neovim.nix
+{ pkgs, ... }:
+{
   programs.neovim = {
     enable = true;
     defaultEditor = true;
     viAlias = true;
     vimAlias = true;
+    withNodeJs = false;
+    withPython3 = false;
+    withRuby = false;
 
-    # System binaries made available specifically to Neovim
     extraPackages = with pkgs; [
-      # Language servers (LSP)
-      nil               # Nix LSP
-      gopls             # Go LSP
-      rust-analyzer     # Rust LSP
-      pyright           # Python LSP
+      # Language servers
+      nil
+      nixd
       lua-language-server
+      gopls
+      rust-analyzer
+      typescript-language-server
 
-      # Formatters & Linters
-      alejandra         # Opinionated Nix formatter
-      nixpkgs-fmt
-      rustfmt
-      black
+      # Formatters & linters
+      nixfmt-rfc-style
       stylua
-
-      # Core tools for fuzzy finding
       ripgrep
       fd
-      git
     ];
 
-    # Immutable plugins fetched through Nix
     plugins = with pkgs.vimPlugins; [
-      # Syntax & Highlighting
-      nvim-treesitter.withAllGrammars
-
-      # UI & Theming
-      catppuccin-nvim
-      lualine-nvim
-      nvim-web-devicons
-
-      # Navigation & Fuzzy Search
-      telescope-nvim
-      plenary-nvim
-
-      # LSP & Completion
       nvim-lspconfig
-      nvim-cmp
-      cmp-nvim-lsp
-      cmp-buffer
-      cmp-path
-      luasnip
+      (nvim-treesitter.withPlugins (p: [
+        p.bash
+        p.go
+        p.lua
+        p.markdown
+        p.nix
+        p.rust
+        p.toml
+        p.yaml
+      ]))
+      telescope-nvim
+      gitsigns-nvim
+      catppuccin-nvim
     ];
 
-    # Pure Lua configuration pointing to the immutable paths
-    extraLuaConfig = ''
+    initLua = ''
       vim.opt.number = true
       vim.opt.relativenumber = true
       vim.opt.expandtab = true
       vim.opt.shiftwidth = 2
-      vim.opt.tabstop = 2
       vim.opt.termguicolors = true
+      vim.cmd.colorscheme("catppuccin")
 
-      -- Set color scheme
-      vim.cmd.colorscheme "catppuccin-mocha"
-
-      -- Configure LSP through nvim-lspconfig
-      local lspconfig = require('lspconfig')
-      local capabilities = require('cmp_nvim_lsp').default_capabilities()
-
-      -- Nix LSP (nil)
-      lspconfig.nil_ls.setup {
-        capabilities = capabilities,
-        settings = {
-          ['nil'] = {
-            formatting = { command = { "alejandra" } },
-          },
-        },
-      }
-
-      -- Go LSP
-      lspconfig.gopls.setup { capabilities = capabilities }
-
-      -- Rust Analyzer
-      lspconfig.rust_analyzer.setup { capabilities = capabilities }
-
-      -- Telescope Keybindings
-      local builtin = require('telescope.builtin')
-      vim.keymap.set('n', '<leader>ff', builtin.find_files, {})
-      vim.keymap.set('n', '<leader>fg', builtin.live_grep, {})
-      vim.keymap.set('n', '<leader>fb', builtin.buffers, {})
+      vim.lsp.enable({ "nixd", "lua_ls", "gopls", "rust_analyzer" })
     '';
   };
 }
 ```
 
-### Minimal Modal Editing: Helix
+When you already maintain a Lua configuration using `lazy.nvim`, you can keep your Lua files in `xdg.configFile."nvim".source` while still supplying LSP binaries via `programs.neovim.extraPackages` and disabling `mason.nvim`. Note that `lazy-lock.json` requires a writable `~/.config/nvim` if you run `:Lazy update`; either link individual files or use `lib.file.mkOutOfStoreSymlink` during active editor iteration.
 
-For developers seeking a zero-plugin modal editor with built-in LSP, Treesitter, and fuzzy-finding, `helix` provides a clean declarative configuration:
+### Helix
+
+Helix (`programs.helix`) bundles tree-sitter grammars and has built-in LSP client support without an external plugin manager, making it straightforward to configure declaratively:
 
 ```nix
-# homes/developer/programs/helix.nix
-{ pkgs, ... }: {
+{ pkgs, ... }:
+{
   programs.helix = {
     enable = true;
     settings = {
@@ -292,88 +205,99 @@ For developers seeking a zero-plugin modal editor with built-in LSP, Treesitter,
       editor = {
         line-number = "relative";
         cursorline = true;
-        color-modes = true;
-        cursor-shape = {
-          insert = "bar";
-          normal = "block";
-          select = "underline";
-        };
-        lsp = {
-          display-messages = true;
-          display-inlay-hints = true;
-        };
+        lsp.display-messages = true;
       };
     };
-    languages = {
-      language = [
-        {
-          name = "nix";
-          auto-format = true;
-          formatter = { command = "${pkgs.alejandra}/bin/alejandra"; };
-          language-servers = [ "nil" ];
-        }
-        {
-          name = "rust";
-          auto-format = true;
-          language-servers = [ "rust-analyzer" ];
-        }
-      ];
-    };
+    languages.language = [
+      {
+        name = "nix";
+        auto-format = true;
+        formatter.command = "${pkgs.nixfmt-rfc-style}/bin/nixfmt";
+      }
+    ];
+    extraPackages = with pkgs; [
+      nixd
+      marksman
+    ];
   };
 }
 ```
 
----
+### VS Code
 
-## Visual Studio Code Declarative Management
-
-When a graphical IDE is required, Home Manager can manage VS Code, its settings, and its extensions without manual marketplace installations:
+For VS Code, `programs.vscode` manages extensions and `settings.json` declaratively. Because `programs.vscode` writes `settings.json` as a read-only symlink into `/nix/store`, toggling settings in the GUI fails unless you leave `userSettings` unmanaged or use `mutableExtensionsDir = false`:
 
 ```nix
-# homes/developer/programs/vscode.nix
-{ pkgs, ... }: {
+{ pkgs, ... }:
+{
   programs.vscode = {
     enable = true;
-    package = pkgs.vscode;
-    extensions = with pkgs.vscode-extensions; [
-      bbenoist.nix
-      jnoortheen.nix-ide
-      rust-lang.rust-analyzer
-      golang.go
-      catppuccin.catppuccin-vsc
-      eamodio.gitlens
-    ];
-    userSettings = {
-      "workbench.colorTheme" = "Catppuccin Mocha";
-      "editor.formatOnSave" = true;
-      "nix.enableLanguageServer" = true;
-      "nix.serverPath" = "${pkgs.nil}/bin/nil";
-      "nix.serverSettings" = {
-        "nil" = {
-          "formatting" = { "command" = [ "alejandra" ]; };
-        };
+    mutableExtensionsDir = false;
+    profiles.default = {
+      extensions = with pkgs.vscode-extensions; [
+        jnoortheen.nix-ide
+        mkhl.direnv
+        esbenp.prettier-vscode
+      ];
+      userSettings = {
+        "editor.formatOnSave" = true;
+        "nix.enableLanguageServer" = true;
+        "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
       };
-      "telemetry.telemetryLevel" = "off";
     };
   };
 }
 ```
 
----
+## Git and SSH Client Defaults
 
-## Common Traps and State Separation
+Shell and editor workflows depend on consistent Git and SSH configuration. Home Manager's `programs.git` and `programs.ssh` generate `~/.config/git/config` and `~/.ssh/config` cleanly without exposing private keys in `/nix/store`:
 
-| Trap | Root Cause | Declarative Correction |
-|------|------------|------------------------|
-| **`lazy.nvim` or Vundle trying to clone Git repos** | Running a mutable plugin manager inside an immutable Nix Neovim build | Declare plugins via `pkgs.vimPlugins.*` in `plugins = [ ... ]`. |
-| **LSP binary not found in editor** | Relying on host `$PATH` instead of injecting binaries | Use `extraPackages = with pkgs; [ nil gopls ... ]` in Home Manager Neovim. |
-| **History or cache permission errors** | Attempting to link mutable cache files (e.g. `.bash_history`) to `/nix/store` | Keep history paths dynamic in user `$HOME` or `$XDG_STATE_HOME`. Only config is read-only. |
-| **Treesitter compilation failure** | Neovim trying to run local `gcc` to compile C grammars | Use `nvim-treesitter.withAllGrammars` from `pkgs.vimPlugins`. |
+```nix
+{ ... }:
+{
+  programs.git = {
+    enable = true;
+    userName = "Alice";
+    userEmail = "alice@example.org";
+    delta.enable = true;
+    extraConfig = {
+      init.defaultBranch = "main";
+      pull.rebase = true;
+      push.autoSetupRemote = true;
+      rerere.enabled = true;
+    };
+  };
 
-## Checkpoint
+  programs.ssh = {
+    enable = true;
+    matchBlocks = {
+      "github.com" = {
+        hostname = "github.com";
+        user = "git";
+        identityFile = "~/.ssh/id_ed25519";
+      };
+    };
+  };
+}
+```
 
-- [ ] Shells (Bash, Zsh, or Fish) are managed via `programs.*` with declarative aliases and options.
-- [ ] Starship prompt is integrated uniformly across all configured shells.
-- [ ] Multiplexers (Tmux/Zellij) are declared with plugins pulled from `pkgs`.
-- [ ] Editor (Neovim/Helix/VS Code) bundles language servers directly without polluting system-wide packages.
-- [ ] Rebuilding your flake on a completely clean machine yields an identical interactive terminal environment.
+## Common Failure Modes and Diagnostics
+
+| Symptom | Root Cause | Resolution |
+|---|---|---|
+| `compinit: insecure directories` on Zsh startup | `/nix/store` completion directories are owned by `root` or build users | Set `ZSH_DISABLE_COMPFIX=true` before `compinit` (`lib.mkOrder 500`) |
+| `mason.nvim` LSP binary fails with `No such file or directory` | Dynamically linked FHS binary expects `/lib64/ld-linux-x86-64.so.2` | Remove `mason.nvim` and declare LSP packages in `programs.neovim.extraPackages` |
+| `home.sessionVariables` missing in Wayland GUI apps | Graphical session started without sourcing login shell profile | Ensure display manager or session wrapper sources `/etc/profiles/per-user/$USER/etc/profile.d/hm-session-vars.sh` |
+| Slow Zsh startup (>300ms) | `compinit` regenerating `~/.zcompdump` or running `atuin`/`starship` multiple times | Point `completionInit` cache to `$XDG_CACHE_HOME/zsh/zcompdump` and verify `enableZshIntegration` is not duplicated manually |
+| VS Code refuses to save UI setting changes | `userSettings` symlink points to read-only `/nix/store` | Edit settings in Nix and rebuild, or omit `userSettings` if mutable GUI edits are required |
+
+Verify generated shell startup and PATH resolution directly after `nixos-rebuild switch`:
+
+```bash
+# Measure Zsh startup time
+time zsh -i -c exit
+
+# Confirm Neovim sees wrapped Nix LSP binaries
+nvim --headless +'lua print(vim.fn.exepath("nixd"))' +qa
+```

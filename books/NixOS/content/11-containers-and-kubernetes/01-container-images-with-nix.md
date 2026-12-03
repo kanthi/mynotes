@@ -4,210 +4,150 @@ title: Creating Container Images with Nix (dockerTools)
 
 # Creating Container Images with Nix (dockerTools)
 
-`FROM debian:latest` plus `apt-get` is a different closure every Tuesday. The boring default is: **`pkgs.dockerTools.buildLayeredImage` (or `streamLayeredImage`) from nixpkgs 26.05, no daemon at build time, `cacert` if you speak TLS**.
+Traditional `Dockerfile` builds mutate an imperative base image through sequential package-manager runs (`apt-get update`, `apk add`), producing layers whose contents depend on upstream mirror state and execution timestamps. Nix builds OCI container images as pure derivations: every binary, shared library, and configuration file is resolved from pinned inputs, resulting in bit-for-bit reproducible images with zero package manager, shell, or compiler toolchain left in the runtime closure unless explicitly requested.
 
-## Mental model
+## OCI Image Anatomy and `dockerTools`
 
-Nix builds an OCI tarball from store paths. Layers split by derivation so glibc stays cached when `desk-api` changes. No `/bin/bash` unless you listed `pkgs.bash`.
+An OCI image consists of a JSON configuration manifest (entrypoint, environment variables, user, working directory) and an ordered stack of filesystem layer tarballs. `pkgs.dockerTools` in `nixpkgs` provides three primary builders, each trading off customization against build speed and layer deduplication:
 
-| Function | Output |
-|---|---|
-| `buildLayeredImage` | `.tar.gz` you `docker load` / `podman load` |
-| `streamLayeredImage` | a **script** that writes the tarball to stdout (`./result \| podman load`) — smaller NAR in CI |
+| Builder | Layer Strategy | Requires KVM / QEMU | Best For |
+| :--- | :--- | :--- | :--- |
+| `buildImage` | Single layer (or manual `fromImage`) | Only if `runAsRoot` is set | Simple single-binary images or extending a base image |
+| `buildLayeredImage` | Automatic graph-based layering (up to `maxLayers`) | No | Production microservices sharing common `/nix/store` paths |
+| `streamLayeredImage` | Outputs a shell script that streams tarballs on stdout | No | CI pipelines pushing directly to registries via `skopeo` without disk `.tar.gz` |
 
-`contents` is **deprecated**. Use `copyToRoot`. `fakeNss` is `/etc/passwd` + `/etc/group` + nsswitch (root + nobody). Without it, `User = "65534"` fails with "no such user". `extraCommands` runs with the image root as cwd (`mkdir -p tmp && chmod 1777 tmp`). `pkgs.iana-etc` if you see `getProtocolByName: no such protocol name: tcp`.
+## Minimal Image with `buildLayeredImage`
 
-Podman and Docker both load the archive. Building does **not** need root or a daemon.
-
-```
-desk-api drv  +  cacert  →  layered OCI  →  docker load / podman load
-```
-
-## Worked examples
-
-### Case 1: Layered image
-
-Save as `image.nix`:
+`dockerTools.buildLayeredImage` analyzes the runtime dependency graph of `contents` and distributes store paths across layers by popularity (number of reverse dependencies). Shared libraries such as `glibc` and `openssl` land in lower, stable layers, while your application binary sits in the top layer. When only application code changes, container registries reuse all lower layers.
 
 ```nix
-# image.nix
-{ pkgs ? import <nixpkgs> {} }:
-
-let
-  deskApp = pkgs.writeShellApplication {
-    name = "desk-api";
-    text = ''
-      echo "desk-api listening (fake)"
-    '';
-  };
-in
-pkgs.dockerTools.buildLayeredImage {
-  name = "desk-api";
-  tag = "1.0.0";
-  copyToRoot = [
-    deskApp
-    pkgs.cacert
-    pkgs.dockerTools.fakeNss
-  ];
-  extraCommands = ''
-    mkdir -p tmp
-    chmod 1777 tmp
-  '';
-  config = {
-    Cmd = [ "${deskApp}/bin/desk-api" ];
-    ExposedPorts."8080/tcp" = { };
-    Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
-    User = "65534:65534";
-  };
-}
-```
-
-```bash
-nix-build image.nix
-podman load < result
-podman run --rm desk-api:1.0.0
-```
-
-Output (shape):
-
-```
-desk-api listening (fake)
-```
-
-Prefer a version tag over `latest`. `User = "65534:65534"` is nobody from `fakeNss`. Numeric IDs skip a name lookup; still ship `fakeNss` so glibc `getpwuid` does not panic. The process cannot write `/` — that is the point. Writable dirs (`/tmp`, maybe a volume for `/var/lib/desk-api`) come from `extraCommands`. `extraCommands` runs at **image build** time as root in that fake root, not as `User` at runtime.
-
-`streamLayeredImage` takes the **same** attr set as `buildLayeredImage`. The derivation is a script: `nix build .#imageStream && ./result | podman load`. CI prefers the stream so the NAR is the script, not a multi-hundred-megabyte tarball sitting in the cache twice.
-
-### Case 2: `vendorHash` for a real Go module
-
-```nix
-# image-go.nix
-{ pkgs ? import <nixpkgs> {} }:
-
-let
-  deskApp = pkgs.buildGoModule {
-    pname = "desk-api";
-    version = "1.0.0";
-    src = pkgs.lib.cleanSource ./.;
-    vendorHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-  };
-in
-pkgs.dockerTools.buildLayeredImage {
-  name = "desk-api";
-  tag = "1.0.0";
-  copyToRoot = [ deskApp pkgs.cacert pkgs.tzdata pkgs.dockerTools.fakeNss ];
-  config = {
-    Cmd = [ "${deskApp}/bin/desk-api" ];
-    User = "65534:65534";
-  };
-}
-```
-
-Probe `vendorHash` once. `null` is not a pin.
-
-### Case 3: Inspect layers
-
-```bash
-tar -tf result | head
-nix path-info -Shr result | tail -1
-```
-
-The image closure should be the app + libc + certs, not gcc. If gcc is in `path-info -r`, you copied `buildInputs` into `copyToRoot`. `contents = [ pkgs.stdenv ];` is the same bug under the old name.
-
-### Case 4: Flake package
-
-One file returns the **attr set**, not an image. Both builders take that set:
-
-```nix
-# image-args.nix
-{ pkgs, deskApp }:
-
+# flake.nix (excerpt)
 {
-  name = "desk-api";
-  tag = "1.0.0";
-  copyToRoot = [ deskApp pkgs.cacert pkgs.dockerTools.fakeNss ];
-  extraCommands = ''
-    mkdir -p tmp
-    chmod 1777 tmp
-  '';
-  config = {
-    Cmd = [ "${deskApp}/bin/desk-api" ];
-    User = "65534:65534";
-    Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
-  };
-}
-```
-
-```nix
-# flake.nix
-{
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   outputs = { self, nixpkgs }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      deskApp = pkgs.writeShellApplication {
-        name = "desk-api";
-        text = ''echo "desk-api listening (fake)"'';
+
+      app = pkgs.writeShellApplication {
+        name = "api-server";
+        runtimeInputs = [ pkgs.curl pkgs.jq ];
+        text = ''
+          exec ${pkgs.python3}/bin/python3 -m http.server 8080
+        '';
       };
-      imageArgs = import ./image-args.nix { inherit pkgs deskApp; };
     in
     {
-      packages.${system}.image = pkgs.dockerTools.buildLayeredImage imageArgs;
-      packages.${system}.imageStream = pkgs.dockerTools.streamLayeredImage imageArgs;
+      packages.${system}.image = pkgs.dockerTools.buildLayeredImage {
+        name = "registry.internal/platform/api-server";
+        tag = "v1.4.0";
+        maxLayers = 100;
+
+        contents = [
+          app
+          pkgs.cacert
+          pkgs.tzdata
+          pkgs.dockerTools.fakeNss
+        ];
+
+        # Create /tmp with sticky bit and non-root ownership without needing runAsRoot
+        extraCommands = ''
+          mkdir -p tmp
+          chmod 1777 tmp
+        '';
+
+        config = {
+          Cmd = [ "${app}/bin/api-server" ];
+          ExposedPorts = { "8080/tcp" = { }; };
+          Env = [
+            "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+            "TZDIR=${pkgs.tzdata}/share/zoneinfo"
+          ];
+          User = "65534:65534";
+        };
+      };
     };
 }
 ```
 
+> [!IMPORTANT]
+> Distroless Nix images do not include `/etc/passwd`, `/etc/group`, `/etc/nsswitch.conf`, `/tmp`, or CA certificates unless you add them. Always include `pkgs.dockerTools.fakeNss` (for user/DNS resolution in glibc/Go/Rust), `pkgs.cacert` with `SSL_CERT_FILE` (for outbound TLS), and a `1777` `/tmp` directory when applications write temporary files.
+
+### Reproducible Timestamps
+
+By default, `dockerTools` sets image creation timestamps to the Unix epoch (`1970-01-01T00:00:01Z`) so identical inputs produce identical SHA-256 image digests. If observability tools require a real timestamp, pass `created = "now";` only in non-reproducible tags, or pin `created` to the Git commit timestamp (`builtins.toString self.lastModified`).
+
+## Streaming Images Without Disk Bloat (`streamLayeredImage`)
+
+`buildLayeredImage` materializes a full `.tar.gz` archive inside `/nix/store`, duplicating every byte of the application closure and consuming significant CI disk I/O. `streamLayeredImage` instead builds a lightweight script that emits the uncompressed OCI tarball stream directly to `stdout`:
+
+```nix
+packages.x86_64-linux.image-stream = pkgs.dockerTools.streamLayeredImage {
+  name = "registry.internal/platform/api-server";
+  tag = "latest";
+  contents = [ app pkgs.cacert pkgs.dockerTools.fakeNss ];
+  config.Cmd = [ "${app}/bin/api-server" ];
+};
+```
+
+Pipe the stream directly into `skopeo` to push to an OCI registry or load into a local daemon without writing an intermediate tarball:
+
 ```bash
-nix build .#image
-skopeo copy docker-archive:./result docker://registry.desk.internal/desk-api:1.0.0
+# Push directly to an OCI registry in CI
+nix run .#image-stream | skopeo copy --insecure-policy \
+  docker-archive:/dev/stdin \
+  docker://registry.internal/platform/api-server:v1.4.0
+
+# Or load into local Docker / Podman
+nix run .#image-stream | docker load
 ```
+
+## Non-Root Users and `runAsRoot` Pitfalls
+
+`dockerTools.buildImage` supports a `runAsRoot` script for running imperative commands like `useradd` or `chown`. However, `runAsRoot` boots a QEMU virtual machine during `nix build` to execute those commands as root. On CI runners without `/dev/kvm`, `runAsRoot` fails or stalls.
+
+Prefer `fakeNss` (which provides `root` and `nobody` entries) or `dockerTools.binSh` + `extraCommands` (which runs in the normal Nix sandbox without QEMU):
+
+```nix
+# Custom non-root UID/GID without runAsRoot or KVM
+nonRootEtc = pkgs.runCommand "nonroot-etc" { } ''
+  mkdir -p $out/etc
+  cat > $out/etc/passwd <<EOF
+  root:x:0:0:root:/root:/bin/sh
+  appuser:x:10001:10001:appuser:/home/appuser:/bin/sh
+  EOF
+  cat > $out/etc/group <<EOF
+  root:x:0:
+  appuser:x:10001:
+  EOF
+'';
+```
+
+Include `nonRootEtc` in `contents` and set `User = "10001:10001";` in `config`.
+
+## Multi-Architecture Images (`amd64` + `arm64`)
+
+Nix builds architecture-specific images (`packages.x86_64-linux.image-stream` and `packages.aarch64-linux.image-stream`). To publish a single multi-arch tag, push both architecture-specific images by digest or arch-suffixed tag, then assemble an OCI image index using `skopeo` or `docker manifest`:
 
 ```bash
-nix build .#imageStream
-./result | podman load
-# CI: stream to a temp archive, then skopeo (stdin support varies)
-./result > /tmp/desk-api.tar
-skopeo copy docker-archive:/tmp/desk-api.tar docker://registry.desk.internal/desk-api:1.0.0
+# Push arch-specific streams
+nix run .#packages.x86_64-linux.image-stream | \
+  skopeo copy docker-archive:/dev/stdin docker://registry.internal/app:v1.4.0-amd64
+
+nix run .#packages.aarch64-linux.image-stream | \
+  skopeo copy docker-archive:/dev/stdin docker://registry.internal/app:v1.4.0-arm64
+
+# Combine into a multi-arch OCI manifest list
+docker buildx imagetools create -t registry.internal/app:v1.4.0 \
+  registry.internal/app:v1.4.0-amd64 \
+  registry.internal/app:v1.4.0-arm64
 ```
 
-CI does not start dockerd. `skopeo` talks to the registry. Pin the tag; do not push `latest` from `main` unless that is an explicit contract.
+## Failure-Mode Analysis
 
-### Case 5: Nobody is home in the image
-
-```bash
-podman run --rm --entrypoint /bin/sh desk-api:1.0.0
-```
-
-Output:
-
-```
-Error: no such file or directory
-```
-
-That is success for a production image. Debug with a **separate** image that includes `pkgs.busybox`. Do not ship busybox in the API tag.
-
-## The trap
-
-The trap is **forgetting `cacert`**. HTTPS fails with `x509: certificate signed by unknown authority`. Include `pkgs.cacert` and `SSL_CERT_FILE` (or `dockerTools.caCertificates`).
-
-The other trap is `copyToRoot = [ pkgs.stdenv ];` (or deprecated `contents`) so "debug is easy." You just shipped a compiler.
-
-A third: **root in the image** because `fakeNss` was omitted and `User` was left unset. A fourth: no `/tmp` (mode `1777`) so the Go runtime cannot create scratch files.
-
-## The boring rule
-
-- `copyToRoot`, not deprecated `contents`. `buildLayeredImage` or `streamLayeredImage` from the **same** args.
-- Pin tags. `cacert` + `fakeNss` + `/tmp`. `User` is not root.
-- `vendorHash` is a FOD. Probe once.
-- Build in CI without dockerd. `skopeo copy` after.
-- Debug images are a different output, not extra packages in prod.
-
-## Try this
-
-1. Build Case 1, `tar -tf result | wc -l`.
-2. Drop `cacert`, run a one-liner that `curl https://example.com` (add curl), read the TLS error, put cacert back.
-3. `nix path-info -Shr result` and confirm gcc is absent.
-4. Tag `1.0.0` and `1.0.1` after a script change; confirm the base layers' hashes stayed when only the top layer moved.
-5. `podman inspect desk-api:1.0.0 --format '{{.Config.User}}'` — `65534:65534`. Drop `fakeNss`, run, read the getpwuid error, put it back.
+| Failure Mode | Symptom | Root Cause | Remediation |
+| :--- | :--- | :--- | :--- |
+| Outbound HTTPS fails in container | `x509: certificate signed by unknown authority` or TLS verify error | `pkgs.cacert` or `SSL_CERT_FILE` omitted from minimal image | Add `pkgs.cacert` to `contents` and set `SSL_CERT_FILE` in `config.Env` |
+| DNS lookup or `getpwuid` crashes | `unknown user` or glibc NSS resolution failure | Missing `/etc/passwd`, `/etc/group`, or `/etc/nsswitch.conf` | Include `pkgs.dockerTools.fakeNss` (or custom `nonRootEtc`) in `contents` |
+| `buildImage` fails in CI | `Could not access KVM kernel module` during build | Derivation uses `runAsRoot`, which requires QEMU/KVM | Replace `runAsRoot` with `extraCommands` and `buildLayeredImage` / `streamLayeredImage` |
+| Layer limit exceeded | `buildLayeredImage` fails or merges everything into one layer | Closure has more unique paths than `maxLayers` (default 100, OCI max 125) | Increase `maxLayers` up to `125` or bundle static assets into fewer derivations |
+| Read-only filesystem crash | App fails writing temp files or PIDs at runtime | `/tmp` or `/var/run` missing or owned by `root` when running as non-root `User` | Create `tmp` with `chmod 1777 tmp` in `extraCommands` and mount `emptyDir` in Kubernetes |

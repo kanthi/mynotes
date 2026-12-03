@@ -4,149 +4,201 @@ title: Enterprise Operational Checklists
 
 # Enterprise Operational Checklists
 
-A wiki of “remember to” is how generations rot. The boring default is: **scripts in the repo that run `flake check`, `restic`, and `colmena apply --dry-run` — not a PDF**.
+Production NixOS operations rely on deterministic verification gates before activation, strict separation between evaluation-time configuration and runtime secrets, and tested recovery paths when hardware or bootloader state diverges from the declarative specification. Treating each deployment as an immutable artifact transition rather than an in-place mutation eliminates configuration drift, provided every phase—evaluation, build, binary cache upload, activation, and garbage collection—is guarded by explicit checks.
 
-## Mental model
+## Pre-Deployment Validation Gates
 
-If it is not a command, it will not happen on Friday. Map each ritual to something you already have: GC, restic, sops rekey, Colmena, the 26.05 lock.
+Every NixOS change must pass evaluation, closure inspection, and dry-activation checks before touching a live host. Skipping dry-activation or closure diffing masks unintended kernel upgrades, database major-version bumps, or unexpected systemd unit restarts.
 
-Commit `scripts/desk-daily.sh` and a systemd timer on `ops-01` if humans forget. The timer is a NixOS module, not a crontab someone added by hand.
+### Flake Evaluation and Build Verification
 
-```
-ops-01 timer  →  scripts/desk-daily.sh
-weekly timer  →  GC + restic snapshots
-human         →  dry-run + canary before fleet
-```
-
-## Worked examples
-
-### Case 1: Daily
-
-Save as `scripts/desk-daily.sh`:
+Run pure evaluation and check derivation outputs in CI or on a staging runner before any target host pulls the closure:
 
 ```bash
-# scripts/desk-daily.sh
-#!/usr/bin/env bash
-set -euo pipefail
-nix flake check -L
-systemctl --failed --no-pager
-df -h /nix /boot /persist
+# 1. Verify flake evaluation, formatting, and NixOS VM tests
+nix flake check --all-systems --no-update-lock-file
+
+# 2. Build the exact system closure without activating it
+nix build .#nixosConfigurations.prod-api-01.config.system.build.toplevel \
+  --out-link ./result-prod-api-01
+
+# 3. Verify all derivations are cached or buildable before rollout
+nix path-info -r ./result-prod-api-01 | wc -l
 ```
+
+If `nix flake check` fails only on architecture-specific derivations when running on a single-architecture workstation, scope the check to the target system (`--system x86_64-linux`) or offload builds to a configured remote builder.
+
+### Closure Diffing and Blast-Radius Audit
+
+Before activating a newly built system closure on a production host, inspect the exact package, kernel, and systemd unit delta between the running system and the candidate closure:
 
 ```bash
-chmod +x scripts/desk-daily.sh
-./scripts/desk-daily.sh
+# Compare the currently booted/running system against the candidate closure
+nix store diff-closures /run/current-system ./result-prod-api-01
+
+# Alternative structured diff with version highlights (requires nvd)
+nvd diff /run/current-system ./result-prod-api-01
 ```
 
-Non-zero `flake check` means do not deploy. Wire the same script as a CI job so ops and GitHub disagree less.
+Pay particular attention to changes in:
+- `linux` kernel and `initrd` derivations (requires reboot to take effect; `switch` alone leaves the old kernel running while updating `/run/current-system`).
+- `glibc`, `openssl`, `systemd`, and database packages (`postgresql`, `redis`, `etcd`), where minor or major updates trigger service restarts.
+- `nixos-system-*` closure size spikes caused by accidental inclusion of compilers, debug symbols, or unstripped build inputs.
 
-Save as `modules/desk-daily.nix` on `ops-01`:
+### Dry-Activation and Systemd Unit Verification
+
+On the target host (or via SSH), run `dry-activate` to observe exactly which systemd units NixOS plans to stop, start, reload, or restart:
+
+```bash
+sudo nixos-rebuild dry-activate --flake .#prod-api-01
+```
+
+> [!IMPORTANT]
+> `dry-activate` computes the unit transition plan using `switch-to-configuration` without mutating `/etc` or systemd state. If a critical stateful service (such as `postgresql.service` or `haproxy.service`) appears under `restarting` rather than `reloading`, schedule a maintenance window or drain traffic before running `switch`.
+
+## Security and Compliance Baselines
+
+NixOS enforces strong defaults at `/nix/store`, but runtime secrets, systemd sandboxing, and bootloader integrity require explicit operational verification.
+
+### Runtime Secrets and Key Hygiene
+
+Verify that no plaintext credentials exist inside `/nix/store` or `flake.lock`-tracked files:
+
+```bash
+# Scan the built closure for accidental secret patterns (example check)
+rg -n "BEGIN (RSA|OPENSSH|EC) PRIVATE KEY" /nix/store/$(basename $(readlink ./result-prod-api-01)) || true
+
+# Verify sops-nix or agenix runtime secret permissions on the live host
+ls -la /run/secrets/
+```
+
+Checklist for secret management in production:
+- Every host decrypts secrets at activation time into `/run/secrets` (a `tmpfs` mount) using either [sops-nix](../05-services-and-security/02-sops-nix.md) or [agenix](../05-services-and-security/03-agenix.md).
+- Host age/SSH private keys reside outside `/nix/store` (for example, `/etc/ssh/ssh_host_ed25519_key` with `0600` permissions) and are backed up in an offline vault.
+- Services consume secrets via `LoadCredential=` or `EnvironmentFile=` pointing to `/run/secrets/...`, never via `environment.variables` or Nix string interpolation.
+
+### Systemd Hardening and Network Exposure
+
+Audit exposed sockets and service sandboxing after every major module change:
+
+```bash
+# Inspect systemd sandboxing scores for critical services
+systemd-analyze security nginx.service postgresql.service
+
+# Confirm only intended TCP/UDP ports are listening
+ss -tulnp
+
+# Inspect active nftables/iptables ruleset generated by networking.firewall
+sudo nft list ruleset
+```
+
+Ensure `networking.firewall.enable = true;` is set on all hosts and that internal management ports (Prometheus exporters, `harmonia` cache, SSH bastion) are restricted to WireGuard/Tailscale interfaces or explicit CIDR allowlists via `networking.firewall.interfaces.<iface>.allowedTCPPorts`.
+
+## Storage, Boot Partition, and Garbage Collection
+
+Two recurring production outages in NixOS fleets stem from `/boot` (ESP) exhaustion and uncoordinated garbage collection.
+
+### Boot Partition Capacity Check
+
+Each NixOS generation with a distinct kernel or initrd writes a new kernel/initrd pair into `/boot/EFI/nixos/` (when using `systemd-boot`). A small 512 MiB ESP fills up after 10–15 kernel updates, causing `nixos-rebuild switch` to fail midway through bootloader installation.
+
+```bash
+# Check available space on /boot before deploying a kernel update
+df -h /boot
+
+# Limit retained bootloader entries in configuration.nix
+```
 
 ```nix
-# modules/desk-daily.nix
 {
-  systemd.services.desk-daily = {
-    serviceConfig.Type = "oneshot";
-    serviceConfig.ExecStart = "/persist/desk/scripts/desk-daily.sh";
-  };
-  systemd.timers.desk-daily = {
-    wantedBy = [ "timers.target" ];
-    timerConfig.OnCalendar = "09:00";
+  boot.loader.systemd-boot = {
+    enable = true;
+    # Cap bootloader entries to prevent ESP exhaustion
+    configurationLimit = 10;
   };
 }
 ```
 
-### Case 2: Weekly disk
+### Garbage Collection and Store Optimization
 
-Save as `scripts/desk-weekly.sh`:
-
-```bash
-# scripts/desk-weekly.sh
-#!/usr/bin/env bash
-set -euo pipefail
-sudo nix-collect-garbage --delete-older-than 14d
-sudo nix-store --optimise
-systemctl status restic-backups-desk --no-pager || true
-sudo restic snapshots | tail
-```
-
-Save as `modules/boot-limit.nix`:
+Configure automated garbage collection with a retention window that preserves at least one known-good rollback generation older than your longest deployment cycle:
 
 ```nix
-# modules/boot-limit.nix
 {
-  boot.loader.systemd-boot.configurationLimit = 8;
-  nix.gc.automatic = true;
-  nix.gc.dates = "weekly";
-  nix.gc.options = "--delete-older-than 14d";
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
+  # Deduplicate identical store files via hard links
+  nix.optimise = {
+    automatic = true;
+    dates = [ "03:00" ];
+  };
 }
 ```
 
-Fourteen days of generations is enough to roll back a bad Friday. The ESP fills if you skip `configurationLimit`. The weekly script must `git -C /persist/desk pull --ff-only` or it checks last month’s flake.
+> [!WARNING]
+> Never run `nix-collect-garbage -d` on a production host right before a risky deployment. Deleting old generations removes the local rollback target; always retain at least the previous booted generation until the new generation has passed post-deploy health checks.
 
-### Case 3: Before fleet apply
+## Rollback and Recovery Procedures
 
-```bash
-git log -1 --oneline
-nix flake metadata
-nix flake check -L
-colmena apply --dry-run --on app-01
-colmena apply --on app-01
-# watch journalctl -u desk-api on app-01
-colmena apply --on @app
-```
+When an activation degrades service health or breaks networking, recovery must be deterministic and fast.
 
-Never `@all` for a kernel bump. `db-01` is serial, after a restic snapshot.
+### Immediate Generation Rollback
 
-### Case 4: Advisory day
+If SSH access remains intact and `/run/current-system` is degraded:
 
 ```bash
-nix flake update nixpkgs
-nix flake check -L
-sudo nixos-rebuild dry-activate --flake .#desk-lab
-# lab switch, then Case 3
+# Roll back to the previous NixOS system profile generation
+sudo nixos-rebuild switch --rollback
+
+# Or list all system generations and activate a specific known-good ID
+sudo nix-env --list-generations --profile /nix/var/nix/profiles/system
+sudo /nix/var/nix/profiles/system-42-link/bin/switch-to-configuration switch
 ```
 
-Do not wait for the quarterly bump if nixpkgs already has the fix. Do not `nix flake update` with no arguments (that bumps every input). Changelog the rev.
+### Reboot and Bootloader Recovery
 
-### Case 5: New host (checklist that is also git)
-
-Save as `docs/new-host.md` in the same repo:
-
-```markdown
-# docs/new-host.md
-- Disko by-id + LUKS + @persist
-- sops recipient + rekey
-- stateVersion = "26.05"  (new metal only)
-- WireGuard IP in the mesh module
-- restic paths
-- nixos-anywhere once
-- Colmena targetHost + tag
-```
-
-Tick by merging a PR that adds the host — not by editing a spreadsheet. The PR is the checklist completing.
+If a bad network configuration or systemd unit locks out SSH:
+1. Connect via out-of-band console (IPMI/iLO/iDRAC or cloud serial console).
+2. Reboot the host and select the previous `NixOS - Configuration N` entry in `systemd-boot` or GRUB.
+3. Once booted into the healthy generation, pin it as the active profile so future `switch` operations do not reference the broken generation:
 
 ```bash
-git grep -n 'stateVersion' -- '*.nix'
+sudo /run/booted-system/bin/switch-to-configuration switch
 ```
 
-Every **new** host in that PR must be `"26.05"`. Old hosts keep their birth value. The checklist is wrong if the PR “tidies” `stateVersion` to match the channel.
+### Store Integrity Repair
 
-## The trap
+After an unexpected power loss or underlying disk corruption, verify and repair `/nix/store` against configured binary caches:
 
-The trap is **a 90-line Confluence page** and no `scripts/`. Five commands in git beat a beautiful table nobody runs. The other trap is a timer that runs `flake check` against a dirty `/persist` checkout nobody pulls.
+```bash
+# Verify store metadata and file hashes against the SQLite DB
+sudo nix-store --verify --check-contents
 
-## The boring rule
+# Re-fetch corrupted store paths from substituters
+sudo nix-store --verify --check-contents --repair
+```
 
-- Commands in git. 26.05. sops. restic. Colmena.
-- Dry-run, canary, then fleet. Never `@all` for kernels.
-- 14-day GC. ESP `configurationLimit`.
-- New hosts born on `"26.05"`.
-- Advisories: lock bump the same day, changelog the rev.
+## Production Readiness Checklist
 
-## Try this
+| Phase | Gate / Check | Command or Option | Pass Criterion |
+| :--- | :--- | :--- | :--- |
+| Evaluation | Pure flake check | `nix flake check --no-update-lock-file` | Exit code `0`, no unpinned inputs |
+| Closure | Dependency delta | `nix store diff-closures /run/current-system ./result` | Expected package/kernel changes only |
+| Activation | Unit restart plan | `nixos-rebuild dry-activate` | No unexpected stateful restarts |
+| Capacity | ESP free space | `df -h /boot` | `>= 30%` free before kernel bump |
+| Secrets | Runtime permissions | `ls -la /run/secrets/` | `0400`/`0440`, owned by service user |
+| Network | Firewall & ports | `ss -tulnp` and `nft list ruleset` | Only declared ports exposed |
+| Rollback | Retained generations | `nix-env --list-generations -p /nix/var/nix/profiles/system` | `>= 3` recent generations present |
 
-1. Add Case 1; run it in CI as well as on ops.
-2. Time `nix flake check`; if >10 minutes, split `checks`.
-3. `restic snapshots` — newest < 48h.
-4. Walk Case 5 on a throwaway VM and file the PR that adds it.
+## Failure-Mode Analysis
+
+| Failure Mode | Root Cause | Immediate Mitigation | Permanent Prevention |
+| :--- | :--- | :--- | :--- |
+| `nixos-rebuild switch` fails installing EFI files | `/boot` ESP full from accumulated kernel/initrd files | Remove oldest unused generations (`nix-env --delete-generations +5 -p /nix/var/nix/profiles/system`) and run `/run/current-system/bin/switch-to-configuration boot` | Set `boot.loader.systemd-boot.configurationLimit = 10;` and alert at 75% `/boot` usage |
+| Service crashes immediately after `switch` | `sops-nix` or `agenix` secret path missing or wrong UID/GID | Check `journalctl -u <service>` and `/run/secrets`; restore prior generation with `nixos-rebuild switch --rollback` | Add NixOS VM integration test in [Testing Strategies](06-testing-strategies.md) asserting service startup |
+| SSH lockout after firewall/network change | New `networking.nftables` or `systemd.network` config drops management interface | Reboot into previous generation via IPMI/serial console | Use `nixos-rebuild test` with a scheduled rollback timer or `deploy-rs` magic rollback |
+| Out-of-memory kill during local `nixos-rebuild` | Host builds large closure locally without swap or remote builder | Offload build to CI/remote builder and copy closure via `nix copy` | Configure `nix.settings.max-jobs` and build on dedicated builders before push |

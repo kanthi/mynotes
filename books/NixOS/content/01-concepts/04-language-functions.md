@@ -4,562 +4,165 @@ title: 'Nix language: functions'
 
 # Nix language: functions
 
-**Goal:** Write and call Nix functions fluently—especially **attribute-set pattern arguments**, defaults, `@`-binding, and ellipsis—so flake and module snippets stop looking like magic.
+Every NixOS module, package recipe in `nixpkgs`, and `flake.nix` `outputs` block is a **function**. Understanding how Nix handles single-argument currying, attribute-set destructuring, `callPackage` dependency injection, fixed points, and overlays turns opaque evaluation errors into straightforward fixes.
 
-## Why this chapter matters
+## Single-Argument Lambdas and Currying
 
-In Nix, packages, shells, overlays, and modules are **functions returning values**. If you only know `x: x + 1`, you cannot read nixpkgs. This chapter is the real functional core.
-
-Ops motivation: every flake `outputs = { self, nixpkgs, ... }: …` and every module `{ config, lib, pkgs, ... }: …` is the same skill. Fluency here turns “paste and pray” into “read and adapt.”
-
----
-
-## Theory 1 — Everything callable is a lambda
+In Nix, every function takes **exactly one argument** and returns one value. Functions have no names of their own unless bound in `let` or an attrset:
 
 ```nix
 let
-  inc = x: x + 1;
-  add = x: y: x + y;   # curried
+  addOne = x: x + 1;
 in
-  add 2 3              # 5
+addOne 41
+# 42
 ```
 
-### Application is juxtaposition
-
-```nix
-f x        # call f with x
-f x y      # (f x) y if curried
-f { a = 1; }  # call with one attrset arg
-```
-
-Parenthesize when needed: `(f x) + 1`, `map (x: x + 1) list`.
-
-### Functions are values
+Multi-argument functions are written via **currying**—a function that takes the first argument and returns another function expecting the next:
 
 ```nix
 let
-  ops = {
-    inc = x: x + 1;
-    double = x: x * 2;
+  add = a: b: a + b;
+  add10 = add 10;   # partial application: returns (b: 10 + b)
+in
+[ (add 2 3) (add10 5) ]
+# [ 5 15 ]
+```
+
+Function application is **left-associative** and binds tighter than arithmetic or list operators:
+
+- `f a b` means `(f a) b`.
+- `f a + b` means `(f a) + b`.
+- `f (a b)` passes the result of `a b` as the single argument to `f`.
+
+### Chaining Transformations with `lib.pipe`
+
+Nested parentheses become unreadable quickly. In `nixpkgs.lib`, `lib.pipe` threads a value forward through a list of single-argument functions:
+
+```nix
+let
+  lib = (import <nixpkgs> {}).lib;
+in
+lib.pipe [ 1 2 3 4 5 ] [
+  (builtins.filter (x: x > 2))
+  (builtins.map (x: x * 10))
+  builtins.head
+]
+# 30
+```
+
+## Attribute-Set Patterns and Destructuring
+
+Because Nix functions take one argument, functions that need many named parameters accept an **attribute set** and destructure it in the parameter list:
+
+```nix
+let
+  connect = { host, port ? 5432, tls ? true }:
+    "postgres://${host}:${toString port}?sslmode=${if tls then "require" else "disable"}";
+in
+connect { host = "db.internal"; }
+# "postgres://db.internal:5432?sslmode=require"
+```
+
+Three pattern features govern how strict or flexible a function is:
+
+| Pattern Syntax | Behavior on Extra Keys | Captures Whole Arg? |
+| :--- | :--- | :--- |
+| `{ a, b ? 1 }:` | **Errors** if caller passes unknown key `c` | No |
+| `{ a, b ? 1, ... }:` | **Ignores** extra keys (`...` ellipsis) | No |
+| `args@{ a, ... }:` (or `{ a, ... }@args:`) | Ignores extra keys | Yes, bound to `args` |
+
+> [!TIP]
+> Omit `...` when writing package recipes (`callPackage`) or helper functions that should reject typos. Reserve `...` for NixOS modules (`{ config, pkgs, lib, ... }:`) and flake `outputs` (`{ self, nixpkgs, ... }:`), where the caller intentionally passes many shared arguments you may not use.
+
+## The `callPackage` Pattern
+
+Packages in `nixpkgs` are written as functions that declare their dependencies as an attrset pattern:
+
+```nix
+# hello-tool.nix
+{ lib
+, stdenv
+, fetchFromGitHub
+, pkg-config
+, openssl
+, enableTls ? true
+}:
+
+stdenv.mkDerivation {
+  pname = "hello-tool";
+  version = "1.0.0";
+  # ...
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = lib.optional enableTls openssl;
+}
+```
+
+When you invoke `pkgs.callPackage ./hello-tool.nix { }`:
+
+1. `callPackage` inspects the function's parameter names using `builtins.functionArgs`.
+2. For each parameter name, it looks up the matching attribute in `pkgs` (`lib`, `stdenv`, `openssl`, etc.) and supplies it automatically.
+3. Any attributes in the second argument `{ enableTls = false; }` override what `pkgs` would have supplied.
+4. `callPackage` attaches `.override` and `.overrideAttrs` methods to the returned derivation.
+
+### `.override` vs `.overrideAttrs`
+
+These two customization methods operate at different layers:
+
+- **`.override`** re-invokes the `callPackage` *function* with different arguments (before `mkDerivation` runs). Use it to toggle feature flags or swap a dependency:
+  ```nix
+  pkgs.hello-tool.override { enableTls = false; }
+  ```
+- **`.overrideAttrs`** modifies the attribute set passed *into* `stdenv.mkDerivation` (after the function has run). Use it to swap `src`, bump `version`, or add `patches`:
+  ```nix
+  pkgs.ripgrep.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [ ./custom.patch ];
+  })
+  ```
+
+## Fixed Points and Overlays
+
+Earlier in [Nix language: values and attrsets](03-language-attrsets.md), `rec { ... }` failed to update internal references when overridden. Nix solves self-referential overrideable sets using **fixed-point combinators** (`lib.fix`):
+
+```nix
+let
+  # Minimal fixed-point combinator:
+  fix = f: let x = f x; in x;
+
+  base = self: {
+    version = "1.0";
+    name = "app-${self.version}";
   };
 in
-  ops.double (ops.inc 3)  # 8
+fix base
+# { name = "app-1.0"; version = "1.0"; }
 ```
 
-### Identity and composition (lightweight)
+Because Nix is lazy, `x = f x` evaluates as long as `name` does not depend on `name` itself. When you extend `base` with an override that sets `version = "2.0"`, `self.version` resolves to `"2.0"`, so `name` automatically becomes `"app-2.0"`.
 
-```nix
-let
-  id = x: x;
-  compose = f: g: x: f (g x);
-in
-  compose (x: x + 1) (x: x * 2) 3  # 7
-```
+### Overlays (`final: prev:`)
 
----
-
-## Theory 2 — Attrset pattern arguments (the Nix idiom)
-
-Almost every public Nix API looks like:
-
-```nix
-{ a, b }: a + b
-```
-
-Call site:
-
-```nix
-({ a, b }: a + b) { a = 1; b = 2; }
-```
-
-### Destructuring is the point
-
-```nix
-{ hostName, user }: {
-  networking.hostName = hostName;
-  users.users.${user}.isNormalUser = true;
-}
-```
-
-You **name** the fields you need. Extra fields are an error unless you allow them (ellipsis—below).
-
-### Why not positional for public APIs?
-
-| Positional | Attr pattern |
-|------------|--------------|
-| Order fragile | Names document call sites |
-| Hard to default | `?` defaults natural |
-| Hard to extend | Ellipsis / optional fields |
-
----
-
-## Theory 3 — Default arguments with `?`
-
-```nix
-{ force ? false, retries ? 3 }: {
-  inherit force retries;
-}
-```
-
-```nix
-f { }                    # force=false, retries=3
-f { force = true; }      # force=true, retries=3
-f { retries = 10; }      # force=false, retries=10
-```
-
-**Order of attributes in the pattern does not matter** at the call site; names bind by key.
-
-### Defaults can be expressions
-
-```nix
-{ pkgs, system ? builtins.currentSystem }:
-  # system falls back if omitted
-  { inherit pkgs system; }
-```
-
-Be careful: defaults that force heavy evaluation run when the binding is **used** (laziness—the next chapter), but bad defaults can still surprise you.
-
-### Explicit `null` vs missing key
-
-```nix
-# if you pass force = null, the default is NOT used
-# defaults apply only when the attribute is absent
-```
-
----
-
-## Theory 4 — Ellipsis `...` (allow unknown attributes)
-
-```nix
-{ a, b, ... }: a + b
-```
-
-Call with extras:
-
-```nix
-({ a, b, ... }: a + b) { a = 1; b = 2; c = 99; }  # 3 — c ignored
-```
-
-Without `...`:
-
-```nix
-({ a, b }: a + b) { a = 1; b = 2; c = 99; }
-# error: unsupported argument 'c'
-```
-
-### When to use ellipsis
-
-| Situation | Ellipsis? |
-|-----------|-----------|
-| Strict public API | Often **no**—catch typos |
-| Pass-through / forward kwargs | **Yes** |
-| Module-style “rest of config” | Sometimes |
-
-**House rule:** use `...` when forwarding; avoid it when you want misspelled option names to fail loudly.
-
----
-
-## Theory 5 — `@` binding (name the whole set)
-
-```nix
-args@{ a, b, ... }: {
-  inherit a b;
-  allKeys = builtins.attrNames args;
-}
-```
-
-Or:
-
-```nix
-{ a, b, ... }@args: …  # same idea, different sugar position
-```
-
-### Why `@` exists
-
-1. Forward the full attrset to another function
-2. Inspect extras
-3. Merge overrides
-
-```nix
-let
-  f = { a, b ? 0, ... }@args:
-    g (args // { b = b + 1; });
-in
-  f
-```
-
-Classic flake-shaped pattern:
-
-```nix
-outputs = inputs@{ self, nixpkgs, ... }:
-  let
-    system = "x86_64-linux";
-    pkgs = import nixpkgs { inherit system; };
-  in {
-    packages.${system}.default = pkgs.hello;
-  };
-```
-
-You will write this shape in the flakes chapter; understand the `inputs@{ … }` part **now**.
-
----
-
-## Theory 6 — Composition and higher-order helpers
-
-### `map` / `filter` (builtins)
-
-```nix
-map (x: x * 2) [ 1 2 3 ]
-# [ 2 4 6 ]
-
-builtins.filter (x: x > 1) [ 0 1 2 3 ]
-# [ 2 3 ]
-```
-
-### Function returning function
-
-```nix
-let
-  multiply = n: x: n * x;
-  triple = multiply 3;
-in
-  triple 4  # 12
-```
-
-### `enableIf`-style helper (preview of module style)
-
-```nix
-let
-  enableIf = cond: value: if cond then value else { };
-in
-  enableIf true { services.foo.enable = true; }
-```
-
-Real modules use `lib.mkIf`—same *idea*, better merge semantics (host modules chapters).
-
----
-
-## Theory 7 — Fixed-point awareness (not mastery)
-
-You will see:
-
-```nix
-lib.fixpoint (self: {
-  a = 1;
-  b = self.a + 1;
-})
-```
-
-**Idea:** define an attrset in terms of its final form. Overlays and package sets use this heavily. In this chapter: recognize it; do not invent fixed points for homework.
-
-Informal:
-
-```text
-self → { a = 1; b = self.a + 1; } → { a = 1; b = 2; }
-```
-
----
-
-## Theory 8 — Call patterns you will see in the wild
-
-### 1. Package “callPackage” shape
-
-```nix
-{ lib, stdenv, fetchurl }:
-stdenv.mkDerivation { … }
-```
-
-Someone injects dependencies by calling the function with an attrset of packages.
-
-### 2. Overlay shape
+Nixpkgs uses this exact fixed-point mechanism for **overlays**. An overlay is a function of two arguments—`final` (the fixed point after all overlays apply) and `prev` (the package set before this overlay):
 
 ```nix
 final: prev: {
-  myPkg = prev.hello.overrideAttrs (old: { … });
+  my-cli = prev.callPackage ./pkgs/my-cli.nix { };
+
+  ripgrep = prev.ripgrep.overrideAttrs (old: {
+    doCheck = false;
+  });
 }
 ```
 
-Two arguments, both attrsets of packages (final = after overlays, prev = before this overlay).
-
-### 3. Module shape (preview)
-
-```nix
-{ config, lib, pkgs, ... }: {
-  options = { … };
-  config = { … };
-}
-```
-
-Ellipsis is standard—modules receive many arguments.
-
-### 4. `override` / `overrideAttrs` as functions
-
-Packages often expose functions that take functions:
-
-```nix
-pkgs.hello.overrideAttrs (old: {
-  pname = old.pname;
-})
-```
-
-You are passing a function that receives `old` attrs—same language skill.
-
----
-
-## Theory 9 — Error messages as teachers
-
-| Error fragment | Likely cause |
-|----------------|--------------|
-| `called without required argument 'x'` | Missing key in attr call |
-| `unsupported argument 'y'` | Extra key; need `...` or remove |
-| `cannot coerce a function to …` | Forgot to call `f` / `f args` |
-| `value is a function while a set was expected` | Passed lambda where attrset needed |
-| Infinite recursion | Self application without base |
-
----
-
-## Worked examples bank
-
-### Example A — Defaults + ellipsis
-
-```nix
-let
-  mkService = { name, port ? 8080, enable ? true, ... }: {
-    inherit name port enable;
-  };
-in
-  mkService { name = "api"; host = "ignored-extra"; }
-```
-
-### Example B — `@` forward
-
-```nix
-let
-  core = { a, b }: a + b;
-  wrap = args@{ a, b ? 0, ... }:
-    core { inherit a; b = b + 1; };
-in
-  wrap { a = 10; b = 1; extra = true; }
-# → 12
-```
-
-### Example C — User skeleton helper
-
-```nix
-let
-  mkUser = {
-    name,
-    groups ? [ "wheel" ],
-    keys ? [ ],
-  }: {
-    users.users.${name} = {
-      isNormalUser = true;
-      extraGroups = groups;
-      openssh.authorizedKeys.keys = keys;
-    };
-  };
-in
-  mkUser {
-    name = "alice";
-    keys = [ "ssh-ed25519 AAAA… alice@lab" ];
-  }
-```
-
-### Example D — Package list merge helper
-
-```nix
-let
-  mergePkgs = lists: builtins.concatLists lists;
-in
-  mergePkgs [
-    [ "git" "vim" ]
-    [ "curl" ]
-    [ "htop" ]
-  ]
-```
-
-### Example E — Strict API for typos
-
-```nix
-let
-  # no ellipsis — typo "hostNme" fails loudly
-  mkHost = { hostName, user }: {
-    inherit hostName user;
-  };
-in
-  mkHost { hostName = "lab"; user = "alice"; }
-```
-
----
-
-## Lab 1 — Workspace
-
-```bash
-mkdir -p ~/lab/nixos-book/concepts/functions
-cd ~/lab/nixos-book/concepts/functions
-```
-
-Create `helpers.nix`:
-
-```nix
-rec {
-  inc = x: x + 1;
-
-  add = { a, b ? 0 }: a + b;
-
-  mkHost = { hostName, user, sshPort ? 22, ... }: {
-    networking = {
-      inherit hostName;
-      firewall.allowedTCPPorts = [ sshPort ];
-    };
-    users.users.${user}.isNormalUser = true;
-  };
-
-  enableIf = cond: attrs: if cond then attrs else { };
-
-  mergeLists = builtins.concatLists;
-}
-```
-
-Evaluate pieces:
-
-```bash
-nix eval --file ./helpers.nix --apply 'h: h.add { a = 2; b = 3; }'
-nix eval --file ./helpers.nix --apply 'h: h.mkHost { hostName = "lab"; user = "alice"; }'
-```
-
----
-
-## Lab 2 — Strict vs ellipsis
-
-Create `strict.nix` and `loose.nix`:
-
-```nix
-# strict.nix
-{ a, b }: a + b
-```
-
-```nix
-# loose.nix
-{ a, b, ... }: a + b
-```
-
-```bash
-nix eval --file ./strict.nix --apply 'f: f { a = 1; b = 2; c = 3; }'   # should fail
-nix eval --file ./loose.nix  --apply 'f: f { a = 1; b = 2; c = 3; }'   # 3
-```
-
-Journal: when would failure be *better*?
-
----
-
-## Lab 3 — `@` args inventory
-
-```nix
-# inspect.nix
-args@{ a, b ? 1, ... }: {
-  sum = a + b;
-  keys = builtins.attrNames args;
-  raw = args;
-}
-```
-
-```bash
-nix eval --file ./inspect.nix --apply 'f: f { a = 5; c = "extra"; }'
-```
-
-Confirm `keys` includes `c` and default `b` behavior matches your mental model.
-
----
-
-## Lab 4 — Compose three helpers into a “mini host”
-
-In `mini-host.nix`, import/use helpers to produce one attrset that includes:
-
-1. Hostname + admin user (via `mkHost`)
-2. Conditionally enabled `services.demo` with `enableIf`
-3. Merged package string lists
-
-```bash
-nix eval --file ./mini-host.nix
-```
-
----
-
-## Lab 5 — Read real shapes (optional but high value)
-
-If network/cache available:
-
-```bash
-nix repl
-```
-
-```nix
-:lf nixpkgs
-# skim types only — do not deep dive packaging yet
-builtins.typeOf pkgs.hello
-```
-
-Open any small module online or local nixpkgs checkout later—note the header:
-
-```nix
-{ config, lib, pkgs, ... }:
-```
-
-Map each binder to this chapter’s theory.
-
----
-
-## Exercises
-
-1. Write curried `add` and attr-pattern `add`; call both.
-2. Implement `mkUser` with defaults for shell and groups.
-3. Show that passing `retries = null` does not use the `?` default.
-4. Build a strict validator function that rejects unknown keys (no `...`).
-5. Use `@` to log (via returned attrset) all keys passed to a function.
-6. Write `map`/`filter` pipeline over a list of host attrsets.
-7. Sketch an overlay `final: prev: …` that renames nothing—just returns `{}`.
-8. Translate a Python `def f(a, b=1, **kw)` mental model into Nix patterns.
-9. Break and fix parentheses around lambdas in a list: `[ (x: x) ]`.
-10. Read `outputs = { self, nixpkgs, ... }:` and rewrite with `@inputs`.
-11. Implement `enableIf` and contrast with raw `if` for empty attrsets.
-12. Document three error messages you triggered and their causes.
-13. Commit the functions lab directory.
-14. Preview: write the module header line from memory.
-
----
-
-## Common pitfalls
-
-| Symptom | Theory |
-|---------|--------|
-| `called without required argument` | Missing pattern field |
-| `unsupported argument '…'` | Need `...` or remove extra |
-| Defaults not applied | You passed `null` explicitly—defaults only for *missing* keys |
-| `f x y` vs `f {…}` confusion | Know arity/shape of f |
-| Forgetting parentheses around lambdas in lists | `[ (x: x) ]` not `[ x: x ]` |
-| Trying defaults with positional args | Defaults are for **attr** patterns |
-| Infinite recursion | Self-call without base case |
-| Ellipsis hides typos forever | Prefer strict public APIs |
-
----
-
-## Checkpoint
-
-- [ ] Write a curried and an attr-pattern function
-- [ ] Use `?` defaults correctly
-- [ ] Explain ellipsis trade-off (strict vs loose)
-- [ ] Use `@` to inspect or forward args
-- [ ] Build `mkHost` / `enableIf` style helpers
-- [ ] Recognize module/overlay/flake call shapes
-
----
-
-## Further depth (this book)
-
-| Topic | Chapter |
-|-------|---------|
-| Lazy evaluation of args | [Laziness, imports, and lib](05-laziness-imports-lib.md) |
-| Flake `outputs` function | [Flakes and project devShells](08-flakes-devshell.md) |
-| Module functions in production | Host: [Modules as a consumer](../03-nixos-host/08-modules-as-consumer.md), [Writing custom modules](../03-nixos-host/09-custom-modules.md) |
-| `callPackage` packaging | Part **Packaging** |
+> [!CAUTION]
+> Always derive a modified package from `prev.<pkg>` (not `final.<pkg>`). Writing `ripgrep = final.ripgrep.overrideAttrs ...` makes `ripgrep` depend on its own final value, triggering `infinite recursion encountered`. Use `final` only when referencing *other* packages (e.g., `buildInputs = [ final.openssl ];`) so your package picks up any overlays applied to those dependencies.
+
+## Failure Modes and Debugging
+
+| Error Message | Cause | Resolution |
+| :--- | :--- | :--- |
+| `function 'anonymous lambda' called without required argument 'foo'` | Caller omitted a non-defaulted parameter in `{ foo, ... }:` | Supply `foo` in the call site or add a default `foo ? null` |
+| `function 'anonymous lambda' called with unexpected argument 'bar'` | Caller passed `bar`, but function pattern lacks `bar` and lacks `...` | Fix the typo in the caller, or add `, ...` to the function pattern |
+| `infinite recursion encountered` in an overlay | Referenced `final.pkg` inside the definition of `pkg` itself | Replace `final.pkg` with `prev.pkg` |
+| `value is a function while a set was expected` | Forgot an argument to a curried function (e.g., `import ./file.nix` returned a lambda) | Pass the required argument, or use `pkgs.callPackage ./file.nix {}` |
+| `callPackage` misses `args@{ ... }:` parameters | `builtins.functionArgs` only inspects explicit `{ a, b }:` keys, not keys accessed via `args.c` | List all dependencies explicitly in the `{ a, b, c }:` pattern |

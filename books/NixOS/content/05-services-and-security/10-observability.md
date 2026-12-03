@@ -4,342 +4,281 @@ title: Observability patterns
 
 # Observability patterns
 
-**Goal:** Add an **observability pattern** for the lab slice—either **Prometheus + Grafana** (or Prometheus alone) **or** a deliberate **logs-first** minimal stack—so one service is inspectable without SSH archaeology alone.
+Declarative configuration eliminates configuration drift in telemetry pipelines—every scrape target, relabel rule, log parser, and alert threshold is evaluated from the same NixOS module graph as the services it monitors. Yet observability systems also manage high-churn mutable state: write-ahead logs, TSDB blocks, journald ring buffers, and OTLP queues. Production reliability depends on pairing immutable pipeline definitions with explicit retention, cardinality, and network-isolation boundaries.
 
-## Why this chapter exists
+## Telemetry architecture on NixOS
 
-Services without observability fail quietly:
+A resilient NixOS observability stack separates collection from storage and keeps every exporter off public interfaces:
 
-- Disk fills
-- Proxy 502s for hours
-- Postgres connections exhaust
-- ACME renewals fail
+1. **Host-local collection**: `systemd-journald` captures structured logs from all units; lightweight exporters (`prometheus-node-exporter`, `prometheus-systemd-exporter`, `smartctl_exporter`) or unified agents (`grafana-alloy`, `vector`) expose metrics on `127.0.0.1` or a private WireGuard interface.
+2. **Central aggregation**: Prometheus, VictoriaMetrics, Loki, and Tempo (or an OpenTelemetry Collector gateway) pull or receive telemetry over authenticated, encrypted links.
+3. **Evaluation-time wiring**: NixOS options in `services.prometheus`, `services.loki`, and `services.opentelemetry-collector` validate YAML/JSON structures at build time via `pkgs.formats` so malformed scrape configs fail `nixos-rebuild` before reaching production.
 
-You do not need a full SRE platform. You need a **repeatable pattern**: what you measure, where it lives, who can access it, and how it is firewalled.
+> [!IMPORTANT]
+> Never bind Prometheus exporters (`9100`, `9558`, `9187`) to `0.0.0.0` with `openFirewall = true` on internet-facing hosts. Exporters leak kernel versions, active systemd unit names, mount layouts, and process command lines. Bind to `127.0.0.1` or a private mesh interface (`wg0`/`tailscale0`).
 
----
+## Structured logging with journald and shippers
 
-## Theory 1 — Three pillars (light)
-
-| Pillar | Lab approach |
-|--------|--------------|
-| **Logs** | journald (`journalctl`) first-class |
-| **Metrics** | Prometheus node exporter + app exporters optional |
-| **Traces** | Optional later; not required |
-
-Pick a **primary**: metrics stack **or** logs discipline. Doing both shallowly is fine; doing neither is not.
-
----
-
-## Theory 2 — Logs-first pattern (valid)
-
-If resources are tight:
-
-```bash
-journalctl -u caddy -b --no-pager | tail
-journalctl -u postgresql -b --no-pager | tail
-journalctl -p err -b --no-pager | tail -50
-```
-
-Declarative helpers:
+Every `systemd` service on NixOS writes stdout and stderr to `systemd-journald` with automatic metadata (`_SYSTEMD_UNIT`, `_PID`, `SYSLOG_IDENTIFIER`, `PRIORITY`). Before adding a log shipper, bound `journald` disk usage so verbose services cannot exhaust `/var/log/journal`:
 
 ```nix
+{ ... }:
 {
   services.journald.extraConfig = ''
-    SystemMaxUse=500M
+    SystemMaxUse=2G
+    SystemKeepFree=4G
+    MaxFileSec=1week
+    MaxRetentionSec=1month
+    RateLimitIntervalSec=30s
+    RateLimitBurst=10000
   '';
 }
 ```
 
-Document a **debug runbook** for proxy, DB, and sops activation units. That can satisfy the pattern if you explicitly choose logs-first in `docs/observability.md`.
+### Shipping logs with Grafana Alloy or Vector
 
----
+In 2025–2026 deployments, **Grafana Alloy** (`services.alloy`) and **Vector** (`services.vector`) replace legacy `promtail` setups because both handle logs, metrics, and OTLP traces in a single process.
 
-## Theory 3 — Prometheus pattern
-
-```nix
-# modules/services/prometheus.nix
-{
-  services.prometheus = {
-    enable = true;
-    port = 9090;
-    listenAddress = "127.0.0.1";
-    scrapeConfigs = [
-      {
-        job_name = "node";
-        static_configs = [{
-          targets = [ "127.0.0.1:9100" ];
-        }];
-      }
-    ];
-  };
-
-  services.prometheus.exporters.node = {
-    enable = true;
-    port = 9100;
-    listenAddress = "127.0.0.1";
-    openFirewall = false;
-  };
-}
-```
-
-Verify option names for 26.05. Access via SSH tunnel:
-
-```bash
-ssh -L 9090:127.0.0.1:9090 lab
-# browse localhost:9090
-```
-
-Or reverse-proxy with **authentication**—never raw public Prometheus without auth.
-
----
-
-## Theory 4 — Grafana (optional layer)
+The following configuration runs Vector with `systemd-journald` as its source, drops debug noise from noisy units, and ships structured JSON batches to Loki:
 
 ```nix
+{ config, ... }:
 {
-  services.grafana = {
+  services.vector = {
     enable = true;
+    journaldAccess = true; # adds vector user to systemd-journal group
     settings = {
-      server = {
-        http_addr = "127.0.0.1";
-        http_port = 3000;
+      sources.journald = {
+        type = "journald";
+        current_boot_only = true;
+      };
+
+      transforms.filter_noise = {
+        type = "filter";
+        inputs = [ "journald" ];
+        condition = ''
+          .PRIORITY != "7" || ._SYSTEMD_UNIT == "myapp.service"
+        '';
+      };
+
+      sinks.loki = {
+        type = "loki";
+        inputs = [ "filter_noise" ];
+        endpoint = "https://loki.internal.example:3100";
+        encoding.codec = "json";
+        labels = {
+          host = config.networking.hostName;
+          unit = "{{ _SYSTEMD_UNIT }}";
+        };
       };
     };
   };
 }
 ```
 
-Initial admin password: use sops / first-boot procedures—**not** plaintext in git. Prefer password-file options when available.
+> [!WARNING]
+> Setting `journaldAccess = true` (or adding `SupplementaryGroups = [ "systemd-journal" ]` to custom shippers) grants read access to **all** system and kernel journal entries, including any accidental secret logged by an unrelated unit. Isolate high-sensitivity services with `LogNamespace=` if multi-tenant log separation is required.
 
----
+## Metrics collection and scrape hygiene
 
-## Theory 5 — What to scrape for *your* slice
-
-| Target | Why |
-|--------|-----|
-| node exporter | Host health |
-| Caddy/Nginx metrics | If exporter/module available |
-| Postgres exporter | Optional; more moving parts |
-| Blackbox / probes | Optional |
-
-**Minimum bar:** node exporter + Prometheus **or** excellent journald runbooks + one automated log check.
-
-Sample queries:
-
-```text
-up
-node_memory_MemAvailable_bytes
-node_load1
-```
-
----
-
-## Theory 6 — Firewall and multi-tenant risk
-
-Metrics endpoints often expose sensitive operational detail. Defaults:
-
-- Listen on `127.0.0.1`
-- SSH tunnel or authenticated proxy
-- Update `docs/ports.md`
-
----
-
-## Theory 7 — Alerting (awareness only)
-
-Alertmanager is real production work. Optional: record “what would page me.” Do not block on paging infrastructure.
-
----
-
-## Theory 8 — Retention and disk
-
-Metrics and journal logs fill disks.
+NixOS provides first-class modules for Prometheus (`services.prometheus`) and its exporters (`services.prometheus.exporters.*`). Always enable the `systemd` exporter alongside `node` so unit state transitions (`active`, `failed`, `activating`) are tracked without parsing logs.
 
 ```nix
-services.journald.extraConfig = ''
-  SystemMaxUse=500M
-'';
+{ config, ... }:
+{
+  services.prometheus.exporters = {
+    node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = 9100;
+      enabledCollectors = [
+        "systemd"
+        "processes"
+        "ethtool"
+      ];
+    };
+
+    systemd = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = 9558;
+    };
+  };
+}
 ```
 
-Prometheus local TSDB also needs a size budget. A lab that fills the disk mid-capstone is a self-own.
+### Centralized Prometheus with retention and relabeling
+
+When running Prometheus directly on a NixOS monitoring host, specify both time-based and size-based retention (`--storage.tsdb.retention.time` and `--storage.tsdb.retention.size`) in `extraFlags`, and drop high-cardinality labels at scrape time:
+
+```nix
+{ ... }:
+{
+  services.prometheus = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    port = 9090;
+    retentionTime = "30d";
+    extraFlags = [
+      "--storage.tsdb.retention.size=40GB"
+      "--web.enable-lifecycle"
+    ];
+
+    scrapeConfigs = [
+      {
+        job_name = "nodes";
+        scrape_interval = "15s";
+        static_configs = [
+          {
+            targets = [
+              "10.100.0.10:9100"
+              "10.100.0.11:9100"
+            ];
+            labels.env = "production";
+          }
+        ];
+      }
+      {
+        job_name = "systemd";
+        scrape_interval = "30s";
+        static_configs = [
+          {
+            targets = [
+              "10.100.0.10:9558"
+              "10.100.0.11:9558"
+            ];
+          }
+        ];
+        # Drop ephemeral scope units that cause unbounded series growth
+        metric_relabel_configs = [
+          {
+            source_labels = [ "name" ];
+            regex = "(session-.*\\.scope|run-.*\\.scope)";
+            action = "drop";
+          }
+        ];
+      }
+    ];
+  };
+}
+```
+
+> [!TIP]
+> Ephemeral `run-*.scope` and `session-*.scope` units from SSH logins or `systemd-run` invocations are the most common source of TSDB cardinality explosions on NixOS. Dropping them via `metric_relabel_configs` keeps `systemd_unit_state` bounded to persistent services.
+
+## OpenTelemetry Collector pipelines
+
+For applications emitting OTLP traces, metrics, and logs, `services.opentelemetry-collector` provides a declarative pipeline without coupling application code to specific backends:
+
+```nix
+{ ... }:
+{
+  services.opentelemetry-collector = {
+    enable = true;
+    settings = {
+      receivers.otlp.protocols = {
+        grpc.endpoint = "127.0.0.1:4317";
+        http.endpoint = "127.0.0.1:4318";
+      };
+
+      processors = {
+        memory_limiter = {
+          check_interval = "1s";
+          limit_mib = 512;
+          spike_limit_mib = 128;
+        };
+        batch = {
+          send_batch_size = 1024;
+          timeout = "5s";
+        };
+      };
+
+      exporters = {
+        otlp.endpoint = "tempo.internal.example:4317";
+        prometheusremotewrite.endpoint = "http://127.0.0.1:9090/api/v1/write";
+      };
+
+      service.pipelines = {
+        traces = {
+          receivers = [ "otlp" ];
+          processors = [ "memory_limiter" "batch" ];
+          exporters = [ "otlp" ];
+        };
+        metrics = {
+          receivers = [ "otlp" ];
+          processors = [ "memory_limiter" "batch" ];
+          exporters = [ "prometheusremotewrite" ];
+        };
+      };
+    };
+  };
+}
+```
+
+Always include `memory_limiter` as the first processor in every OTel pipeline; without it, a downstream backend outage causes the collector's batch queues to grow until the Linux OOM killer terminates the unit.
+
+## Declarative alerting and systemd failure hooks
+
+Keep alerting rules alongside the NixOS module that defines the service, so threshold changes are reviewed in the same commit as capacity changes:
+
+```nix
+{ pkgs, ... }:
+{
+  services.prometheus.rules = [
+    (builtins.toJSON {
+      groups = [
+        {
+          name = "nixos-host-health";
+          rules = [
+            {
+              alert = "SystemdUnitFailed";
+              expr = ''systemd_unit_state{state="failed"} == 1'';
+              "for" = "2m";
+              labels.severity = "critical";
+              annotations = {
+                summary = "Unit {{ $labels.name }} failed on {{ $labels.instance }}";
+              };
+            }
+            {
+              alert = "RootFilesystemNearlyFull";
+              expr = ''
+                (node_filesystem_avail_bytes{mountpoint="/"} /
+                 node_filesystem_size_bytes{mountpoint="/"}) < 0.10
+              '';
+              "for" = "5m";
+              labels.severity = "warning";
+              annotations = {
+                summary = "Less than 10% free space on / for {{ $labels.instance }}";
+              };
+            }
+          ];
+        }
+      ];
+    })
+  ];
+}
+```
+
+For critical single-host services where Prometheus might itself be down, attach a lightweight `OnFailure` systemd unit that posts directly to a webhook or writes a high-priority marker to a monitored endpoint.
+
+## Failure modes and verification
+
+| Failure mode | Symptom | Root cause | Fix |
+| :--- | :--- | :--- | :--- |
+| TSDB disk exhaustion | Prometheus enters crash-loop with `no space left on device` | Unbounded `retentionTime` without `--storage.tsdb.retention.size` | Set explicit `retention.size` below 80% of `/var/lib/prometheus2` capacity |
+| Cardinality explosion | Prometheus RSS spikes and query latency exceeds 10s | Scraping `run-*.scope` or unbounded HTTP path labels | Drop ephemeral scopes in `metric_relabel_configs` |
+| Missing journal logs | Shipper starts cleanly but forwards zero lines | Service runs with `DynamicUser=true` without `systemd-journal` group | Enable `journaldAccess = true` or add `SupplementaryGroups = [ "systemd-journal" ]` |
+| Exposed host internals | External scanners enumerate kernel and systemd units | `openFirewall = true` or `listenAddress = "0.0.0.0"` on exporters | Bind exporters to `127.0.0.1` or private WireGuard IP |
+
+Verify active listeners and scrape health after `nixos-rebuild switch`:
 
 ```bash
-journalctl --disk-usage
-du -sh /var/lib/prometheus2 2>/dev/null || du -sh /var/lib/prometheus 2>/dev/null || true
+# Confirm exporters are bound only to localhost or private mesh
+ss -tlnp | grep -E '9100|9558|9090|4317'
+
+# Verify Prometheus configuration syntax and active targets
+promtool check config /etc/prometheus/prometheus.yml
+curl -s http://127.0.0.1:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health: .health}'
 ```
 
----
-
-## Theory 9 — Authn in front of Grafana
-
-Never expose Grafana `3000` to the world bare. Patterns:
-
-1. Localhost + SSH tunnel
-2. Reverse proxy + SSO/basic auth
-3. VPN-only interface
-
----
-
-## Worked example — Minimal metrics module set
-
-```text
-modules/services/observability.nix
-  - prometheus listen localhost
-  - node exporter localhost
-docs/observability.md
-  - how to tunnel
-  - example PromQL: up, node_load1
-  - log commands for proxy/db
-```
-
----
-
-## Worked example — Runbook skeleton
-
-```markdown
-# docs/runbooks/service-down.md
-
-## Proxy 502
-journalctl -u caddy -b --no-pager | tail -100
-systemctl status lab-backend
-
-## Postgres
-journalctl -u postgresql -b --no-pager | tail -100
-sudo -u postgres psql -c 'SELECT 1;'
-
-## Secrets activation
-journalctl -b --no-pager | rg -i sops | tail
-```
-
----
-
-## Exercises
-
-### Exercise 1 — Choose path
-
-Write top of `docs/observability.md`:
-
-```markdown
-Primary path: metrics | logs-first | both
-Rationale: …
-```
-
-### Exercise 2A — Metrics path
-
-Enable Prometheus + node exporter (Grafana optional). Rebuild.
-
-```bash
-curl -sS http://127.0.0.1:9090/-/ready
-curl -sS http://127.0.0.1:9100/metrics | head
-```
-
-### Exercise 2B — Logs-first path
-
-Create a runbook with copy-pasteable `journalctl` lines for:
-
-1. Proxy
-2. PostgreSQL
-3. sops-related activation
-4. OCI container unit if any
-
-Add journald retention config if useful.
-
-### Exercise 3 — One service deep dive
-
-Pick proxy **or** postgres **or** node. Answer:
-
-- How do I know it is up?
-- How do I see last error?
-- What metric or log line changes when I break it deliberately?
-
-Perform a controlled break/fix (stop unit; observe; start).
-
-### Exercise 4 — Access path
-
-Document SSH tunnel **or** authenticated proxy. Prove you can view metrics/logs without opening world-readable admin UIs.
-
-### Exercise 5 — Update ports and isolation docs
-
-Mark 9090/9100/3000 as localhost-only (if used).
-
-### Exercise 6 — Capstone foreshadow
-
-List three signals you would want before a wipe/rebuild proof (e.g. free disk, proxy up, DB accepting connections).
-
-### Exercise 7 — One dashboard or one journal recipe
-
-Either export a minimal Grafana dashboard path **or** ship `docs/runbooks/service-down.md`.
-
-### Exercise 8 — Disk use snapshot
-
-```bash
-journalctl --disk-usage
-du -sh /var/lib/prometheus2 2>/dev/null || true
-```
-
-Record numbers in observability notes.
-
-### Exercise 9 — PromQL basics (metrics path)
-
-In Prometheus UI: run `up` and one node metric. Screenshot optional; notes required.
-
-### Exercise 10 — Password hygiene for Grafana
-
-If Grafana enabled, confirm no admin password in git.
-
-### Exercise 11 — Unit list for the slice
-
-```bash
-systemctl list-units --type=service --state=running | rg -i 'caddy|nginx|postgres|prometheus|grafana|podman' || true
-```
-
-### Exercise 12 — Error priority journal
-
-```bash
-journalctl -p err -b --no-pager | tail -30
-```
-
-### Exercise 13 — Tunnel muscle memory
-
-```bash
-ssh -L 9090:127.0.0.1:9090 lab
-```
-
-### Exercise 14 — Docs cross-link
-
-From `docs/observability.md`, link to `ports.md` and `proxy.md` paths (relative notes).
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Grafana/Prometheus on 0.0.0.0 public | Bind localhost; add auth |
-| Scrape target wrong | Check listen addresses |
-| Huge cardinality later | Keep lab exporters few |
-| Logs-only with no runbook | Write runbook |
-| Password in flake for Grafana | sops / setup procedure |
-| Thinking Nix replaces monitoring | It does not |
-| Disk full of journals/TSDB | Cap retention |
-| No break/fix | Do Exercise 3 |
-| Metrics without ports.md | Update docs |
-
----
-
-## Checkpoint
-
-- [ ] Observability path chosen and documented
-- [ ] Metrics stack running **or** logs runbook complete
-- [ ] One controlled break/fix observed
-- [ ] Admin interfaces not world-open
-- [ ] ports.md updated
-- [ ] Signals list for future ops
-- [ ] Disk usage noted
-- [ ] Access path (tunnel/auth) documented
-
-### Journal (optional)
-
-Write three personal gotchas before continuing.
-
----
+Related chapters: [Systemd via Nix](../03-nixos-host/07-systemd-via-nix.md) covers unit sandboxing and `OnFailure` hooks, and [Firewall discipline](05-firewall-discipline.md) covers interface-scoped access control.

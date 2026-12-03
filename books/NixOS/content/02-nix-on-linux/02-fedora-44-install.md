@@ -4,308 +4,154 @@ title: Install Nix on Fedora 44
 
 # Install Nix on Fedora 44
 
-**Goal:** Install Nix from **Fedora’s official packages**, enable the daemon (or choose single-user/rootless deliberately), verify flakes, and know where Fedora documents live on disk.
+Fedora 44 runs SELinux in `Enforcing` mode by default, uses Btrfs for the root filesystem, and enforces strict systemd unit confinement. A multi-user Nix installation (`nix-daemon`) must create `/nix`, allocate `nixbld` build users, register systemd socket and service units, and apply valid SELinux file contexts so `systemd` and unprivileged shells can execute binaries from `/nix/store`.
 
-> [!IMPORTANT]
-> Prefer **`dnf install nix`** on Fedora 44+ over the classic `curl | sh` upstream installer unless you have a specific reason (custom builds, non-Fedora policy). The distro package is the supported path for SELinux and `/nix` integration.
+## Pre-flight checks on Fedora 44
 
-
----
-
-## Prerequisites
-
-| Need | Check |
-|------|--------|
-| Fedora 44 (or current release with `nix` in repos) | `cat /etc/os-release` |
-| sudo | Wheel user |
-| Disk | Prefer **≥20 GB** free on the filesystem that will hold `/nix` |
-| Network | For first substitutes from cache.nixos.org |
+Before installing Nix, verify that SELinux status, disk space, and unprivileged user namespaces are healthy:
 
 ```bash
-free -h
+# Confirm Fedora release and SELinux mode
+cat /etc/fedora-release
+getenforce
+
+# Confirm at least 15-20 GB free on the filesystem hosting /nix
 df -h /
-# or wherever /nix will live
+
+# Confirm unprivileged user namespaces are enabled (should be > 0)
+sysctl user.max_user_namespaces
 ```
 
----
+> [!NOTE]
+> If you plan to put `/nix` on a dedicated Btrfs subvolume or separate partition, create and mount `/nix` **before** running the installer so the installer sets permissions and SELinux labels on the mounted directory rather than the underlying mountpoint.
 
-## Install modes (choose one)
+## Choosing an installer
 
-Fedora packaging supports several setups (see package docs):
+Two multi-user installation paths are common on Fedora 44:
 
-| Mode | Install sketch | Who builds | Best for |
-|------|----------------|------------|----------|
-| **Multi-user + daemon** (recommended) | `dnf install nix` + enable `nix-daemon` | `nixbld` users via daemon | Desktops, shared machines, matches NixOS mental model |
-| **Single-user** | install excluding daemon / singleuser subpackage | Your UID | Solo laptops if daemon undesired |
-| **Rootless / Atomic** | special `/nix` storage (bind mount) | Your UID / constrained | Silverblue, Kinoite, bootc images |
+| Aspect | Determinate Nix Installer | Upstream Nix Installer (`--daemon`) |
+| :--- | :--- | :--- |
+| Flakes & `nix-command` | Enabled by default | Disabled by default (manual `nix.conf` edit) |
+| Fedora SELinux handling | Built-in `fcontext` / labeling rules | May require manual `semanage`/`restorecon` on custom mounts |
+| Build users (`nixbld`) | Dynamic/static `nixbld1`..`nixbld32` | `nixbld1`..`nixbld32` |
+| Uninstaller | `/nix/nix-installer uninstall` | Manual unit, user, and `/nix` removal |
+| Configuration file | Manages `/etc/nix/nix.conf` (user edits go in `nix.custom.conf`) | Manages `/etc/nix/nix.conf` directly |
 
-This chapter emphasizes **multi-user daemon** on classic Workstation/Server, then notes Atomic.
+For Fedora 44 workstations and servers, the Determinate Nix Installer is the lowest-friction path because it pre-configures SELinux labels, enables flakes, and records a manifest for clean removal.
 
----
+## Multi-user installation with Determinate Nix Installer
 
-## Multi-user install (Workstation / Server)
-
-### 1. Install packages
+Run the installer from a user account with `sudo` privileges:
 
 ```bash
-sudo dnf install -y nix
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | \
+  sh -s -- install
 ```
 
-On some releases you may see related packages (`nix-daemon`, docs). Let dnf pull the recommended set.
+Review the proposed plan printed by the installer—creating `/nix`, adding `nixbld` users, writing `/etc/nix/nix.conf`, installing `nix-daemon.service` and `nix-daemon.socket`, and hooking shell startup scripts—then confirm execution.
+
+When the installation finishes, reload your shell environment (or open a new terminal):
 
 ```bash
-rpm -q nix
-rpm -ql nix | head
-ls /usr/share/doc/nix/ 2>/dev/null || true
+# Source the profile script in the current shell
+if [ -e /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]; then
+  . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+fi
 ```
 
-Read the Fedora-specific README if present:
+### Upstream installer alternative
+
+If your environment requires the upstream `nixos.org` installer instead, pass `--daemon` and enable flakes manually afterward:
 
 ```bash
-less /usr/share/doc/nix/README.fedora.md
-# or
-rpm -qd nix
+sh <(curl -L https://nixos.org/nix/install) --daemon
 ```
 
-### 2. Enable the daemon
+Then append `experimental-features = nix-command flakes` to `/etc/nix/nix.conf` and restart `nix-daemon`.
 
-```bash
-sudo systemctl enable --now nix-daemon.service
-systemctl status nix-daemon --no-pager
+## Post-install configuration
+
+With the Determinate installer, `/etc/nix/nix.conf` is managed by the installer; place local overrides in `/etc/nix/nix.custom.conf`. With the upstream installer, edit `/etc/nix/nix.conf` directly.
+
+A practical workstation and server baseline:
+
+```text
+# /etc/nix/nix.custom.conf (Determinate) or /etc/nix/nix.conf (upstream)
+experimental-features = nix-command flakes
+trusted-users = root @wheel
+max-jobs = auto
+cores = 0
 ```
 
-### 3. Groups and shell environment
+- `trusted-users = root @wheel` allows members of Fedora's `wheel` group to pass `--substituters` or `--extra-trusted-public-keys` on the CLI without daemon rejection.
+- `max-jobs = auto` and `cores = 0` let `nix-daemon` parallelize builds across all available CPU cores.
 
-Multi-user installs typically put builders in `nixbld` and may require your user in a group to talk to the daemon. Fedora’s README is authoritative; common pattern:
+> [!WARNING]
+> Adding a user or group to `trusted-users` grants root-equivalent capability via the Nix daemon (for example, importing unsigned NARs or overriding sandbox flags). Grant it only to administrative groups such as `@wheel`.
+
+Restart the daemon after changing configuration:
 
 ```bash
-# If docs say so:
-getent group nixbld
-groups   # ensure you can use nix after re-login
+sudo systemctl restart nix-daemon.service
 ```
 
-Log out/in or open a **new** login shell so profile snippets from `/etc/profile.d/` or `/nix/...` apply.
+## Verification and smoke tests
+
+Confirm the daemon, SELinux labels, store health, and flake evaluation all work end-to-end:
 
 ```bash
-# Common: bash/zsh pick up nix from profile.d
-bash -l -c 'command -v nix && nix --version'
-```
+# 1. Verify daemon socket and service
+systemctl status nix-daemon.socket nix-daemon.service --no-pager
 
-### 4. First smoke test
-
-```bash
+# 2. Verify CLI version and diagnostic checks
 nix --version
-nix doctor || true
+nix doctor
 
-# Classic hello (works even if you still learn modern CLI)
-nix-shell -p hello --run hello
+# 3. Verify SELinux context on /nix and nix-daemon binary
+ls -Zd /nix /nix/store
 
-# Modern CLI + flakes (Fedora enables flakes in packaging — verify):
-nix show-config | rg -n 'experimental-features|flakes|nix-command' || true
+# 4. Run an ephemeral package from nixpkgs without installing it
 nix run nixpkgs#hello
 ```
 
-If `nix run nixpkgs#hello` works, flakes + substitutes are alive.
+`nix doctor` checks store permissions, `nix-daemon` connectivity, and `PATH` ordering. A clean run exits `0` with no warnings.
 
----
+## Fedora 44 failure modes and fixes
 
-## Configure system vs user
+### SELinux AVC denials after moving or mounting `/nix`
 
-### Daemon / system config
+If you create a new Btrfs subvolume or mount `/nix` after installation, files under `/nix/store` may carry `unlabeled_t` or `default_t`, causing `systemd` or `nix-daemon` to fail with `Permission denied`.
 
-Multi-user security options often live in **`/etc/nix/nix.conf`** (read by the daemon). Examples operators care about:
-
-```bash
-# Inspect effective config
-nix show-config | rg -n 'sandbox|experimental|substituter|trusted'
-
-# Example: ensure sandbox (security) — only if not already set by package defaults
-# sudo tee -a /etc/nix/nix.conf <<'EOF'
-# sandbox = true
-# EOF
-# sudo systemctl restart nix-daemon
-```
-
-> [!WARNING]
-> Do not casually set `trusted-users = *` or disable sandbox “to go faster” on a daily driver. Prefer package defaults; change with intent.
-
-
-### User config
+Check recent denials and restore contexts:
 
 ```bash
-mkdir -p ~/.config/nix
+sudo ausearch -m avc -ts recent
+sudo restorecon -RF /nix
 ```
 
-Fedora may already enable flakes system-wide. If `nix flake` fails, set:
+If `/nix` is on a separate filesystem and `restorecon` does not assign `bin_t` / `lib_t` / `usr_t` properly, see [SELinux, atomic desktops, and ops](07-selinux-atomic-and-ops.md) for persistent `semanage fcontext` equivalence rules.
+
+### `PATH` missing Nix binaries in GUI or non-login shells
+
+Fedora's default `/etc/profile.d/nix-daemon.sh` runs for login shells. Wayland desktop sessions (GNOME/KDE) or terminal emulators launched without `--login` may lack `/nix/var/nix/profiles/default/bin` and `~/.nix-profile/bin` in `PATH`.
+
+Ensure `~/.bashrc` (or `~/.zshrc`) sources the Nix daemon profile if `nix` is not yet in `PATH`, or export `PATH` to the systemd user session via `~/.config/environment.d/10-nix.conf`:
+
+```text
+# ~/.config/environment.d/10-nix.conf
+PATH=$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:$PATH
+```
+
+### `error: experimental Nix feature 'flakes' is disabled`
+
+This occurs when using the upstream installer without adding `experimental-features = nix-command flakes` to `/etc/nix/nix.conf` and restarting `nix-daemon.service`. For one-off commands, pass `--extra-experimental-features 'nix-command flakes'`; permanently, add the setting to `nix.conf` and restart the daemon.
+
+## Clean uninstallation
+
+If you installed via the Determinate Nix Installer, remove Nix, `nix-daemon`, `nixbld` users, SELinux rules, and shell hooks with a single command:
 
 ```bash
-cat >> ~/.config/nix/nix.conf <<'EOF'
-experimental-features = nix-command flakes
-EOF
+/nix/nix-installer uninstall
 ```
 
-Re-check:
-
-```bash
-nix show-config | rg experimental-features
-```
-
----
-
-## Single-user mode (optional)
-
-When you intentionally avoid the daemon (read Fedora docs for exact package names):
-
-```bash
-# Illustrative — confirm package set on your release:
-# sudo dnf install nix --exclude nix-daemon
-# or: sudo dnf install nix-singleuser
-```
-
-Typical consequences:
-
-- Builds run as your user
-- Socket/daemon workflow differs
-- Closer to “my laptop only,” farther from NixOS’s always-daemon world
-
-If you plan NixOS soon, **prefer multi-user** so daemon habits match.
-
----
-
-## Atomic / immutable desktops (Silverblue, Kinoite, bootc)
-
-Immutable systems often make **`/nix` not writable** as a normal directory. Community patterns:
-
-1. Store data under `/var/nix` (writable)
-2. **Bind-mount** `/var/nix` → `/nix` (Nix rejects a mere symlink for the store root in many setups)
-
-Example systemd mount unit (adapt paths; verify against current Atomic guidance):
-
-```ini
-# /etc/systemd/system/nix.mount  (illustrative)
-[Unit]
-Description=Bind mount /var/nix to /nix
-
-[Mount]
-What=/var/nix
-Where=/nix
-Type=none
-Options=bind
-
-[Install]
-WantedBy=local-fs.target
-```
-
-```bash
-sudo mkdir -p /var/nix /nix
-sudo systemctl daemon-reload
-sudo systemctl enable --now nix.mount
-# then install/enable nix packages per Atomic docs
-```
-
-Also expect **SELinux** labeling steps on some images. Prefer Fedora documentation and the `nix` package README over blog posts when they disagree.
-
----
-
-## Verify deeply (acceptance checklist)
-
-```bash
-# Binary + version
-nix --version
-
-# Daemon (multi-user)
-systemctl is-active nix-daemon
-
-# Store exists and is a directory (not a broken symlink)
-findmnt /nix || ls -ld /nix
-df -h /nix
-
-# Flake metadata (network)
-nix flake metadata nixpkgs --json | head -c 200; echo
-
-# Build something small and inspect store path
-nix build nixpkgs#hello --print-out-paths
-nix path-info -r $(nix build nixpkgs#hello --print-out-paths) | head
-```
-
-Record versions in your lab notes:
-
-```bash
-mkdir -p ~/lab/nixos-book/nix-on-linux
-{
-  echo "date: $(date -Iseconds)"
-  echo "os: $(. /etc/os-release; echo $PRETTY_NAME)"
-  nix --version
-  rpm -q nix
-  systemctl is-active nix-daemon || echo "daemon inactive"
-} | tee ~/lab/nixos-book/nix-on-linux/install-record.txt
-```
-
----
-
-## Upstream installer vs Fedora package
-
-| | Fedora `dnf` package | Upstream multi-user script |
-|--|----------------------|----------------------------|
-| SELinux | Integrated for Fedora | Often needs extra steps |
-| Updates | `dnf upgrade` | Separate Nix upgrade story |
-| Flakes | Packaged defaults (enabled OOTB historically) | You enable experimental features |
-| Support story | Fedora + Nix communities | Nix upstream |
-| Custom Nix builds | Harder | Easier |
-
-You can still use **nixpkgs** the same way either way. This book assumes **Fedora packaging** on F44+.
-
----
-
-## Uninstall / reset notes
-
-If you need a clean slate (lab machine):
-
-```bash
-# Stop daemon first
-sudo systemctl disable --now nix-daemon 2>/dev/null || true
-# Remove packages
-sudo dnf remove nix
-# WARNING: deleting the store removes all Nix software
-# sudo rm -rf /nix
-```
-
-Only wipe `/nix` if you accept redownloading everything.
-
----
-
-## Common failures
-
-| Symptom | Likely cause | Direction |
-|---------|--------------|-----------|
-| `nix: command not found` | No login shell / PATH | New login; check profile.d |
-| Cannot connect to daemon | `nix-daemon` down; permissions | `systemctl status nix-daemon`; groups |
-| Flakes experimental error | features not enabled | `~/.config/nix/nix.conf` or `/etc/nix/nix.conf` |
-| SELinux denials | Mislabel / non-Fedora install | `ausearch -m avc -ts recent`; prefer dnf package |
-| `/nix` read-only | Atomic without bind mount | Atomic section above |
-| Disk full during build | Store on small root | Move store / free space / GC later chapter |
-
----
-
-## Lab
-
-1. Complete multi-user install on Fedora 44.
-2. Capture `install-record.txt` as above.
-3. Run `nix run nixpkgs#cowsay -- "fedora+nix"`.
-4. Skim `/usr/share/doc/nix/` and note three Fedora-specific warnings in your lab journal.
-
----
-
-## Checkpoint
-
-- [ ] `nix run nixpkgs#hello` succeeds
-- [ ] Daemon mode intentional (or single-user/rootless documented)
-- [ ] You know where **system** vs **user** `nix.conf` live
-- [ ] Free space plan for `/nix` written down
-
----
-
-## Further depth
-
-- [Store, profiles, GC](03-store-profiles-and-gc.md)
-- Concepts: [Modern CLI](../01-concepts/07-modern-cli.md), [Flakes](../01-concepts/08-flakes-devshell.md)
+For an upstream `--daemon` installation, stop and disable `nix-daemon.socket` and `nix-daemon.service`, remove the `nix-daemon` systemd unit files under `/etc/systemd/system/`, remove the Nix lines from `/etc/bashrc`, `/etc/zshrc`, and `/etc/profile.d/nix.sh`, delete `/etc/nix` and `/nix`, and remove the `nixbld` group and `nixbld1`–`nixbld32` users.

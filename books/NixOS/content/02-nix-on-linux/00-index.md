@@ -4,117 +4,63 @@ title: Nix on Linux — Fedora bridge path
 
 # Nix on Linux — Fedora bridge path
 
-This part is the **on-ramp**: run the full **Nix package manager** on a normal Linux distribution—especially **Fedora 44+**, which now ships Nix officially—so you learn store, flakes, profiles, Home Manager, and project shells **without** replacing your OS yet.
+Running Nix on an existing Linux distribution gives you reproducible developer shells, pinned CLI tooling, and declarative user environments without replacing the host kernel, bootloader, systemd, or distro package manager. Using Fedora (Workstation, Server, or Atomic/Silverblue) as the host OS separates **system-level hardware and distro plumbing** from **portable developer and user-space environments**.
 
-When you later install **NixOS**, almost nothing you practice here is wasted. You already speak store paths, locks, `nix develop`, GC roots, and declarative user config. NixOS then “only” adds: module system for the *machine*, generations for the *bootloader*, and system-wide rebuilds.
+## Architecture on a Fedora host
 
-> [!TIP]
-> **Who this part is for**
->
-> - Daily driver is **Fedora 44** (or nearby: F43+, EPEL packaging where available)
-> - You want Nix **skills** before a full distro switch
-> - You already finished (or skimmed) **Concepts** (`01-concepts/`)
-> - You are *not* ready to wipe the host for NixOS this week
->
-> If you only have a spare disk/VM and want the OS immediately, you can jump to **NixOS host**—but this bridge still pays off for multi-machine workflows (Fedora laptop + NixOS server is a common end state).
+On a standard Linux host, Nix installs into `/nix` and runs a privileged background builder (`nix-daemon.service`) managed by the host's `systemd`:
 
+- **`/nix/store`**: Immutable, content-isolated package store owned by `root` and written only by `nix-daemon`.
+- **`nix-daemon.service`**: Executes builds in unprivileged `nixbld*` user namespaces without touching `/usr`.
+- **Host OS boundary**: Fedora continues to manage the kernel, `systemd`, `NetworkManager`, `firewalld`, `SELinux`, display servers, and hardware drivers via `dnf` or `rpm-ostree`.
+- **User-space layer**: `nix develop`, `nix shell`, and standalone Home Manager manage compilers, language toolchains, dotfiles, and CLI utilities inside `/nix/store` and `~/.local/state/nix`.
 
----
+> [!IMPORTANT]
+> Never use Nix to replace core host-integrated components (kernel modules, `systemd`, PAM, `glibc` for host services, or display-driver kernel interfaces) on a non-NixOS distribution. Keep the boundary clean: Fedora owns the machine; Nix owns projects and user tooling.
 
-## Why Fedora 44 matters
+## Chapter map
 
-Historically, Nix on Fedora meant the upstream multi-user installer, SELinux friction, and awkward ownership of `/nix`.
+| Chapter | Scope |
+| :--- | :--- |
+| [Why Nix on Linux](01-why-nix-on-linux.md) | Value proposition, isolation boundaries, and when a bridge host beats full NixOS |
+| [Fedora 44 install](02-fedora-44-install.md) | Installing Nix with SELinux-compatible installers and verifying `nix-daemon` |
+| [Store, profiles, and GC](03-store-profiles-and-gc.md) | Managing `/nix/store` disk usage, user profiles, and `nix-collect-garbage` |
+| [Chroot stores without root](03b-chroot-stores-without-root.md) | Running Nix in restricted environments without root privileges or `/nix` |
+| [Daily CLI and devShells](04-daily-cli-and-devshells.md) | Flakes, `nix develop`, `direnv`, and `nix-direnv` workflows |
+| [nix-shell shebang scripts](04b-nix-shell-shebang-scripts.md) | Writing portable, self-contained executable scripts with pinned dependencies |
+| [Home Manager standalone](05-home-manager-standalone.md) | Declarative dotfiles and user packages without NixOS |
+| [DNF and Nix coexistence](06-dnf-and-nix-coexistence.md) | `PATH` precedence, OpenGL/Vulkan (`nixGL`), and avoiding library collisions |
+| [SELinux, Atomic, and ops](07-selinux-atomic-and-ops.md) | Handling SELinux contexts, Fedora Silverblue/Atomic `/nix` mounts, and upgrades |
+| [Bridge to NixOS](08-bridge-to-nixos.md) | Extracting your standalone Home Manager and flake inputs into a NixOS host config |
 
-**Fedora Change: Nix package tool** (feature for Fedora 44) plus approval of **`/nix`** for the distro package changed that:
+## Ownership matrix: Fedora vs. Nix
 
-| Before (typical) | Fedora 44+ packaged path |
-|------------------|---------------------------|
-| `curl \| sh` Determinate/upstream installer | `sudo dnf install nix` |
-| Manual SELinux babysitting | Policy-integrated Fedora build |
-| Flakes often left experimental | **Flakes enabled out of the box** (Fedora packaging) |
-| Atomic desktops painful | Documented **rootless / bind-mount** patterns |
+| Component | Owned by Fedora (`dnf` / `rpm-ostree`) | Owned by Nix / Home Manager |
+| :--- | :--- | :--- |
+| Kernel, initramfs, bootloader | Yes | No |
+| `systemd` system units & `firewalld` | Yes | No |
+| GPU drivers & Mesa/Vulkan ICDs | Yes | No (wrap Nix GUI apps with `nixGL` if needed) |
+| Language toolchains (`go`, `rust`, `python`, `node`) | No | Yes (per-project `devShells`) |
+| Daily CLI tools (`ripgrep`, `jq`, `neovim`, `tmux`) | No | Yes (standalone Home Manager) |
+| Shell config & dotfiles (`.zshrc`, `git`, `ssh`) | No | Yes (Home Manager) |
 
-Upstream discourse and Fedora packaging notes also describe **nix-daemon multi-user**, **single-user**, and **pure rootless** modes (especially useful on Atomic/bootc-style systems). Always confirm with `/usr/share/doc/nix/README.fedora.md` on your machine—Fedora packaging details evolve faster than this notebook.
+## Pre-flight verification on an installed host
 
-**Baseline for this book still applies:** treat **Nix 2.34-class** tooling and **nixpkgs 26.05** pins as the comparison point when you write flakes.
-
----
-
-## What you will learn here
-
-| Chapter | You leave able to… |
-|---------|---------------------|
-| [Why Nix on Linux](01-why-nix-on-linux.md) | Map package manager vs OS; design a dual-stack life (dnf + Nix) |
-| [Fedora 44 install](02-fedora-44-install.md) | Install daemon or single-user; verify; read Fedora docs on disk |
-| [Store, profiles, GC](03-store-profiles-and-gc.md) | Own profiles without snowflaking; GC safely; see roots |
-| [Nix without /nix](03b-chroot-stores-without-root.md) | Run a rootless chroot store (`--store DIR`); know why relabelling the store dir kills the cache |
-| [CLI + devShells](04-daily-cli-and-devshells.md) | Daily `nix build/run/develop/shell`; flake projects; direnv |
-| [Shebang scripts](04b-nix-shell-shebang-scripts.md) | Self-contained `#! nix-shell` / `#! nix` scripts with pinned deps |
-| [Home Manager standalone](05-home-manager-standalone.md) | Declarative user environment **on Fedora** |
-| [dnf + Nix coexistence](06-dnf-and-nix-coexistence.md) | Decide what belongs where; avoid PATH wars |
-| [SELinux, Atomic, ops](07-selinux-atomic-and-ops.md) | Survive enforcing SELinux; Atomic `/nix` bind; disk ops |
-| [Bridge to NixOS](08-bridge-to-nixos.md) | Port habits into first `nixosConfigurations` host |
-
----
-
-## Suggested study path
-
-```text
-Concepts (store, language, flakes)
-        │
-        ▼
-┌───────────────────────────────┐
-│  Nix on Linux (you are here:  │
-│  Fedora daily driver)         │
-└───────────────┬───────────────┘
-                │ same flake skills
-                ▼
-        NixOS host (machine as code)
-                │
-                ▼
-        Home Manager as NixOS module
-        (you already know standalone HM)
-```
-
-| Path | Order |
-|------|--------|
-| **Recommended** | Concepts → this part → NixOS host → Home layout part (skim what you already know) |
-| **Already installed Nix via curl** | Start at install chapter for **Fedora packaging migration**, then continue |
-| **Atomic desktop only** | Install + SELinux/Atomic chapter early |
-
----
-
-## Lab workspace
+After completing installation, confirm the daemon, SELinux mode, and Nix evaluator are healthy before building project flakes:
 
 ```bash
-mkdir -p ~/lab/nixos-book/nix-on-linux
-cd ~/lab/nixos-book/nix-on-linux
-git init   # optional but recommended
+# Verify nix-daemon is active and socket is reachable
+systemctl is-active nix-daemon.service
+
+# Run built-in diagnostics (checks store permissions, substituters, and PATH)
+nix doctor
+
+# Confirm SELinux is enforcing without blocking nix-daemon
+getenforce
 ```
 
-Keep experiments **outside** critical personal data. The store under `/nix` will grow—budget **20–50+ GB** if you build many shells.
+## Common bridge-host pitfalls
 
----
-
-## Exit gate (before NixOS host)
-
-- [ ] `nix --version` works after reboot
-- [ ] Multi-user **or** intentional single-user/rootless mode documented in your notes
-- [ ] Flakes work: `nix flake metadata nixpkgs` (or a personal flake)
-- [ ] You can enter a project `devShell` and have teammates reproduce it via `flake.lock`
-- [ ] You understand **profile** vs **devShell** vs **system packages** (NixOS later)
-- [ ] Home Manager standalone rebuild succeeds for at least shell + git + editor snippet
-- [ ] You can explain what moves to NixOS later (modules, generations, boot) without panic
-
----
-
-## Further depth (this book)
-
-| Next | Part |
-|------|------|
-| Install and own a machine | `03-nixos-host/` |
-| Flake layout + HM as system module | `04-home-and-flake-layout/` |
-| Packaging craft | `06-packaging/` |
-| **ROS 2 robotics env** (overlay + flakes) | [ROS 2 with nix-ros-overlay](../06-packaging/12-ros2-nix-ros-overlay.md) |
-
-Official docs win when notes disagree: [nix.dev](https://nix.dev/), [NixOS manual](https://nixos.org/manual/nixos/stable/), Fedora `/usr/share/doc/nix/`, [Fedora Nix Change](https://fedoraproject.org/wiki/Changes/Nix_package_tool).
+- **GPU-accelerated Nix GUI apps failing on non-NixOS**: Nix-built OpenGL/Vulkan binaries look for drivers inside `/nix/store` rather than Fedora's `/usr/lib64`. Install GUI apps via Fedora (`dnf`/Flatpak) or wrap Nix GUI binaries with `nixGL`.
+- **`PATH` ordering surprises**: If `/usr/bin` precedes `~/.nix-profile/bin` in `PATH`, Fedora's older system binaries shadow Nix-managed tools. Verify shell initialization order in `/etc/profile.d/nix.sh` and Home Manager's `sessionVariables`.
+- **SELinux denials on `/nix` after upgrades**: Restoring or migrating `/nix` across filesystems can drop SELinux file contexts. Always verify `ausearch -m avc -ts recent` if `nix-daemon` fails to start after a host upgrade.

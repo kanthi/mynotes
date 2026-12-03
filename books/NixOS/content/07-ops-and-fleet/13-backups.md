@@ -4,82 +4,55 @@ title: Backup story
 
 # Backup story
 
-**Goal:** Pick **one** backup system (**Restic**, **Borg**, or **ZFS send**), declare it in NixOS, and complete a **restore drill of state** (not only a successful backup job log).
+On NixOS, the operating system itself is disposable: `/nix/store`, `/etc`, and systemd units can be reconstructed deterministically from your Git repository and `flake.lock`. What cannot be reconstructed from Git is mutable state—PostgreSQL data directories, `/var/lib` application state, user home directories, and host identity keys. A NixOS backup strategy backs up only that irreplaceable state, encrypts it client-side, and verifies restores on a schedule.
 
-> [!NOTE]
-> Flakes rebuild systems; they do not recreate Postgres, SQLite, photos, or `/persist`. Pair with the disaster recovery chapter later: rebuild OS from git+keys, restore **state** from backups.
+## Separating Disposable Store Paths from Stateful Data
 
+Before configuring a backup job, classify host directories into three tiers:
 
-## Why this day exists
+| Tier | Examples | Backup Policy |
+| :--- | :--- | :--- |
+| **Declarative / Reproducible** | `/nix/store`, `/etc`, `/usr`, `/run` | **Never back up.** Rebuilt from your flake. |
+| **Ephemeral / Cache** | `/var/cache`, `/tmp`, `**/node_modules`, `.direnv` | **Exclude.** High churn, zero recovery value. |
+| **Irreplaceable State** | `/var/lib/postgresql`, `/var/lib/acme`, `/srv`, `/home` | **Back up & encrypt.** Requires consistent snapshots or dumps. |
 
-Capstones fail when “declarative” is confused with “immortal data.” Today is the state half of disaster recovery. A green `restic snapshots` line without a restore is theatre.
+If your host uses [Impermanence](02-impermanence.md), your persistent mount (such as `/persist`) already isolates Tier 3 state from everything else, making backup path selection trivial.
 
----
+## Declarative Restic Backups in NixOS
 
-## Theory 1 — What to back up
-
-| Include | Exclude |
-|---------|---------|
-| `/persist` / service state dirs | `/nix/store` (rebuild from flake) |
-| Database dumps or consistent snapshots | Ephemeral caches, `/tmp` |
-| Secrets **materials** you cannot reissue easily | Cloud provider API caches |
-| User home select paths | `result` symlinks, build trees |
-| Backup tool config references | The entire OS image as only strategy |
-
-**Rule:** If wipe+reinstall cannot recreate it from git+keys+cache, it needs a backup story.
-
-### Inventory questions
-
-1. What does the impermanence chapter impermanence already send to `/persist`?
-2. What does your the data service pattern chapter data service write?
-3. What keys exist only once (age, SSH CA, ACME account)?
-4. What would embarrass you if lost (homelab photos vs throwaway metrics)?
-
----
-
-## Theory 2 — Tool choice (pick one)
-
-| Tool | Strengths | Notes |
-|------|-----------|-------|
-| **Restic** | Simple; many backends (S3, B2, SFTP, local) | Encrypted snapshots; prune policies |
-| **Borg** | Dedup; mature; SSH repos | Borgmatic helper common on NixOS |
-| **ZFS send/recv** | Excellent for ZFS hosts | Not an application-level portable tool |
-
-This book accepts any **one** done well. Switching tools mid-day is thrash—pick and finish.
-
-### 3-2-1 reminder
-
-| Idea | Lab minimum |
-|------|-------------|
-| 3 copies | Live + backup + offsite note |
-| 2 media | Disk + remote/object |
-| 1 offsite | Even “friend’s SFTP” or second VPS |
-
-Local-only lab is fine for learning **if** you write the offsite sentence for real systems.
-
----
-
-## Theory 3 — Restic on NixOS (shape)
+`services.restic.backups` generates systemd services and timers that run encrypted, deduplicated snapshots to S3-compatible object storage, Backblaze B2, SFTP, or `rest-server`.
 
 ```nix
 { config, pkgs, ... }:
 {
-  # Prefer sops-nix for repository password / access keys (the sops-nix chapter)
-  # sops.secrets.restic-password = { … };
-
-  services.restic.backups.lab = {
+  services.restic.backups.primary = {
     initialize = true;
-    passwordFile = config.sops.secrets.restic-password.path;
-    repository = "sftp:backup@backup-host:/backups/lab";
-    # or "s3:s3.amazonaws.com/bucket/lab"
+    repository = "s3:https://s3.us-east-1.amazonaws.com/my-homelab-restic";
+
+    # Encrypted via sops-nix or agenix; never store plaintext in /nix/store
+    passwordFile = config.sops.secrets."restic/repo-password".path;
+    environmentFile = config.sops.secrets."restic/s3-env".path;
+
     paths = [
-      "/persist"
-      "/var/lib/myapp"
+      "/var/lib"
+      "/home"
+      "/srv"
     ];
+
+    exclude = [
+      "/var/lib/docker"
+      "/var/lib/systemd/coredump"
+      "/home/*/.cache"
+      "/home/*/.local/share/Trash"
+      "**/.direnv"
+    ];
+
     timerConfig = {
-      OnCalendar = "daily";
+      OnCalendar = "02:30";
+      RandomizedDelaySec = "15m";
       Persistent = true;
     };
+
     pruneOpts = [
       "--keep-daily 7"
       "--keep-weekly 4"
@@ -89,217 +62,82 @@ Local-only lab is fine for learning **if** you write the offsite sentence for re
 }
 ```
 
-Exact module options: check `man configuration.nix` / search.nixos.org for your **26.05** pin if attribute names shift.
+> [!IMPORTANT]
+> Never use `builtins.toFile` or string literals in Nix for `passwordFile` or `environmentFile`. Anything evaluated into `/nix/store` is world-readable (`0444`) by every local user and persists across generations. Provision backup credentials via `sops-nix` or `agenix` so they decrypt into `/run/secrets/` with `0400` permissions.
 
-### Borgmatic sketch
+## Consistent Database and Stateful Service Backups
+
+Copying `/var/lib/postgresql` or a live SQLite file while a service writes to disk produces torn pages and corrupted WAL segments. Handle databases with one of two patterns:
+
+### Pattern 1: Pre-Snapshot Logical Dumps
+
+Use `services.postgresqlBackup` (which runs `pg_dumpall` or per-database `pg_dump` to `/var/backup/postgresql` before Restic runs) or `backupPrepareCommand` for SQLite:
 
 ```nix
+{ config, pkgs, ... }:
 {
-  services.borgmatic.enable = true;
-  # services.borgmatic.settings = { … };
-  # or environment.etc."borgmatic.d/lab.yaml".text = …;
-}
-```
+  services.postgresqlBackup = {
+    enable = true;
+    location = "/var/backup/postgresql";
+    compression = "zstd";
+    startAt = "02:00";
+  };
 
-### ZFS
-
-```bash
-zfs snapshot tank/persist@day69
-zfs send -v tank/persist@day69 | ssh backup zfs recv -F backup/lab/persist
-```
-
-Declare snapshot timers via Nix modules or sanoid/syncoid if you go that ecosystem. Still do a **restore drill** (recv to a scratch dataset, mount, verify files).
-
----
-
-## Theory 4 — Consistency
-
-| Data | Technique |
-|------|-----------|
-| Postgres | `backupPrepareCommand` dump or brief stop / native snapshot |
-| SQLite | Stop service or `.backup` API; avoid mid-write copies |
-| VM disks | Hypervisor snapshot or fs freeze |
-| Mutable logs | Optional; size-cap |
-| Mail / queues | App-native export |
-
-```nix
-services.restic.backups.lab.backupPrepareCommand = ''
-  mkdir -p /var/backup
-  ${pkgs.sudo}/bin/sudo -u postgres \
-    ${pkgs.postgresql}/bin/pg_dumpall > /var/backup/pg.sql
-'';
-# include /var/backup/pg.sql in paths
-```
-
-Inconsistent DB files that “restored” but won’t start are not a successful drill.
-
----
-
-## Theory 5 — Restore is the product
-
-```bash
-# Restic example
-export RESTIC_REPOSITORY=…
-export RESTIC_PASSWORD_FILE=…
-restic snapshots
-restic restore latest --target /tmp/restore-drill
-# verify files; for DB: restore dump into disposable instance
-```
-
-### Success criteria
-
-| Level | Meaning |
-|-------|---------|
-| Files on disk | Necessary but insufficient |
-| Service starts | Better |
-| Application-usable state | **Done** for the backups chapter |
-| Timed RTO/RPO notes | Ops maturity |
-
-Write `RESTORE.md` with commands a tired operator can paste.
-
----
-
-## Theory 6 — Secrets and backup encryption
-
-| Concern | Practice |
-|---------|----------|
-| Repo password | sops-nix / agenix path; not world-readable |
-| Encryption keys only on source host | **Fails** disaster recovery—offsite custody |
-| Backing up decrypted `/run/secrets` | Usually wrong; back up encrypted materials + key custody story |
-| Same disk as source | Not a disaster backup |
-
-Restic/Borg encrypt client-side; you still need the password after wipe (the disaster recovery chapter).
-
----
-
-## Worked example — local restic lab (no cloud)
-
-```nix
-{
-  services.restic.backups.local = {
-    initialize = true;
-    passwordFile = "/persist/secrets/restic-password"; # lab only; prefer sops
-    repository = "/mnt/backup-disk/restic-lab";
-    paths = [ "/persist/PROOF" "/var/lib/myapp" ];
-    timerConfig.OnCalendar = "hourly";
+  services.restic.backups.primary = {
+    # Dump SQLite databases safely using the .backup API before snapshotting
+    backupPrepareCommand = ''
+      mkdir -p /var/backup/sqlite
+      ${pkgs.sqlite}/bin/sqlite3 /var/lib/forgejo/data/forgejo.db \
+        ".backup '/var/backup/sqlite/forgejo.db'"
+    '';
+    backupCleanupCommand = ''
+      rm -f /var/backup/sqlite/forgejo.db
+    '';
+    paths = [
+      "/var/backup/postgresql"
+      "/var/backup/sqlite"
+    ];
+    exclude = [
+      "/var/lib/postgresql"
+    ];
   };
 }
 ```
 
-```bash
-echo important-state | sudo tee /persist/PROOF
-sudo systemctl start restic-backups-local.service
-sudo systemctl status restic-backups-local.service --no-pager
-sudo restic -r /mnt/backup-disk/restic-lab snapshots
-sudo rm /persist/PROOF
-sudo restic -r /mnt/backup-disk/restic-lab restore latest --target /tmp/r
-sudo install -D /tmp/r/persist/PROOF /persist/PROOF
-cat /persist/PROOF
-```
+### Pattern 2: Atomic Filesystem Snapshots (ZFS / Btrfs)
 
----
+For multi-terabyte datasets where logical dumps are too slow, take a read-only ZFS or Btrfs snapshot inside `backupPrepareCommand`, back up the `.zfs/snapshot/` mount, and destroy the snapshot in `backupCleanupCommand`.
 
-## Worked example — RTO/RPO honesty
+## Verification, Monitoring, and Restore Drills
 
-```markdown
-## Lab targets (not production promises)
-- RPO: up to 24h (daily timer) — last successful snapshot time: …
-- RTO: ~30–60 min to restore PROOF + app dir on empty disk (measured: …)
-- Not included: full bare-metal with SB/TPM re-enroll (the Secure Boot/TPM chapter)
-```
-
----
-
-## Lab — multi-step
-
-Suggested notes: `~/lab/nixos/ch69`
-
-### Step 1 — Choose tool
-
-Write choice + backend (local disk, SFTP, S3-compatible) in NOTES.
-
-### Step 2 — State inventory
-
-List paths tied to services you run (reuse the impermanence chapter inventory). Mark each: rebuildable from git vs must backup.
-
-### Step 3 — Declare backup job in Nix
-
-Wire secrets properly if possible (sops). Commit module + docs.
-
-### Step 4 — First backup
-
-Run service once; list snapshots; capture logs.
+An unverified backup is a liability. Schedule integrity checks and practice restores regularly:
 
 ```bash
-mkdir -p ~/lab/nixos/ch69
-sudo systemctl start restic-backups-lab.service  # name may vary
-journalctl -u restic-backups-lab.service -n 100 --no-pager \
-  | tee ~/lab/nixos/ch69/backup.log
+# Verify repository metadata and read 5% of packed data blobs
+sudo restic-primary check --read-data-subset=5%
+
+# List recent snapshots
+sudo restic-primary snapshots
+
+# Restore a single directory to a staging path for verification
+sudo restic-primary restore latest --target /tmp/restore-test --include /var/backup/postgresql
 ```
 
-### Step 5 — Restore drill (required)
+Notice that NixOS creates a convenience wrapper binary `restic-<name>` (here `restic-primary`) pre-configured with the repository URL, password file, and environment file from your NixOS module.
 
-Delete or move a **lab** file; restore; verify content byte-for-byte or known string.
+### Alerting on Silent Timer Failures
 
-### Step 6 — DB drill (if you have the data service pattern chapter DB)
+If a Restic timer fails at 02:30, nobody notices until a disk dies unless systemd reports the failure. Attach an `OnFailure=` unit or export systemd unit states via Prometheus `node_exporter`:
 
-Dump → backup → drop table/schema in lab → restore dump → query. If no DB, write N/A with reason.
-
-### Step 7 — Offsite note
-
-Even local-only lab needs a sentence on offsite/3-2-1 for real systems.
-
-### Step 8 — Runbook
-
-`docs/RESTORE.md`:
-
-- Prerequisites (password location, repo URL)
-- List snapshots
-- Restore commands
-- Service restart order
-- Lab RTO/RPO numbers
-
-### Step 9 — Negative cases table
-
-| Failure | Detection | Response |
-|---------|-----------|----------|
-| Timer silent fail | monitoring / `systemctl --failed` | |
-| Repo full | prune / expand | |
-| Wrong password after wipe | key custody | |
-| Restored inconsistent DB | prepare hooks | |
-
----
-
-## Common gotchas
-
-| Symptom / mistake | What to do |
-|-------------------|------------|
-| Backed up `/nix` only | Useless for state; fix paths |
-| Password in world-readable file | sops/agenix; modes |
-| Never pruned | Fill disk; set keep policy |
-| Restored files, app still broken | Consistent DB story |
-| Same disk as source | Not a disaster backup |
-| Encryption keys only on source host | Offsite key custody |
-| “Backup works” without restore | Fail the day until restore proves |
-| Hardlink confusion with optimise | Know tool behavior (the GC hygiene chapter) |
-
----
-
-## Checkpoint
-
-- [ ] One tool chosen and declared in NixOS
-- [ ] Backup job succeeds with log proof
-- [ ] Restore drill completed with proof
-- [ ] `RESTORE.md` written with RTO/RPO honesty
-- [ ] Store vs state distinction clear in notes
-- [ ] Secrets for repo password handled sanely
-- [ ] Three personal gotchas
-
-### Commit
-
-```bash
-git add .
-git commit -m "day69: backup + restore drill"
+```nix
+{
+  systemd.services."restic-backups-primary".unitConfig.OnFailure = "notify-failure@%n.service";
+}
 ```
 
-Write three personal gotchas before continuing.
+## Key Management and Failure Modes
+
+- **The bootstrap paradox**: If the Restic repository password and S3 credentials live only inside the host's encrypted `sops-nix` secrets—and the host's age/SSH key is only on the dead disk—you cannot decrypt your backups. Store your Restic repository password and master recovery `age` key in an offline password manager or hardware token separate from the host.
+- **Ransomware / accidental `forget --prune`**: Configure object lock (WORM) or append-only credentials on the backup bucket (`rest-server --append-only` or S3 Object Lock) so a compromised host can upload new snapshots but cannot delete historical ones.
+- **Stale repository locks**: If a host loses power mid-backup, subsequent runs fail with `repository is already locked`. Inspect active hosts and clear stale locks manually with `sudo restic-primary unlock`.
+- **Restic vs. BorgBackup**: `services.borgbackup.jobs` is an equally mature alternative when backing up to an SSH-accessible storage box (`borg+ssh://`) rather than S3 object storage; avoid backing up over FUSE mounts, and always pin the remote Borg version compatibility.
