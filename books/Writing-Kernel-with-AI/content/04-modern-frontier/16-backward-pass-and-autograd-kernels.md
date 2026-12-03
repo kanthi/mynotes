@@ -1,177 +1,169 @@
 ---
 title: Backward-Pass Kernels and Autograd Integration
 ---
-
 # Backward-Pass Kernels and Autograd Integration
 
-## Thesis
+![Backward-pass kernels illustrating FlashAttention O(N) log-sum-exp saving and SRAM recomputation alongside torch.library autograd and float64 finite-difference verification](../../images/diagram-backward-autograd-kernels.svg)
 
-Writing a fast forward kernel only solves half of training—and skipping the backward kernel leaves PyTorch falling back to slow, memory-hungry eager ops during `loss.backward()`. **Backward-pass kernels flip the engineering tradeoffs of forward kernels**: instead of caching huge intermediate matrices ($S, P$ in attention or $\mathrm{silu}(a)$ in SwiGLU), you save only compact $O(N)$ statistics (`LSE`, `rstd`), **recompute intermediates inside SRAM**, manage transposed gradient accumulations (`dK`, `dV`, `dW`) without atomic bottlenecks, and wire everything into `torch.library` so `opcheck`, `gradcheck`, and `torch.compile(fullgraph=True)` all pass.
+Writing a fast forward kernel solves only half of a training workload. In reverse-mode automatic differentiation, the backward pass typically consumes $2\times$ to $2.5\times$ the FLOPs of the forward pass and introduces two structural hazards absent from inference: **activation memory blowup** when intermediate tensors are saved for backward, and **write-contention reductions** when many output elements depend on a shared input.
 
-![Backward-pass kernels illustrating FlashAttention O(N) log-sum-exp saving and SRAM recomputation alongside torch.library autograd and float64 finite-difference verification.](../../images/diagram-backward-autograd-kernels.svg)
+## Reverse-Mode AD and Activation Recomputation
 
-## Mental model
+For a differentiable operator $Y = f(X)$ with scalar loss $\mathcal{L}$, reverse-mode AD computes the Vector-Jacobian Product (VJP):
 
-Three rules govern almost every high-performance backward kernel:
+$$\nabla_X \mathcal{L} = \left(\frac{\partial Y}{\partial X}\right)^T \nabla_Y \mathcal{L} = J_f(X)^T dY$$
 
-| Principle | Why Forward Differs from Backward | Production Pattern |
-| :--- | :--- | :--- |
-| **1. Recomputation beats HBM traffic** | Saving `[N, N]` attention scores or `[N, I]` SwiGLU activations explodes activation memory | Save `LSE = m + log(l)` (`[B, H, N]`) or `rstd` (`[M, 1]`), and recompute tiles in SRAM/registers |
-| **2. Reduction direction flips** | Forward reduces across `d` or `K`; backward often reduces across `B`/`N` (`dW = dY^T X`, `dK`, `dV`) | Choose outer loop over the **output gradient you want to keep in registers** (`dK, dV` outer loop in FA2 backward) |
-| **3. Verify analytically + numerically** | A wrong sign or missing chain-rule term still runs fast and silently corrupts training | Always validate `torch.library.opcheck` + `torch.autograd.gradcheck` in **`float64`** finite differences |
+In standard attention, $Y = \text{softmax}\!\left(\frac{QK^T}{\sqrt{d}}\right)V$ has $Q, K, V \in \mathbb{R}^{N \times d}$. Materializing the attention probability matrix $P \in \mathbb{R}^{N \times N}$ for backward requires $O(N^2)$ HBM storage per head—for $N = 32{,}768$ in `bf16` across 32 heads, $P$ alone consumes $64\text{ GB}$ per layer.
 
-## Worked examples
+FlashAttention avoids storing $P$ by saving only the per-row log-sum-exp vector $L \in \mathbb{R}^{N}$ from the forward pass:
 
-### 1. FlashAttention backward: recomputation without $O(N^2)$ HBM
+$$L_i = m_i + \log\left(\sum_{j=1}^N \exp(S_{ij} - m_i)\right), \qquad S_{ij} = \frac{Q_i K_j^T}{\sqrt{d}}$$
 
-In [FlashAttention from Scratch](01-flashattention-from-scratch-fa1-to-fa3.md), forward writes only $O$ and the scalar per-row log-sum-exp $\text{LSE}_i = m_i + \log(l_i)$ to HBM. During backward, given incoming gradient $dO$, we need $dQ, dK, dV$.
+This reduces saved activation memory from $O(N^2)$ to $O(N)$ ($64\text{ KB}$ per head instead of $2\text{ GB}$ at $N=32{,}768$). During the backward pass, each tile of $P_{ij}$ is recomputed on-the-fly in SRAM directly from $Q_i$, $K_j$, and $L_i$:
 
-The trick that keeps backward $O(N)$ in HBM memory is precomputing a single $O(N)$ vector $D_i = \text{rowsum}(dO_i \odot O_i)$ (because mathematically $\sum_j P_{ij} dP_{ij} = \text{rowsum}(dO_i \odot O_i)$, letting us compute the softmax Jacobian without storing $P$!):
+$$P_{ij} = \exp(S_{ij} - L_i)$$
 
-$$S_{ij} = \frac{Q_i K_j^T}{\sqrt{d}}, \qquad P_{ij} = \exp(S_{ij} - \text{LSE}_i)$$
+### Exact FlashAttention Backward Equations
 
-$$dV_j \mathrel{+}= P_{ij}^T dO_i, \qquad dP_{ij} = dO_i V_j^T, \qquad dS_{ij} = P_{ij} \odot (dP_{ij} - D_i)$$
+Given upstream gradient $dO = \nabla_O \mathcal{L} \in \mathbb{R}^{N \times d}$ and forward outputs $O, L$:
 
-$$dQ_i \mathrel{+}= \frac{dS_{ij} K_j}{\sqrt{d}}, \qquad dK_j \mathrel{+}= \frac{dS_{ij}^T Q_i}{\sqrt{d}}$$
+1. **Value gradient ($dV$):**
+   $$dV = P^T dO \implies dV_j = \sum_{i} P_{ij} \, dO_i$$
+2. **Probability gradient ($dP$):**
+   $$dP = dO \, V^T \implies dP_{ij} = dO_i \, V_j^T$$
+3. **Softmax Jacobian-vector product ($dS$):**
+   Since $\frac{\partial P_{ij}}{\partial S_{ik}} = P_{ij}(\delta_{jk} - P_{ik})$, summing over $k$ yields:
+   $$dS_{ij} = P_{ij} \left(dP_{ij} - \sum_{k=1}^N P_{ik} \, dP_{ik}\right) = P_{ij} (dP_{ij} - D_i)$$
+   where the scalar per-row correction term $D_i$ simplifies algebraically to:
+   $$D_i = \sum_{k=1}^N P_{ik} (dO_i V_k^T) = dO_i \left(\sum_{k=1}^N P_{ik} V_k\right)^T = \sum_{r=1}^d dO_{ir} O_{ir}$$
+   Computing $D = \text{rowsum}(dO \odot O)$ in a lightweight pre-pass kernel eliminates a second pass over $K$ and $V$.
+4. **Query and Key gradients ($dQ, dK$):**
+   $$dQ_i = \frac{1}{\sqrt{d}} \sum_{j} dS_{ij} K_j, \qquad dK_j = \frac{1}{\sqrt{d}} \sum_{i} dS_{ij} Q_i$$
 
-Notice the **loop-ownership dilemma**:
+## Outer-Loop Scheduling and Atomic Contention
 
-- If the outer loop iterates over $K_j, V_j$ tiles (each CTA owns one $(K_j, V_j)$ block), **`dK_j` and `dV_j` stay in registers** with zero atomics—but multiple CTAs update the same `dQ_i`, requiring `atomicAdd` into HBM (which is non-deterministic in float32!) or a separate `dQ` pass.
-- FlashAttention-2/3 uses the outer-$K,V$ loop with **`atomicAdd` on `dQ`** (or split-accumulates `dQ` in a dedicated buffer and reduces deterministically when [batch-invariance / determinism](12-batch-invariant-kernels.md) is required).
-- Even though backward recomputes $QK^T$ and runs **5 matmuls** ($QK^T, P^T dO, dO V^T, dS K, dS^T Q$) versus 2 in forward, keeping everything in SRAM makes backward ~2.5× forward FLOPs while cutting HBM memory by orders of magnitude.
+The FlashAttention backward kernel computes three output tensors ($dQ$, $dK$, $dV$) from one shared inner loop over $(Q_i, K_j)$ blocks:
 
-### 2. RMSNorm and SwiGLU backward math
+- **Option A ($K,V$-outer, $Q$-inner):** Each thread block owns a tile $(K_j, V_j)$ in registers/SRAM and sweeps over all $Q_i, dO_i$ blocks.
+  - $dK_j$ and $dV_j$ are accumulated purely in registers and written once to HBM (zero atomics).
+  - $dQ_i$ is updated across multiple $K_j$ thread blocks, requiring `atomicAdd` into HBM $dQ$. Because `atomicAdd` order across thread blocks is non-deterministic, $dQ$ exhibits bitwise run-to-run variance.
+- **Option B ($Q$-outer, $K,V$-inner) or Two-Pass Deterministic Split:**
+  - Running a dedicated $Q$-outer pass for $dQ$ and a $K,V$-outer pass for $(dK, dV)$ eliminates all `atomicAdd` calls at the cost of recomputing $P_{ij}$ twice.
+  - Alternatively, accumulating $dQ$ partial tiles into a deterministic workspace of size $O(\text{num\_kv\_blocks} \times N \times d)$ and reducing in fixed block order preserves single-pass $P_{ij}$ recomputation with bitwise reproducibility.
 
-For **RMSNorm**, forward computes $r_i = \left(\frac{1}{D}\sum_{j=1}^D x_{ij}^2 + \epsilon\right)^{-1/2}$ and $y_{ij} = x_{ij} r_i w_j$. Saving just $r \in \mathbb{R}^{M}$ (one `fp32` scalar per row!), backward for row $i$ computes:
+> [!IMPORTANT]
+> Always accumulate `atomicAdd` reductions for `dQ` (or any shared backward gradient) into an `fp32` buffer, never `fp16` or `bf16`. Hardware `atomicAdd` on `bf16` performs read-modify-write rounding on every single tile update, causing catastrophic gradient drift on long sequences. Cast `dQ` back to `bf16`/`fp16` only after the reduction completes.
 
-$$c_i = \frac{1}{D} \sum_{j=1}^D (dy_{ij} w_j) x_{ij}, \qquad dx_{ij} = r_i \left(dy_{ij} w_j - r_i^2 c_i x_{ij}\right), \qquad dw_j = \sum_{i=1}^M dy_{ij} x_{ij} r_i$$
+## Integrating Custom Kernels with `torch.library` and `torch.compile`
 
-For **SwiGLU**, forward computes $a = x W_{\text{gate}}$, $b = x W_{\text{up}}$, $h = \text{silu}(a) \odot b$ where $\text{silu}(a) = a\,\sigma(a)$. Fusing the backward activation avoids storing $\text{silu}(a)$ and $\sigma(a)$ in HBM—saving only $(a, b)$ or recomputing from $a, b$:
+Legacy `torch.autograd.Function` subclasses behave as opaque Python barriers to `torch.compile` (TorchDynamo / AOTAutograd), forcing graph breaks that prevent epilogue fusion and CUDA Graph capture. In PyTorch 2.4+, custom CUDA and Triton kernels must be registered through `torch.library.custom_op` with three components:
 
-$$\sigma = \frac{1}{1 + e^{-a}}, \qquad \text{silu}'(a) = \sigma (1 + a(1 - \sigma)), \qquad da = dh \odot b \odot \text{silu}'(a), \qquad db = dh \odot a\sigma$$
-
-### 3. Runnable `torch.library` backward + `opcheck` + finite-diff `gradcheck`
-
-Never trust hand-derived backward equations by eye. The self-contained script below registers a fused **RMSNorm** forward + backward pair using `torch.library.custom_op` and `register_autograd` (as introduced in [From Kernel to Operator](03b-pytorch-custom-ops-for-kernels.md)), verifies the PyTorch dispatcher contract with `opcheck`, validates exact analytical gradients against central finite differences in `float64` with `gradcheck`, and compiles cleanly with `torch.compile(fullgraph=True)`.
+1. **`@torch.library.custom_op`:** Defines the forward schema and dispatches to the kernel.
+2. **`@op.register_fake`:** Computes output shapes, dtypes, and devices symbolically using meta/fake tensors without touching GPU memory.
+3. **`@op.register_autograd`:** Connects `setup_context` (saving tensors for backward) and the backward function (which itself can call a second `custom_op`).
 
 ```python
-# fused_rmsnorm_autograd.py — Custom RMSNorm fwd+bwd registered via torch.library + gradcheck
 import torch
+import triton
+import triton.language as tl
 
+@triton.jit
+def _scaled_silu_fwd_kernel(x_ptr, out_ptr, scale, n_elements, BLOCK: tl.constexpr):
+    pid = tl.program_id(0)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n_elements
+    x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    sig = tl.sigmoid(scale * x)
+    tl.store(out_ptr + offs, x * sig, mask=mask)
 
-@torch.library.custom_op("book_ops::rmsnorm_fwd", mutates_args=())
-def rmsnorm_fwd(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6) -> tuple[torch.Tensor, torch.Tensor]:
-    x_fp32 = x.float()
-    rstd = torch.rsqrt(x_fp32.pow(2).mean(dim=-1, keepdim=True) + eps)
-    y = (x_fp32 * rstd * weight.float()).to(x.dtype)
-    return y, rstd
+@triton.jit
+def _scaled_silu_bwd_kernel(
+    x_ptr, dy_ptr, dx_ptr, scale, n_elements, BLOCK: tl.constexpr
+):
+    pid = tl.program_id(0)
+    offs = pid * BLOCK + tl.arange(0, BLOCK)
+    mask = offs < n_elements
+    x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    dy = tl.load(dy_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    sig = tl.sigmoid(scale * x)
+    # d/dx [x * sigmoid(s*x)] = sigmoid(s*x) * (1 + s*x * (1 - sigmoid(s*x)))
+    dx = dy * sig * (1.0 + scale * x * (1.0 - sig))
+    tl.store(dx_ptr + offs, dx, mask=mask)
 
+@torch.library.custom_op("mykernels::scaled_silu", mutates_args=())
+def scaled_silu(x: torch.Tensor, scale: float = 1.0) -> torch.Tensor:
+    out = torch.empty_like(x)
+    n = x.numel()
+    grid = (triton.cdiv(n, 1024),)
+    _scaled_silu_fwd_kernel[grid](x, out, scale, n, BLOCK=1024)
+    return out
 
-@rmsnorm_fwd.register_fake
-def _(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6) -> tuple[torch.Tensor, torch.Tensor]:
-    rstd_shape = (*x.shape[:-1], 1)
-    return torch.empty_like(x), x.new_empty(rstd_shape, dtype=torch.float32)
+@scaled_silu.register_fake
+def _(x: torch.Tensor, scale: float = 1.0) -> torch.Tensor:
+    return torch.empty_like(x)
 
+@torch.library.custom_op("mykernels::scaled_silu_bwd", mutates_args=())
+def scaled_silu_bwd(x: torch.Tensor, dy: torch.Tensor, scale: float) -> torch.Tensor:
+    dx = torch.empty_like(x)
+    n = x.numel()
+    grid = (triton.cdiv(n, 1024),)
+    _scaled_silu_bwd_kernel[grid](x, dy, dx, scale, n, BLOCK=1024)
+    return dx
 
-@torch.library.custom_op("book_ops::rmsnorm_bwd", mutates_args=())
-def rmsnorm_bwd(
-    dy: torch.Tensor, x: torch.Tensor, weight: torch.Tensor, rstd: torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor]:
-    # Accumulate in float64 if inputs are float64 (for gradcheck), else float32
-    acc_dtype = torch.float64 if x.dtype == torch.float64 else torch.float32
-    x_f = x.to(acc_dtype)
-    dy_f = dy.to(acc_dtype)
-    w_f = weight.to(acc_dtype)
-    r_f = rstd.to(acc_dtype)
-
-    dy_w = dy_f * w_f
-    # Row-wise correction term: (1/D) * sum(dy * w * x)
-    c = (dy_w * x_f).mean(dim=-1, keepdim=True)
-    dx = r_f * (dy_w - (r_f * r_f) * c * x_f)
-    # Parameter gradient reduces across all batch/token dimensions
-    reduce_dims = tuple(range(x.ndim - 1))
-    dw = (dy_f * x_f * r_f).sum(dim=reduce_dims)
-    return dx.to(x.dtype), dw.to(weight.dtype)
-
-
-@rmsnorm_bwd.register_fake
-def _(dy: torch.Tensor, x: torch.Tensor, weight: torch.Tensor, rstd: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    return torch.empty_like(x), torch.empty_like(weight)
-
+@scaled_silu_bwd.register_fake
+def _(x: torch.Tensor, dy: torch.Tensor, scale: float) -> torch.Tensor:
+    return torch.empty_like(x)
 
 def _setup_context(ctx, inputs, output):
-    x, weight, _eps = inputs
-    _y, rstd = output
-    ctx.save_for_backward(x, weight, rstd)
+    x, scale = inputs
+    ctx.save_for_backward(x)
+    ctx.scale = scale
 
+def _backward(ctx, dy):
+    (x,) = ctx.saved_tensors
+    dx = scaled_silu_bwd(x, dy.contiguous(), ctx.scale)
+    return dx, None  # None for non-tensor `scale`
 
-def _backward(ctx, dy, _drstd):
-    x, weight, rstd = ctx.saved_tensors
-    dx, dw = rmsnorm_bwd(dy, x, weight, rstd)
-    return dx, dw, None
-
-
-rmsnorm_fwd.register_autograd(_backward, setup_context=_setup_context)
-
-
-def fused_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
-    y, _rstd = rmsnorm_fwd(x, weight, eps)
-    return y
-
-
-if __name__ == "__main__":
-    torch.manual_seed(0)
-
-    # 1. Finite-difference gradient check (requires float64 for eps=1e-6 precision)
-    x64 = torch.randn(4, 16, dtype=torch.float64, requires_grad=True)
-    w64 = torch.randn(16, dtype=torch.float64, requires_grad=True)
-    assert torch.autograd.gradcheck(fused_rmsnorm, (x64, w64, 1e-6), eps=1e-6, atol=1e-4)
-    print("gradcheck (finite differences): PASSED")
-
-    # 2. Dispatcher, fake-tensor, and AOTAutograd contract check
-    x32 = torch.randn(4, 16, dtype=torch.float32, requires_grad=True)
-    w32 = torch.randn(16, dtype=torch.float32, requires_grad=True)
-    torch.library.opcheck(rmsnorm_fwd, (x32, w32, 1e-6))
-    print("torch.library.opcheck: PASSED")
-
-    # 3. Full-graph torch.compile check (forward + backward)
-    compiled_fn = torch.compile(lambda a, b: fused_rmsnorm(a, b).pow(2).sum(), fullgraph=True)
-    loss = compiled_fn(x32, w32)
-    loss.backward()
-    print("torch.compile(fullgraph=True) fwd+bwd: PASSED | dx norm =", x32.grad.norm().item())
+scaled_silu.register_autograd(_backward, setup_context=_setup_context)
 ```
 
-### 4. How `rmsnorm_bwd` maps to a GPU Triton / CUDA kernel
+With both forward and backward registered as `custom_op`s, `torch.compile(fn, fullgraph=True)` traces through both passes seamlessly, fuses surrounding PyTorch pointwise ops with your kernel boundaries, and captures the entire training step into a CUDA Graph.
 
-Notice how `dx` and `dw` in `rmsnorm_bwd` have different parallelism:
+> [!TIP]
+> Always call `.contiguous()` on incoming upstream gradients `dy` inside `_backward` (or handle arbitrary strides in the kernel). AOTAutograd frequently passes transposed or broadcasted non-contiguous gradient views into backward hooks.
 
-- **`dx` is embarrassing across rows:** One CTA (or warp) per row reads `x[row]`, `dy[row]`, `rstd[row]`, computes `c` in registers via warp shuffle / `tl.sum`, and writes `dx[row]` once—no cross-CTA synchronization!
-- **`dw` reduces across all $M$ rows:** Directly running `atomicAdd` per token into `dw[N]` creates $M$-way contention on the same $N$ cache lines. Production backward kernels (Triton/Liger/Apex) **tile `dw` per SM into a partial buffer `[num_programs, N]`** in `fp32` during the `dx` pass, then launch a tiny final reduction kernel across `num_programs` (typically $\le 128$ rows) to sum `dw` cleanly and deterministically.
+## Numerical Verification with `float64` Finite Differences
 
-## Trap
+Every backward kernel must be verified against two independent references before benchmarking:
 
-**Testing `gradcheck` in `float32` / `bfloat16` or forgetting `opcheck` on the backward op.**
+1. **Analytical `float64` `gradcheck`:** Perturbs each scalar input element $x_i$ by $\pm \varepsilon$ ($\varepsilon = 10^{-6}$) and checks:
+   $$\frac{f(x + \varepsilon e_i) - f(x - \varepsilon e_i)}{2\varepsilon} \approx \left[J_f(x)^T e_{\text{out}}\right]_i$$
+   Running `gradcheck` in `float16` or `bfloat16` fails immediately because $\varepsilon = 10^{-6}$ underflows the $2^{-7} \approx 7.8 \times 10^{-3}$ machine epsilon of `bfloat16`. Always support a `float64` path (or cast inputs to `float64` in the reference test) on small shapes (e.g., $B=2, N=17, d=13$—using prime/unaligned dimensions to catch masking bugs).
+2. **Directional Derivative Check for Large `bf16`/`fp16` Tensors:** When `gradcheck` is too slow for large shapes ($N = 4096$), draw a random unit direction $v$ and compare the directional finite difference in `float64` against $\langle \nabla_x \mathcal{L}, v \rangle$:
 
-1. **Finite-difference precision trap:** Running `torch.autograd.gradcheck` on `fp32` or `bf16` tensors fails even for mathematically exact kernels because central differences $\frac{f(x+\epsilon) - f(x-\epsilon)}{2\epsilon}$ suffer catastrophic cancellation at $\epsilon = 10^{-6}$. Always check analytical derivatives in **`float64`** (`gradcheck`), then check `bf16`/`fp16` outputs against the `float64` reference (`max_err`, cosine similarity).
-2. **Missing `register_fake` on the backward op:** Even if `rmsnorm_fwd` has a fake kernel, `torch.compile` traces *both* forward and backward graphs via AOTAutograd. If `rmsnorm_bwd` lacks `register_fake`, `fullgraph=True` fails during backward tracing.
+```python
+import torch
 
-## Boring rule
+def verify_autograd():
+    # 1. Exact float64 gradcheck on unaligned shape
+    x64 = torch.randn(3, 19, device="cuda", dtype=torch.float64, requires_grad=True)
+    assert torch.autograd.gradcheck(
+        lambda t: scaled_silu(t, 1.7),
+        (x64,),
+        eps=1e-6,
+        atol=1e-5,
+        rtol=1e-4,
+    )
 
-Every custom backward kernel ships with **three non-negotiable gates**:
+    # 2. Fullgraph torch.compile check (forward + backward)
+    def loss_fn(t):
+        return scaled_silu(t, 1.7).pow(2).sum()
 
-1. `torch.autograd.gradcheck` in `float64` (proving the math has zero missing terms or sign errors).
-2. `torch.library.opcheck` on **both** forward and backward custom ops (proving `torch.compile` / AOTAutograd safety).
-3. **Zero HBM atomics on parameter gradients (`dW`)** inside the main row loop when $M \gg 128$: accumulate per-CTA partials in `fp32` and reduce once at the end.
+    compiled_loss = torch.compile(loss_fn, fullgraph=True)
+    x_bf16 = torch.randn(1024, 1024, device="cuda", dtype=torch.bfloat16, requires_grad=True)
+    loss = compiled_loss(x_bf16)
+    loss.backward()
+    assert x_bf16.grad is not None and torch.isfinite(x_bf16.grad).all()
+```
 
-## Try this
-
-1. Run `fused_rmsnorm_autograd.py` on CPU and verify `gradcheck`, `opcheck`, and `torch.compile(fullgraph=True)` all pass.
-2. Extend `fused_rmsnorm_autograd.py` to implement a fused **SwiGLU** (`silu(a) * b`) forward + backward custom op and verify it with `torch.autograd.gradcheck`.
-3. Look back at [Fused linear cross-entropy](14-fused-linear-cross-entropy.md) and compare how it computes `(dh, dW)` during `forward` vs. FlashAttention recomputing `(S, P)` inside `backward`.
-
-## Sources
-
-- [PyTorch Custom Operators & Autograd Guide (`torch.library`)](https://pytorch.org/tutorials/advanced/custom_ops_landing_page.html)
-- [FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning](https://arxiv.org/abs/2307.08691)
-- [Liger Kernel: Efficient Triton Kernels for LLM Training](https://github.com/linkedin/Liger-Kernel)
-- [From Kernel to Operator: Making a Hand-Written Kernel a Real PyTorch Op](03b-pytorch-custom-ops-for-kernels.md)
+Running `torch.library.opcheck(scaled_silu, (x64,))` additionally validates schema compliance, `register_fake` equivalence, and AOTAutograd tracing in a single call.

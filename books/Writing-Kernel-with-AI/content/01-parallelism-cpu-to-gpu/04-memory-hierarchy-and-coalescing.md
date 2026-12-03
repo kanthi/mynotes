@@ -1,243 +1,187 @@
 ---
 title: 'The Memory Hierarchy in Anger: Matrix Transpose'
 ---
-
 # The Memory Hierarchy in Anger: Matrix Transpose
 
-Writing fast GPU kernels is fundamentally about **choreographing data movement through the memory hierarchy**. While modern GPUs boast tens of teraflops of arithmetic power, every floating-point operation is useless if data cannot reach the functional units.
+Out-of-place matrix transpose ($B = A^T$, where $A \in \mathbb{R}^{M \times N}$ and $B \in \mathbb{R}^{N \times M}$) performs zero FLOPs—it is purely data movement. Because its arithmetic intensity is zero, any inefficiency in global memory coalescing or shared-memory bank access immediately exposes itself in wall-clock time.
 
-In this chapter, we dissect the GPU memory hierarchy, master global memory coalescing, resolve shared memory bank conflicts, and walk through the canonical optimization benchmark: **Matrix Transpose**.
+## GPU Memory Spaces and Transaction Mechanics
 
----
-
-## 1. The GPU Memory Hierarchy
-
-A modern GPU features a steeply tiered memory architecture. Each level represents a compromise between capacity, latency, and aggregate bandwidth:
-
-```text
-+--------------------------------------------------------------+
-| Registers: 64K x 32-bit registers per SM (~0-1 cycle latency)|
-| Bandwidth: >30 TB/s aggregate across all SMs                 |
-+--------------------------------------------------------------+
-                               |
-+--------------------------------------------------------------+
-| Shared Memory / L1 Data Cache: 64 - 228 KB per SM (~19-32 cyc)|
-| Bandwidth: ~19 TB/s aggregate (Software-managed SRAM)        |
-+--------------------------------------------------------------+
-                               |
-+--------------------------------------------------------------+
-| L2 Cache: 40 - 50 MB on-chip shared across all SMs (~200 cyc)|
-| Bandwidth: ~5.2 TB/s aggregate                               |
-+--------------------------------------------------------------+
-                               |
-+--------------------------------------------------------------+
-| Global Memory (HBM3 / GDDR6): 16 - 96 GB off-chip (~400 cyc)|
-| Bandwidth: 1.5 - 3.35 TB/s                                   |
-+--------------------------------------------------------------+
-```
-
-### Memory Space Properties
-
-| Memory Space | Scope | Lifetime | Physical Location | Speed |
+| Memory Space | Scope | Typical Size (H100 SM90) | Aggregate Bandwidth | Latency |
 | :--- | :--- | :--- | :--- | :--- |
-| **Registers** | Single Thread | Thread duration | On-chip Register File | Single-cycle (~0 ns) |
-| **Shared Memory** | Single Thread Block | Block duration | On-chip SRAM | ~15–30 cycles (~1.5 ns) |
-| **L1 Cache** | Streaming Multiprocessor | Hardware managed | On-chip SRAM | ~15–30 cycles |
-| **L2 Cache** | All SMs on GPU | Hardware managed | On-chip Crossbar | ~150–200 cycles (~15 ns) |
-| **Global Memory** | All threads + Host | Application duration | Off-chip DRAM (HBM/GDDR)| ~400+ cycles (~100 ns) |
+| Registers | Per-thread | $256\text{ KiB}$ / SM ($65{,}536 \times 32$-bit) | $> 80\text{ TB/s}$ | $1\text{–}4$ cycles |
+| Shared Memory / L1 | Per-block (SMEM) / Per-SM (L1) | Up to $228\text{ KiB}$ / SM (configurable) | $\sim 33\text{ TB/s}$ | $\sim 20\text{–}30$ cycles |
+| L2 Cache | Device-wide | $50\text{ MiB}$ | $\sim 12\text{ TB/s}$ | $\sim 200$ cycles |
+| Global Memory (HBM3) | Device-wide | $80\text{ GiB}$ | $3.35\text{ TB/s}$ | $\sim 400\text{–}600$ cycles |
 
----
+### Global Memory Coalescing
 
-## 2. Global Memory Coalescing: The 10x Lever
+Global memory is serviced in **32-byte sectors** (four sectors form a 128-byte L1/L2 cache line). When a warp of 32 threads executes a global load or store, the memory unit coalesces all 32 addresses into the minimum number of 32-byte sectors required to satisfy the warp:
 
-When threads in a warp issue a read or write instruction to global memory, the memory controller does not process 32 separate individual 4-byte requests. Instead, it aggregates adjacent addresses into **coalesced 32-byte or 128-byte memory transactions**.
+- **Coalesced (100% efficiency)**: 32 consecutive `float`s (`base + 0, base + 4, ..., base + 124`) span $128\text{ bytes} = 4$ sectors. Every fetched byte is used.
+- **Strided (catastrophic waste)**: Accessing column elements `A[tid * N]` with $N \ge 8$ places each thread's 4-byte `float` in a different 32-byte sector. The hardware fetches $32 \times 32 = 1{,}024\text{ bytes}$ to satisfy $128\text{ bytes}$ of useful data—wasting **$87.5\%$** of DRAM bandwidth (or **$96.875\%$** on 128-byte L1 lines if uncached/write-through).
 
-### The Golden Rule of Coalescing
+### Shared Memory Banks
 
-> **Consecutive threads in a warp (`threadIdx.x` from 0 to 31) must access consecutive memory addresses (`address + 0`, `address + 4`, ..., `address + 124`).**
+Shared memory is divided into **32 equally sized banks** of 4-byte (32-bit) width. Successive 32-bit words map to successive banks:
 
-```text
-Coalesced Access (Consecutive):
-Threads:      T0   T1   T2   T3   ...  T31
-               |    |    |    |         |
-Memory Addr: 0x00 0x04 0x08 0x0C  ...  0x7C
-Result: ONE single 128-byte transaction! (100% bus utilization)
+$$\text{bank}(\text{word\_index}) = \text{word\_index} \bmod 32 = \left(\frac{\text{byte\_address}}{4}\right) \bmod 32$$
 
-Uncoalesced Strided Access (Column-wise):
-Threads:      T0         T1         T2   ...  T31
-               |          |          |         |
-Memory Addr: 0x0000     0x1000     0x2000 ... 0x1F000 (Stride = N elements)
-Result: 32 SEPARATE 32-byte transactions! (3.1% bus utilization!)
-```
+- If 32 threads in a warp access 32 **distinct** banks, all 32 accesses complete in a single transaction.
+- If multiple threads read the **same** 32-bit word, hardware broadcasts it in one transaction.
+- If $k$ threads access **different** words that map to the **same** bank, the accesses serialize into $k$ sequential transactions—an **$k$-way bank conflict**.
 
-In the uncoalesced case, the GPU fetches $32 \times 32 \text{ Bytes} = 1024 \text{ Bytes}$ over the physical memory bus to retrieve only $32 \times 4 \text{ Bytes} = 128 \text{ Bytes}$ of useful data. **90% of your memory bandwidth is wasted.**
+## Progressive Matrix Transpose Optimization
 
----
+We measure each implementation on a $4096 \times 4096$ FP32 matrix ($64\text{ MiB}$ read + $64\text{ MiB}$ write = $128\text{ MiB}$ total traffic) using `TILE_DIM = 32` and `BLOCK_ROWS = 8` (256 threads per block, each thread transposing 4 elements for instruction-level parallelism and register reuse).
 
-## 3. Shared Memory Bank Conflicts
+### Stage 1: Copy Baseline (Upper Bound)
 
-Shared memory is organized into **32 independent memory banks**, each with a word width of **4 bytes (32 bits)**.
+Before transposing, measure a pure copy kernel (`B[idx] = A[idx]`) with the same tile geometry. Both reads and writes are fully coalesced, establishing the practical HBM bandwidth ceiling ($\sim 85\text{–}90\%$ of $B_{\text{peak}}$).
 
-Successive 32-bit words are assigned to successive banks in round-robin fashion:
-- `bank_index = (byte_address / 4) % 32`
+```cpp
+constexpr int TILE_DIM = 32;
+constexpr int BLOCK_ROWS = 8;
 
-```text
-Bank 0:  Word 0,  Word 32, Word 64 ...
-Bank 1:  Word 1,  Word 33, Word 65 ...
-...
-Bank 31: Word 31, Word 63, Word 95 ...
-```
+__global__ void copy_tiled(int M, int N,
+                           const float* __restrict__ A,
+                           float* __restrict__ B) {
+    int x = blockIdx.x * TILE_DIM + threadIdx.x;
+    int y = blockIdx.y * TILE_DIM + threadIdx.y;
 
-### The Conflict Condition
-
-- **Conflict-Free:** All 32 threads in a warp access **different banks** (or all threads broadcast-read the exact same word). The memory request completes in **1 cycle**.
-- **N-Way Bank Conflict:** If $N$ threads in a warp request different addresses that map to the **same bank**, the hardware must **serialize** the requests into $N$ successive single-bank accesses. An 8-way conflict reduces shared memory throughput by $8\times$.
-
----
-
-## 4. Case Study: Step-by-Step Optimization of Matrix Transpose
-
-Matrix transpose ($B_{j,i} = A_{i,j}$) is the ultimate memory benchmark: if you read $A$ row-wise (coalesced), you must write $B$ column-wise (uncoalesced), or vice-versa.
-
-Achieving near-peak memory bandwidth requires staging tiles through shared memory.
-
-### Step 1: Naive Transpose (Uncoalesced Writes)
-
-```cuda
-__global__ void transpose_naive(const float* __restrict__ in,
-                                float* __restrict__ out,
-                                int width, int height) {
-    int x = blockIdx.x * blockDim.x + threadIdx.x; // column
-    int y = blockIdx.y * blockDim.y + threadIdx.y; // row
-
-    if (x < width && y < height) {
-        // Coalesced Read: Adjacent threads have adjacent x (consecutive in memory)
-        float val = in[y * width + x];
-
-        // UNCOALESCED Write: Adjacent threads have adjacent y, strided by height!
-        out[x * height + y] = val;
+    for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
+        if (x < N && (y + j) < M) {
+            B[(y + j) * N + x] = A[(y + j) * N + x];
+        }
     }
 }
 ```
 
-*Benchmark Result on A100:* Reaches only ~18% of peak global memory bandwidth due to serialized uncoalesced writes.
+### Stage 2: Naive Transpose (Uncoalesced Global Writes)
 
----
+Swapping indices directly in global memory breaks coalescing on one side:
 
-### Step 2: Coalesced Transpose via Shared Memory (With Bank Conflicts)
+```cpp
+__global__ void transpose_naive(int M, int N,
+                                const float* __restrict__ A,
+                                float* __restrict__ B) {
+    int x = blockIdx.x * TILE_DIM + threadIdx.x;
+    int y = blockIdx.y * TILE_DIM + threadIdx.y;
 
-We load a 2D tile from global memory into shared memory coalesced, synchronize threads, and then write the transposed tile out to global memory coalesced:
+    for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
+        if (x < N && (y + j) < M) {
+            // Read is coalesced (consecutive x), write is strided by M!
+            B[x * M + (y + j)] = A[(y + j) * N + x];
+        }
+    }
+}
+```
 
-```cuda
-#define TILE_DIM 32
-#define BLOCK_ROWS 8
+Across a warp (`threadIdx.x = 0..31`), `A[(y + j) * N + x]` reads 32 contiguous floats (4 sectors), while `B[x * M + (y + j)]` writes to 32 addresses separated by $4M$ bytes (32 separate sectors). Expect $4\times\text{–}8\times$ lower bandwidth than Stage 1.
 
-__global__ void transpose_coalesced_conflicted(const float* __restrict__ in,
-                                               float* __restrict__ out,
-                                               int width, int height) {
+### Stage 3: Shared-Memory Tiled Transpose (Hits 32-Way Bank Conflicts)
+
+To coalesce **both** global reads and global writes, load a $32 \times 32$ tile into shared memory along rows (coalesced global read), synchronize, and write out to the transposed block coordinates along columns of the shared tile (coalesced global write):
+
+```cpp
+__global__ void transpose_smem(int M, int N,
+                               const float* __restrict__ A,
+                               float* __restrict__ B) {
     __shared__ float tile[TILE_DIM][TILE_DIM];
 
     int x = blockIdx.x * TILE_DIM + threadIdx.x;
     int y = blockIdx.y * TILE_DIM + threadIdx.y;
 
-    // 1. Read input tile coalesced into shared memory
     for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
-        if (x < width && (y + j) < height) {
-            tile[threadIdx.y + j][threadIdx.x] = in[(y + j) * width + x];
+        if (x < N && (y + j) < M) {
+            tile[threadIdx.y + j][threadIdx.x] = A[(y + j) * N + x];
         }
     }
-
     __syncthreads();
 
-    // Transpose block coordinates for writing
+    // Transpose block coordinates in the output grid
     x = blockIdx.y * TILE_DIM + threadIdx.x;
     y = blockIdx.x * TILE_DIM + threadIdx.y;
 
-    // 2. Write transposed tile coalesced to global memory
     for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
-        if (x < height && (y + j) < width) {
-            // Reading tile[threadIdx.x][threadIdx.y + j] triggers a 32-WAY BANK CONFLICT!
-            out[(y + j) * height + x] = tile[threadIdx.x][threadIdx.y + j];
+        if (x < M && (y + j) < N) {
+            // Coalesced global write, BUT 32-way SMEM bank conflict on read!
+            B[(y + j) * M + x] = tile[threadIdx.x][threadIdx.y + j];
         }
     }
 }
 ```
 
-*The Problem:* While global memory reads and writes are now 100% coalesced, reading `tile[threadIdx.x][...]` causes all 32 threads in a warp to access the **same bank simultaneously** (bank index = `(threadIdx.x * 32 + ...) % 32 = 0`), creating a catastrophic **32-way shared memory bank conflict**!
+Look closely at `tile[threadIdx.x][threadIdx.y + j]`. Because `tile` has row stride `32`, element `(r, c)` has word offset $32r + c$, which maps to:
 
----
+$$\text{bank}(r, c) = (32r + c) \bmod 32 = c \bmod 32$$
 
-### Step 3: Conflict-Free Transpose with Shared Memory Padding
+Every thread in a warp has the same `threadIdx.y + j` ($c$ is constant across the warp!) and `threadIdx.x` varying from $0$ to $31$. All 32 threads hit the **exact same bank** $c$, causing a **32-way bank conflict**.
 
-We eliminate bank conflicts with a single architectural stroke: **add one element of padding to each row of the shared memory tile**:
+### Stage 4: Padding for Zero Bank Conflicts
 
-```cuda
-// Add +1 column padding: shifts each row by 1 bank!
+Adding one dummy column (`TILE_DIM + 1 = 33`) shifts the row stride to 33:
+
+```cpp
 __shared__ float tile[TILE_DIM][TILE_DIM + 1];
 ```
 
-With `[TILE_DIM][TILE_DIM + 1]`:
-- Row 0 starts at Bank 0 (`0 % 32`).
-- Row 1 starts at Bank 1 (`33 % 32 = 1`).
-- Row 2 starts at Bank 2 (`66 % 32 = 2`).
-- Reading column `threadIdx.x` now distributes the 32 threads across **32 unique banks**. Bank conflicts drop to **zero**!
+Now element `(r, c)` has word offset $33r + c$, and its bank index is:
 
-### Full Production Code
+$$\text{bank}(r, c) = (33r + c) \bmod 32 = (r + c) \bmod 32$$
 
-```cuda
-#include <cuda_runtime.h>
-#include <stdio.h>
+As `threadIdx.x` ($r$) sweeps $0 \dots 31$ with fixed $c$, $(r + c) \bmod 32$ sweeps all 32 distinct banks—zero bank conflicts on both the row-wise write and the column-wise read! Performance now matches the Stage 1 copy baseline within a few percent.
 
-#define TILE_DIM 32
-#define BLOCK_ROWS 8
+### Stage 5: XOR Swizzling (Zero Memory Overhead)
 
-__global__ void transpose_optimal(const float* __restrict__ in,
-                                  float* __restrict__ out,
-                                  int width, int height) {
-    // 32 x 33 shared memory array: +1 padding eliminates all bank conflicts
-    __shared__ float tile[TILE_DIM][TILE_DIM + 1];
+Padding wastes $1 / 32 \approx 3.1\%$ of shared memory capacity and breaks power-of-two alignment required by vectorized `float4` loads or Tensor Core `ldmatrix` instructions. Modern kernels (CUTLASS, Triton, FlashAttention) instead use **XOR swizzling**:
+
+$$\text{smem\_col}(r, c) = c \oplus r$$
+
+Because XOR is a bijection on $\{0, \dots, 31\}$ for any fixed $r$ and any fixed $c$:
+- Writing `(r, c ^ r)` with varying $c$ (global read phase) visits all 32 banks.
+- Reading `(r, c ^ r)` with varying $r$ and fixed $c$ (global write phase) visits all 32 distinct columns, and since $\text{bank}(r, c \oplus r) = (32r + (c \oplus r)) \bmod 32 = c \oplus r$, all 32 threads still hit 32 distinct banks with **zero wasted bytes**.
+
+```cpp
+__global__ void transpose_swizzled(int M, int N,
+                                   const float* __restrict__ A,
+                                   float* __restrict__ B) {
+    __shared__ float tile[TILE_DIM][TILE_DIM];
 
     int x = blockIdx.x * TILE_DIM + threadIdx.x;
     int y = blockIdx.y * TILE_DIM + threadIdx.y;
 
-    // 1. Coalesced Global Read -> Conflict-Free Shared Write
-    #pragma unroll
     for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
-        if (x < width && (y + j) < height) {
-            tile[threadIdx.y + j][threadIdx.x] = in[(y + j) * width + x];
+        if (x < N && (y + j) < M) {
+            int r = threadIdx.y + j;
+            int c = threadIdx.x;
+            tile[r][c ^ r] = A[(y + j) * N + x];
         }
     }
-
     __syncthreads();
 
-    // Transpose tile destination mapping
     x = blockIdx.y * TILE_DIM + threadIdx.x;
     y = blockIdx.x * TILE_DIM + threadIdx.y;
 
-    // 2. Conflict-Free Shared Read -> Coalesced Global Write
-    #pragma unroll
     for (int j = 0; j < TILE_DIM; j += BLOCK_ROWS) {
-        if (x < height && (y + j) < width) {
-            out[(y + j) * height + x] = tile[threadIdx.x][threadIdx.y + j];
+        if (x < M && (y + j) < N) {
+            int r = threadIdx.x;
+            int c = threadIdx.y + j;
+            B[(y + j) * M + x] = tile[r][c ^ r];
         }
     }
 }
 ```
 
----
+## Summary of Optimization Stages
 
-## 5. Performance Comparison
+| Kernel Variant | Global Read | Global Write | SMEM Bank Conflicts | Typical HBM Efficiency |
+| :--- | :--- | :--- | :--- | :--- |
+| `copy_tiled` (Baseline) | Coalesced | Coalesced | N/A | $85\text{–}90\%$ |
+| `transpose_naive` | Coalesced | Strided ($M$) | N/A | $15\text{–}30\%$ |
+| `transpose_smem` | Coalesced | Coalesced | 32-way on read | $55\text{–}70\%$ |
+| `transpose_smem` (`+1` pad) | Coalesced | Coalesced | 0 (Conflict-free) | $85\text{–}90\%$ |
+| `transpose_swizzled` | Coalesced | Coalesced | 0 (Conflict-free, 0 pad) | $85\text{–}90\%$ |
 
-Benchmarked on an NVIDIA A100 GPU ($4096 \times 4096$ FP32 Matrix, Peak HBM Bandwidth = $2,039 \text{ GB/s}$):
-
-| Implementation | Effective Bandwidth | % of Peak HBM Bandwidth | Bottleneck / Limiter |
-| :--- | :--- | :--- | :--- |
-| **Naive Transpose** | 358 GB/s | 17.5% | Severe uncoalesced global write fragmentation |
-| **Coalesced with Bank Conflicts** | 1,220 GB/s | 59.8% | 32-way shared memory bank conflict serialization |
-| **Padded Conflict-Free Transpose**| **1,845 GB/s** | **90.5%** | **Near-hardware speed of light saturation** |
-
-To verify bank conflicts in Nsight Compute:
-```bash
-ncu --metrics l1tex__data_bank_conflicts_pipe_lsu_mem_shared.sum ./transpose_test
-```
-For the padded kernel, the conflict count drops from hundreds of thousands to **0**.
+> [!TIP]
+> For large matrices where $M$ or $N$ is a power of two, `B` partition camping in L2/DRAM channels can also occur; diagonal block swizzling (`blockIdx` remapping) spreads concurrent writes evenly across memory controllers.

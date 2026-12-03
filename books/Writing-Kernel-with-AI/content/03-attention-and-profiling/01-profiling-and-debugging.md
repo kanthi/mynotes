@@ -4,106 +4,136 @@ title: Profiling & Debugging Like a Pro
 
 # Profiling & Debugging Like a Pro
 
-Optimizing a GPU kernel without measurements is guesswork. A kernel that looks "clever" in source code can be silently spilling 40 registers per thread to local DRAM, serializing every shared-memory read across 32-way bank conflicts, or launching tiny grids that leave 80% of the GPU idle. Professional kernel engineers follow a strict diagnostic ladder: **correctness first (`compute-sanitizer`), timeline second (`nsys`), and microarchitecture third (`ncu`)**.
+Fast GPU kernels are built on two non-negotiable habits: verifying memory safety and numerical correctness before optimizing, and attributing every microsecond of runtime to a concrete hardware bottleneck using profiler counters rather than guesswork.
 
-## The three-tool NVIDIA diagnostic stack
+## Correctness First: Deterministic GPU Debugging
 
-| Tool | Scope | What it catches | Typical command |
-| :--- | :--- | :--- | :--- |
-| **`compute-sanitizer`** | Functional correctness | Out-of-bounds global/SMEM reads, uninitialized memory, shared-memory race conditions | `compute-sanitizer --tool memcheck ./app` |
-| **Nsight Systems (`nsys`)** | Whole-app timeline | CPU launch bubbles, H2D/D2H sync stalls, stream serialization, Python overhead | `nsys profile -o trace --stats=true ./app` |
-| **Nsight Compute (`ncu`)** | Single kernel internals | Roofline position, warp stall reasons, bank conflicts, register spills, L2 hit rate | `ncu --set full --kernel-name regex:gemm -o rep ./app` |
+CUDA kernels execute asynchronously. A segfault or out-of-bounds write in kernel $A$ often surfaces as `cudaErrorIllegalAddress` inside an unrelated `cudaMemcpy` or kernel $B$ several milliseconds later.
 
-> [!TIP]
-> **Compile with `-lineinfo` (not `-G`) when profiling**
->
-> `-G` disables compiler optimizations and turns every register variable into memory traffic, producing completely meaningless timings. Always profile `-O3 -lineinfo` so Nsight Compute maps every warp stall directly back to your CUDA source line at full release speed.
+### Isolating Asynchronous Failures
 
-## Three classic sabotaged-kernel incidents (and exact fixes)
-
-### Incident 1: Silent shared-memory race condition
-
-Threads write into shared memory and neighboring threads read it without a barrier:
-
-```cuda
-// BUG: Thread t+1 may read smem[t+1] before thread t+1 writes it (or after next iter)
-smem[threadIdx.x] = input[idx];
-float right = smem[threadIdx.x + 1];  // Race condition!
-
-// FIX: Always separate shared-memory write and cross-thread read with __syncthreads()
-smem[threadIdx.x] = input[idx];
-__syncthreads();
-float right = (threadIdx.x + 1 < blockDim.x) ? smem[threadIdx.x + 1] : 0.0f;
-```
-
-- **Detect**: `compute-sanitizer --tool racecheck ./my_kernel` (also run `--tool initcheck` for uninitialized reads and `--tool synccheck` for divergent `__syncthreads()`).
-
-### Incident 2: 32-way shared-memory bank conflicts
-
-Reading down a column of `__shared__ float tile[32][32]` maps all 32 lanes of a warp to Bank 0, serializing one 4-cycle load into 32 back-to-back cycles.
-
-- **Detect**: NCU metric `l1tex__data_bank_conflicts_pipe_lsu_mem_shared_op_ld.sum`.
-- **Fix**: Pad the inner dimension (`__shared__ float tile[32][33]`) or apply XOR swizzling (`tile[row][col ^ row]`).
-
-### Incident 3: Catastrophic register spilling
-
-If your kernel uses 88 registers/thread but `__launch_bounds__` or `--maxrregcount=64` forces a 64-register cap, the compiler spills excess variables into **local memory** (which resides in L1/L2/HBM, 20–100x slower than registers).
-
-- **Detect**: Compile with `nvcc -O3 --ptxas-options=-v` and inspect `spill stores` / `spill loads`:
-
-```text
-ptxas info : Used 64 registers, 128 bytes stack frame, 32 bytes spill stores, 32 bytes spill loads
-```
-
-- **Fix**: Reduce live accumulator tile size, unroll less aggressively (`#pragma unroll 4` instead of full unroll), or relax `minBlocksPerMultiprocessor` in `__launch_bounds__`.
-
-## Reusable CUDA error-checking macro
-
-Silent CUDA errors are the #1 cause of "why is my output tensor all zeros?" Wrap every runtime API call and check `cudaGetLastError()` immediately after every kernel launch:
-
-```cuda
-#define CUDA_CHECK(call)                                                        \
-    do {                                                                        \
-        cudaError_t err__ = (call);                                             \
-        if (err__ != cudaSuccess) {                                             \
-            fprintf(stderr, "CUDA error %s:%d: %s\n",                           \
-                    __FILE__, __LINE__, cudaGetErrorString(err__));             \
-            std::exit(EXIT_FAILURE);                                            \
-        }                                                                       \
-    } while (0)
-
-// After a kernel launch:
-my_kernel<<<grid, block>>>(args...);
-CUDA_CHECK(cudaGetLastError());       // Catches invalid grid/block or SMEM limits
-CUDA_CHECK(cudaDeviceSynchronize());  // Catches async illegal memory access
-```
-
-## Hands-on lab: run the 3-stage diagnostic checklist on any CUDA binary
+Force synchronous execution during debugging so the host stack trace points directly to the failing kernel launch:
 
 ```bash
-# 1. Build with release optimizations + line numbers + register/spill report
-nvcc -O3 -lineinfo -arch=sm_80 --ptxas-options=-v kernel.cu -o kernel
-
-# 2. Correctness: check bounds, races, and uninitialized reads
-compute-sanitizer --tool memcheck ./kernel
-compute-sanitizer --tool racecheck ./kernel
-compute-sanitizer --tool initcheck ./kernel
-
-# 3. Timeline: verify no CPU launch gaps or accidental host syncs
-nsys profile -o timeline --stats=true ./kernel
-
-# 4. Microarchitecture: capture roofline, stalls, and bank conflicts
-ncu --set full --launch-skip 5 --launch-count 1 -o report ./kernel
+CUDA_LAUNCH_BLOCKING=1 TORCH_USE_CUDA_DSA=1 python test_kernel.py
 ```
 
-## Summary
+- `CUDA_LAUNCH_BLOCKING=1` serializes every kernel launch and checks for errors immediately after completion.
+- `TORCH_USE_CUDA_DSA=1` enables PyTorch Device-Side Assertions, printing the failing thread/block index and assertion message from device code.
 
-- Follow the strict ladder: `compute-sanitizer` (correctness) → `nsys` (timeline) → `ncu` (kernel internals).
-- Always compile profiling builds with `-O3 -lineinfo` and `--ptxas-options=-v` to catch register spills immediately.
-- Wrap every CUDA call and kernel launch with `CUDA_CHECK` so launch failures never fail silently.
+### `compute-sanitizer`: Finding Silent Memory and Sync Bugs
 
-## Sources
+Before benchmarking any new CUDA or Triton kernel, run NVIDIA's `compute-sanitizer` across all four diagnostic tools:
 
-- [NVIDIA Compute Sanitizer User Manual](https://docs.nvidia.com/compute-sanitizer/ComputeSanitizer/index.html)
-- [NVIDIA Nsight Systems Documentation](https://docs.nvidia.com/nsight-systems/)
-- [NVIDIA Nsight Compute Documentation](https://docs.nvidia.com/nsight-compute/)
+```bash
+# 1. Out-of-bounds global/shared/local accesses and misaligned pointers
+compute-sanitizer --tool memcheck python test_kernel.py
+
+# 2. Shared-memory data races (missing __syncthreads() or warp barriers)
+compute-sanitizer --tool racecheck python test_kernel.py
+
+# 3. Reads from uninitialized global or shared memory
+compute-sanitizer --tool initcheck python test_kernel.py
+
+# 4. Divergent __syncthreads() or invalid barrier usage
+compute-sanitizer --tool synccheck python test_kernel.py
+```
+
+> [!WARNING]
+> A kernel that passes numerical tolerance checks on one input shape can still contain a latent `racecheck` or `memcheck` bug that corrupts memory silently on a different GPU or warp schedule. Never trust benchmark numbers from a kernel that has not passed `memcheck` and `racecheck`.
+
+## The Two-Tool Profiling Stack: `nsys` vs. `ncu`
+
+GPU profiling splits cleanly into two complementary scopes:
+
+| Tool | Scope | Primary Questions Answered | Typical Overhead |
+| :--- | :--- | :--- | :--- |
+| **Nsight Systems (`nsys`)** | System-wide timeline (CPU + GPU + NCCL) | Are there CPU dispatch gaps? Is the GPU starved by Python overhead? Do streams/comms overlap? | Low ($\sim 1\%$–$5\%$) |
+| **Nsight Compute (`ncu`)** | Single-kernel microarchitecture | What is the Roofline placement? Why are warps stalling? Are there bank conflicts or register spills? | High (replays kernel $10\times$–$50\times$) |
+
+### Capturing a System Timeline with `nsys`
+
+```bash
+nsys profile \
+  --trace=cuda,nvtx,osrt \
+  --cuda-memory-usage=true \
+  -o trace_gemm \
+  python benchmark.py
+```
+
+Inspect the timeline for three common system-level bottlenecks:
+1. **Launch-bound gaps**: Empty spaces between small kernels on the GPU stream while the CPU runs Python/PyTorch dispatcher code. Fix with kernel fusion or CUDA Graphs (see [CUDA Graphs: Capture & Replay](01c-cuda-graphs-capture-replay.md)).
+2. **Implicit host-device syncs**: Unexpected `cudaStreamSynchronize` calls triggered by `.item()`, `.cpu()`, or dynamic shape checks inside a hot loop.
+3. **Unoverlapped collectives**: NCCL all-reduce/all-gather kernels running serially after compute instead of on a concurrent stream.
+
+### Capturing Kernel Counters with `ncu`
+
+Never profile an entire training step with `ncu --set full`; kernel replay will take minutes. Target the exact kernel name and skip warmup iterations:
+
+```bash
+ncu --set full \
+  --kernel-name regex:gemm_warptiled \
+  --launch-skip 5 \
+  --launch-count 1 \
+  -o profile_gemm \
+  python benchmark.py
+```
+
+## Reading Nsight Compute Output
+
+Focus on three sections of the `ncu` report in order: **Speed of Light (SOL)**, **Warp State Statistics**, and **Memory Workload Analysis**.
+
+### 1. Speed of Light (SOL) Triage
+
+SOL reports achieved throughput as a percentage of hardware peak for Compute (`SM %`) and Memory (`Mem %`):
+
+- **`SM % < 60%` and `Mem % < 60%` (Latency-Bound)**: Neither compute pipes nor HBM are saturated. Typical causes: too few thread blocks to fill all SMs, low occupancy due to high register/SMEM usage, or frequent `__syncthreads()` barriers stalling warps.
+- **`Mem % > 75%` and `SM % < 50%` (Memory-Bandwidth-Bound)**: The kernel is saturated by HBM or L2 traffic. Check global load coalescing (`sectors/request`), vectorization (`LDG.E.32` vs `LDG.E.128`), and L2 hit rate, or fuse adjacent memory-bound elementwise ops.
+- **`SM % > 80%` (Compute-Bound)**: Examine which pipe is saturated (`pipe_fma`, `pipe_tensor`, `pipe_alu`). High `pipe_alu` relative to `pipe_fma` indicates excessive integer index arithmetic inside the inner loop.
+
+### 2. Warp Stall Reasons and Their Fixes
+
+Every cycle an active warp cannot issue an instruction, `ncu` records its stall reason:
+
+| Stall Reason | Hardware Cause | Concrete Remediation |
+| :--- | :--- | :--- |
+| `stall_long_scoreboard` | Waiting on global memory (`LDG` from L1/L2/HBM) | Increase active warps/SM, prefetch via `cp.async` / TMA double buffering, or improve L2 tiling. |
+| `stall_short_scoreboard` | Waiting on SMEM (`LDS`), special math (`MUFU`), or local memory | Prefetch SMEM into registers (register double buffering); eliminate register spills (`STL`/`LDL`). |
+| `stall_barrier` | Warps waiting at `__syncthreads()` | Balance work across warps, shrink block size, or decouple producer/consumer warps. |
+| `stall_mio_throttle` | SMEM / LSU / Tensor Core instruction queue is full | Vectorize `LDS.32` $\to$ `LDS.128` (`float4`) and fix SMEM bank conflicts. |
+| `stall_not_selected` | Warp is ready to issue, scheduler chose another eligible warp | **Healthy**: indicates sufficient warp occupancy to hide latency. |
+
+For deeper walkthroughs of these metrics, see [Nsight Compute Basics](01d-nsight-compute-basics.md), [Launch Bounds & Register Pressure](01b-launch-bounds-and-register-pressure.md), and [Shared Memory Bank Conflicts](03-shared-memory-bank-conflicts.md).
+
+## Benchmarking Discipline: Avoiding False Speedups
+
+Microbenchmarks routinely lie when cache state, GPU clocks, or asynchronous launches are uncontrolled:
+
+1. **Lock GPU clocks or use base clocks**: Boost clocks throttle under sustained power/thermal load, making the first kernel appear artificially faster than the last. In `ncu`, `--clock-control base` (default) locks clocks; in Python benchmarks, lock clocks with `sudo nvidia-smi -lgc <freq>` or interleave A/B runs.
+2. **Flush the L2 cache between iterations**: An H100 has $50\text{ MB}$ of L2 cache (Blackwell B200 has $126\text{ MB}$). Repeating a small GEMM or attention kernel on the same tensors measures **L2 bandwidth** ($> 10\text{ TB/s}$), not **HBM bandwidth** ($3.35\text{ TB/s}$). Always allocate and overwrite a scratch buffer larger than L2 before each timed iteration.
+3. **Time with CUDA Events, not host wall-clock**: Host `time.perf_counter()` without `torch.cuda.synchronize()` measures only Python launch latency ($\sim 5\text{ }\mu\text{s}$). Use `torch.cuda.Event(enable_timing=True)` (or `triton.testing.do_bench`), run $10$–$25$ warmup iterations, and report the median and interquartile range across $\ge 100$ timed iterations.
+
+```python
+import torch
+
+def benchmark_kernel(fn, *args, warmup=25, rep=100, l2_flush_mb=128):
+    flush_buf = torch.empty(l2_flush_mb * 1024 * 1024 // 4, dtype=torch.float32, device="cuda")
+    for _ in range(warmup):
+        fn(*args)
+    torch.cuda.synchronize()
+
+    starts = [torch.cuda.Event(enable_timing=True) for _ in range(rep)]
+    ends = [torch.cuda.Event(enable_timing=True) for _ in range(rep)]
+    for i in range(rep):
+        flush_buf.zero_()
+        starts[i].record()
+        fn(*args)
+        ends[i].record()
+    torch.cuda.synchronize()
+
+    times_ms = sorted(s.elapsed_time(e) for s, e in zip(starts, ends))
+    return times_ms[rep // 2]  # median in ms
+```
+
+> [!TIP]
+> When evaluating AI-generated kernels, always verify that the kernel actually computes the full output without skipping work, mutating inputs in-place, or relying on warm L2 caches—failure modes cataloged in [Reward Hacking & False Speedups](../05-ai-written-kernels/04-reward-hacking-false-speedups.md).

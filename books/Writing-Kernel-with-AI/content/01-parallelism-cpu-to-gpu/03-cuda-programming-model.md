@@ -1,218 +1,221 @@
 ---
 title: The CUDA Programming Model & GPU Puzzles
 ---
-
 # The CUDA Programming Model & GPU Puzzles
 
-Modern GPUs execute programs using the **SIMT (Single Instruction, Multiple Threads)** execution model. While SIMD on a CPU executes a single vector instruction over vector registers on a single core, SIMT executes hundreds of independent scalar threads grouped into lockstep units called **warps**.
+CUDA exposes GPU hardware through a two-level abstraction: you write a **scalar program for a single thread**, and the compiler and hardware execute thousands of those threads concurrently in lockstep groups across Streaming Multiprocessors (SMs). Mastering the mapping between logical indices and physical hardware units is the difference between a correct kernel and a fast one.
 
-Writing effective CUDA kernels requires understanding both the logical programming abstractions and how the hardware scheduler physically maps them onto silicon.
+## SIMT Execution vs. CPU SIMD
 
----
+On a CPU with AVX-512, you explicitly program 16-wide vector registers (`__m512`) and handle tail elements and masks yourself. On an NVIDIA GPU, you write scalar C++ code for one thread, and the hardware groups **32 consecutive threads into a warp** using the **Single Instruction, Multiple Threads (SIMT)** model.
 
-## 1. The Logical vs Physical Hierarchy
+- **Lockstep execution**: All 32 threads in a warp share an instruction fetch/decode stream and execute the same instruction in a given cycle, each with its own 32-bit registers and local state.
+- **Warp divergence**: When threads in the same warp take different branches of an `if/else`, the hardware executes both paths sequentially, using an active execution mask to disable threads on the inactive path. Starting with Volta (SM70) and continuing through Hopper/Blackwell, **Independent Thread Scheduling** maintains a per-thread program counter and call stack, allowing fine-grained interleaving, though divergent branches still cut throughput in half.
+- **Explicit reconvergence**: Use `__syncwarp(mask)` when threads within a warp must reconverge before exchanging data via warp shuffle intrinsics or shared memory.
 
-CUDA defines a hierarchical programming model that scales seamlessly from a single-SM embedded chip (e.g. Jetson) to a massive data-center accelerator with 144 SMs (e.g. Hopper H100).
+## The Thread Hierarchy
 
-```text
-Logical Abstraction                     Physical Hardware
--------------------                     -----------------
-Grid (Entire Kernel Launch)   ------>   GPU Device
-  |
-  +--> Thread Block (Cooperative) --->   Streaming Multiprocessor (SM)
-         |
-         +--> Warp (32 Threads)  ----->   Warp Scheduler & Execution Units
-                |
-                +--> Thread     ----->   CUDA Core / Register Slice
-```
+CUDA organizes threads into a three-tier (four-tier on Hopper/Blackwell) hierarchy:
 
-### The Dimensions
+| Logical Unit | Scope & Hardware Mapping | Synchronization Primitive | Shared State |
+| :--- | :--- | :--- | :--- |
+| **Thread** | 1 lane of a warp | — | Private registers, local memory |
+| **Warp** | 32 threads (hardware scheduling unit) | `__syncwarp()` | Warp shuffle (`__shfl_*_sync`) |
+| **Thread Block (CTA)** | Up to 1,024 threads; runs on **1 SM** | `__syncthreads()` | Shared Memory (SMEM) |
+| **Cluster** (SM90+) | Group of co-scheduled blocks across SMs | `cluster.sync()` | Distributed Shared Memory (DSMEM) |
+| **Grid** | Entire kernel launch across all SMs | Kernel boundary / `cudaDeviceSynchronize()` | Global Memory (HBM) |
 
-1. **Thread:** The finest unit of execution. Each thread has its own program counter, private registers, and local memory stack.
-2. **Warp:** A contiguous group of **32 threads**. The warp is the fundamental unit of scheduling on the GPU. All 32 threads in a warp execute the same instruction simultaneously.
-3. **Thread Block (CTA - Cooperative Thread Array):** A group of up to 1,024 threads. Threads within the same block reside on the **same physical SM**, share fast on-chip Shared Memory (SRAM), and can synchronize using barrier primitives (`__syncthreads()`).
-4. **Grid:** The full set of thread blocks dispatched to execute a kernel. Thread blocks within a grid execute independently; there is no guaranteed execution order across blocks.
+> [!IMPORTANT]
+> Threads in different thread blocks cannot safely synchronize with `__syncthreads()`, and CUDA makes no guarantee about the order in which blocks execute on SMs (or even that two blocks run concurrently, unless launched as a cooperative grid or SM90+ cluster).
 
----
+## Indexing Math and Grid-Stride Loops
 
-## 2. Multi-Dimensional Index Calculations
+For a 1D launch with `blockDim.x` threads per block and `gridDim.x` blocks, the global thread index is:
 
-CUDA allows Grids and Blocks to be configured in 1D, 2D, or 3D using `dim3`. The hardware provides built-in read-only variables:
-- `threadIdx.{x,y,z}`: Thread coordinates within its block.
-- `blockIdx.{x,y,z}`: Block coordinates within the grid.
-- `blockDim.{x,y,z}`: Dimensions (thread count) of the block.
-- `gridDim.{x,y,z}`: Dimensions (block count) of the grid.
-
-### 1D Global Index Calculation
-
-For a 1D grid processing a flat vector of length $N$:
-
-$$\text{Global ID} = \text{blockIdx.x} \times \text{blockDim.x} + \text{threadIdx.x}$$
-
-```cuda
+```cpp
 int idx = blockIdx.x * blockDim.x + threadIdx.x;
-if (idx < n) {
-    // Process element idx
-}
 ```
 
-### 2D Global Index Calculation (Matrix Coordinates)
+For a 2D grid over a row-major matrix of shape $(M, N)$ (with $M$ rows and $N$ columns):
 
-For a 2D matrix with width $W$ (columns) and height $H$ (rows):
-
-```cuda
-// Map block and thread coordinates to row and column
+```cpp
 int col = blockIdx.x * blockDim.x + threadIdx.x;
 int row = blockIdx.y * blockDim.y + threadIdx.y;
+```
 
-// Linear memory index (Row-Major layout)
-int linear_idx = row * width + col;
+Notice why `x` maps to `col` and `y` maps to `row`: consecutive `threadIdx.x` values belong to the same warp, so mapping `threadIdx.x` to the innermost contiguous dimension (`col`) ensures adjacent threads access adjacent memory addresses (`row * N + col`).
 
-if (row < height && col < width) {
-    matrix[linear_idx] = 42.0f;
+### Grid-Stride Loops
+
+Instead of launching one thread per element (`grid = ceil(N / block)`), a **grid-stride loop** launches a fixed number of blocks (for instance, a multiple of the GPU's SM count) and strides across the array:
+
+```cpp
+__global__ void scale_grid_stride(int n, float alpha, float* __restrict__ x) {
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int stride = gridDim.x * blockDim.x;
+    for (int i = idx; i < n; i += stride) {
+        x[i] *= alpha;
+    }
 }
 ```
 
----
+Grid-stride loops decouple grid dimensions from problem size, handle arbitrarily large $N$ without hitting `gridDim` limits, allow debugging with a single thread (`<<<1, 1>>>`), and amortize per-block initialization overhead.
 
-## 3. Warp Divergence and the SIMT Execution Mask
+## Asynchronous Launches and Error Handling
 
-All 32 threads in a warp share a single instruction unit. If threads within a warp take different execution paths at a conditional branch (`if / else`), the hardware executes every branch path sequentially, disabling threads that are not on that path via a hardware **execution mask**.
+Kernel launches (`kernel<<<grid, block, smem, stream>>>(...)`) are **asynchronous** with respect to the host CPU: control returns to C++ immediately after the command is pushed into the CUDA stream queue. Always wrap CUDA API calls and check both synchronous launch errors (`cudaPeekAtLastError`) and asynchronous execution errors (`cudaDeviceSynchronize`).
 
-```text
-Instruction Stream:
-Thread 0-15:   Takes IF branch (condition is true)
-Thread 16-31:  Takes ELSE branch (condition is false)
+```cpp
+#include <cstdio>
+#include <cstdlib>
+#include <cuda_runtime.h>
 
-Execution Timeline:
-Cycle 1-10:  [Thread 0-15 Active] [Thread 16-31 MASKED OFF] -> Executes IF body
-Cycle 11-20: [Thread 0-15 MASKED OFF] [Thread 16-31 Active] -> Executes ELSE body
-Reconverge:  [All Threads 0-31 Active]
+#define CUDA_CHECK(call)                                                     \
+    do {                                                                     \
+        cudaError_t err__ = (call);                                          \
+        if (err__ != cudaSuccess) {                                          \
+            std::fprintf(stderr, "CUDA error at %s:%d: %s\n", __FILE__,      \
+                         __LINE__, cudaGetErrorString(err__));               \
+            std::exit(EXIT_FAILURE);                                         \
+        }                                                                    \
+    } while (0)
 ```
 
-### The Cost of Divergence
+## Five GPU Puzzles
 
-- When a warp diverges 2-ways, execution time roughly doubles.
-- When 32 threads take 32 distinct branch paths (e.g. `switch(threadIdx.x % 32)`), the warp serializes into 32 separate execution passes, dropping warp computational throughput to **3.1%** of peak.
+Each puzzle below isolates a core CUDA programming pattern. Every kernel assumes standard error-checked allocation and launch via `CUDA_CHECK`.
 
-### Best Practices to Eliminate Divergence
+### Puzzle 1: Guarded 1D Map
 
-1. **Align branches by warp boundary:** Branches that depend strictly on `blockIdx` or `threadIdx.x / 32` cause zero divergence because all 32 threads in the warp evaluate to the exact same condition.
-2. **Predicated Instructions:** For tiny branches (1-2 instructions), the compiler automatically uses predicated instructions instead of jumping.
-3. **Use Intrinsic Math Primitives:** Replace `if (a < b) val = a; else val = b;` with `fminf(a, b)`, which compiles to a single non-branching instruction.
+Compute $y_i = \max(0, x_i)$ (ReLU) for $N$ elements where $N$ is not a multiple of `blockDim.x`.
 
----
-
-## 4. Complete Worked Example: Vectorized FMA with Error Handling
-
-A robust production CUDA implementation requires careful host allocation, device memory management, asynchronous stream synchronization, and error checking macros.
-
-```cuda
-#include <cuda_runtime.h>
-#include <stdio.h>
-#include <stdlib.h>
-
-// Macro for robust CUDA API error checking
-#define CUDA_CHECK(call)                                                      \
-    do {                                                                      \
-        cudaError_t err = call;                                               \
-        if (err != cudaSuccess) {                                             \
-            fprintf(stderr, "CUDA error at %s:%d: %s\n", __FILE__, __LINE__,  \
-                    cudaGetErrorString(err));                                 \
-            exit(EXIT_FAILURE);                                               \
-        }                                                                     \
-    } while (0)
-
-// Fused Multiply-Add Kernel: d[i] = a[i] * b[i] + c[i]
-__global__ void fma_kernel(const float* __restrict__ a,
-                          const float* __restrict__ b,
-                          const float* __restrict__ c,
-                          float* __restrict__ d,
-                          int n) {
+```cpp
+__global__ void relu_kernel(int n, const float* __restrict__ x, float* __restrict__ y) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx < n) {
-        // Generates single hardware FFMA instruction
-        d[idx] = a[idx] * b[idx] + c[idx];
+        float val = x[idx];
+        y[idx] = val > 0.0f ? val : 0.0f;
     }
 }
+```
 
-int main(void) {
-    const int N = 1 << 22; // ~4.19 million elements
-    const size_t bytes = N * sizeof(float);
+**Key constraint**: The `if (idx < n)` guard prevents out-of-bounds reads/writes in the final partial block. Never place `__syncthreads()` inside a conditional that only some threads in the block evaluate—if `idx < n` skips a barrier, the remaining threads deadlock.
 
-    // 1. Allocate Host Memory
-    float *h_a = (float*)malloc(bytes);
-    float *h_b = (float*)malloc(bytes);
-    float *h_c = (float*)malloc(bytes);
-    float *h_d = (float*)malloc(bytes);
+### Puzzle 2: 2D Matrix Broadcast
 
-    for (int i = 0; i < N; ++i) {
-        h_a[i] = 1.0f;
-        h_b[i] = 2.0f;
-        h_c[i] = 3.0f;
+Add a 1D bias vector $b \in \mathbb{R}^N$ to every row of matrix $A \in \mathbb{R}^{M \times N}$: $C_{r, c} = A_{r, c} + b_c$.
+
+```cpp
+__global__ void add_bias_2d(int M, int N,
+                            const float* __restrict__ A,
+                            const float* __restrict__ b,
+                            float* __restrict__ C) {
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    if (row < M && col < N) {
+        C[row * N + col] = A[row * N + col] + b[col];
     }
-
-    // 2. Allocate Device Memory
-    float *d_a, *d_b, *d_c, *d_d;
-    CUDA_CHECK(cudaMalloc(&d_a, bytes));
-    CUDA_CHECK(cudaMalloc(&d_b, bytes));
-    CUDA_CHECK(cudaMalloc(&d_c, bytes));
-    CUDA_CHECK(cudaMalloc(&d_d, bytes));
-
-    // 3. Copy inputs to Device
-    CUDA_CHECK(cudaMemcpy(d_a, h_a, bytes, cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_b, h_b, bytes, cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_c, h_c, bytes, cudaMemcpyHostToDevice));
-
-    // 4. Configure Grid & Launch Kernel
-    const int threads_per_block = 256;
-    const int blocks_per_grid = (N + threads_per_block - 1) / threads_per_block;
-
-    fma_kernel<<<blocks_per_grid, threads_per_block>>>(d_a, d_b, d_c, d_d, N);
-
-    // Check for launch errors and synchronize
-    CUDA_CHECK(cudaGetLastError());
-    CUDA_CHECK(cudaDeviceSynchronize());
-
-    // 5. Copy results back
-    CUDA_CHECK(cudaMemcpy(h_d, d_d, bytes, cudaMemcpyDeviceToHost));
-
-    // Verify result: 1.0 * 2.0 + 3.0 = 5.0
-    printf("Result verification: d[0] = %f, d[N-1] = %f\n", h_d[0], h_d[N-1]);
-
-    // 6. Cleanup
-    CUDA_CHECK(cudaFree(d_a));
-    CUDA_CHECK(cudaFree(d_b));
-    CUDA_CHECK(cudaFree(d_c));
-    CUDA_CHECK(cudaFree(d_d));
-    free(h_a); free(h_b); free(h_c); free(h_d);
-
-    printf("Kernel execution completed successfully.\n");
-    return 0;
 }
 ```
 
----
+**Why it works**: Across a warp (varying `threadIdx.x`, fixed `threadIdx.y`), `row` is constant and `col` increases by 1 per thread. Both `A[row * N + col]` and `b[col]` are contiguous across the warp, coalescing global loads.
 
-## 5. Inspecting Intermediate PTX and Machine SASS
+### Puzzle 3: 1D Stencil with Shared-Memory Halo
 
-To understand what the GPU physically executes, compile to PTX (virtual assembly) and SASS (machine assembly):
+Compute a 1D 3-point stencil $y_i = w_0 x_{i-1} + w_1 x_i + w_2 x_{i+1}$ (clamping out-of-bounds indices to zero) without reading each element of $x$ three times from global memory.
 
-```bash
-# Generate PTX virtual assembly
-nvcc -ptx -arch=sm_90 -O3 fma.cu -o fma.ptx
+```cpp
+constexpr int BLOCK_SIZE = 256;
+constexpr int RADIUS = 1;
 
-# Disassemble binary machine SASS
-nvcc -arch=sm_90 -O3 fma.cu -o fma
-cuobjdump --dump-sass fma > fma.sass
+__global__ void stencil_1d(int n, const float* __restrict__ x,
+                           float* __restrict__ y,
+                           float w0, float w1, float w2) {
+    __shared__ float smem[BLOCK_SIZE + 2 * RADIUS];
+
+    int g_idx = blockIdx.x * BLOCK_SIZE + threadIdx.x;
+    int l_idx = threadIdx.x + RADIUS;
+
+    // Load interior element
+    smem[l_idx] = (g_idx < n) ? x[g_idx] : 0.0f;
+
+    // Load left and right halos using the first 2*RADIUS threads
+    if (threadIdx.x < RADIUS) {
+        int left_g = g_idx - RADIUS;
+        smem[threadIdx.x] = (left_g >= 0 && left_g < n) ? x[left_g] : 0.0f;
+
+        int right_g = g_idx + BLOCK_SIZE;
+        smem[l_idx + BLOCK_SIZE] = (right_g < n) ? x[right_g] : 0.0f;
+    }
+
+    __syncthreads();
+
+    if (g_idx < n) {
+        y[g_idx] = w0 * smem[l_idx - 1] + w1 * smem[l_idx] + w2 * smem[l_idx + 1];
+    }
+}
 ```
 
-Inside `fma.sass`, locate the inner loop body:
-```text
-/*0030*/  LDG.E.SYS R2, [R4.64] ;      // Load 32-bit float from global memory
-/*0040*/  LDG.E.SYS R3, [R6.64] ;      // Load 32-bit float from global memory
-/*0050*/  FFMA R0, R2, R3, R0 ;        // Single-cycle Fused Multiply-Add instruction!
-/*0060*/  STG.E.SYS [R8.64], R0 ;      // Store result back to global memory
+**Key constraint**: `__syncthreads()` is reached unconditionally by every thread in the block *after* all threads have finished writing `smem` and *before* any thread reads its neighbors.
+
+### Puzzle 4: Block-Level Parallel Reduction
+
+Sum an array of $N$ floats using a two-stage warp-shuffle + shared-memory reduction. Avoid the classic textbook bug of `if (tid % (2 * stride) == 0)` which causes heavy warp divergence.
+
+```cpp
+__device__ __forceinline__ float warp_reduce_sum(float val) {
+    for (int offset = 16; offset > 0; offset >>= 1) {
+        val += __shfl_down_sync(0xffffffff, val, offset);
+    }
+    return val;
+}
+
+__global__ void block_reduce_sum(int n, const float* __restrict__ x,
+                                 float* __restrict__ block_sums) {
+    __shared__ float warp_totals[32];  // Max 1024 threads / 32 = 32 warps
+
+    int tid = threadIdx.x;
+    int idx = blockIdx.x * blockDim.x + tid;
+    int lane = tid & 31;
+    int warp_id = tid >> 5;
+
+    float val = (idx < n) ? x[idx] : 0.0f;
+    val = warp_reduce_sum(val);
+
+    if (lane == 0) {
+        warp_totals[warp_id] = val;
+    }
+    __syncthreads();
+
+    // First warp reduces the per-warp partial sums
+    if (warp_id == 0) {
+        int num_warps = (blockDim.x + 31) >> 5;
+        val = (tid < num_warps) ? warp_totals[tid] : 0.0f;
+        val = warp_reduce_sum(val);
+        if (tid == 0) {
+            block_sums[blockIdx.x] = val;
+        }
+    }
+}
 ```
 
-Notice `FFMA`: The hardware fused multiply and addition into a single instruction without an intermediate rounding step, preserving numeric precision while doubling arithmetic throughput.
+**Why `__shfl_down_sync` wins**: Threads within a warp exchange register values directly without touching shared memory or calling `__syncthreads()`, eliminating shared-memory bank conflicts and synchronization barriers for the inner 5 reduction steps.
+
+### Puzzle 5: Warp-Level Inclusive Prefix Sum (Scan)
+
+Compute the inclusive prefix sum $y_i = \sum_{j=0}^{i} x_j$ within a 32-thread warp using Hillis-Steele doubling over `__shfl_up_sync`.
+
+```cpp
+__device__ __forceinline__ float warp_inclusive_scan(float val) {
+    int lane = threadIdx.x & 31;
+    for (int offset = 1; offset < 32; offset <<= 1) {
+        float neighbor = __shfl_up_sync(0xffffffff, val, offset);
+        if (lane >= offset) {
+            val += neighbor;
+        }
+    }
+    return val;
+}
+```
+
+Notice that `__shfl_up_sync` must be executed by **all 32 active lanes** in the mask `0xffffffff` before the `if (lane >= offset)` guard—calling the shuffle inside the `if` would yield undefined values for lanes near the boundary if they were excluded from the instruction.

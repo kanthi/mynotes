@@ -1,189 +1,164 @@
 ---
 title: 'Distributed Collective Kernels: NCCL, All-to-All, and NVSHMEM'
 ---
-
 # Distributed Collective Kernels: NCCL, All-to-All, and NVSHMEM
 
-## Thesis
+![Distributed collective kernels showing NCCL Ring vs Tree AllReduce, MoE Expert Parallel All-to-All dispatch and combine, and NVSHMEM symmetric memory overlapped with GEMM tiles](../../images/diagram-collective-kernels-nccl-nvshmem.svg)
 
-Once single-GPU GEMMs and attention reach 75–85% of silicon peak, multi-GPU training and inference hit a wall that no single-CTA optimization can fix: **collective communication**. In Tensor Parallelism (TP), every attention and MLP block blocks on an `AllReduce` of small hidden states; in Mixture-of-Experts Expert Parallelism (EP), every layer blocks on a data-dependent `All-to-All` token dispatch and combine. Achieving near-linear scaling requires understanding why NCCL switches between **Ring** and **Tree** topologies, when **GPU-initiated NVSHMEM** beats host-launched NCCL, and how **compute-communication overlap** hides interconnect latency inside useful Tensor Core work.
+Single-GPU kernel optimization hits a hard physical wall once model weights, KV caches, or activation tensors exceed one device's HBM capacity or compute budget. Scaling across $P$ GPUs introduces inter-GPU communication whose latency and bandwidth overhead frequently dominates step time unless communication primitives are engineered with the same rigor as compute kernels.
 
-![Distributed collective kernels showing NCCL Ring vs Tree AllReduce, MoE Expert Parallel All-to-All dispatch and combine, and NVSHMEM symmetric memory overlapped with GEMM tiles.](../../images/diagram-collective-kernels-nccl-nvshmem.svg)
+## Analytical Cost Models for Collectives
 
-## Mental model
+Collective communication time is governed by the $\alpha$–$\beta$–$\gamma$ model:
 
-Collective performance across $N$ ranks (GPUs) with per-GPU unidirectional link bandwidth $B$ and message size $M$ is governed by two competing terms—**latency** ($\alpha$ per hop) and **bandwidth** ($\beta = 1/B$ per byte):
+$$T_{\text{comm}}(M) = \alpha \cdot S + \frac{M_{\text{step}}}{\beta} + \gamma \cdot M_{\text{red}}$$
 
-| Collective / Mechanism | Data Volume per Rank | Hop Count (Latency) | Best Operating Regime |
-| :--- | :--- | :--- | :--- |
-| **Ring AllReduce** (ReduceScatter + AllGather) | $2 \frac{N-1}{N} M$ | $2(N-1)$ | Large payloads ($M \gtrsim$ tens of MB, e.g., DDP gradient sync) |
-| **Double-Binary Tree AllReduce** | $\approx 2 M$ | $2 \log_2 N$ | Small/medium payloads (TP activations, $M \sim$ KB–few MB) |
-| **MoE EP All-to-All** | $\approx \frac{N-1}{N} T k H \cdot \text{bytes}$ | 1 direct hop (or 2-level NVLink + RDMA) | Expert Parallelism; latency & straggler-rank bound |
-| **NVSHMEM Symmetric Heap** | Custom (fine-grained `put`/`get`/atomics) | 1 direct peer write + signal | Decode TP, dynamic MoE dispatch, fused GEMM+RS without CPU launch lag |
+where $\alpha$ is per-message synchronization and fabric latency, $S$ is the number of sequential communication steps, $M_{\text{step}}$ is the total bytes transferred per rank across those steps, $\beta$ is unidirectional link bandwidth per rank, and $\gamma$ is the per-byte reduction compute cost.
 
-### NCCL protocols: `LL`, `LL128`, and `Simple`
+To compare collective algorithms fairly across GPU counts $P$, we distinguish **algorithmic bandwidth** ($B_{\text{alg}}$) from **bus bandwidth** ($B_{\text{bus}}$). For an AllReduce of a tensor of size $M$ bytes completed in time $T$:
 
-Inside NCCL, topology (Ring vs. Tree) pairs with one of three wire protocols:
+$$B_{\text{alg}} = \frac{M}{T}, \qquad B_{\text{bus}} = \frac{2(P - 1)}{P} \cdot B_{\text{alg}}$$
 
-1. **`LL` (Low Latency):** Packs 4 bytes of payload + 4 bytes of synchronization flag per 8-byte atomic write (50% wire efficiency), polling directly in registers/L2 with sub-microsecond latency for tiny messages ($< 16$ KB).
-2. **`LL128`:** Uses 128-byte NVLink packets carrying 120 bytes of data + an 8-byte flag (~94% wire efficiency), delivering both low latency and high NVLink bandwidth for medium TP payloads.
-3. **`Simple`:** Separates bulk DMA/copy from a memory-fence flag, reaching ~98% bandwidth efficiency for huge buffers at the cost of higher synchronization latency.
+The factor $\frac{2(P - 1)}{P}$ reflects the information-theoretic minimum bytes each rank must send and receive in a ReduceScatter followed by an AllGather when no in-network switch reduction is used.
 
-## Worked examples
+> [!NOTE]
+> With NVLink Switch (NVLS) hardware multicast and in-switch reduction on Hopper/Blackwell NVSwitch fabrics (`multimem.ld_reduce`), each rank sends $M$ bytes once to the switch and receives $M$ bytes once back. The bus-bandwidth factor drops from $\frac{2(P-1)}{P}$ to $2$ independent of $P$, effectively doubling peak AllReduce throughput for large tensors.
 
-### 1. Modeling Ring vs. Tree AllReduce crossover
+## NCCL Ring, Tree, and NVLS AllReduce
 
-For $N$ GPUs, a Ring AllReduce splits $M$ into $N$ chunks and executes $N-1$ steps of ReduceScatter followed by $N-1$ steps of AllGather:
+NCCL selects among Ring, Double Binary Tree, and NVLS protocols based on tensor size $M$, rank count $P$, and topology.
 
-$$T_{\text{ring}}(M, N) = 2(N-1)\alpha + 2\frac{N-1}{N}\frac{M}{B}$$
+| Algorithm | Steps ($S$) | Bytes Sent per Rank | Latency Term | Best Regime |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ring AllReduce** | $2(P - 1)$ | $2 \frac{P - 1}{P} M$ | $O(P \alpha)$ | Large $M$, small-to-medium $P$ |
+| **Double Binary Tree** | $2 \log_2 P$ | $2 M$ (pipelined) | $O(\alpha \log_2 P)$ | Small-to-medium $M$, large $P$ |
+| **NVLS (Multimem)** | $2$ (hardware) | $M$ (via multicast) | $O(\alpha)$ | NVSwitch-connected GPUs (H100/B200) |
 
-A Tree AllReduce reduces up a binary tree and broadcasts down, cutting latency from $O(N)$ to $O(\log_2 N)$ hops:
+In a **Ring AllReduce** across $P = 8$ H100 GPUs connected via 450 GB/s unidirectional NVLink 4.0 ($\beta = 450\text{ GB/s}$), a $M = 128\text{ MB}$ gradient tensor is split into $P = 8$ chunks of $16\text{ MB}$ each. Over $2(P-1) = 14$ steps, each rank transmits $14 \times 16\text{ MB} = 224\text{ MB}$. Neglecting latency $\alpha$, the transfer time is:
 
-$$T_{\text{tree}}(M, N) = 2(\log_2 N)\alpha_{\text{tree}} + 2\frac{M}{B_{\text{tree}}}$$
+$$T_{\text{ring}} \approx \frac{224\text{ MB}}{450\text{ GB/s}} \approx 0.498\text{ ms} \implies B_{\text{alg}} \approx 257\text{ GB/s}, \quad B_{\text{bus}} \approx 450\text{ GB/s}$$
 
-Run this analytical crossover script (pure Python, CPU runnable) to see why TP decode payloads ($M \le 1$ MB) strongly favor Tree or custom NVSHMEM one-shot AllReduce, while gradient AllReduce ($M = 256$ MB) favors Ring.
+For a tiny $M = 64\text{ KB}$ tensor at $P = 64$ GPUs over InfiniBand ($\alpha \approx 2\,\mu\text{s}$), Ring requires $126$ sequential steps ($252\,\mu\text{s}$ in latency alone), whereas a Tree AllReduce needs only $2 \log_2(64) = 12$ steps ($24\,\mu\text{s}$).
 
-```python
-# collective_cost_model.py — Ring vs. Tree vs. One-Shot AllReduce latency/bandwidth crossover
-import math
+### NCCL Protocols: LL, LL128, and Simple
 
+Inside the GPU, NCCL kernels use three synchronization protocols that trade bandwidth efficiency for synchronization latency:
 
-def ring_time_us(bytes_m: int, n_ranks: int, hop_us: float = 1.8, bw_gbs: float = 400.0) -> float:
-    latency = 2 * (n_ranks - 1) * hop_us
-    bw_us = (2 * (n_ranks - 1) / n_ranks) * bytes_m / (bw_gbs * 1e3)  # GB/s * 1e3 = bytes/us
-    return latency + bw_us
+1. **LL (Low Latency):** Packs 4 bytes of data alongside a 4-byte monotonic flag into an 8-byte atomic write. Receivers spin on the flag without separate barrier messages. Maximum payload efficiency is $50\%$, ideal for $M < 256\text{ KB}$.
+2. **LL128:** Uses 128-byte cache-line writes consisting of 120 bytes of payload and an 8-byte flag, achieving $93.75\%$ ($15/16$) bandwidth efficiency while retaining inline flag polling. Requires hardware support for 128-byte atomic stores across NVLink.
+3. **Simple:** Transfers large contiguous buffers via `cudaMemcpy` or direct SM copy/reduction loops, synchronized by separate head/tail FIFO pointers in mapped memory. Achieves near-100% link utilization for $M > 1\text{ MB}$ but incurs higher handshake latency.
 
+> [!WARNING]
+> Standard NCCL kernels occupy Streaming Multiprocessors (SMs) to execute copies and reductions (`NCCL_MAX_CTAS`). Running an AllReduce concurrently on a second CUDA stream steals SMs from compute kernels, causing wave quantization and L2 cache thrashing unless SM counts are explicitly partitioned or Copy Engines (CE) / TMA-based symmetric memory are used.
 
-def tree_time_us(bytes_m: int, n_ranks: int, hop_us: float = 2.0, bw_gbs: float = 360.0) -> float:
-    hops = 2 * math.ceil(math.log2(max(n_ranks, 2)))
-    latency = hops * hop_us
-    bw_us = 2 * bytes_m / (bw_gbs * 1e3)
-    return latency + bw_us
+## MoE Expert Parallelism: All-to-All Dispatch and Combine
 
+Mixture-of-Experts (MoE) models distribute $E$ experts across $P_{\text{EP}}$ ranks. Given a batch of $B$ tokens with top-$k$ routing, each rank holds $B$ tokens and dispatches each token's hidden state $h \in \mathbb{R}^{H}$ to the rank owning its target expert(s), runs grouped GEMMs (see [MoE Routing and Grouped GEMM](09-moe-routing-and-grouped-gemm.md)), and performs a second All-to-All (**Combine**) to sum expert outputs weighted by router gates back to the originating rank.
 
-def oneshot_nvlink_us(bytes_m: int, n_ranks: int, hop_us: float = 1.2, bw_gbs: float = 450.0) -> float:
-    """Every rank reads/pushes directly to all peers in 1 step; trades N*M traffic for O(1) hops."""
-    return hop_us + (n_ranks - 1) * bytes_m / (bw_gbs * 1e3)
+Unlike AllReduce, **All-to-All** has no in-network reduction during dispatch and exhibits severe **dynamic load imbalance**:
+- Total bytes sent by rank $r$ is $M_r = \sum_{e \notin \text{local}(r)} n_{r \to e} \cdot H \cdot \text{sizeof}(\text{dtype})$, where $n_{r \to e}$ varies every forward pass.
+- Under standard `ncclAllToAll` (implemented as $P_{\text{EP}}$ point-to-point `ncclSend`/`ncclRecv` pairs), the host CPU must know exact receive counts `recv_splits` before launching the collective, forcing a **GPU-to-CPU synchronization** (`cudaMemcpy` of token counts) right on the critical path.
 
+### High-Throughput vs. Low-Latency MoE Dispatch
 
-if __name__ == "__main__":
-    N = 8  # e.g., 8x H100 NVSwitch node
-    print(f"{'Payload':>10} | {'Ring (us)':>10} | {'Tree (us)':>10} | {'OneShot (us)':>12} | Fastest")
-    print("-" * 64)
-    for kb in (4, 32, 256, 2048, 16384, 131072):
-        m = kb * 1024
-        r = ring_time_us(m, N)
-        t = tree_time_us(m, N)
-        o = oneshot_nvlink_us(m, N)
-        best = min((r, "Ring"), (t, "Tree"), (o, "OneShot"))[1]
-        print(f"{kb:7d} KB | {r:10.2f} | {t:10.2f} | {o:12.2f} | {best}")
-```
+Modern 2025–2026 MoE communication kernels (such as DeepEP) eliminate host synchronization by writing token counts and payloads directly from GPU threads using symmetric memory and **InfiniBand GPUDirect Async (IBGDA)**:
 
-This explains why production serving stacks (vLLM, SGLang, TensorRT-LLM) replace NCCL `AllReduce` during small-batch decode with a **custom one-shot / two-shot NVLink peer-memory kernel**: at 32 KB, avoiding 14 ring hops saves >20 µs *per transformer layer*—milliseconds per token!
+- **Prefill (High-Throughput):** Large token counts ($B \ge 1024$) saturate NVLink within a node and RDMA across nodes. Kernels use two-stage hierarchical routing: NVLink gathers/scatters within the node, and RDMA transfers coalesced inter-node buffers.
+- **Decode (Low-Latency):** Small batches ($B \in [1, 128]$) are strictly latency-bound. Each token is sent directly from the GPU SM to the remote GPU's RDMA NIC queue pair via MMIO doorbell writes (IBGDA), bypassing the CPU proxy thread entirely and cutting per-token dispatch+combine latency from $\sim 150\,\mu\text{s}$ down to $\sim 20\text{--}40\,\mu\text{s}$.
 
-### 2. MoE Expert Parallelism All-to-All (and hierarchical NVLink + RDMA)
+## NVSHMEM and Fine-Grained Compute-Communication Overlap
 
-In [Mixture-of-Experts Kernels](09-moe-routing-and-grouped-gemm.md), once tokens route to top-$k$ experts hosted across $N_{\text{EP}}$ GPUs, every layer executes:
+To hide communication behind compute, coarse-grained stream overlap (launching NCCL on stream $S_1$ while GEMM runs on stream $S_2$) fails when:
+1. A single GEMM saturates all SMs, starving the NCCL kernel.
+2. Fine-grained dependencies exist inside a single layer (e.g., Row-Parallel Linear + AllReduce, or Column-Parallel AllGather + GEMM).
 
-1. **Metadata exchange:** Each rank computes `send_counts[peer]` via a local histogram and exchanges counts (`AllToAll` of small `int32` vectors).
-2. **Quantize + Dispatch (`All-to-All`):** Quantize hidden states to FP8/INT8 *before* network transfer (halving network bytes immediately!) and route tokens to the rank owning each expert.
-3. **Grouped GEMM:** Run local expert FFNs (see [Mixture-of-Experts Kernels](09-moe-routing-and-grouped-gemm.md)).
-4. **Combine (`All-to-All`):** Send expert outputs back to the originating rank and reduce with router weights $w_{t,j}$.
+**NVSHMEM** exposes a Partitioned Global Address Space (PGAS) over NVLink and RDMA. Every rank allocates a **symmetric heap** (`nvshmem_malloc`) at identical virtual addresses (or via uniform offset handles), enabling any GPU thread or warp to issue non-blocking `nvshmem_putmem_nbi`, `nvshmem_getmem_nbi`, or direct load/store (`nvshmem_ptr`) instructions to peer GPUs without host intervention.
 
-Across multiple nodes (e.g., 8 GPUs/node over NVLink, connected across nodes via InfiniBand/RoCE), **naive flat `ncclAllToAll`** sends duplicate copies of a token over slow inter-node RDMA whenever multiple selected experts live on the same remote node. **Hierarchical dispatch** (used by DeepSeek's **DeepEP**) sends each token over RDMA **at most once per remote node**, then fans it out across intra-node NVLink—cutting inter-node traffic by up to $k\times$.
+### Overlapping GEMM Epilogues with Symmetric Memory Puts
 
-### 3. GPU-initiated communication with NVSHMEM (CUDA pattern)
+Consider a distributed **GEMM + ReduceScatter** (or **AllGather + GEMM**) fused into a single persistent kernel. Instead of waiting for the entire $(M, N)$ matrix multiply to finish before calling `ncclReduceScatter`, each Thread Block (CTA) writes its finished output tile $(B_M, B_N)$ directly into the destination rank's symmetric buffer as soon as the tile's $K$-loop completes, then increments a remote monotonic signal counter:
 
-Standard NCCL collectives are **stream-ordered, CPU-initiated**: if a persistent MoE kernel or warp-specialized GEMM produces one tile at a time, waiting for the entire matrix to finish before launching `ncclReduceScatter` prevents overlap and incurs 5–15 µs of CUDA launch + proxy latency.
-
-**NVSHMEM** allocates a **symmetric heap** across all PEs (Processing Elements = GPUs) so device threads inside a CUDA kernel can issue non-blocking one-sided `put` / `get` + atomic signal increments directly into remote GPU HBM:
-
-```cuda
-// nvshmem_tile_push.cu — Conceptual GPU-initiated tile producer + NVSHMEM put-with-signal
-// Requires NVSHMEM + CUDA toolkit + NVLink/IB cluster to compile and run.
+```cpp
+#include <cuda_bf16.h>
 #include <nvshmem.h>
 #include <nvshmemx.h>
 
-__global__ void gemm_epilogue_push_tile(
-    const half* __restrict__ local_tile,
-    half* __restrict__ remote_sym_buf,     // Allocated via nvshmem_malloc()
-    uint64_t* __restrict__ signal_flags,   // Symmetric signal array on peer
-    int tile_idx,
+// Fused persistent GEMM epilogue + asynchronous NVSHMEM tile scatter.
+// Each CTA computes one (BM, BN) output tile destined for `target_pe`.
+__global__ void gemm_epilogue_nvshmem_put(
+    const __nv_bfloat16* __restrict__ local_tile_out,
+    __nv_bfloat16* __restrict__ sym_dst_buf,
+    uint64_t* __restrict__ sym_signal,
+    int target_pe,
     int tile_elems,
-    int target_pe
-) {
-    // 1. Wait until this CTA finishes computing local_tile in SMEM/registers
-    __syncthreads();
+    int tile_offset_elems)
+{
+    const int tid = threadIdx.x;
+    const int my_pe = nvshmem_my_pe();
 
-    // 2. Leader thread or warp issues non-blocking RMA put + atomic signal to target PE
-    if (threadIdx.x == 0) {
-        size_t offset = static_cast<size_t>(tile_idx) * tile_elems;
-        nvshmemx_putmem_nbi_warp(
-            remote_sym_buf + offset,
-            local_tile,
-            tile_elems * sizeof(half),
-            target_pe
-        );
-        // Ensure put is ordered before incrementing the peer's arrival counter
-        nvshmem_fence();
-        nvshmemx_signal_op(signal_flags + tile_idx, 1ULL, NVSHMEM_SIGNAL_ADD, target_pe);
-    }
-}
+    // 1. Write local tile result to symmetric staging or directly to peer PE.
+    //    For intra-node NVLink, nvshmem_ptr returns a direct peer VA.
+    __nv_bfloat16* remote_ptr =
+        static_cast<__nv_bfloat16*>(nvshmem_ptr(sym_dst_buf, target_pe));
 
-__global__ void consumer_wait_tile(
-    const uint64_t* __restrict__ signal_flags,
-    int tile_idx
-) {
-    if (threadIdx.x == 0) {
-        // Spin cleanly until remote producer increments signal_flags[tile_idx] == 1
-        nvshmem_uint64_wait_until(
-            const_cast<uint64_t*>(signal_flags + tile_idx),
-            NVSHMEM_CMP_EQ,
-            1ULL
-        );
+    if (remote_ptr != nullptr) {
+        // Direct NVLink vectorized store (16 bytes = 8 bf16 per thread)
+        const int vec_elems = tile_elems / 8;
+        const uint4* src_v = reinterpret_cast<const uint4*>(local_tile_out);
+        uint4* dst_v = reinterpret_cast<uint4*>(remote_ptr + tile_offset_elems);
+        for (int i = tid; i < vec_elems; i += blockDim.x) {
+            dst_v[i] = src_v[i];
+        }
+    } else {
+        // Inter-node fallback: warp-cooperative non-blocking RDMA put
+        if (tid < 32) {
+            nvshmemx_putmem_nbi_warp(
+                sym_dst_buf + tile_offset_elems,
+                local_tile_out,
+                tile_elems * sizeof(__nv_bfloat16),
+                target_pe);
+        }
     }
+
+    // 2. Ensure all tile stores are visible at system scope before signaling.
     __syncthreads();
-    // Safe to consume remote_sym_buf[tile_idx] immediately
+    if (tid == 0) {
+        if (remote_ptr != nullptr) {
+            __threadfence_system();
+            // Atomic release signal on remote peer's symmetric memory
+            uint64_t* remote_sig =
+                static_cast<uint64_t*>(nvshmem_ptr(sym_signal, target_pe));
+            atomicAdd_system(reinterpret_cast<unsigned long long*>(remote_sig), 1ULL);
+        } else {
+            nvshmem_quiet();
+            nvshmemx_signal_op(sym_signal, 1ULL, NVSHMEM_SIGNAL_ADD, target_pe);
+        }
+    }
 }
 ```
 
-> [!WARNING]
-> **Always place `nvshmem_fence()` before signaling—and match symmetric allocation shapes**
->
-> One-sided `putmem_nbi` writes can reorder on NVLink/NIC fabric relative to a subsequent `signal_op`. Without `nvshmem_fence()` between data payload and flag increment, the peer GPU can observe the flag and read stale HBM data. Furthermore, `nvshmem_malloc` must be called identically (same byte size, same order) on all PEs.
+Two hardware memory-ordering details in this kernel are critical for correctness:
+1. **`__threadfence_system()`** (not `__threadfence()`): Plain `__threadfence()` orders writes only to the local GPU's L2 cache. Peer GPUs reading over NVLink or PCIe require system-scope ordering so that data writes become visible before the signal increment.
+2. **`nvshmem_quiet()` before `nvshmemx_signal_op`:** On RDMA paths, `putmem_nbi` is non-blocking and may be reordered relative to subsequent operations unless `nvshmem_quiet()` ensures remote NIC completion before the signal is sent.
 
-### 4. Compute-communication overlap patterns
+### Tile-Level AllGather + GEMM Consumer Synchronization
 
-Two practical ways to overlap communication with compute in PyTorch/CUDA without rewriting the entire network stack:
+In the inverse pattern (**AllGather + GEMM**), a consumer CTA needs $K$-tiles from all $P$ ranks. Rather than gathering the entire activation matrix up front, the kernel orders its $K$-loop to consume **local tiles first** while remote tiles arrive asynchronously via `nvshmem_putmem_nbi` or Copy Engine `cuMemcpyAsync`:
 
-1. **Tile-chunked stream overlap (coarse-grained):** Split an `M`-row GEMM + `AllGather`/`ReduceScatter` into $C$ chunks (e.g., $C = 4$). While chunk $k$ runs its GEMM on compute stream `S0`, chunk $k-1$ runs `ncclReduceScatter` on high-priority comm stream `S1`, synchronized by lightweight `cudaEvent`s.
-2. **Dual-batch / micro-batch ping-pong (DeepSeek-V3 style):** Split a training/prefill batch into two independent micro-batches (`A` and `B`). While micro-batch `A` is blocked inside MoE `All-to-All` dispatch/combine on the network, the SMs execute attention + shared-expert GEMMs for micro-batch `B`—hiding communication almost completely without SM-contention bugs.
+```python
+# PyTorch SymmetricMemory (2.5+) pattern for intra-node NVLink AllGather+GEMM
+import torch
+import torch.distributed as dist
+import torch.distributed._symmetric_memory as symm_mem
 
-## Trap
+def setup_symmetric_buffer(shape: tuple[int, ...], dtype: torch.dtype, group: dist.ProcessGroup):
+    # Allocates NVLink-accessible multicast/peer-mapped tensor
+    tensor = symm_mem.empty(shape, dtype=dtype, device="cuda")
+    hdl = symm_mem.rendezvous(tensor, group=group)
+    return tensor, hdl
+```
 
-**Running `AllReduce` on a high-priority NCCL stream while GEMMs consume 100% of SMs—starving NCCL's communication CTAs.**
+By polling `sym_signal[peer_pe]` only right before consuming `peer_pe`'s slice of $K$, the first $\frac{1}{P}$ of the GEMM executes with zero communication stall, and the remaining $\frac{P-1}{P}$ overlaps with NVLink transfers.
 
-NCCL kernels are still GPU kernels: they need SMs (typically 4–32 CTAs depending on `NCCL_MAX_CTAS`) to drive copy engines and reductions. If a persistent GEMM kernel occupies every SM on the GPU until completion, a "parallel" NCCL stream sits queued behind the GEMM with **zero overlap**. Fixes:
-
-- Reserve SMs explicitly via `cudaLaunchAttributePriority` / green contexts / `sm_margin` (so NCCL CTAs preempt or run in dedicated SMs), **or**
-- Use **NVLink hardware multicast (`nvls` / `TMA` multicast)** or **Copy Engine (`ce`) / RDMA GPUDirect Async** paths that move bytes without burning SM compute cycles.
-
-## Boring rule
-
-Measure **isolated compute time ($T_{\text{comp}}$)**, **isolated collective time ($T_{\text{comm}}$)**, and **overlapped step time ($T_{\text{overlap}}$)** on Nsight Systems (`nsys`):
-
-- If $T_{\text{overlap}} \approx T_{\text{comp}} + T_{\text{comm}}$, you have a hidden stream sync, allocator lock, or SM starvation—not overlap.
-- Use **Ring** for large buffers, **Tree** or **one-shot peer-memory** for small TP latency, and **NVSHMEM / DeepEP** when dynamic MoE routing or tile-level pipelining eliminates host-launch bubbles.
-
-## Try this
-
-1. Run `collective_cost_model.py` and vary `n_ranks` from `8` (single NVSwitch node) to `64` (multi-node RDMA, `bw_gbs=50.0`, `hop_us=4.0`) to find the exact Ring vs. Tree crossover payload.
-2. On a multi-GPU node, capture an `nsys` trace with `NCCL_DEBUG=INFO` and inspect whether NCCL chose `Ring` or `Tree` and `LL`, `LL128`, or `Simple` for your model's hidden dimension.
-3. Sketch a 2-micro-batch ping-pong schedule for an MoE transformer layer showing where `All-to-All dispatch`, `Attention`, `GroupedGEMM`, and `All-to-All combine` overlap.
-
-## Sources
-
-- [NVIDIA NCCL Documentation & Topology Selection](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html)
-- [NVIDIA NVSHMEM Programming Guide](https://docs.nvidia.com/nvshmem/api/index.html)
-- [DeepSeek-V3 Technical Report (DualPipe & FP8 All-to-All Overlap)](https://arxiv.org/abs/2412.19437)
-- [DeepEP: Efficient Expert-Parallelism Communication Library](https://github.com/deepseek-ai/DeepEP)
+> [!TIP]
+> When profiling overlapped collective kernels in Nsight Systems, verify that NVLink TX/RX utilization counters overlap directly with Tensor Core (`SM Active`) execution bars. If Tensor Core activity drops to zero during the epilogue, the CTA count allocated to communication is either too high (starving compute) or too low (failing to saturate the NVLink ports).

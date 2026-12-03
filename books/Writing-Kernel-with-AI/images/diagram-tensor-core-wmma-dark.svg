@@ -1,23 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="Tensor Core WMMA warp-cooperative matrix multiply-accumulate showing 32 threads loading 16x16 FP16 fragments A and B into a Tensor Core to accumulate into an FP32 16x16 matrix C" color-scheme="dark">
-<rect width="820" height="310" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Warp-Cooperative Tensor Core Execution (WMMA / MMA)</text>
-<rect x="28" y="64" width="166" height="66" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="111" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Fragment A (16x16)</text>
-<text x="111" y="112" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">FP16 / BF16 (row_major)</text>
-<rect x="28" y="156" width="166" height="66" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="111" y="184" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Fragment B (16x16)</text>
-<text x="111" y="204" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">FP16 / BF16 (col_major)</text>
-<rect x="256" y="88" width="256" height="106" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="384" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Tensor Core (32-thread Warp)</text>
-<text x="384" y="142" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#e6edf5">D = A * B + C</text>
-<text x="384" y="164" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">wmma::mma_sync / ptx mma.sync</text>
-<text x="384" y="182" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">8,192 FLOPs per 16x16x16 tile</text>
-<rect x="572" y="106" width="220" height="72" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="682" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Accumulator D (16x16)</text>
-<text x="682" y="156" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">FP32 precision in registers</text>
-<line x1="194" y1="97" x2="254" y2="122" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="194" y1="189" x2="254" y2="162" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="512" y1="142" x2="570" y2="142" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="274" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">low-precision inputs maximize throughput; FP32 accumulation preserves numerical stability</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Tensor Core WMMA warp-cooperative matrix multiply-accumulate showing 32 threads loading 16x16 FP16 fragments A and B into a Tensor Core to accumulate into an FP32 16x16 matrix C" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Tensor Core WMMA: Warp-Cooperative MMA</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">32 threads collectively load 16x16 FP16 fragments and compute D = A x B + C in FP32</text>
+<path d="M 170 132 H 210 V 188 H 250" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="135.0" y="130.0" width="140" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="205" y="149.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">load_matrix_sync</text>
+<path d="M 170 264 H 210 V 212 H 250" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="135.0" y="234.0" width="140" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="205" y="253.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">load_matrix_sync</text>
+<path d="M 390 200 H 448" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="378.0" y="166.0" width="82" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="419" y="185.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">32 lanes</text>
+<path d="M 596 200 H 652" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="583.0" y="166.0" width="82" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="624" y="185.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">FP32 acc</text>
+<rect x="40" y="95" width="130" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="51.0" y="104.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="78.5" y="104.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="106.0" y="104.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="133.5" y="104.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="51.0" y="118.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="78.5" y="118.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="106.0" y="118.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="133.5" y="118.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="51.0" y="133.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="78.5" y="133.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="106.0" y="133.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="133.5" y="133.0" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="51.0" y="147.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="78.5" y="147.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="106.0" y="147.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<rect x="133.5" y="147.5" width="25.5" height="13.0" rx="1.5" fill="#1e3148" stroke="#4b7bb5" stroke-width="0.7"/>
+<text x="105.0" y="185" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Fragment A</text>
+<text x="105.0" y="200" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">16x16 FP16 (row_major)</text>
+<rect x="40" y="227" width="130" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="51.0" y="236.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="78.5" y="236.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="106.0" y="236.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="133.5" y="236.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="51.0" y="250.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="78.5" y="250.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="106.0" y="250.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="133.5" y="250.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="51.0" y="265.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="78.5" y="265.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="106.0" y="265.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="133.5" y="265.0" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="51.0" y="279.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="78.5" y="279.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="106.0" y="279.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<rect x="133.5" y="279.5" width="25.5" height="13.0" rx="1.5" fill="#1d3528" stroke="#4d9468" stroke-width="0.7"/>
+<text x="105.0" y="317" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Fragment B</text>
+<text x="105.0" y="332" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">16x16 FP16 (col_major)</text>
+<rect x="250" y="162" width="140" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="261.0" y="171.0" width="55.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="324.0" y="171.0" width="55.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="261.0" y="204.0" width="55.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="324.0" y="204.0" width="55.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<text x="320.0" y="254" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">32-Thread Warp</text>
+<text x="320.0" y="269" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Opaque register slice</text>
+<rect x="448" y="160" width="148" height="80" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="459.0" y="170.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="491.5" y="170.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="524.0" y="170.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="556.5" y="170.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="459.0" y="198.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="491.5" y="198.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="524.0" y="198.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="556.5" y="198.0" width="28.0" height="24.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="459" y="225" width="126" height="7" rx="2" fill="#a78bfa" opacity="0.35"/>
+<text x="522.0" y="256" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Tensor Core</text>
+<text x="522.0" y="271" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">wmma::mma_sync</text>
+<rect x="652" y="162" width="130" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="663.0" y="171.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="690.5" y="171.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="718.0" y="171.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="745.5" y="171.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="663.0" y="185.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="690.5" y="185.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="718.0" y="185.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="745.5" y="185.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="663.0" y="200.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="690.5" y="200.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="718.0" y="200.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="745.5" y="200.0" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="663.0" y="214.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="690.5" y="214.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="718.0" y="214.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<rect x="745.5" y="214.5" width="25.5" height="13.0" rx="1.5" fill="#3b2f1a" stroke="#a67c37" stroke-width="0.7"/>
+<text x="717.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Accumulator C/D</text>
+<text x="717.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">16x16 FP32 registers</text>
+<rect x="105" y="344" width="610" height="82" rx="10" fill="#2a3140" stroke="#8b7aa8" stroke-width="1.5"/>
+<rect x="119" y="333" width="130" height="22" rx="5" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="184.0" y="347.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">WMMA C++ API</text>
+<text x="127" y="374" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Warp-Level Collective Contract (D = A x B + C)</text>
+<text x="127" y="392" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">wmma::mma_sync(acc_frag, a_frag, b_frag, acc_frag);</text>
+<text x="127" y="411" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">All 32 threads in the warp must execute load / mma / store together; fragment layout is opaque.</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Tensor Cores replace scalar per-thread FMA loops with warp-wide 16x16x16 matrix instructions</text>
 </svg>

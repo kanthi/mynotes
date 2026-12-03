@@ -1,28 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-label="Hopper H100 warp-specialized pipeline showing Producer Warps issuing asynchronous TMA copies from HBM into a multi-stage SMEM ring buffer synchronized via mbarrier with Consumer Warp Groups executing WGMMA" color-scheme="light">
-<rect width="820" height="320" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Hopper H100 Warp-Specialized TMA + WGMMA Pipeline</text>
-<rect x="26" y="64" width="136" height="84" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="94" y="96" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Global HBM</text>
-<text x="94" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">2D/3D Tensors</text>
-<text x="94" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">3.35 TB/s</text>
-<rect x="200" y="64" width="160" height="84" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="280" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">Producer Warp (TMA)</text>
-<text x="280" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">cp.async.bulk.tensor</text>
-<text x="280" y="132" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="10" fill="#5a6b7d">bypasses register file</text>
-<rect x="398" y="58" width="166" height="96" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="481" y="86" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">SMEM Ring Buffer</text>
-<text x="481" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Stages 0..3 (swizzled)</text>
-<text x="481" y="126" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">mbarrier full / empty</text>
-<rect x="602" y="64" width="192" height="84" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="698" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">Consumer Warp Groups</text>
-<text x="698" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">128 threads -> WGMMA</text>
-<text x="698" y="132" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="10" fill="#5a6b7d">256 regs via setmaxnreg</text>
-<rect x="190" y="198" width="440" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="410" y="222" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Dynamic Register Reallocation (setmaxnreg.dec / inc)</text>
-<text x="410" y="242" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Producer warps drop to ~40 regs so Consumer math warps get up to 232+ regs</text>
-<line x1="162" y1="106" x2="198" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="360" y1="106" x2="396" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="564" y1="106" x2="600" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="292" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">memory fetches overlap 100% behind continuous WGMMA tensor-core execution</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Hopper H100 warp-specialized pipeline showing Producer Warps issuing asynchronous TMA copies from HBM into a multi-stage SMEM ring buffer synchronized via mbarrier with Consumer Warp Groups executing WGMMA" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Hopper H100 Warp-Specialized TMA + WGMMA Pipeline</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Producer Warps stream async TMA tiles into a swizzled SMEM ring buffer for 128-thread Consumer Warp Groups</text>
+<path d="M 154 134 H 264" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="161.0" y="100.0" width="96" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="209" y="119.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">HBM → SMEM</text>
+<path d="M 154 298 H 206 V 144 H 264" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="161.5" y="204.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="206" y="223.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">issue TMA</text>
+<path d="M 354 212 V 254" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="277.0" y="216.0" width="154" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="354" y="235.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">mbarrier.arrive_tx</text>
+<path d="M 442 294 H 498 V 214 H 554" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="439.0" y="236.0" width="118" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="498" y="255.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">mbarrier.wait</text>
+<path d="M 556 238 H 516 V 326 H 444" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<rect x="441.0" y="330.0" width="118" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="500" y="349.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">release stage</text>
+<path d="M 666 302 V 332" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 34 107 L 34 161 A 60.0 11 0 0 0 154 161 L 154 107 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 125.9 A 60.0 9.35 0 0 0 154 125.9" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 34 144.8 A 60.0 9.35 0 0 0 154 144.8" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="94.0" cy="107" rx="60.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="94.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">HBM3 Global Mem</text>
+<text x="94.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">A, B tensor maps</text>
+<rect x="34" y="260" width="120" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="45.0" y="269.0" width="45.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="98.0" y="269.0" width="45.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="45.0" y="302.0" width="45.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="98.0" y="302.0" width="45.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="94.0" y="352" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Producer Warps</text>
+<text x="94.0" y="367" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">1 warp (32 thr)</text>
+<rect x="266" y="102" width="176" height="68" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="276" y="112" width="156" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="284" cy="119" r="2.5" fill="#22c55e"/>
+<circle cx="293" cy="119" r="2.5" fill="#3b82c4"/>
+<rect x="278.0" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="303.7" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="329.3" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="355.0" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="380.7" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="406.3" y="134" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="354.0" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">TMA Engine (async)</text>
+<text x="354.0" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">cp.async.bulk.tensor</text>
+<rect x="266" y="256" width="176" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="278" y="267" width="152" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="283" y1="270" x2="283" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="288" y1="270" x2="288" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="293" y1="270" x2="293" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="298" y1="270" x2="298" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="308" y="269.5" width="102" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="424" cy="273" r="2.3" fill="#22c55e"/>
+<rect x="278" y="285" width="152" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="283" y1="288" x2="283" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="288" y1="288" x2="288" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="293" y1="288" x2="293" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="298" y1="288" x2="298" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="308" y="287.5" width="102" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="424" cy="291" r="2.3" fill="#3b82f6"/>
+<rect x="278" y="303" width="152" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="283" y1="306" x2="283" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="288" y1="306" x2="288" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="293" y1="306" x2="293" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="298" y1="306" x2="298" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="308" y="305.5" width="102" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="424" cy="309" r="2.3" fill="#2f855a"/>
+<text x="354.0" y="354" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">SMEM Ring Buffer</text>
+<text x="354.0" y="369" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">4-stage swizzled 128B</text>
+<rect x="556" y="178" width="220" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="567.0" y="188.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="617.5" y="188.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="668.0" y="188.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="718.5" y="188.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="567.0" y="217.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="617.5" y="217.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="668.0" y="217.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="718.5" y="217.0" width="46.0" height="25.0" rx="2.5" fill="#e8eef5" stroke="#7c3aed" stroke-width="1"/>
+<rect x="567" y="245" width="198" height="7" rx="2" fill="#7c3aed" opacity="0.35"/>
+<text x="666.0" y="276" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Consumer Warp Group</text>
+<text x="666.0" y="291" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">128 thr • wgmma.mma_async</text>
+<rect x="556" y="334" width="220" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 556 352 L 556 343 Q 556 334 565 334 L 767 334 Q 776 334 776 343 L 776 352 Z" fill="#e8eef5"/>
+<line x1="556" y1="352" x2="776" y2="352" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="568" cy="343" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="578" cy="343" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="588" cy="343" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="566" y="368" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">warpgroup_wait&lt;0&gt;()</text>
+<text x="566" y="383" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">epilogue: TMA store</text>
+<text x="566" y="398" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">RMEM → SMEM → HBM</text>
+<text x="666.0" y="424" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Epilogue &amp; TMA Store</text>
+<text x="666.0" y="439" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">overlapped with next K-tile</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Warp specialization decouples memory (Producer) from Tensor Cores (Consumer) via mbarrier phase parity.</text>
 </svg>

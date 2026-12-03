@@ -4,174 +4,166 @@ title: 'TileLang: Pythonic DSL for GPU kernels on TVM'
 
 # TileLang: Pythonic DSL for GPU kernels on TVM
 
-Hand-written CUDA/CUTLASS wins benchmarks and loses weekends. **TileLang** (`tile-lang`) is a Pythonic DSL for high-performance GPU/CPU/NPU kernels—GEMM, dequant GEMM, FlashAttention, linear attention—compiled through a TVM-based stack. You write tiled programs with shared/fragment memory, `T.Pipelined` copies, and `T.gemm`; the compiler lowers to CUDA, HIP, Metal, Ascend, and experimental backends.
+GPU kernel DSLs sit along a spectrum of control versus compiler automation. Triton exposes block-level `tl.dot` and `tl.load` operations while hiding shared-memory allocation, layout swizzling, and warp specialization inside compiler passes. CUTLASS and CuTe expose every hardware instruction (`cp.async`, `tma.load`, `wgmma`, `mbarrier`) directly in C++ templates or Python bindings. **TileLang**, built on top of TVM's TensorIR (TIR) lowering infrastructure, occupies the middle ground: a Pythonic tile-level DSL where authors explicitly declare memory-tier buffers (`shared`, `fragment`, `local`) and software-pipelined loops, while the compiler automates layout inference, bank-conflict-free swizzling, and target-specific instruction selection across NVIDIA CUDA, AMD HIP, and Apple Metal.
 
-This chapter is the on-ramp: mental model, JIT GEMM+ReLU shape from upstream docs, how TileLang sits beside Triton/CuTe-DSL style work already in this book, and what you can verify without a GPU. Primary sources: [tile-ai/tilelang](https://github.com/tile-ai/tilelang) README and [Language Basics](https://tilelang.com/programming_guides/language_basics.html) (docs report TileLang **0.1.15**). No `pip install tilelang` on this scout box; listings are from upstream quickstart / docs.
+## Memory Hierarchy and Tile Primitives
 
-## Learning goals
+Every TileLang kernel is a Python function decorated with `@tilelang.jit` that constructs a TVM `PrimFunc` using the `tilelang.language` (`T`) module. Unlike SIMT CUDA where every thread computes scalar indices, TileLang operates on *tile buffers* across three explicit memory tiers:
 
-By the end of this chapter you can:
+1. **Global memory (`T.Tensor`)**: Kernel arguments with symbolic or static shapes and dtypes (`float16`, `bfloat16`, `float8_e4m3`, `int8`, `float32`).
+2. **Shared memory (`T.alloc_shared`)**: On-chip SMEM/LDS buffers shared across all threads in a CTA.
+3. **Register fragments (`T.alloc_fragment`)**: Distributed register arrays partitioned across threads according to the target hardware's MMA/WGMMA or MFMA fragment layout.
 
-- Place TileLang in the kernel-authoring landscape (Python DSL → TVM/TIRX → device codegen)
-- Read a `@tilelang.jit` GEMM: grid via `T.Kernel`, stages via `T.Pipelined`, MMA via `T.gemm`
-- Name memory scopes: global tensors, `alloc_shared`, `alloc_fragment`
-- Point at official examples for FlashAttention and architecture-specific paths (Blackwell, AMD, Metal, Ascend)
-- State verification limits when no GPU is present
+The `T.Kernel(grid_x, grid_y, threads=128)` context manager binds block indices `(bx, by)` and configures the CTA thread count. Data movement and matrix math use high-level tile intrinsics:
 
-## Thesis
+- `T.copy(src, dst)`: Lowers to vectorized global-to-shared `cp.async` on Ampere (SM80), TMA bulk async copies on Hopper (SM90), or `ldmatrix`/`stmatrix` between shared memory and register fragments.
+- `T.gemm(A_shared, B_shared, C_frag, transpose_B=False)`: Lowers to `mma.sync` (SM80), `wgmma.mma_async` (SM90), or `v_mfma` (AMD CDNA3) depending on the compilation target.
+- `T.reduce_max`, `T.reduce_sum`, `T.clear`: Parallel intra-CTA reductions and register initialization.
 
-> TileLang keeps the **tile program** in Python—grids, pipelines, gemm—while the compiler owns ISA-specific lowering. You debug the algorithm at tile granularity; backends compete underneath.
+## Software Pipelining with `T.Pipelined`
 
-## Mental model
+Achieving peak Tensor Core utilization requires overlapping global-to-shared data transfers with Tensor Core execution so memory latency is hidden behind arithmetic. In raw CUDA, this requires manually managing multi-stage circular buffers, `cp.async.commit_group` / `wait_group`, or Hopper `mbarrier` phase-parity bits.
 
-```text
-  Python tile program          TileLang compiler           Device
-  (@jit / @T.prim_func)   →   TIR/TIRX + passes      →   CUDA / HIP / Metal / …
-        │                         │
-        ├─ T.Kernel grid          ├─ layout / pipeline
-        ├─ T.copy / T.gemm        └─ CodeGen registry
-        └─ shared / fragment
-```
-
-| Primitive | Role |
-|-----------|------|
-| `@tilelang.jit` | Specialize on shapes / compile-time args at first call |
-| `T.Kernel(grid…, threads=…)` | Launch tile programs (blocks on CUDA) |
-| `T.alloc_shared` / `T.alloc_fragment` | On-chip tile buffers vs per-thread fragments |
-| `T.copy` | Scope-aware tile movement (global ↔ shared ↔ fragment) |
-| `T.Pipelined(..., num_stages=N)` | Software pipeline for copy/compute overlap |
-| `T.gemm` | Tile MMA lowered to tensor-core / ISA kernels |
-| `T.Parallel` | Elementwise-friendly nested parallelism (epilogues) |
-
-Backends (README support table, abbreviated): **CUDA** primary (SM70–SM120 paths), **HIP/ROCm** supported, **Ascend 950** supported (build flags), **Metal** supported, **LLVM CPU** / **CuTe DSL** / **WebGPU** experimental, plus ecosystem adapters (MetaX, MUSA, …).
-
----
-
-## Case 1 — GEMM + ReLU quickstart
-
-Upstream quickstart (FP16 inputs, FP32 accumulate, fused ReLU). Requires a CUDA (or ROCm-as-`cuda` device name) PyTorch install to *run*; read it as the canonical shape:
+In TileLang, wrapping the reduction loop in `T.Pipelined(K_tiles, num_stages=3)` delegates pipeline scheduling to TVM's `InjectSoftwarePipeline` pass:
 
 ```python
-# tilelang_gemm_relu.py — from TileLang README quickstart (docs)
-import torch
 import tilelang
 import tilelang.language as T
 
-@tilelang.jit
-def matmul_relu(A, B, block_M: int = 128, block_N: int = 128, block_K: int = 32):
-    M, N, K = T.const("M, N, K")
-    A: T.Tensor((M, K), T.float16)
-    B: T.Tensor((K, N), T.float16)
-    C = T.empty((M, N), T.float16)
 
-    with T.Kernel(T.ceildiv(N, block_N), T.ceildiv(M, block_M), threads=128) as (bx, by):
-        A_shared = T.alloc_shared((block_M, block_K), T.float16)
-        B_shared = T.alloc_shared((block_K, block_N), T.float16)
-        C_local = T.alloc_fragment((block_M, block_N), T.float32)
+@tilelang.jit(out_idx=[-1])
+def matmul_relu(M: int, N: int, K: int, block_M: int = 128, block_N: int = 128, block_K: int = 32):
+    @T.prim_func
+    def kernel(
+        A: T.Tensor((M, K), "float16"),
+        B: T.Tensor((K, N), "float16"),
+        C: T.Tensor((M, N), "float16"),
+    ):
+        with T.Kernel(T.ceildiv(N, block_N), T.ceildiv(M, block_M), threads=128) as (bx, by):
+            A_shared = T.alloc_shared((block_M, block_K), "float16")
+            B_shared = T.alloc_shared((block_K, block_N), "float16")
+            C_local = T.alloc_fragment((block_M, block_N), "float32")
 
-        T.clear(C_local)
-        for k in T.Pipelined(T.ceildiv(K, block_K), num_stages=3):
-            T.copy(A[by * block_M, k * block_K], A_shared)
-            T.copy(B[k * block_K, bx * block_N], B_shared)
-            T.gemm(A_shared, B_shared, C_local)
+            T.clear(C_local)
 
-        for i, j in T.Parallel(block_M, block_N):
-            C_local[i, j] = T.max(C_local[i, j], 0)
+            for k in T.Pipelined(T.ceildiv(K, block_K), num_stages=3):
+                T.copy(A[by * block_M, k * block_K], A_shared)
+                T.copy(B[k * block_K, bx * block_N], B_shared)
+                T.gemm(A_shared, B_shared, C_local)
 
-        T.copy(C_local, C[by * block_M, bx * block_N])
+            # Epilogue in register fragment before storing to global memory
+            for i, j in T.Parallel(block_M, block_N):
+                C_local[i, j] = T.max(C_local[i, j], 0.0)
 
-    return C
+            T.copy(C_local, C[by * block_M, bx * block_N])
 
-# Host (needs GPU + tilelang installed):
-# M = N = K = 1024
-# a = torch.randn((M, K), device="cuda", dtype=torch.float16)
-# b = torch.randn((K, N), device="cuda", dtype=torch.float16)
-# c = matmul_relu(a, b)
-# torch.testing.assert_close(c, torch.relu(a @ b), rtol=1e-2, atol=1e-2)
+    return kernel
 ```
 
-What to notice:
+During lowering, TVM performs three transformations on `T.Pipelined`:
 
-- **Compile-time tile sizes** are ordinary Python defaults on the `@jit` function.
-- **Pipeline depth** (`num_stages=3`) is an explicit algorithm choice, not a hidden heuristic.
-- **Epilogue** stays in the same kernel via `T.Parallel` + `T.max`.
+1. **Buffer expansion**: `A_shared` and `B_shared` are expanded by `num_stages` along a stage axis `(3, block_M, block_K)` in shared memory.
+2. **Prologue / steady-state / epilogue splitting**: Stages $0$ and $1$ are prefetched in the prologue; the steady-state loop issues `T.copy` for stage $k + 2$ while `T.gemm` consumes stage $k$.
+3. **Barrier insertion**: On SM80, `cp.async.wait_group<num_stages - 2>` and `__syncthreads()` are inserted automatically; on SM90, `mbarrier.arrive` and `mbarrier.try_wait` are emitted for TMA + WGMMA warp-group synchronization.
 
-Install when you have a machine that allows it:
+> [!IMPORTANT]
+> Check shared-memory capacity before raising `num_stages`. For `(block_M, block_N, block_K) = (128, 128, 32)` in `float16`, each stage consumes $(128 \cdot 32 + 32 \cdot 128) \times 2\text{ B} = 16\text{ KB}$. With `num_stages=3`, SMEM usage is $48\text{ KB}$; with `num_stages=4` on `block_K=64`, SMEM jumps to $128\text{ KB}$, which fits on H100 ($228\text{ KB}$) but fails to launch on MI300X ($64\text{ KB}$ LDS).
 
-```bash
-pip install tilelang
-python -c "import tilelang; print(tilelang.__version__)"
-```
+## Layout Inference and Bank-Conflict-Free Swizzling
 
----
+Shared memory on NVIDIA GPUs is organized into 32 banks of 4-byte words. A naive row-major `A_shared` of shape `(128, 64)` in `float16` has stride $64 \times 2 = 128$ bytes, meaning every row starts on bank 0. When a warp executes `ldmatrix.x4` to load an $8 \times 8$ tile across columns, threads in the same warp access addresses separated by 128 bytes—hitting the exact same bank and causing 8-way or 16-way bank conflicts.
 
-## Case 2 — Language basics without the marketing layer
+TileLang resolves this through a **Layout Inference pass** (`LayoutInference`) over the TIR AST:
 
-Docs distinguish `@T.prim_func` (explicit TIR function) from the `@jit` wrapper that specializes and invokes. Dynamic dims use `T.dyn["K"]` or `T.dynamic("K")`. Prefer reading sizes from `A.shape[0]` inside the body when symbols are annotation-only.
+- Every `T.gemm` constrains the fragment layout of `C_local` and the shared-memory layout expected by `ldmatrix` or `wgmma` descriptors (such as GMMA 128-byte swizzle).
+- The pass propagates these constraints backward to `A_shared` and `B_shared`, automatically attaching an XOR-swizzled layout function:
 
-Minimal vector-add pattern (docs):
+$$\text{phys\_col}(r, c) = c \oplus \left(\left(r \bmod S\right) \ll \text{shift}\right)$$
+
+- `T.copy(A[...], A_shared)` and `T.gemm` are both lowered using the same swizzled index map, so the author never writes manual bit-shifts (`row ^ col`) unless overriding via `T.annotate_layout`.
+
+## Fused FlashAttention-Style Kernel in TileLang
+
+TileLang's combination of `T.alloc_shared`, `T.alloc_fragment`, and `T.Parallel` shines in fused attention, where two GEMMs ($S = Q K^\top$ and $O = P V$) bracket an online softmax over register fragments without spilling $S$ or $P$ to HBM or shared memory:
 
 ```python
-# sketch — see Language Basics for full @jit wrapper
-with T.Kernel(T.ceildiv(N, block), threads=block) as bx:
-    for i in T.Parallel(block):
-        gi = bx * block + i
-        C[gi] = A[gi] + B[gi]
+@tilelang.jit(out_idx=[-1])
+def flash_attn_fwd(
+    B: int, H: int, N: int, D: int,
+    block_M: int = 64, block_N: int = 64,
+):
+    scale = (1.0 / D) ** 0.5 * 1.44269504  # log2(e) for T.exp2
+
+    @T.prim_func
+    def kernel(
+        Q: T.Tensor((B, H, N, D), "float16"),
+        K: T.Tensor((B, H, N, D), "float16"),
+        V: T.Tensor((B, H, N, D), "float16"),
+        O: T.Tensor((B, H, N, D), "float16"),
+    ):
+        with T.Kernel(T.ceildiv(N, block_M), H, B, threads=128) as (bx, by, bz):
+            Q_s = T.alloc_shared((block_M, D), "float16")
+            K_s = T.alloc_shared((block_N, D), "float16")
+            V_s = T.alloc_shared((block_N, D), "float16")
+
+            S_acc = T.alloc_fragment((block_M, block_N), "float32")
+            P_cast = T.alloc_fragment((block_M, block_N), "float16")
+            O_acc = T.alloc_fragment((block_M, D), "float32")
+            m_i = T.alloc_fragment((block_M,), "float32")
+            l_i = T.alloc_fragment((block_M,), "float32")
+
+            T.copy(Q[bz, by, bx * block_M : (bx + 1) * block_M, :], Q_s)
+            T.clear(O_acc)
+            T.fill(m_i, -T.infinity("float32"))
+            T.fill(l_i, 0.0)
+
+            for k in T.Pipelined(T.ceildiv(N, block_N), num_stages=2):
+                T.copy(K[bz, by, k * block_N : (k + 1) * block_N, :], K_s)
+                T.clear(S_acc)
+                T.gemm(Q_s, K_s, S_acc, transpose_B=True)
+
+                # Online softmax in register fragments
+                m_prev = T.alloc_fragment((block_M,), "float32")
+                T.copy(m_i, m_prev)
+                T.reduce_max(S_acc, m_i, dim=1, clear=False)
+
+                for i in T.Parallel(block_M):
+                    alpha = T.exp2((m_prev[i] - m_i[i]) * scale)
+                    l_i[i] *= alpha
+                    for d in T.serial(D):
+                        O_acc[i, d] *= alpha
+
+                for i, j in T.Parallel(block_M, block_N):
+                    P_val = T.exp2((S_acc[i, j] - m_i[i]) * scale)
+                    P_cast[i, j] = P_val
+
+                l_curr = T.alloc_fragment((block_M,), "float32")
+                T.reduce_sum(P_cast, l_curr, dim=1)
+                for i in T.Parallel(block_M):
+                    l_i[i] += l_curr[i]
+
+                T.copy(V[bz, by, k * block_N : (k + 1) * block_N, :], V_s)
+                T.gemm(P_cast, V_s, O_acc)
+
+            for i, d in T.Parallel(block_M, D):
+                O_acc[i, d] /= l_i[i]
+            T.copy(O_acc, O[bz, by, bx * block_M : (bx + 1) * block_M, :])
+
+    return kernel
 ```
 
-Debugging: `T.print` emits from a single thread for shared/fragment scopes to avoid log floods. Pass visualizer / IR dump / AutoDD tools exist in the examples tree for compiler archaeology.
+Notice how `S_acc` and `P_cast` remain purely in `T.alloc_fragment` (registers), while `K_s` and `V_s` stream through shared memory under `T.Pipelined`. Replacing `T.gemm` with `transpose_B=True` on $K_s$ lets `Q_s` and `K_s` share identical row-major global layouts without a pre-transpose kernel.
 
----
+## Auto-Tuning and Ecosystem Trade-Offs
 
-## Case 3 — FlashAttention and the examples map
+TileLang provides `@tilelang.autotune(configs=..., warmup=10, rep=20)` to sweep `(block_M, block_N, block_K, num_stages, threads)` and cache the fastest compiled binary per problem shape and target GPU.
 
-TileLang's `examples/` tree (upstream) is the real curriculum after GEMM:
+| Dimension | Triton | TileLang | CuTe DSL / CUTLASS |
+| :--- | :--- | :--- | :--- |
+| **Memory control** | Implicit (compiler-managed SMEM) | Explicit (`alloc_shared`, `alloc_fragment`) | Explicit (layout algebra + barriers) |
+| **Pipelining** | `num_stages` hint | Explicit `T.Pipelined` loop | Manual circular barriers / warp specialization |
+| **Bank swizzling** | Automatic | Automatic via `LayoutInference` + override | Explicit `Swizzle<B, M, S>` |
+| **Cross-vendor** | CUDA, ROCm | CUDA, ROCm, Metal (via TVM) | NVIDIA CUDA only |
+| **Best use case** | Fused elementwise, reductions, portable GEMM | Custom GEMM/Attention with explicit SMEM reuse | Maximum Hopper/Blackwell peak (>95% SOL) |
 
-| Area | Upstream pointer |
-|------|------------------|
-| GEMM / FP8 / dequant / block-scaled | `examples/gemm`, `gemm_fp8`, `dequantize_gemm`, `blockscaled_gemm_sm100` |
-| FlashAttention / decoding / sparse | `examples/flash_attention`, `flash_decoding`, `blocksparse_attention` |
-| Model-shaped | DeepSeek MLA / V3.2 / V4 example dirs |
-| Arch-specific | `examples/amd`, `gemm_tcgen05`, `gemm_sm120`, Ascend README |
-
-Use those when you need operator-complete references; this chapter stays on the DSL contract so you can read them.
-
-Benchmarks published by the project (MLA decode, FlashAttention, matmul on 4090/A100/H100/MI300X) live in [tilelang-benchmark](https://github.com/tile-ai/tilelang-benchmark)—cite their numbers; do not invent H100 timings here.
-
----
-
-## Case 4 — How this differs from neighboring DSLs (conceptual)
-
-Without cross-linking other book titles: Triton-style work emphasizes Python → compiler-owned schedules; CuTe-DSL emphasizes explicit layouts and tensor cores in a C++/DSL hybrid; TileLang keeps a **tile-level Python** surface with first-class `T.gemm` / pipeline / multi-backend registry on a TVM lineage. Pick based on team fluency and which backend you must ship (e.g. Ascend or Metal paths documented upstream).
-
-## The trap
-
-- Pasting GPU quickstarts into CI without a device—the `@jit` path wants real tensors on a backend.
-- Treating README benchmark charts as reproducible on your SKU without the benchmark harness.
-- Ignoring v0.1.x compatibility notes (legacy API removals called out in release notes such as v0.1.13).
-
-## The boring rule
-
-Write the **tile algorithm** (grid, shared, pipeline, gemm, epilogue) so a reader can see data movement. Let TileLang own ISA selection. Validate with upstream examples before claiming a speedup.
-
-## Try this
-
-1. On a GPU box: `pip install tilelang`, run the README GEMM+ReLU assert.
-2. Open `examples/flash_attention` and identify Q/K/V shared tiles + online softmax structure.
-3. Flip `block_M/N/K` and `num_stages`; use upstream profiling/examples rather than guessing occupancy.
-
-## Sources
-
-- [tile-ai/tilelang](https://github.com/tile-ai/tilelang) — README, examples, releases
-- [TileLang documentation](https://tilelang.com/) — Installation, targets, language basics
-- [Language Basics](https://tilelang.com/programming_guides/language_basics.html)
-- [Apache TVM](https://tvm.apache.org/) — compiler substrate
-- [tilelang-benchmark](https://github.com/tile-ai/tilelang-benchmark)
-
-## Inspiration
-
-- TileLang as a Pythonic GPU-kernel DSL (GEMM / FlashAttention on TVM) discussed in 2026 kernel-authoring threads. Chapter cites GitHub + tilelang.com.
-
-## Verification
-
-Docs-based from TileLang README and Language Basics (fetched 2026-10-16). No GPU and no `tilelang` install on this box—quickstart was not executed; do not treat commented host code as local output. Docs site version string observed: TileLang **0.1.15**.
+For workloads where Triton's compiler heuristics fail to infer an optimal shared-memory reuse schedule—such as multi-GEMM fusions, custom FP4/FP8 dequantization layouts, or non-standard attention masks—TileLang gives Python-level ergonomics with explicit memory-tier visibility.

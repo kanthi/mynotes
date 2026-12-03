@@ -1,207 +1,172 @@
 ---
 title: Parallelism on the CPU
 ---
-
 # Parallelism on the CPU
 
-Before programming thousands of lockstep cores on a GPU, we must build a mechanical understanding of how modern CPUs execute concurrent and parallel work. High-performance computing is fundamentally an exercise in orchestrating physical execution units while feeding them data fast enough to prevent pipeline stalls.
+Modern CPUs are latency-optimized machines designed to make a single instruction stream run as fast as possible while supporting dozens to hundreds of concurrent hardware threads. Understanding where CPU parallelism comes from—and where it hits physical limits—provides the foundation for reasoning about GPU architectures and kernel design.
 
-Modern CPUs extract performance across three distinct tiers of parallelism:
-1. **Instruction-Level Parallelism (ILP):** Pipelining, superscalar dispatch, out-of-order execution, and branch prediction within a single core.
-2. **Data-Level Parallelism (SIMD):** Single Instruction, Multiple Data execution where one machine instruction operates over a register packed with multiple independent values.
-3. **Thread-Level Parallelism (TLP):** Multiple independent execution streams running concurrently across physical and logical processor cores.
+## The Four Axes of CPU Parallelism
 
----
+A single CPU core executes instructions across four distinct hardware mechanisms:
 
-## 1. Instruction-Level Parallelism (ILP) and Microarchitecture
-
-A modern CPU core is not a simple sequential state machine. It is an asynchronous processing pipeline designed to retire multiple micro-operations (uops) per clock cycle.
+1. **Instruction-Level Parallelism (ILP)**: Out-of-order (OoO) execution engines decode multiple instructions per cycle (typically 4 to 8 wide), rename architectural registers onto a larger physical register file (hundreds of entries), and dispatch independent operations to parallel execution ports within a Reorder Buffer (ROB).
+2. **Data-Level Parallelism (SIMD)**: Vector units execute a single instruction across multiple packed data lanes simultaneously—256-bit (8 `float`s) in AVX2, 512-bit (16 `float`s) in AVX-512, or scalable vectors in ARM SVE/SME.
+3. **Simultaneous Multithreading (SMT)**: A physical core presents two (or more) architectural thread contexts sharing the same execution ports, caches, and branch predictors, allowing one thread to use idle ports while the other stalls on a cache miss.
+4. **Thread-Level Parallelism (TLP)**: Multiple physical cores, often organized into Core Complex Dies (CCDs) or Non-Uniform Memory Access (NUMA) sockets, execute independent instruction streams concurrently.
 
 ```text
-       +--------------------------------------------------------+
-       |                  Fetch & Branch Predict                |
-       +---------------------------+----------------------------+
-                                   |
-       +---------------------------v----------------------------+
-       |                  Decode & Macro-Op Fusion              |
-       +---------------------------+----------------------------+
-                                   |
-       +---------------------------v----------------------------+
-       |          Register Alias Table (RAT) & Rename           |
-       +---------------------------+----------------------------+
-                                   |
-       +---------------------------v----------------------------+
-       |            Reorder Buffer (ROB) & Reservation          |
-       +-------+------------+------------+------------+---------+
-               |            |            |            |
-          +----v----+  +----v----+  +----v----+  +----v----+
-          | ALU Port|  | ALU Port|  | SIMD/FMA|  |Load/Store|
-          +---------+  +---------+  +---------+  +---------+
++-------------------------------------------------------------------------+
+| CPU Socket (e.g., 64 Cores, 2 NUMA Nodes)                               |
+|  +-------------------------------+   +-------------------------------+  |
+|  | Core 0 (SMT: 2 HW Threads)    |   | Core 1 (SMT: 2 HW Threads)    |  |
+|  |  +-----------+ +-----------+  |   |  +-----------+ +-----------+  |  |
+|  |  | Scalar    | | 512-bit   |  |   |  | Scalar    | | 512-bit   |  |  |
+|  |  | ALU/AGU   | | SIMD FMA  |  |   |  | ALU/AGU   | | SIMD FMA  |  |  |
+|  |  +-----------+ +-----------+  |   |  +-----------+ +-----------+  |  |
+|  |  L1d (48 KiB) | L1i (32 KiB)  |   |  L1d (48 KiB) | L1i (32 KiB)  |  |
+|  |  L2 Cache (1-2 MiB private)   |   |  L2 Cache (1-2 MiB private)   |  |
+|  +---------------+---------------+   +---------------+---------------+  |
+|                  |                                   |                  |
+|                  +-----------------+-----------------+                  |
+|                                    |                                    |
+|                  Shared Last-Level Cache (L3, 64-256 MiB)               |
+|                                    |                                    |
+|                  DDR5 Memory Controllers (e.g., 8-12 channels)          |
++-------------------------------------------------------------------------+
 ```
 
-### The Out-of-Order Engine
+Because each core dedicates vast silicon area and power to branch predictors, speculative execution, large reorder buffers, and multi-megabyte coherent caches, a high-end server CPU typically delivers $2\text{–}6\text{ TFLOP/s}$ of FP32 compute, compared to $67\text{ TFLOP/s}$ FP32 (and nearly $1{,}000\text{ TFLOP/s}$ BF16 Tensor Core) on a contemporary data-center GPU.
 
-1. **Instruction Fetch & Branch Prediction:** The CPU fetches instructions ahead of the current program counter using branch target buffers (BTB) and direction predictors. When a branch is mispredicted, the entire speculative pipeline must be flushed, costing 15 to 20 cycles of wasted energy.
-2. **Decode and Micro-op Generation:** Complex x86 instructions are broken down into simpler, RISC-like micro-operations (`uops`).
-3. **Register Renaming & Reservation Stations:** To break false register dependencies (Write-After-Read and Write-After-Write hazards), the CPU maps architectural registers (e.g., `rax`, `ymm0`) to a much larger pool of physical registers.
-4. **Out-of-Order (OoO) Dispatch:** Independent instructions whose operands are ready in the cache or register file execute out of program order across parallel execution ports.
-5. **In-Order Retirement:** The Reorder Buffer (ROB) ensures that memory state updates and architectural register commits happen in strict program order, guaranteeing consistent exception semantics.
+## Memory Hierarchy, Cache Lines, and Latency
 
----
+DRAM latency has improved far more slowly than processor clock speeds. A modern CPU core running at $3.5\text{ GHz}$ has a clock period of $0.286\text{ ns}$, whereas a round-trip to main memory takes roughly $80\text{–}100\text{ ns}$—equivalent to $280\text{–}350$ clock cycles.
 
-## 2. SIMD: Vectorized Data Parallelism
-
-While ILP extracts parallelism implicitly from scalar instructions, SIMD (Single Instruction, Multiple Data) makes data parallelism explicit. Instead of performing arithmetic on a single 32-bit floating-point value, SIMD instructions load, operate upon, and store entire vectors of values simultaneously.
-
-### Vector Widths Across Hardware Architectures
-
-| Vector Extension | Vector Width | 32-bit Floats per Vector | Target Architecture |
+| Level | Typical Capacity | Access Latency | Bandwidth Scope |
 | :--- | :--- | :--- | :--- |
-| **x86 SSE2** | 128-bit | 4 | Legacy x86-64 |
-| **x86 AVX2** | 256-bit | 8 | Intel Haswell+ / AMD Zen2+ |
-| **x86 AVX-512** | 512-bit | 16 | Intel Skylake-SP / Emerald Rapids, AMD Zen4+ |
-| **x86 AVX10** | 256 / 512-bit | 8 or 16 | Modern Intel Architecture |
-| **ARM Neon** | 128-bit | 4 | Apple Silicon, ARM Neoverse V1/V2, Cortex-A |
-| **ARM SVE / SVE2** | Scalable (128–2048b) | Variable | Fujitsu A64FX, AWS Graviton3/4 |
+| Registers | Few KiB (physical file) | $0\text{–}1$ cycle | Per-core execution ports |
+| L1 Data Cache (L1d) | $32\text{–}48\text{ KiB}$ / core | $4\text{–}5$ cycles ($\sim 1.3\text{ ns}$) | $\sim 200\text{–}400\text{ GB/s}$ / core |
+| L2 Cache | $1\text{–}2\text{ MiB}$ / core | $12\text{–}15$ cycles ($\sim 4\text{ ns}$) | $\sim 100\text{–}200\text{ GB/s}$ / core |
+| L3 Cache (LLC) | $2\text{–}4\text{ MiB}$ / core (shared) | $40\text{–}70$ cycles ($\sim 15\text{ ns}$) | Ring / mesh interconnect |
+| Main Memory (DDR5) | $64\text{ GiB}\text{–}2\text{ TiB}$ | $280\text{–}350$ cycles ($\sim 90\text{ ns}$) | $300\text{–}500\text{ GB/s}$ / socket |
 
-### Explicit AVX2 Vector Operations in C++
+Memory is transferred between DRAM and caches in fixed **64-byte cache lines** (16 single-precision `float`s). If a kernel reads a single 4-byte `float` at stride $64\text{ bytes}$, the hardware still fetches all 64 bytes, wasting $93.75\%$ of memory bandwidth and cache capacity.
 
-When performance is paramount, reliance on compiler autovectorization is risky. Compilers frequently fail to vectorize loops due to pointer aliasing concerns or unknown loop boundary alignments. Engineers write architecture-specific intrinsic functions:
+### Hardware Prefetching and Spatial Locality
+
+CPU cores include stride and stream prefetchers that detect sequential or constant-stride access patterns within a 4 KiB virtual page and issue speculative loads ahead of the instruction stream. Pointer-chasing structures (linked lists, unbalanced trees) defeat hardware prefetchers because the address of load $k+1$ depends on the data returned by load $k$.
+
+## SIMD Vectorization in Practice
+
+Consider a fused multiply-add (FMA) loop: $y_i = a x_i + y_i$ (`saxpy`). On a core with two 512-bit FMA execution units running at $3.0\text{ GHz}$:
+
+- **Scalar execution**: 1 FMA per cycle (or 2 if unrolled without dependencies) $\implies 6\text{ GFLOP/s}$ per core.
+- **AVX-512 execution**: 16 `float`s per vector $\times$ 2 FMAs/op $\times$ 2 ports/cycle $\times$ $3.0\text{ GHz} = 192\text{ GFLOP/s}$ per core.
+
+In practice, `saxpy` is bottlenecked by DRAM bandwidth long before reaching $192\text{ GFLOP/s}$, whereas compute-dense kernels operating out of L1/L2 (such as small matrix multiplications) require explicit vectorization to saturate the execution ports.
+
+### Explicit AVX-512 Intrinsics vs. Auto-Vectorization
+
+Compilers (`gcc -O3 -march=native`, `clang -O3 -march=native`) auto-vectorize simple loops, but bail out whenever pointer aliasing, loop-carried dependencies, or non-contiguous control flow prevent proving equivalence. Using `__restrict__` promises the compiler that pointers do not overlap:
 
 ```cpp
 #include <immintrin.h>
-#include <iostream>
-#include <vector>
+#include <cstddef>
 
-void vector_fma_avx2(const float* __restrict__ a,
-                    const float* __restrict__ b,
-                    const float* __restrict__ c,
-                    float* __restrict__ out,
-                    size_t n) {
-    size_t i = 0;
-
-    // Process 8 floats per iteration using 256-bit AVX2 registers
-    for (; i + 8 <= n; i += 8) {
-        // Load vectors from memory
-        __m256 va = _mm256_loadu_ps(&a[i]);
-        __m256 vb = _mm256_loadu_ps(&b[i]);
-        __m256 vc = _mm256_loadu_ps(&c[i]);
-
-        // Fused Multiply-Add: out = (va * vb) + vc
-        // Computes 8 FMAs (16 floating point operations) in 4-5 cycles latency
-        __m256 vres = _mm256_fmadd_ps(va, vb, vc);
-
-        // Store back to destination
-        _mm256_storeu_ps(&out[i], vres);
+void saxpy_scalar_hint(std::size_t n, float a,
+                       const float* __restrict__ x,
+                       float* __restrict__ y) {
+    for (std::size_t i = 0; i < n; ++i) {
+        y[i] = a * x[i] + y[i];
     }
+}
 
-    // Scalar cleanup tail loop
+void saxpy_avx512(std::size_t n, float a,
+                  const float* __restrict__ x,
+                  float* __restrict__ y) {
+    const __m512 va = _mm512_set1_ps(a);
+    std::size_t i = 0;
+    for (; i + 16 <= n; i += 16) {
+        __m512 vx = _mm512_loadu_ps(x + i);
+        __m512 vy = _mm512_loadu_ps(y + i);
+        __m512 vres = _mm512_fmadd_ps(va, vx, vy);
+        _mm512_storeu_ps(y + i, vres);
+    }
     for (; i < n; ++i) {
-        out[i] = a[i] * b[i] + c[i];
+        y[i] = a * x[i] + y[i];
     }
 }
 ```
 
-### Alignment and Vector Loads
+> [!NOTE]
+> Unaligned loads (`_mm512_loadu_ps`) incur zero penalty on modern x86 cores when the accessed memory does not cross a 64-byte cache-line boundary, and minimal penalty otherwise. Aligning buffers to 64 bytes (`std::aligned_alloc(64, bytes)`) eliminates split-line loads altogether.
 
-- `_mm256_loadu_ps`: Unaligned load. Safe across any memory address, but incurs small penalty if crossing a 64-byte cache line boundary.
-- `_mm256_load_ps`: Aligned load. Requires the source address to be strictly 32-byte aligned (`alignas(32)` or `posix_memalign`). A non-aligned pointer will trigger a hardware general protection fault (`SIGSEGV`).
+## Multi-Threading, Scaling Laws, and Coherence Traps
 
----
+Scaling across $P$ cores is governed by two complementary laws depending on whether problem size is fixed or grows with compute capacity.
 
-## 3. Thread-Level Parallelism: Heavyweight vs Lightweight
+Let $f \in [0, 1]$ be the parallelizable fraction of execution time on a single core, and $(1 - f)$ the strictly serial fraction (synchronization, I/O, kernel launch overhead).
 
-To leverage multi-core CPUs, applications distribute work across threads. How threads are modeled dramatically impacts context switching overhead and memory footprint.
+- **Amdahl's Law (Fixed Problem Size)**:
+  $$S_{\text{Amdahl}}(P) = \frac{1}{(1 - f) + \frac{f}{P}}$$
+  Even if $f = 0.98$, an infinitely parallel machine ($P \to \infty$) achieves at most $S = 1 / 0.02 = 50\times$.
 
-```text
-OS Heavyweight Threads:
-  [Kernel Scheduler] ---> [Core 0: OS Thread (2-8 MB Stack)]  (Switch: ~1-3 us)
-                     ---> [Core 1: OS Thread (2-8 MB Stack)]
+- **Gustafson's Law (Scaled Problem Size)**:
+  If the serial fraction $(1 - f)$ stays constant while the parallel workload scales linearly with $P$:
+  $$S_{\text{Gustafson}}(P) = (1 - f) + P \cdot f$$
 
-Lightweight User-Space Green Threads / Fibers:
-  [OS Thread / SM]    ---> [Fiber A (2 KB)] -> [Fiber B (2 KB)] -> [Fiber C (2 KB)]
-```
+### False Sharing
 
-### The Cost of OS Threads
-
-POSIX threads (`pthread_create`) or OpenMP workers (`#pragma omp parallel for`) allocate their own kernel task structure and a fixed memory stack (typically 2 MB to 8 MB).
-- When an OS thread context switches, the CPU must switch privilege rings into the kernel, save and restore architectural register state (including wide AVX-512 state), and suffer TLB and cache pollution.
-- Total latency: **1,000 to 3,000 CPU cycles** (1–3 microseconds).
-
-### User-Space Concurrency (M:N Models)
-
-Modern programming environments decouple logical concurrency from physical OS threads:
-- **Go Goroutines:** Allocate a dynamic 2 KB stack that grows on demand. The runtime multiplexes thousands of goroutines across a fixed thread pool (`GOMAXPROCS`), switching in user space within ~10 to 50 nanoseconds.
-- **Java Virtual Threads (Project Loom):** Suspendable continuation objects stored on the garbage-collected heap.
-- **Rust Tokio:** Futures compiled into zero-allocation state machines driven by a lock-free work-stealing executor.
-
----
-
-## 4. Cache Lines and False Sharing
-
-CPU memory controllers do not fetch individual 4-byte floating-point numbers from system DRAM. All transfers between main memory and CPU caches occur in fixed chunks of **64 bytes**, called **cache lines**.
-
-### The False Sharing Trap
-
-When two distinct threads running on separate CPU cores write to independent variables that happen to sit within the same 64-byte cache line, the CPU hardware coherence engine (e.g., MESI protocol) must invalidate that entire cache line across both cores back and forth:
-
-```text
-                  64-Byte Cache Line
-+-----------------------------------+-----------------------------------+
-| Thread 0 Counter: uint64_t (8 B)  | Thread 1 Counter: uint64_t (8 B)  |
-+-----------------------------------+-----------------------------------+
-                  ^                                   ^
-                  |                                   |
-          Core 0 writes                       Core 1 writes
-          (Invalidates Core 1)                (Invalidates Core 0)
-```
-
-This phenomenon—**false sharing**—can slow down multi-threaded code by a factor of 50x to 100x, reducing parallel throughput below that of a single-threaded loop.
-
-### Remediation via Padding
+CPU caches maintain coherence across cores via protocols such as MESI/MOESI at the granularity of a **64-byte cache line**. When two cores modify different variables that happen to reside on the same 64-byte cache line, the coherence controller invalidates the line in the remote core's L1/L2 cache on every write, forcing expensive cross-core ownership transfers.
 
 ```cpp
-// Bad: Threads write to adjacent elements in an array
-struct BadThreadState {
-    uint64_t counter; // 8 bytes -> adjacent elements share a 64B line!
+#include <atomic>
+#include <cstddef>
+#include <new>
+#include <thread>
+#include <vector>
+
+// Bad: adjacent counters share a single 64-byte cache line.
+struct PackedCounter {
+    std::atomic<std::size_t> value{0};
 };
 
-// Good: Align to 64 bytes (the hardware cache line size)
-struct alignas(64) GoodThreadState {
-    uint64_t counter;
-    // 56 bytes of implicit padding inserted by the compiler
+// Good: each counter occupies its own cache line.
+struct alignas(64) PaddedCounter {
+    std::atomic<std::size_t> value{0};
 };
 ```
 
----
+> [!WARNING]
+> Standard mutexes or `std::atomic` counters packed into a contiguous array are the most common cause of negative multi-threaded scaling on CPUs. Pad per-thread accumulators to `std::hardware_destructive_interference_size` (64 bytes on x86-64) or accumulate into thread-local registers and reduce once at the end.
 
-## 5. Architectural Contrast: CPU vs GPU Design Philosophy
+### NUMA Topology and First-Touch Allocation
 
-Why do GPUs dominate machine learning and scientific compute when CPUs have such sophisticated out-of-order execution engines?
+On multi-socket servers or chiplet CPUs configured in Sub-NUMA Clustering (SNC) / NPS4 mode, accessing DRAM attached to a remote socket traverses an inter-socket interconnect (UPI/Infinity Fabric), roughly doubling latency and cutting available bandwidth. Linux allocates physical pages on the NUMA node of the thread that **first writes** to each 4 KiB page (*first-touch policy*), not the thread that calls `malloc` or `new`.
 
-```text
-CPU Architecture (Latency-Optimized):
-+--------------------------------------------------------------+
-| [Control: Branch Predictor, Out-of-Order Engine]             |
-| [Large L1 / L2 / L3 Caches (Tens of Megabytes)]              |
-| [A Few Powerful ALU / FMA Execution Cores (8-64 Cores)]      |
-+--------------------------------------------------------------+
+```cpp
+#include <omp.h>
+#include <vector>
 
-GPU Architecture (Throughput-Optimized):
-+--------------------------------------------------------------+
-| [Control] [Control] [Control] [Control]                      |
-| [Thousands of Compact ALU / Tensor Cores]                    |
-| [High-Bandwidth HBM3 / GDDR Memory Interface]                |
-+--------------------------------------------------------------+
+void numa_aware_init(float* x, float* y, std::size_t n) {
+    // Initialize in parallel with the same schedule used by compute kernels
+    // so each core's local NUMA domain backs its slice of the arrays.
+    #pragma omp parallel for schedule(static)
+    for (std::size_t i = 0; i < n; ++i) {
+        x[i] = 1.0f;
+        y[i] = 2.0f;
+    }
+}
 ```
 
-| Dimension | Modern Server CPU (e.g. AMD Genoa / Intel Xeon) | Modern Data Center GPU (e.g. NVIDIA H100) |
-| :--- | :--- | :--- |
-| **Optimization Target** | Minimum **latency** for a single sequence | Maximum aggregate **throughput** |
-| **Physical Cores** | 64 – 128 complex cores | 132 – 144 Streaming Multiprocessors (16,896 cores) |
-| **Control Logic** | Heavy: speculative, out-of-order | Light: SIMT lockstep warps, in-order dispatch |
-| **Cache Hierarchy** | Massive: ~384 MB L3 cache | Compact: 50 MB L2 cache, 228 KB SM SRAM |
-| **Memory Bandwidth** | 300 – 460 GB/s (DDR5) | 3,350 GB/s (HBM3) |
-| **FP32 Compute** | 4 – 8 TFLOP/s | 67 TFLOP/s (Vector) / 989 TFLOP/s (Tensor) |
+When running OpenMP or thread-pool workloads on NUMA systems, pinning threads with `OMP_PROC_BIND=close` and `OMP_PLACES=cores` prevents the OS scheduler from migrating threads away from their locally touched pages.
 
-Understanding this trade-off is the foundation of accelerated computing: **CPUs excel at complex branching, low latency, and irregular memory traversals. GPUs excel at massive arithmetic intensity and regular, uniform matrix operations.**
+## Why CPUs Hit a Throughput Wall
+
+Suppose we want to multiply two $4096 \times 4096$ FP32 matrices ($2 \times 4096^3 \approx 1.37 \times 10^{11}$ FLOPs). Even a 64-core CPU delivering $4\text{ TFLOP/s}$ sustained FP32 takes $\sim 34\text{ ms}$, while an H100 SXM5 GPU delivers $67\text{ TFLOP/s}$ FP32 ($\sim 2\text{ ms}$) or $989\text{ TFLOP/s}$ BF16 Tensor Core ($\sim 0.14\text{ ms}$).
+
+The gap is structural:
+
+- CPUs spend transistors on single-thread latency reduction (large caches, deep OoO windows, branch prediction).
+- GPUs invert this trade-off: they replace large per-core caches and speculative hardware with thousands of lightweight execution lanes, massive register files, and high-bandwidth HBM3/HBM3e memory interfaces, relying on **massive thread concurrency** rather than caches to hide memory latency.
+
+Before writing GPU code, however, you need a quantitative framework to know whether a kernel is limited by arithmetic throughput or memory bandwidth—the subject of [Roofline Lab: Predict Then Measure](02-roofline-model-and-limits.md).

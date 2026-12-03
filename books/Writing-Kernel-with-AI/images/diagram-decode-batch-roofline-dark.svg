@@ -1,25 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="A decode step reads every weight once from DRAM regardless of batch size B, while FLOPs grow as 2 times B times parameters. Arithmetic intensity is about B/2 FLOP per byte for fp32 weights. Below the ridge point the step time is set by bandwidth and stays flat as B grows; above it the step time is set by compute and grows linearly with B." color-scheme="dark">
-<rect width="760" height="300" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="380.0" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Why batching makes decode cheaper per token</text>
-<rect x="20" y="40" width="170" height="70" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="105.0" y="72.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">weights in DRAM</text>
-<text x="105.0" y="88.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">1 GiB, read once/step</text>
-<rect x="20" y="170" width="170" height="70" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="105.0" y="202.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">B token vectors</text>
-<text x="105.0" y="218.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">B x 4096 fp32</text>
-<rect x="270" y="100" width="190" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="365.0" y="137.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">x @ W per layer</text>
-<text x="365.0" y="153.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">2*B*P FLOPs</text>
-<rect x="540" y="40" width="200" height="70" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="640.0" y="72.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">B &lt; B*: memory-bound</text>
-<text x="640.0" y="88.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">step time ~ flat</text>
-<rect x="540" y="170" width="200" height="70" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="640.0" y="202.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">B &gt; B*: compute-bound</text>
-<text x="640.0" y="218.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">step time ~ B</text>
-<line x1="190" y1="75" x2="270" y2="125" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="190" y1="205" x2="270" y2="155" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="460" y1="130" x2="540" y2="80" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="460" y1="150" x2="540" y2="200" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="380" y="275" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">intensity ~ 2*B*P / (4*P) = B/2 FLOP/B   -&gt;   B* = 2 x ridge (fp32), = ridge (bf16)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="A decode step reads every weight once from DRAM regardless of batch size B, while FLOPs grow as 2 times B times parameters. Arithmetic intensity is about B/2 FLOP per byte for fp32 weights. Below the ridge point the step time is set by bandwidth and stays flat as B grows; above it the step time is set by compute and grows linearly with B." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Decode Batch-Size Roofline: Memory-Bound to Compute-Bound</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Weight bytes stay constant while FLOPs scale as 2·B·P — creating a sharp knee at the ridge point</text>
+<path d="M 650 194 V 264" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="558.5" y="212.0" width="183" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="650" y="231.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1x HBM read / B tokens</text>
+<rect x="40" y="82" width="465" height="315" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
+<rect x="63.0" y="66.0" width="204" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="165" y="85.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">STEP TIME VS BATCH SIZE B</text>
+<line x1="98" y1="345" x2="477" y2="345" stroke="#6b7c90" stroke-width="1.6"/>
+<line x1="98" y1="345" x2="98" y2="118" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="287.5" y="367" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Batch Size B  (AI ≈ B/2 FLOP/byte for fp32)</text>
+<text x="62" y="231.5" text-anchor="middle" transform="rotate(-90 62 231.5)" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Decode Step Time</text>
+<line x1="283" y1="128" x2="283" y2="345" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="5 4"/>
+<path d="M 108 277 L 283 277" fill="none" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M 283 277 L 459 140" fill="none" stroke="#a78bfa" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="283" cy="277" r="5.5" fill="#fbbf24" stroke="#2a3140" stroke-width="1.8"/>
+<rect x="119.5" y="220.0" width="147" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="193" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Memory-Bound</text>
+<text x="193" y="253.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">flat T ≈ Bytes/BW</text>
+<rect x="199.0" y="118.0" width="168" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="283" y="137.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Ridge Point (B_knee)</text>
+<rect x="325.5" y="183.0" width="147" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="399" y="202.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Compute-Bound</text>
+<text x="399" y="216.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">T ∝ 2·B·P / FLOPs</text>
+<path d="M 585 93 L 585 141 A 65.0 11 0 0 0 715 141 L 715 93 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 585 109.8 A 65.0 9.35 0 0 0 715 109.8" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 585 126.6 A 65.0 9.35 0 0 0 715 126.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="650.0" cy="93" rx="65.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="650.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Model Weights</text>
+<text x="650.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">read 1x per step</text>
+<rect x="575" y="264" width="150" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="586.0" y="274.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="619.0" y="274.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="652.0" y="274.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="685.0" y="274.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="586.0" y="300.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="619.0" y="300.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="652.0" y="300.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="685.0" y="300.0" width="28.5" height="22.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="586" y="325" width="128" height="7" rx="2" fill="#a78bfa" opacity="0.35"/>
+<text x="650.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">GPU Tensor Cores</text>
+<text x="650.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">FLOPs = 2·B·P</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Batching amortizes one full weight read across B tokens until arithmetic intensity reaches the GPU ridge point.</text>
 </svg>

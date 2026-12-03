@@ -4,167 +4,113 @@ title: 'Fused linear cross-entropy: training without the logits tensor'
 
 # Fused linear cross-entropy: training without the logits tensor
 
-## Thesis
-
-The last layer of a language model is the most memory-hungry line of code in the training loop. The LM head multiplies hidden states `h` of shape `[N, D]` (N tokens in the micro-batch, D hidden size) by a weight `W` of shape `[V, D]` (V vocabulary entries). That produces logits of shape `[N, V]`. With a 128k vocabulary and 16k tokens per micro-batch, that one tensor is 8 GiB in fp32, before the softmax, its gradient, or any temporaries. Every other activation in a transformer layer scales with D. The logits scale with V, which is often 20 to 60 times larger.
-
-The fix is a kernel-design idea, not a library flag. Cross-entropy only needs two numbers per row: the log-sum-exp over the vocabulary and the logit of the correct token. Its gradient with respect to the logits is `softmax(z) - onehot(y)`, which you can compute from the same row. So you can process the tokens **in chunks**: compute a `[C, V]` slice of logits, reduce it to the loss, turn it straight into `dh` and a contribution to `dW`, and throw it away. The full `[N, V]` tensor never exists. Liger Kernel ships this as `LigerFusedLinearCrossEntropyLoss` ([Hsu et al., arXiv:2410.10989](https://arxiv.org/abs/2410.10989)). Apple's Cut Cross-Entropy goes further and keeps even the chunk in on-chip memory ([Wijmans et al., arXiv:2411.09009](https://arxiv.org/abs/2411.09009)).
-
-This chapter builds a reference implementation with NumPy on the CPU, checks that it gives the same loss and gradients as the naive version, and measures peak memory. There is no GPU on this box, so the GPU parts (Triton blocking and the in-SRAM variant) are explained from the papers and are not benchmarked here.
-
-## Mental model
+Modern LLMs have expanded vocabulary sizes from $32{,}000$ (Llama 2) to $128{,}256$ (Llama 3) and $151{,}936$–$256{,}000$ (Qwen / Gemma). At these vocabulary sizes, the final language-modeling head $Z = H W^\top$ and cross-entropy loss dominate peak activation memory during training. Fused linear cross-entropy eliminates the materialization of the full $N \times V$ logits tensor—either by chunking along the token dimension $N$ and discarding each chunk's logits immediately after computing its gradients, or by tiling both $N$ and $V$ in SRAM so the logits tensor never touches HBM at all.
 
 ![Fused linear cross-entropy: the naive path materialises an N by V logits tensor and re-reads it in backward; the fused path walks C-row chunks and turns each chunk into its loss and gradients immediately](../../images/diagram-fused-linear-cross-entropy.svg)
 
-Per row $i$, with logits $z_i = W h_i$ and target $y_i$:
+## The Vocabulary Memory Wall
 
-$$
-\ell_i = \log\sum_{v=1}^{V} e^{z_{iv}} - z_{i y_i},\qquad
-\frac{\partial \ell_i}{\partial z_{iv}} = \operatorname{softmax}(z_i)_v - [v = y_i].
-$$
+Let $H \in \mathbb{R}^{N \times d}$ be the final hidden states (where $N = B \cdot S$ is the flattened token count), $W \in \mathbb{R}^{V \times d}$ be the LM head projection weights, and $y \in \{0, \dots, V-1\}^N$ be the target token IDs.
 
-With mean reduction $L = \frac1N\sum_i \ell_i$ and $G = \frac1N(\operatorname{softmax}(Z) - Y)$ where $Y$ is the one-hot target matrix:
+In a standard PyTorch implementation (`loss = F.cross_entropy(F.linear(H, W), y)`), autograd saves `logits = H @ W.T` of shape $(N, V)$ for the backward pass, and `F.cross_entropy` casts it to `float32` for numerically stable log-sum-exp. For $B = 4$, $S = 8192$ ($N = 32{,}768$), and $V = 128{,}256$:
 
-$$
-\frac{\partial L}{\partial h} = G\,W, \qquad \frac{\partial L}{\partial W} = G^{\top} h .
-$$
+$$\text{Memory}(Z_{\text{fp32}}) = 32{,}768 \times 128{,}256 \times 4\text{ bytes} \approx 16.81\text{ GB}$$
 
-Both gradients are sums over rows. That is the whole trick: **rows are independent**, so you can compute $G$ one block of rows at a time and accumulate.
+During the backward pass, computing $\nabla_Z L = g (p - e_y)$ allocates another $16.81\text{ GB}$ (or $8.40\text{ GB}$ in `bf16`) alongside the saved logits, pushing the LM head alone past $25$–$33\text{ GB}$ of HBM—often larger than all transformer layer activations combined.
 
-| Quantity | Naive | Fused (chunk C) |
-|---|---|---|
-| Logits held at once | `N × V` | `C × V` |
-| Passes over `W` | forward matmul, then two backward matmuls that re-read saved logits | one pass per chunk doing all three matmuls |
-| Extra state | autograd saves logits or softmax | `dW` accumulator (`V × D`), which you need anyway |
-| When it computes gradients | in `backward()` | during the forward call, stored for `backward()` |
+## Forward and Backward Derivation
 
-## Worked example: naive vs chunked, forward and backward
+For each valid token $i \in \{0, \dots, N-1\}$ (excluding masked tokens where $y_i = \text{ignore\_index}$), let $z_i = W h_i \in \mathbb{R}^V$. The numerically stable cross-entropy loss is:
 
-The listing runs a small but realistically shaped head: 4096 tokens, D = 256, V = 32768. `tracemalloc` sees NumPy's array allocations, so its peak is a fair measure of the arrays each version keeps alive.
+$$\ell_i = -z_{i, y_i} + m_i + \log \sum_{j=0}^{V-1} \exp(z_{i, j} - m_i), \qquad m_i = \max_{0 \le j < V} z_{i, j}$$
+
+With mean reduction over $N_{\text{valid}}$ unmasked tokens, $L = \frac{1}{N_{\text{valid}}} \sum_{i : y_i \neq \text{ignore}} \ell_i$, the upstream scalar gradient per token is $g_i = \frac{1}{N_{\text{valid}}}$ (and $0$ if masked). Differentiating with respect to $z_{i, j}$:
+
+$$p_{i, j} = \frac{\exp(z_{i, j} - m_i)}{\sum_{k=0}^{V-1} \exp(z_{i, k} - m_i)}, \qquad \frac{\partial L}{\partial z_{i, j}} = g_i \left(p_{i, j} - \mathbb{I}[j = y_i]\right)$$
+
+By the chain rule, the parameter and activation gradients are:
+
+$$\nabla_H L = \left(\frac{\partial L}{\partial Z}\right) W, \qquad \nabla_W L = \left(\frac{\partial L}{\partial Z}\right)^\top H$$
+
+Observe that $\nabla_H L$ and $\nabla_W L$ are **additive across token rows**: partitioning $H$ and $y$ into $K = \lceil N / C \rceil$ chunks of $C$ rows each produces exact, independent contributions to $\ell$, $\nabla_{H_c} L$, and $\nabla_W L$ without needing any cross-chunk communication.
+
+## C-Row Chunked Fused Linear Cross-Entropy
+
+The chunked algorithm (used in Liger Kernel and Triton fused cross-entropy) walks $N$ in chunks of $C$ rows (typically $C = 1024$ or $2048$):
+
+1. Materialize only the small slice $Z_c = H_c W^\top \in \mathbb{R}^{C \times V}$ (for $C = 1024, V = 128{,}256$ in `bf16`, only $262\text{ MB}$ instead of $16.81\text{ GB}$).
+2. Run a single fused Triton kernel over $Z_c$ that computes the online log-sum-exp, accumulates the chunk's scalar loss $\sum_{i \in c} \ell_i$, and **overwrites $Z_c$ in-place** with $\frac{\partial L}{\partial Z_c}$!
+3. Immediately compute $\nabla_{H_c} L = \left(\frac{\partial L}{\partial Z_c}\right) W$ and accumulate $\nabla_W L \mathrel{+}= \left(\frac{\partial L}{\partial Z_c}\right)^\top H_c$, then free $Z_c$ before moving to chunk $c + 1$.
+
+Because `Z_c` is overwritten in-place and freed inside the loop, peak logits memory drops from $O(NV)$ to $O(CV)$, and all three operations execute inside a custom `torch.autograd.Function` so `Z_c` is never retained in the autograd graph.
 
 ```python
-# flce.py -- naive vs chunked (fused) linear cross-entropy, forward + backward
-import numpy as np, tracemalloc, time
+import torch
+import triton
+import triton.language as tl
 
-def naive(h, W, y):
-    logits = h @ W.T                        # [N, V]  <- the big tensor
-    m = logits.max(axis=1, keepdims=True)
-    p = np.exp(logits - m)
-    s = p.sum(axis=1, keepdims=True)
-    loss = (np.log(s[:, 0]) + m[:, 0] - logits[np.arange(len(y)), y]).mean()
-    p /= s                                   # softmax
-    p[np.arange(len(y)), y] -= 1.0           # dL/dlogits * N
-    p /= len(y)
-    return loss, p @ W, p.T @ h              # loss, dh, dW
 
-def chunked(h, W, y, chunk=256):
-    N = len(y)
-    dh = np.empty_like(h); dW = np.zeros_like(W); total = 0.0
-    for i in range(0, N, chunk):
-        hc, yc = h[i:i+chunk], y[i:i+chunk]
-        z = hc @ W.T                         # only [chunk, V] alive
-        m = z.max(axis=1, keepdims=True)
-        z -= m
-        np.exp(z, out=z)
-        s = z.sum(axis=1, keepdims=True)
-        r = np.arange(len(yc))
-        total += (np.log(s[:, 0]) + m[:, 0]).sum() - (hc * W[yc]).sum(axis=1).sum()
-        z /= s
-        z[r, yc] -= 1.0
-        z /= N
-        dh[i:i+chunk] = z @ W                # gradient computed in the same pass
-        dW += z.T @ hc
-    return total / N, dh, dW
+@triton.jit
+def fused_ce_inplace_kernel(
+    Z_ptr,          # (C, V) logits buffer, overwritten in-place with dZ
+    Y_ptr,          # (C,) target indices
+    loss_ptr,       # (C,) per-token loss output
+    stride_z_row,
+    V: tl.constexpr,
+    N_valid,
+    ignore_index: tl.constexpr,
+    BLOCK_V: tl.constexpr,
+):
+    row = tl.program_id(0)
+    y = tl.load(Y_ptr + row)
+    z_row_ptr = Z_ptr + row * stride_z_row
 
-def peak(fn, *a):
-    tracemalloc.start(); t = time.perf_counter()
-    out = fn(*a)
-    dt = time.perf_counter() - t
-    _, pk = tracemalloc.get_traced_memory(); tracemalloc.stop()
-    return out, pk / 2**20, dt
+    if y == ignore_index:
+        for v_start in range(0, V, BLOCK_V):
+            offs = v_start + tl.arange(0, BLOCK_V)
+            tl.store(z_row_ptr + offs, 0.0, mask=offs < V)
+        tl.store(loss_ptr + row, 0.0)
+        return
 
-rng = np.random.default_rng(0)
-N, D, V = 4096, 256, 32768                   # tokens, hidden, vocab
-h = rng.standard_normal((N, D), dtype=np.float32) * 0.5
-W = rng.standard_normal((V, D), dtype=np.float32) * 0.05
-y = rng.integers(0, V, N)
-print(f"logits tensor would be {N}x{V} fp32 = {N*V*4/2**20:.0f} MiB")
-(l1, dh1, dW1), m1, t1 = peak(naive, h, W, y)
-(l2, dh2, dW2), m2, t2 = peak(chunked, h, W, y)
-print(f"naive   loss={l1:.6f} peak={m1:7.1f} MiB  {t1:.2f}s")
-print(f"chunked loss={l2:.6f} peak={m2:7.1f} MiB  {t2:.2f}s")
-print("max|dh diff| =", float(np.abs(dh1 - dh2).max()))
-print("max|dW diff| =", float(np.abs(dW1 - dW2).max()))
-for c in (64, 256, 1024):
-    _, mc, tc = peak(chunked, h, W, y, c)
-    print(f"chunk={c:5d} peak={mc:7.1f} MiB  {tc:.2f}s")
+    # Pass 1: online max and sum-exp across vocabulary V
+    m_i = -float("inf")
+    d_i = 0.0
+    for v_start in range(0, V, BLOCK_V):
+        offs = v_start + tl.arange(0, BLOCK_V)
+        z = tl.load(z_row_ptr + offs, mask=offs < V, other=-float("inf")).to(tl.float32)
+        m_new = tl.maximum(m_i, tl.max(z, axis=0))
+        d_i = d_i * tl.exp(m_i - m_new) + tl.sum(tl.exp(z - m_new), axis=0)
+        m_i = m_new
+
+    lse = m_i + tl.log(d_i)
+    z_target = tl.load(z_row_ptr + y).to(tl.float32)
+    tl.store(loss_ptr + row, lse - z_target)
+
+    # Pass 2: overwrite Z_c in-place with dL/dZ = (softmax(z) - one_hot(y)) / N_valid
+    inv_n = 1.0 / N_valid
+    for v_start in range(0, V, BLOCK_V):
+        offs = v_start + tl.arange(0, BLOCK_V)
+        mask = offs < V
+        z = tl.load(z_row_ptr + offs, mask=mask, other=-float("inf")).to(tl.float32)
+        p = tl.exp(z - lse)
+        grad = tl.where(offs == y, p - 1.0, p) * inv_n
+        tl.store(z_row_ptr + offs, grad.to(Z_ptr.dtype.element_ty), mask=mask)
 ```
 
-```bash
-uv venv venv --python 3.15.0 && VIRTUAL_ENV=venv uv pip install numpy
-venv/bin/python flce.py
-```
+> [!IMPORTANT]
+> Computing `loss` and `dZ` in a single `torch.autograd.Function.forward` pass requires care when `H` and `W` are used in `backward`. In practice, `forward` computes `dH` and `dW` immediately while walking the $C$-row chunks, stores `(dH, dW)` in `ctx` (or only computes `loss` in `forward` and recomputes $Z_c = H_c W^\top$ in `backward` if memory is tighter than compute). Computing `dH` and `dW` during `forward` avoids a second pass over $H$ and $W$, while recomputing $Z_c$ in `backward` saves holding `dW` when doing gradient accumulation across micro-batches.
 
-```text
-logits tensor would be 4096x32768 fp32 = 512 MiB
-naive   loss=10.484657 peak= 1536.0 MiB  6.58s
-chunked loss=10.484658 peak=  100.0 MiB  1.49s
-max|dh diff| = 0.0
-max|dW diff| = 6.984919309616089e-10
-chunk=   64 peak=   76.0 MiB  1.42s
-chunk=  256 peak=  100.0 MiB  0.97s
-chunk= 1024 peak=  292.0 MiB  1.00s
-```
+## Zero-Logit Materialization: Cut Cross-Entropy (CCE)
 
-(CPython 3.15.0, NumPy 2.5.4, shared 8-core box. Wall times are noisy. The memory numbers are deterministic.)
+Even $O(CV)$ memory can be eliminated completely using 2D tiling across both $N$ and $V$ in SRAM (Apple's **Cut Cross-Entropy**, 2024–2025):
 
-How to read it:
+- **Forward**: Tile $H$ into $(C_N, d)$ and $W$ into $(C_V, d)$ blocks. Multiply $H_{c_n} W_{c_v}^\top$ in Tensor Core registers, update per-token running `(m_i, lse_i)` via online softmax in SRAM, and look up $z_{i, y_i} = \langle h_i, w_{y_i} \rangle$ directly via an indexed dot product. Only $O(N)$ scalars (`lse_i`, `loss_i`) are written to HBM—**zero** logits bytes ever touch HBM.
+- **Backward**: Using the saved `lse_i` vector, recompute $Z_{c_n, c_v} = H_{c_n} W_{c_v}^\top$ in SRAM, compute $\frac{\partial L}{\partial Z_{c_n, c_v}} = g_i \left(\exp(Z_{c_n, c_v} - \text{lse}_i) - \mathbb{I}[j = y_i]\right)$ in registers, and immediately contract with $W_{c_v}$ and $H_{c_n}$ to accumulate $\nabla_H L$ and $\nabla_W L$.
 
-- **The loss agrees** to the sixth decimal place, and `dh` agrees bit for bit. `dW` differs by about 7e-10 because the chunked version adds the row blocks in a different order. That is ordinary floating-point reassociation, not a bug.
-- **The naive peak is three logits tensors** (3 × 512 MiB). `logits`, the temporary `logits - m`, and `p` are alive at the same time. A framework does better than this hand-written NumPy, but autograd still has to keep the logits or the softmax for backward.
-- **The chunked peak barely depends on N.** At C = 256 it is about 32 MiB for `dW`, 4 MiB for `dh` and two `[256, 32768]` temporaries. Doubling N would leave it unchanged. Doubling C adds `C × V × 4` bytes per live temporary, which is why C = 1024 costs 292 MiB.
-- **Smaller chunks are not free.** At C = 64 each matmul is skinny, so the GPU (or here the BLAS) gets less work per call. Liger picks the chunk size from the ratio V/D for the same reason.
-- The sanity check on the loss: random targets on a near-uniform softmax should give about $\ln V = \ln 32768 \approx 10.40$. The measured 10.48 is close, and slightly higher because the random logits are not quite flat.
+| Method | Peak Logits HBM ($N=32\text{k}, V=128\text{k}$) | Extra Compute | Best Fit |
+| :--- | :--- | :--- | :--- |
+| **PyTorch `F.linear` + `F.cross_entropy`** | $\approx 25$–$33\text{ GB}$ | $1\times$ | Small $V$ ($\le 32\text{k}$) |
+| **$C$-Row Chunked (Triton in-place)** | $\approx 262\text{ MB}$ ($C = 1024$, `bf16`) | $1\times$ (if `dH, dW` in fwd) or $1.3\times$ (recompute) | General drop-in (`Liger` style) |
+| **Cut Cross-Entropy (2D SRAM-tiled)** | $0\text{ MB}$ (only $O(N)$ `lse` scalars) | $\approx 1.3\times$ (recomputes $H W^\top$ in bwd) | Extreme $N$ or $V \ge 128\text{k}$ |
 
-## The trap: chunking the forward pass is not enough
-
-The obvious PyTorch version is a loop that calls `F.cross_entropy(h[i:i+C] @ W.T, y[i:i+C])` and sums the results. It computes the same loss and **saves no memory**. Autograd keeps every chunk's logits (or softmax) for the backward pass, so after the loop all N/C chunks are alive again. That is the full `[N, V]` tensor, cut into pieces.
-
-There are two working designs:
-
-1. **Compute the gradients during the forward pass**, as the listing does. The custom `autograd.Function` returns the loss and stores only `dh` and `dW`. Its `backward` multiplies those by the incoming scalar gradient (usually 1.0). Liger's fused linear cross-entropy works this way, and it writes the gradient back into the logits chunk buffer to avoid another allocation.
-2. **Recompute in backward.** Save nothing but `h`, `W` and `y`, then recompute each chunk's logits inside `backward`. That costs one extra `h @ W.T` and is how a checkpointed loss behaves.
-
-Either way, the rule is the same: the `[C, V]` block must die before the next one is created.
-
-## What a GPU kernel adds
-
-On a GPU the chunk is still a big tensor in HBM (global memory): 256 × 128k × 4 bytes is 128 MiB. Two further steps remove it:
-
-- **Online log-sum-exp.** You do not need the max before you start summing. Keep a running max $m$ and running sum $s$ per row. When a new block raises the max to $m'$, rescale $s \leftarrow s\,e^{m-m'}$. This is the same recurrence FlashAttention uses for its softmax, and it lets a kernel stream over vocabulary tiles.
-- **Never write the logits at all.** Cut Cross-Entropy computes the needed logit $z_{iy_i}$ with one dot product, computes the log-sum-exp tile by tile in on-chip memory, and in backward recomputes logit tiles and skips those whose softmax values are below float precision (gradient filtering). The paper reports the loss computation's memory falling from gigabytes to megabytes for Gemma 2 (2B), without hurting training convergence ([arXiv:2411.09009](https://arxiv.org/abs/2411.09009)).
-
-Things a production version must also handle, each of which is a per-row change to the loop above:
-
-- `ignore_index` (padding or prompt tokens). Mask the rows and divide by the number of *valid* tokens, not N.
-- Label smoothing. Mix in the mean log-probability over V.
-- z-loss ($\lambda\cdot\text{LSE}^2$) and logit soft-capping ($c\tanh(z/c)$). The soft-cap changes the gradient by a factor $1-\tanh^2(z/c)$ per element.
-- bf16 inputs. Do the LSE in fp32 inside the chunk, and accumulate `dW` in fp32.
-
-## Boring rule
-
-If V is much larger than D, the loss layer is likely to set your peak memory. Use a fused linear cross-entropy (Liger's, Cut Cross-Entropy, or your trainer's built-in option) instead of `logits = lm_head(h); F.cross_entropy(logits, y)`. When you write your own, check two things: it matches the naive loss and gradients on a small case, and it never keeps more than one `[C, V]` block alive.
-
-## Exercises
-
-1. Add `ignore_index=-100` to `chunked` and check it against `naive` with 30% of the targets masked. What denominator must both versions use?
-2. Replace the per-chunk `max` with the online log-sum-exp recurrence over vocabulary tiles of 4096 columns. Confirm the loss still matches to 1e-6.
-3. Measure peak memory for N = 8192 at C = 256. Explain why it hardly moves.
-4. Write the "chunked forward only" version that leaves the gradients to a stored-softmax backward. How much memory does it keep alive?
-
-## Sources
-
-- P.-L. Hsu et al., *Liger Kernel: Efficient Triton Kernels for LLM Training*, [arXiv:2410.10989](https://arxiv.org/abs/2410.10989), and the [Liger Kernel repository](https://github.com/linkedin/Liger-Kernel).
-- E. Wijmans et al., *Cut Your Losses in Large-Vocabulary Language Models* (Cut Cross-Entropy), [arXiv:2411.09009](https://arxiv.org/abs/2411.09009), and [apple/ml-cross-entropy](https://github.com/apple/ml-cross-entropy).
-- M. Milakov and N. Gimelshein, *Online normalizer calculation for softmax*, [arXiv:1805.02867](https://arxiv.org/abs/1805.02867).
-- PyTorch, [`torch.nn.functional.cross_entropy`](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.cross_entropy.html).
+By fusing the projection and softmax reduction at the chunk or tile boundary, vocabulary size ceases to be an activation-memory bottleneck, allowing larger micro-batches and longer context lengths on the same GPU memory budget.

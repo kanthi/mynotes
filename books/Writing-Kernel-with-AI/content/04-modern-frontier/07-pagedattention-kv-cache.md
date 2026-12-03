@@ -4,253 +4,126 @@ title: PagedAttention and the KV Cache
 
 # PagedAttention and the KV Cache
 
-Autoregressive LLM serving is memory-bound in decode and **capacity-bound** in concurrency: each active sequence carries a growing key/value (KV) cache. Contiguous per-sequence KV allocations waste large fractions of GPU DRAM to fragmentation and over-reservation. **PagedAttention** (vLLM) borrows the OS virtual-memory idea—fixed-size blocks, a block table, allocate-on-demand—so attention kernels read logically contiguous tokens from physically non-contiguous KV blocks.
+Autoregressive LLM decoding caches the Key ($K$) and Value ($V$) tensors of every past token so each new token avoids recomputing the full prefix. In naive serving engines, each request pre-allocates a contiguous `[max_seq_len, H_kv, D]` buffer in GPU HBM. Because actual output lengths are unknown at request arrival and vary wildly across a batch, contiguous pre-allocation wastes 60%–94% of GPU memory on internal fragmentation (reserved unused slots), external fragmentation (unusable gaps between variable-sized allocations), and duplicated prefix states (shared system prompts).
 
-This chapter goes deeper than a one-paragraph mention in inference-serving notes: why contiguous KV fails, how block tables work, prefill vs decode implications, layout choices for custom kernels, and how to verify/benchmark paging behavior.
+**PagedAttention** applies operating-system virtual memory paging to the KV cache. Instead of storing a sequence's KV cache in one contiguous slab, it partitions each sequence into fixed-size **logical blocks** of $B_{\text{blk}}$ tokens and maps them via a per-sequence **block table** to non-contiguous **physical blocks** in a global memory pool.
 
-## Mental model
+## Memory Fragmentation and Virtual-to-Physical Paging
 
-| OS analogy | LLM serving |
-|------------|-------------|
-| Process virtual address space | Logical token positions $0..T-1$ in a sequence |
-| Pages | KV **blocks** of $B$ tokens |
-| Page table | Per-sequence **block table** (logical block → physical block) |
-| Physical frames | Slots in a GPU KV pool |
-| Internal fragmentation | At most one partially filled tail block |
-| External fragmentation | Largely eliminated (any free block can be used) |
+Consider a 70B Llama-class model using Grouped Query Attention ($H_{\text{kv}} = 8, D = 128$) across $L = 80$ layers in FP16/BF16:
+- **Per-token KV footprint**: $2 \text{ (K+V)} \times 8 \times 128 \times 2\text{ B} \times 80 = 327{,}680\text{ B} \approx 320\text{ KB/token}$.
+- **Contiguous pre-allocation** for `max_seq_len = 32,768` reserves $10.5\text{ GB}$ per request. On an $80\text{ GB}$ H100 with $\sim 35\text{ GB}$ available for KV cache after weights, the server is capped at batch size $3$—even if average sequence length is only $2{,}048$ tokens ($6.25\%$ utilization, $93.75\%$ wasted VRAM).
 
-```text
-logical tokens:  [t0 t1 ... t15 | t16 ... t31 | t32 ... t40____]
-                   block 0          block 1       block 2 (partial)
+PagedAttention eliminates this waste by allocating physical blocks on demand:
+- **Block Size ($B_{\text{blk}}$)**: Typically $16$, $32$, or $64$ tokens. A sequence of length $S$ consumes $\lceil S / B_{\text{blk}} \rceil$ physical blocks, bounding internal fragmentation strictly to at most $B_{\text{blk}} - 1$ tokens per sequence (under $1\%$ for $S = 2{,}048, B_{\text{blk}} = 16$).
+- **Block Table**: An `int32` tensor `block_table[batch_idx, logical_blk_idx] -> physical_blk_id`.
+- **Copy-on-Write (CoW) & Prefix Caching**: Multiple requests sharing a common system prompt or beam-search prefix point their leading logical blocks to the *same* physical block IDs with `ref_count > 1`. Only when a sequence diverges and writes into a shared partially filled tail block does the runtime copy that single block (`ref_count` decremented, new block allocated).
 
-block table:     L0 → P17
-                 L1 → P3
-                 L2 → P9
+## Physical KV Cache Layouts for Coalesced Loads
 
-physical pool:   P0 P1 P2 P3[K/V] ... P9[K/V] ... P17[K/V] ...
-```
+During the decode phase (1 query token per sequence), attention is strictly memory-bandwidth bound. For a single sequence with $H_q$ query heads and $H_{\text{kv}}$ KV heads, reading $S$ cached $K, V$ tokens in FP16 performs $4 H_q S D$ FLOPs while reading $4 H_{\text{kv}} S D$ bytes:
 
-Attention still needs $Q$ against all prior $K$, and weighted sum over $V$—but the kernel **gathers** $K,V$ through the block table instead of assuming one contiguous pointer.
+$$\text{Arithmetic Intensity} = \frac{4 H_q S D}{4 H_{\text{kv}} S D} = \frac{H_q}{H_{\text{kv}}}\text{ FLOP/byte}$$
 
-## Why contiguous KV wastes memory
+Even with an $8:1$ GQA ratio ($8\text{ FLOP/byte}$), decode sits $35\times$ below an H100's $\sim 295\text{ FLOP/byte}$ ridge point (see [The Roofline Model and Hardware Limits](../01-parallelism-cpu-to-gpu/02-roofline-model-and-limits.md)). Every wasted HBM transaction directly reduces token throughput.
 
-For a sequence with maximum length $L_{\max}$ and current length $t$:
+To achieve full 128-byte coalesced memory transactions (`LDG.E.128`), production kernels (such as vLLM's PagedAttention) use a vectorized 5D layout for `K` and `V`:
 
-1. **Reservation waste:** many systems allocate KV for $L_{\max}$ up front even while $t \ll L_{\max}$.
-2. **External fragmentation:** variable-length contiguous regions cannot pack tightly as sequences finish at different times.
-3. **Batching rigidity:** contiguous layouts make sharing prefixes or compacting live sequences expensive.
+- **Key Cache**: `[num_blocks, H_kv, D // x, B_blk, x]`, where $x = 16 / \text{sizeof(dtype)}$ ($x = 8$ for FP16/BF16, $x = 16$ for FP8). Placing `x` innermost along `D` lets a single thread load 16 consecutive bytes (8 BF16 elements) in one `LDG.E.128` instruction, while adjacent threads in a warp load adjacent tokens across `B_blk`, coalescing into a single 128-byte cache line.
+- **Value Cache**: `[num_blocks, H_kv, D, B_blk]` (or `[num_blocks, H_kv, B_blk, D]`). Because $V$ is multiplied by attention weights $p_j$ along the token dimension $B_{\text{blk}}$ and accumulated along $D$, keeping `D` contiguous when loading full `[B_blk, D]` tiles in Triton gives coalesced vector loads for both `K` and `V`.
 
-Empirical reports in the PagedAttention / vLLM line of work put waste often in the **60–80%** range under contiguous reservation—memory that cannot become additional concurrent sequences. Paging caps internal waste at roughly one block ($B$ tokens) per sequence (per managed cache partition) and removes most external fragmentation.
+> [!TIP]
+> In Triton, a clean `[num_blocks, H_kv, B_blk, D]` layout (or `[num_blocks, B_blk, H_kv, D]` for flash-decoding) lets `tl.load` issue vectorized 128-bit loads across `D` without manual `x`-packing, because Triton tiles the entire `[BLOCK_N, HEAD_DIM]` block at once rather than assigning one thread per dot-product lane.
 
-### Capacity sketch
+## Triton PagedAttention Decode Kernel
 
-Let one token’s KV footprint (all layers, all heads, K and V) be $b$ bytes. Contiguous reservation for $N$ sequences costs $\sim N L_{\max} b$. Paged on-demand costs $\sim b\sum_i t_i$ plus $< N B b$ partial-block slack (order-of-magnitude). The ratio $L_{\max}/\bar{t}$ dominates the win when outputs are much shorter than the configured max.
-
-## KV cache in Transformers (reminder)
-
-For each layer $\ell$ and head $h$, token position $i$ stores vectors $k_i^{(\ell,h)}, v_i^{(\ell,h)}\in\mathbb{R}^{d}$. Causality at decode step $t$ uses
-
-$$
-\alpha_{t,i}=\mathrm{softmax}_i\left(\frac{q_t^\top k_i}{\sqrt{d}}\right),\qquad
-o_t=\sum_{i=1}^{t}\alpha_{t,i}v_i.
-$$
-
-Prefill computes many $q$ rows in parallel against the prompt’s $K,V$; decode appends one new $(k_t,v_t)$ and attends with a single $q_t$ (or a small speculative set).
-
-**Serving reality:** weights are shared; **KV grows per request**. Throughput (tokens/s/GPU) often rises when more sequences fit—hence KV packing is a first-class systems problem, not a minor allocator tweak.
-
-## Block structure
-
-Choose block size $B$ (vLLM commonly discusses values like 16). Logical block $j$ holds tokens $(j-1)B+1,\ldots,jB$ (or $0$-based equivalents):
-
-$$
-K_j=(k_{(j-1)B+1},\ldots,k_{jB}),\qquad
-V_j=(v_{(j-1)B+1},\ldots,v_{jB}).
-$$
-
-Attention becomes a loop over logical blocks: load the physical block pointed by the table, compute partial scores/outputs, advance. The last block carries a **filled-token count** $1..B$.
-
-### Worked layout numbers
-
-$B=16$, head dim $d=128$, dtype FP16: one head’s K block stores $16\times 128$ elements $=2048$ halves $\approx 4$ KiB (order of magnitude), and V similarly. Multi-layer multi-head caches scale linearly; production engines may use separate block tables per layer/head partition or pack carefully for coalescing—design choice, not a change to the paging idea.
-
-## Block table and allocator
-
-Per sequence (and often per KV partition):
-
-| Field | Role |
-|-------|------|
-| Logical index $j$ | Token range $[jB,(j+1)B)$ |
-| Physical block id | Index into GPU (or CPU swap) pool |
-| Filled count | Valid tokens in the tail block |
-| Refcount (advanced) | Prefix sharing / copy-on-write |
-
-**Allocate on demand:** when decode would write past the filled count, pull a free physical block, append a table entry. **Free on finish:** return blocks to the pool (and decrement refcounts if shared).
-
-```text
-decode step:
-  if filled == B:
-      phys = alloc_block()
-      table.append(phys)
-      filled = 0
-  write k_t,v_t into table[-1] at offset filled
-  filled += 1
-  run paged attention(q_t, table)
-```
-
-### Prefix sharing (copy-on-write intuition)
-
-If two requests share a prompt prefix, map their early logical blocks to the **same** physical blocks with elevated refcounts. Divergence (different generated tokens) allocates private blocks from the fork point. Automatic prefix caching builds on the same indirection: hash logical block contents (+prefix identity) to reuse physical KV.
-
-## Prefill vs decode under paging
-
-| Phase | Compute character | Paging interaction |
-|-------|-------------------|--------------------|
-| **Prefill** | Compute-heavy; many tokens written | Allocate enough blocks for prompt; write K/V densely left-to-right; attention over prompt blocks |
-| **Decode** | Memory-bound; one token at a time | Append into tail block; attention gathers all prior blocks for one $q$ |
-
-Custom kernels must handle **variable block lists per sequence in a batch**: sequence A may have 3 blocks, sequence B 40. Batching strategies (continuous batching) reshape which sequences sit in a wave while the block tables remain the source of truth for KV addresses.
-
-### Implication
-
-A FlashAttention-style tiled softmax over a **contiguous** $K,V$ buffer is not drop-in compatible. You need a kernel that:
-
-1. Accepts block tables + pool base pointers, or
-2. Materializes contiguous KV (defeats paging), or
-3. Uses a hybrid (e.g., paged decode kernels + specialized prefill paths).
-
-vLLM’s historical PagedAttention CUDA kernels (`attention_kernels`-style designs) are built for case (1): thread blocks iterate paged K/V vectors with careful vectorized loads.
-
-## Paged KV layouts (kernel writer view)
-
-Exact layouts evolve; treat the following as a **mental checklist** when reading kernels or writing prototypes:
-
-```text
-Pool: physical_block[p] → storage for B tokens × head_dim (K or V)
-
-K access for logical token t:
-  j = t / B
-  o = t % B
-  p = block_table[seq][j]
-  addr = base_K + p * stride_block + o * stride_token + head_offset
-
-V access: similar with base_V / possibly different vectorization shape
-```
-
-**K vs V vectorization:** kernels often pack K for efficient Q·K dots (e.g., threads cooperating on a head vector) while V layouts favor weighting and accumulating into the output. Do not assume K and V share identical lane mapping.
-
-**Separate K and V caches:** common—two pools, parallel tables or mirrored indices.
-
-### Illustrative host-side table (not a production kernel)
+The kernel below implements GQA PagedAttention for single-token decoding (`q_len = 1`) over a `[num_blocks, H_kv, B_blk, HEAD_DIM]` KV cache. Each program `(seq_idx, head_kv)` loads all `GQA_RATIO` query heads sharing `head_kv` together—turning the vector-matrix dot product into a small `GQA_RATIO x HEAD_DIM` tile reuse of `K` and `V`—iterates over `block_table[seq_idx, :]`, and computes online softmax.
 
 ```python
-# file: toy_block_table.py
-# Toy model of logical→physical mapping (host-side). Not CUDA.
-
-from dataclasses import dataclass, field
-
-B = 16
+import triton
+import triton.language as tl
 
 
-@dataclass
-class SequenceKV:
-    table: list[int] = field(default_factory=list)  # physical ids
-    filled: int = 0  # tokens used in last block
+@triton.jit
+def paged_attention_decode_kernel(
+    Q_ptr,            # [B, H_q, HEAD_DIM]
+    K_cache_ptr,      # [num_blocks, H_kv, BLOCK_SIZE, HEAD_DIM]
+    V_cache_ptr,      # [num_blocks, H_kv, BLOCK_SIZE, HEAD_DIM]
+    Out_ptr,          # [B, H_q, HEAD_DIM]
+    block_table_ptr,  # [B, max_num_blocks] int32
+    context_lens_ptr, # [B] int32
+    stride_qb,
+    stride_qh,
+    stride_k_blk,
+    stride_k_h,
+    stride_k_tok,
+    stride_ob,
+    stride_oh,
+    stride_bt_b,
+    sm_scale,
+    H_q: tl.constexpr,
+    H_kv: tl.constexpr,
+    HEAD_DIM: tl.constexpr,
+    BLOCK_SIZE: tl.constexpr,
+    GQA_GROUP: tl.constexpr,
+):
+    seq_idx = tl.program_id(0)
+    head_kv = tl.program_id(1)
 
+    seq_len = tl.load(context_lens_ptr + seq_idx)
+    num_blocks = tl.cdiv(seq_len, BLOCK_SIZE)
 
-class BlockPool:
-    def __init__(self, n_blocks: int):
-        self.free = list(range(n_blocks))
+    # Load all GQA query heads sharing head_kv: [GQA_GROUP, HEAD_DIM]
+    offs_g = tl.arange(0, GQA_GROUP)
+    offs_d = tl.arange(0, HEAD_DIM)
+    head_q_ids = head_kv * GQA_GROUP + offs_g
+    q_ptrs = Q_ptr + seq_idx * stride_qb + head_q_ids[:, None] * stride_qh + offs_d[None, :]
+    q = tl.load(q_ptrs, mask=(head_q_ids[:, None] < H_q), other=0.0).to(tl.float32)
 
-    def alloc(self) -> int:
-        if not self.free:
-            raise MemoryError("KV pool exhausted")
-        return self.free.pop()
+    log2_e: tl.constexpr = 1.4426950408889634
+    qk_scale = sm_scale * log2_e
 
-    def free_block(self, p: int) -> None:
-        self.free.append(p)
+    m_i = tl.full([GQA_GROUP], float("-inf"), dtype=tl.float32)
+    l_i = tl.zeros([GQA_GROUP], dtype=tl.float32)
+    acc = tl.zeros([GQA_GROUP, HEAD_DIM], dtype=tl.float32)
 
+    offs_tok = tl.arange(0, BLOCK_SIZE)
 
-def append_token(seq: SequenceKV, pool: BlockPool) -> None:
-    if not seq.table or seq.filled == B:
-        seq.table.append(pool.alloc())
-        seq.filled = 0
-    # device would write K/V into pool[seq.table[-1]][seq.filled]
-    seq.filled += 1
+    for logical_blk in range(num_blocks):
+        # Indirection: logical block -> physical block in global pool
+        phys_blk = tl.load(block_table_ptr + seq_idx * stride_bt_b + logical_blk)
+        kv_base = phys_blk * stride_k_blk + head_kv * stride_k_h
 
+        k_ptrs = K_cache_ptr + kv_base + offs_tok[:, None] * stride_k_tok + offs_d[None, :]
+        v_ptrs = V_cache_ptr + kv_base + offs_tok[:, None] * stride_k_tok + offs_d[None, :]
 
-def release(seq: SequenceKV, pool: BlockPool) -> None:
-    for p in seq.table:
-        pool.free_block(p)
-    seq.table.clear()
-    seq.filled = 0
+        token_ids = logical_blk * BLOCK_SIZE + offs_tok
+        tok_mask = token_ids < seq_len
+
+        k = tl.load(k_ptrs, mask=tok_mask[:, None], other=0.0).to(tl.float32)
+        v = tl.load(v_ptrs, mask=tok_mask[:, None], other=0.0).to(tl.float32)
+
+        # Attention scores: [GQA_GROUP, BLOCK_SIZE]
+        # Uses matrix-style outer reduction; for GQA_GROUP >= 16, tl.dot can be used
+        qk = tl.sum(q[:, None, :] * k[None, :, :], axis=2) * qk_scale
+        qk = tl.where(tok_mask[None, :], qk, float("-inf"))
+
+        # Online softmax update
+        m_new = tl.maximum(m_i, tl.max(qk, axis=1))
+        alpha = tl.exp2(m_i - m_new)
+        p = tl.exp2(qk - m_new[:, None])
+
+        l_i = l_i * alpha + tl.sum(p, axis=1)
+        acc = acc * alpha[:, None] + tl.sum(p[:, :, None] * v[None, :, :], axis=1)
+        m_i = m_new
+
+    out = (acc / l_i[:, None]).to(tl.bfloat16)
+    o_ptrs = Out_ptr + seq_idx * stride_ob + head_q_ids[:, None] * stride_oh + offs_d[None, :]
+    tl.store(o_ptrs, out, mask=(head_q_ids[:, None] < H_q))
 ```
 
-Use this only to reason about allocation traffic; real engines track layers/heads, CUDA streams, and fragmentation across devices.
+## Scaling Limits and Split-KV
 
-## Implications for custom kernels
+The single-CTA-per-`(seq, head_kv)` schedule above saturates the GPU only when `batch_size * H_kv` is at least $2\times$–$4\times$ the SM count (e.g., $B \ge 64$ with $H_{\text{kv}} = 8$ on an H100 with 132 SMs). When decoding a small batch at long context—such as $B = 2, S = 65{,}536$—only $16$ CTAs launch, leaving $88\%$ of SMs idle!
 
-1. **Indirection tax:** every K/V load pays a table lookup (often cached in shared memory / registers for the active block list).
-2. **Tail blocks:** masks for `filled < B` are mandatory—same family of bugs as ragged sequence lengths.
-3. **Batching:** one wave may include many tables; prefer grouped launches or paged-friendly attention APIs over naively padding to $L_{\max}$ contiguous.
-4. **Fusion:** paging composes with continuous batching, speculative decoding (extra parallel tokens), and quantization of KV (INT8/FP8 caches)—each changes strides and scales, not the block-table story.
-5. **Swap / multi-tier:** physical blocks may live in CPU RAM; kernels and schedulers must not assume all table entries are GPU-resident without a residency check.
-
-When generating kernels with AI assistants: specify **block size, K/V separation, dtype, head dim, and tail masking** explicitly. Ambiguous “write attention” prompts usually emit contiguous FlashAttention clones that cannot consume a paged pool.
-
-## Verification and benchmark notes
-
-### Functional checks
-
-| Check | Idea |
-|-------|------|
-| Match contiguous golden | For small $T$, gather paged KV to contiguous and compare attention outs vs a reference softmax |
-| Tail mask | Lengths $B-1$, $B$, $B+1$ across block boundaries |
-| Multi-sequence batch | Different table lengths in one launch |
-| Prefix share | Refcount: mutate after fork must not clobber peer |
-
-### Performance / capacity checks
-
-| Metric | Why |
-|--------|-----|
-| Max concurrent sequences at fixed $L_{\max}$ | Primary paging win |
-| KV bytes reserved vs bytes touched | Fragmentation / over-reserve detector |
-| Decode tokens/s vs batch size | Memory bandwidth + kernel efficiency |
-| Allocation failures under load | Pool sizing / preemption / swap policy |
-
-Microbenchmarks that only time a contiguous GEMM miss the point—page-table attention is about **fitting more live KV** without catastrophic gather overhead. Profile both **allocator** and **attention kernel**.
-
-### Profiling tips
-
-- Trace block alloc/free counts per request; spikes may indicate missing prefix sharing.
-- Compare achieved occupancy / bytes loaded for paged vs contiguous decode on identical batch shapes.
-- Watch for CPU-sync on block-table uploads each step—pin tables or update incrementally.
-
-## Pitfalls
-
-| Pitfall | Result |
-|---------|--------|
-| Assuming contiguous FlashAttention works unchanged | Wrong answers or illegal loads |
-| Ignoring partial-block fill | Garbage tokens in softmax |
-| Oversized $B$ | More internal waste; less flexible packing |
-| Undersized pool | Preemption thrash or request rejects |
-| Forgetting refcount on shared prefixes | Silent cross-request corruption |
-| Benchmarking only prefill TFLOPs | Misses decode memory + paging behavior |
-
-## Checkpoint
-
-- Explain why contiguous $L_{\max}$ reservation destroys concurrency.
-- Map OS paging terms onto block tables and KV pools.
-- Describe allocate-on-demand during decode and tail `filled` counts.
-- List what a paged attention kernel must accept beyond $Q,K,V$ pointers.
-- Name two functional tests and one capacity metric for paging.
-
-## Summary
-
-PagedAttention makes KV cache **virtually contiguous and physically sparse**. The win is utilization—more sequences per GPU—at the cost of attention kernels that understand block tables, tail masks, and pool lifetimes. Prefill still wants heavy compute paths; decode wants lean paged gathers. For custom or AI-written kernels, treat the block table as part of the ABI, verify against contiguous goldens at block boundaries, and benchmark concurrency and KV bytes—not only matmul TFLOPs.
-
-## Sources (for further reading)
-
-- Kwon et al., “Efficient Memory Management for Large Language Model Serving with PagedAttention” (SOSP 2023; arXiv:2309.06180).
-- vLLM design docs on PagedAttention / paged KV layouts.
-- vLLM blog: “Easy, Fast, and Cheap LLM Serving with PagedAttention.”
+To overcome low-batch under-occupancy, production serving stacks partition each sequence's `num_blocks` across $P_{\text{split}}$ parallel CTAs and merge their partial `(acc, m_i, l_i)` states in a lightweight reduction kernel, as covered in [Flash Decoding and Split-KV](08-flash-decoding-split-kv.md). Furthermore, compressing the paged physical blocks themselves to 4-bit or 8-bit formats (see [TurboQuant KV Cache Quantization](08b-turboquant-kv-cache-quantization.md)) cuts HBM traffic per token by $2\times$–$4\times$ while keeping the exact same `block_table` paging machinery.

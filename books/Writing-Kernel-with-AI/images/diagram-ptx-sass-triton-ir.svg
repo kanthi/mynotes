@@ -1,80 +1,118 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" role="img" aria-label="CUDA PTX to SASS and Triton TTIR, TTGIR, LLIR compiler inspection pipeline mapping IR diagnostics to register spills, bank conflicts, and warp stalls" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="860" height="360" fill="#ffffff" rx="8"/>
-  <text x="430" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Compiler IR Inspection Ladder: CUDA (PTX / SASS) and Triton (TTIR / TTGIR / LLIR)</text>
-
-  <!-- CUDA Pipeline -->
-  <rect x="24" y="54" width="530" height="120" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="40" y="76" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">CUDA Toolchain (nvcc / ptxas / cuobjdump / nvdisasm)</text>
-
-  <rect x="40" y="92" width="110" height="62" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="95" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">.cu Source</text>
-  <text x="95" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">-O3 -lineinfo</text>
-  <text x="95" y="146" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">--ptxas-options=-v</text>
-
-  <line x1="150" y1="123" x2="182" y2="123" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
-
-  <rect x="184" y="92" width="142" height="62" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="255" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">PTX (Virtual ISA)</text>
-  <text x="255" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Infinite %r/%f regs</text>
-  <text x="255" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">ld.global / cp.async</text>
-
-  <line x1="326" y1="123" x2="358" y2="123" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
-
-  <rect x="360" y="92" width="176" height="62" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="448" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#c0392b">SASS (Hardware ISA)</text>
-  <text x="448" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">R0..R255, STL/LDL spills</text>
-  <text x="448" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">HMMA, LDS.128, BAR.SYNC</text>
-
-  <!-- Triton Pipeline -->
-  <rect x="24" y="192" width="530" height="142" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="40" y="214" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Triton Compiler Pipeline (compiled.asm['ttir' | 'ttgir' | 'llir' | 'ptx' | 'sass'])</text>
-
-  <rect x="40" y="232" width="108" height="78" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="94" y="254" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">TTIR</text>
-  <text x="94" y="272" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Arch-agnostic</text>
-  <text x="94" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">tt.load / tt.dot</text>
-  <text x="94" y="300" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Fusions visible</text>
-
-  <line x1="148" y1="271" x2="178" y2="271" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
-
-  <rect x="180" y="232" width="160" height="78" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="260" y="254" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#c0392b">TTGIR (GPU Layouts)</text>
-  <text x="260" y="272" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">#blocked / #mma / #shared</text>
-  <text x="260" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">convert_layout ops</text>
-  <text x="260" y="300" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Async pipeline stages</text>
-
-  <line x1="340" y1="271" x2="370" y2="271" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
-
-  <rect x="372" y="232" width="164" height="78" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="454" y="254" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">LLIR → PTX/SASS</text>
-  <text x="454" y="272" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">LLVM IR lowering</text>
-  <text x="454" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">n_regs / n_spills</text>
-  <text x="454" y="300" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Final SASS schedule</text>
-
-  <!-- Diagnostic Panel -->
-  <rect x="576" y="54" width="260" height="280" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="706" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#c0392b">What Each Artifact Exposes</text>
-
-  <rect x="592" y="94" width="228" height="50" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="604" y="114" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">SASS: STL / LDL</text>
-  <text x="604" y="132" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Register spill to local DRAM</text>
-
-  <rect x="592" y="154" width="228" height="50" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="604" y="174" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">TTGIR: convert_layout</text>
-  <text x="604" y="192" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Hidden SMEM round-trip + barrier</text>
-
-  <rect x="592" y="214" width="228" height="50" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="604" y="234" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">SASS: LDG.E.32 vs .128</text>
-  <text x="604" y="252" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Unvectorized loads (fix alignment)</text>
-
-  <rect x="592" y="274" width="228" height="46" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="604" y="294" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">SASS: DEPBAR / STALL</text>
-  <text x="604" y="310" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Scoreboard wait cycles per block</text>
-
-  <line x1="536" y1="123" x2="574" y2="123" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-accent)"/>
-  <line x1="340" y1="232" x2="574" y2="179" stroke="#c0392b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-accent)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="CUDA PTX to SASS and Triton TTIR, TTGIR, LLIR compiler inspection pipeline mapping IR diagnostics to register spills, bank conflicts, and warp stalls" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Compiler IR Inspection Ladder: CUDA PTX→SASS &amp; Triton Lowering</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Mapping lowering stages to register spills, shared-memory bank conflicts, and warp stalls</text>
+<path d="M 180 124 H 238" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="171.0" y="94.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="209" y="113.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">nvcc</text>
+<path d="M 370 124 H 428" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="361.0" y="94.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="399" y="113.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">ptxas</text>
+<path d="M 570 124 H 628" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="554.5" y="94.0" width="89" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="599" y="113.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">cuobjdump</text>
+<path d="M 180 274 H 218" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 376 274 H 412" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 586 274 H 622" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 706 238 V 214 H 305 V 202" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="453.0" y="198.0" width="104" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="505" y="217.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">feeds ptxas</text>
+<path d="M 150 312 V 352" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<path d="M 500 312 V 352" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<path d="M 706 312 V 352" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="30" y="88" width="150" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 106 L 30 97 Q 30 88 39 88 L 171 88 Q 180 88 180 97 L 180 106 Z" fill="#e8eef5"/>
+<line x1="30" y1="106" x2="180" y2="106" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="97" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="97" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="97" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="122" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">__global__ void</text>
+<text x="40" y="137" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">kernel(...) { ... }</text>
+<text x="105.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">CUDA C++ Source</text>
+<text x="105.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">nvcc -lineinfo</text>
+<path d="M 305.0 95.0 L 333.0 109.0 L 305.0 123.0 L 277.0 109.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 277.0 109.0 L 305.0 123.0 L 305.0 151.0 L 277.0 137.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 333.0 109.0 L 305.0 123.0 L 305.0 151.0 L 333.0 137.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="305.0" cy="109.0" r="3.5" fill="#3b82c4"/>
+<text x="305.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">PTX (Virtual ISA)</text>
+<text x="305.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">unlimited vregs</text>
+<rect x="430" y="88" width="140" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="441.0" y="97.0" width="55.0" height="22.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="504.0" y="97.0" width="55.0" height="22.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="441.0" y="127.0" width="55.0" height="22.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="504.0" y="127.0" width="55.0" height="22.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="500.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">SASS (sm_90a)</text>
+<text x="500.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">ptxas regalloc</text>
+<rect x="630" y="88" width="158" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="641.0" y="98.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="676.0" y="98.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="711.0" y="98.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="746.0" y="98.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="641.0" y="121.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="676.0" y="121.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="711.0" y="121.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="746.0" y="121.0" width="30.5" height="19.0" rx="2.5" fill="#e8eef5" stroke="#c53030" stroke-width="1"/>
+<rect x="641" y="143" width="136" height="7" rx="2" fill="#c53030" opacity="0.35"/>
+<text x="709.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Nsight Compute</text>
+<text x="709.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">STL/LDL, stalls</text>
+<rect x="30" y="238" width="150" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 256 L 30 247 Q 30 238 39 238 L 171 238 Q 180 238 180 247 L 180 256 Z" fill="#e8eef5"/>
+<line x1="30" y1="256" x2="180" y2="256" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="247" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="247" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="247" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">@triton.jit</text>
+<text x="40" y="287" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">tl.dot(a, b)</text>
+<text x="105.0" y="328" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Triton Python</text>
+<text x="105.0" y="343" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">block-level DSL</text>
+<rect x="220" y="238" width="156" height="74" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="234" y="227" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="299.0" y="241.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">TTIR</text>
+<text x="242" y="268" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Triton IR</text>
+<text x="242" y="286" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">tt.dot, tt.load</text>
+<text x="242" y="305" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Target-independent</text>
+<rect x="414" y="238" width="172" height="74" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="428" y="227" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="493.0" y="241.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">TTGIR</text>
+<text x="436" y="268" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Triton GPU IR</text>
+<text x="436" y="286" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">blocked ↔ mma</text>
+<text x="436" y="305" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Layouts &amp; swizzles</text>
+<rect x="624" y="238" width="164" height="74" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="638" y="227" width="130" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="703.0" y="241.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">LLIR → PTX</text>
+<text x="646" y="268" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">LLVM IR</text>
+<text x="646" y="286" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">llvm.nvvm.mma</text>
+<text x="646" y="305" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Lowers to PTX</text>
+<rect x="30" y="354" width="242" height="84" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="44" y="343" width="130" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="109.0" y="357.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">DIAGNOSTIC 1</text>
+<text x="52" y="384" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Register Spills</text>
+<text x="52" y="402" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">SASS: STL / LDL</text>
+<text x="52" y="421" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Exceeds 255 regs/thread → local mem</text>
+<rect x="289" y="354" width="242" height="84" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="303" y="343" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="368.0" y="357.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">DIAGNOSTIC 2</text>
+<text x="311" y="384" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Bank Conflicts &amp; Layouts</text>
+<text x="311" y="402" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">TTGIR: convert_layout</text>
+<text x="311" y="421" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Extra SMEM round-trips &amp; conflicts</text>
+<rect x="548" y="354" width="242" height="84" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="562" y="343" width="130" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="627.0" y="357.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">DIAGNOSTIC 3</text>
+<text x="570" y="384" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Warp Stalls</text>
+<text x="570" y="402" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">STALL_LONG_SCOREBOARD</text>
+<text x="570" y="421" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Check barrier waits &amp; pipe balance</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Inspect TTIR/TTGIR for layout conversions; inspect SASS + Nsight Compute for register spills and scoreboard stalls.</text>
 </svg>

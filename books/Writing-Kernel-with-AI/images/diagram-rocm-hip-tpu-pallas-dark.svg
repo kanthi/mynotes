@@ -1,55 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Comparison of NVIDIA CUDA SM architecture, AMD CDNA3 MI300X wavefront64 CU and LDS architecture, and Google TPU MXU systolic array with explicit DMA to VMEM in Pallas" style="color-scheme:dark">
-  <rect width="860" height="320" fill="#11161d" rx="8"/>
-  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Three Accelerator Mental Models: NVIDIA SM vs. AMD CDNA3 vs. Google TPU</text>
-
-  <!-- Col 1: NVIDIA -->
-  <rect x="20" y="48" width="260" height="252" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="150" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">NVIDIA (Hopper / Blackwell)</text>
-  <rect x="36" y="86" width="228" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="150" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">32-lane Warp (SIMT)</text>
-  <text x="150" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">WGMMA (4 warps) / tcgen05</text>
-
-  <rect x="36" y="140" width="228" height="50" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="150" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">228 KB SMEM + TMEM</text>
-  <text x="150" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Hardware TMA + L1/L2 cache</text>
-
-  <rect x="36" y="200" width="228" height="84" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="150" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#7fa7d9">Kernel Stack</text>
-  <text x="150" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">CUDA C++ / CuTe / Triton</text>
-  <text x="150" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Latency hiding: high warp</text>
-  <text x="150" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">occupancy + async TMA stages</text>
-
-  <!-- Col 2: AMD CDNA3 -->
-  <rect x="300" y="48" width="260" height="252" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="1.8"/>
-  <text x="430" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#ff7b6b">AMD CDNA3 (MI300X / gfx942)</text>
-  <rect x="316" y="86" width="228" height="44" rx="6" fill="#11161d" stroke="#ff7b6b"/>
-  <text x="430" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">64-lane Wavefront (wave64)</text>
-  <text x="430" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">MFMA (v_mfma_f32_16x16x16)</text>
-
-  <rect x="316" y="140" width="228" height="50" rx="6" fill="#11161d" stroke="#ff7b6b"/>
-  <text x="430" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">64 KB LDS + VGPR / AGPR</text>
-  <text x="430" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">8 XCDs, 256 MB Infinity Cache</text>
-
-  <rect x="316" y="200" width="228" height="84" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="430" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#ff7b6b">Kernel Stack &amp; Gotchas</text>
-  <text x="430" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">HIP C++ / Composable Kernel / Triton</text>
-  <text x="430" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Keep num_stages &lt;= 2 (64KB LDS)</text>
-  <text x="430" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">XCD-aware L2 swizzle for GEMM</text>
-
-  <!-- Col 3: Google TPU -->
-  <rect x="580" y="48" width="260" height="252" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="710" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Google TPU (v5p / v6e)</text>
-  <rect x="596" y="86" width="228" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="710" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#e6edf5">128x128 (or 256x256) MXU</text>
-  <text x="710" y="122" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Systolic array + 8x128 VPU</text>
-
-  <rect x="596" y="140" width="228" height="50" rx="6" fill="#11161d" stroke="#ff7b6b"/>
-  <text x="710" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">16–32 MB VMEM Scratchpad</text>
-  <text x="710" y="178" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">No hardware cache: explicit DMA!</text>
-
-  <rect x="596" y="200" width="228" height="84" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-  <text x="710" y="220" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#7fa7d9">Kernel Stack</text>
-  <text x="710" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">JAX Pallas + Mosaic compiler</text>
-  <text x="710" y="256" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">BlockSpec DMA HBM ↔ VMEM</text>
-  <text x="710" y="270" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#9fb0c3">Single-thread SIMD; double-buffer</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Comparison of NVIDIA CUDA SM architecture, AMD CDNA3 MI300X wavefront64 CU and LDS architecture, and Google TPU MXU systolic array with explicit DMA to VMEM in Pallas" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Accelerator Execution Models: CUDA vs. ROCm vs. TPU</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Execution unit, warp/wavefront width, on-chip SRAM, and data-movement model</text>
+<rect x="26" y="70" width="244" height="372" rx="12" fill="#2a3140" fill-opacity="0.35" stroke="#3a4452" stroke-width="1.2"/>
+<rect x="44" y="78" width="208" height="22" rx="6" fill="#1d3528" stroke="#4d9468" stroke-width="1.1"/>
+<text x="148.0" y="92.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#e8eef5">NVIDIA Hopper / Blackwell</text>
+<path d="M 148.0 224 V 262" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="85.5" y="225.0" width="125" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="148.0" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">TMA / cp.async</text>
+<rect x="288" y="70" width="244" height="372" rx="12" fill="#2a3140" fill-opacity="0.35" stroke="#3a4452" stroke-width="1.2"/>
+<rect x="306" y="78" width="208" height="22" rx="6" fill="#3d2026" stroke="#a85b67" stroke-width="1.1"/>
+<text x="410.0" y="92.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#e8eef5">AMD CDNA3 (MI300X)</text>
+<path d="M 410.0 224 V 262" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="344.0" y="225.0" width="132" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="410.0" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">buffer_load_lds</text>
+<rect x="550" y="70" width="244" height="372" rx="12" fill="#2a3140" fill-opacity="0.35" stroke="#3a4452" stroke-width="1.2"/>
+<rect x="568" y="78" width="208" height="22" rx="6" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.1"/>
+<text x="672.0" y="92.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#e8eef5">Google TPU (v5p / Trillium)</text>
+<path d="M 672.0 224 V 262" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="602.0" y="225.0" width="140" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="672.0" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">pltpu.async_copy</text>
+<rect x="76.0" y="112" width="144" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="87.0" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="118.5" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="150.0" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="181.5" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="87.0" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="118.5" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="150.0" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="181.5" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#4ade80" stroke-width="1"/>
+<rect x="87.0" y="167" width="122" height="7" rx="2" fill="#4ade80" opacity="0.35"/>
+<text x="148.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Streaming Multiprocessor</text>
+<text x="148.0" y="213" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">32-lane Warp (SIMT)</text>
+<rect x="38" y="270" width="220" height="108" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="52" y="259" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="117.0" y="273.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">CUDA / Triton</text>
+<text x="60" y="300" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">SMEM / TMEM + Tensor Core</text>
+<text x="60" y="318" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">WGMMA (async warpgroup)</text>
+<text x="60" y="337" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Up to 228 KB SMEM + TMEM</text>
+<text x="60" y="352" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Hardware L1/L2 + async copy</text>
+<rect x="40" y="394" width="216" height="34" rx="7" fill="#363d4a" stroke="#475569" stroke-width="1"/>
+<text x="148.0" y="415" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#c5d0dc">132 SMs (H100) · Warp = 32</text>
+<rect x="338.0" y="112" width="144" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="349.0" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="380.5" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="412.0" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="443.5" y="122.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="349.0" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="380.5" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="412.0" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="443.5" y="145.0" width="27.0" height="19.0" rx="2.5" fill="#363d4a" stroke="#fb7185" stroke-width="1"/>
+<rect x="349.0" y="167" width="122" height="7" rx="2" fill="#fb7185" opacity="0.35"/>
+<text x="410.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Compute Unit (CU)</text>
+<text x="410.0" y="213" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">64-lane Wavefront64</text>
+<rect x="300" y="270" width="220" height="108" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="314" y="259" width="130" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="379.0" y="273.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">ROCm / HIP</text>
+<text x="322" y="300" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">LDS + Matrix Core (MFMA)</text>
+<text x="322" y="318" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">__builtin_amdgcn_mfma_*</text>
+<text x="322" y="337" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">64 KB LDS / CU · 8 XCDs</text>
+<text x="322" y="352" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">304 CUs · 32-bank LDS</text>
+<rect x="302" y="394" width="216" height="34" rx="7" fill="#363d4a" stroke="#475569" stroke-width="1"/>
+<text x="410.0" y="415" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#c5d0dc">Wave = 64 · Watch LDS size</text>
+<rect x="608.0" y="112" width="128" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="619.0" y="121.0" width="49.0" height="22.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="676.0" y="121.0" width="49.0" height="22.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="619.0" y="151.0" width="49.0" height="22.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="676.0" y="151.0" width="49.0" height="22.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<text x="672.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">TensorCore (MXU)</text>
+<text x="672.0" y="213" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">128x128 Systolic Array</text>
+<rect x="562" y="270" width="220" height="108" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="576" y="259" width="132" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="642.0" y="273.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">Pallas / Mosaic</text>
+<text x="584" y="300" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">VMEM SRAM + VPU</text>
+<text x="584" y="318" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">DMA: HBM &lt;-&gt; VMEM (explicit)</text>
+<text x="584" y="337" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">16-128 MB VMEM · 8x128 VPU</text>
+<text x="584" y="352" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">No HW cache; compiler DMA</text>
+<rect x="564" y="394" width="216" height="34" rx="7" fill="#363d4a" stroke="#475569" stroke-width="1"/>
+<text x="672.0" y="415" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#c5d0dc">VLIW + Vector + Systolic</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Porting kernels across accelerators means matching warp/wavefront width, SRAM capacity, and DMA model</text>
 </svg>

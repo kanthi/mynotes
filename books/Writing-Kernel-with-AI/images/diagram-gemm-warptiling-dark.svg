@@ -1,32 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="GEMM warptiling hierarchy decomposing an output matrix from Grid to 128x128 Block Tile in shared memory, to 64x64 Warp Tiles, down to 8x8 Thread Register Tiles fed by float4 vectorized loads" color-scheme="dark">
-<rect width="820" height="330" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">GEMM 4-Level Tiling Hierarchy (HBM -> SMEM -> Registers)</text>
-<rect x="26" y="64" width="166" height="104" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="109" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">1. Grid (M x N)</text>
-<text x="109" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Global HBM</text>
-<text x="109" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">~2-3 TB/s</text>
-<text x="109" y="150" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">float4 128-bit loads</text>
-<rect x="226" y="64" width="172" height="104" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="312" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">2. Block Tile</text>
-<text x="312" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">BM=128, BN=128</text>
-<text x="312" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Shared Memory</text>
-<text x="312" y="150" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">~19 TB/s (double buf)</text>
-<rect x="432" y="64" width="166" height="104" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="515" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">3. Warp Tile</text>
-<text x="515" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">WM=64, WN=64</text>
-<text x="515" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">32-thread warp</text>
-<text x="515" y="150" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">conflict-free SMEM</text>
-<rect x="632" y="58" width="162" height="116" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="713" y="88" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">4. Thread Tile</text>
-<text x="713" y="110" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">TM=8, TN=8 (64 FMA)</text>
-<text x="713" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Register File</text>
-<text x="713" y="148" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#ff7b6b">16 loads -> 64 FMAs</text>
-<line x1="192" y1="116" x2="224" y2="116" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="398" y1="116" x2="430" y2="116" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="598" y1="116" x2="630" y2="116" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="110" y="212" width="600" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="410" y="236" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Outer Product in Registers: regA[8] x regB[8] -> acc[8][8]</text>
-<text x="410" y="256" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">arithmetic intensity jumps 4x per thread vs 1D tiling, hiding shared-memory latency</text>
-<text x="410" y="304" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">each level amplifies data reuse before touching the slower memory tier below it</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="GEMM warptiling hierarchy decomposing an output matrix from Grid to 128x128 Block Tile in shared memory, to 64x64 Warp Tiles, down to 8x8 Thread Register Tiles fed by float4 vectorized loads" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">GEMM 4-Level Tiling Hierarchy</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Decomposing C = A × B from Grid to 128×128 Block Tile, 64×64 Warp Tile, and 8×8 Thread Register Tile</text>
+<path d="M 176 135 H 230" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="165.0" y="102.0" width="76" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="203" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">CTA</text>
+<path d="M 378 135 H 432" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="367.0" y="102.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="405" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SMEM</text>
+<path d="M 580 135 H 634" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="569.0" y="102.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="607" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">float4</text>
+<path d="M 305 216 V 252" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<path d="M 713 216 V 252" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="30" y="96" width="146" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="41.0" y="106.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="73.0" y="106.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="105.0" y="106.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="137.0" y="106.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="41.0" y="133.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="73.0" y="133.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="105.0" y="133.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="137.0" y="133.0" width="27.5" height="23.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="41" y="159" width="124" height="7" rx="2" fill="#60a5fa" opacity="0.35"/>
+<text x="103.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">1. Grid (M × N)</text>
+<text x="103.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">all SMs on GPU</text>
+<rect x="232" y="96" width="146" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="244" y="107" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="249" y1="110" x2="249" y2="116" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="254" y1="110" x2="254" y2="116" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="259" y1="110" x2="259" y2="116" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="264" y1="110" x2="264" y2="116" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="274" y="109.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="360" cy="113" r="2.3" fill="#4ade80"/>
+<rect x="244" y="125" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="249" y1="128" x2="249" y2="134" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="254" y1="128" x2="254" y2="134" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="259" y1="128" x2="259" y2="134" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="264" y1="128" x2="264" y2="134" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="274" y="127.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="360" cy="131" r="2.3" fill="#60a5fa"/>
+<rect x="244" y="143" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="249" y1="146" x2="249" y2="152" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="254" y1="146" x2="254" y2="152" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="259" y1="146" x2="259" y2="152" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="264" y1="146" x2="264" y2="152" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="274" y="145.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="360" cy="149" r="2.3" fill="#4ade80"/>
+<text x="305.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">2. Block Tile (128×128)</text>
+<text x="305.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Shared Memory (SMEM)</text>
+<rect x="434" y="96" width="146" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="445.0" y="105.0" width="58.0" height="26.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="511.0" y="105.0" width="58.0" height="26.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="445.0" y="139.0" width="58.0" height="26.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="511.0" y="139.0" width="58.0" height="26.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<text x="507.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">3. Warp Tile (64×64)</text>
+<text x="507.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">32 threads / warp</text>
+<rect x="636" y="96" width="154" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 636 114 L 636 105 Q 636 96 645 96 L 781 96 Q 790 96 790 105 L 790 114 Z" fill="#363d4a"/>
+<line x1="636" y1="114" x2="790" y2="114" stroke="#475569" stroke-width="0.9"/>
+<circle cx="648" cy="105" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="658" cy="105" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="668" cy="105" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="646" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">float4 ld_A, ld_B</text>
+<text x="646" y="145" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">regC[8][8] outer</text>
+<text x="646" y="160" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">64 FMAs / iter</text>
+<text x="713.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">4. Thread Tile (8×8)</text>
+<text x="713.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">RF registers (float4)</text>
+<rect x="30" y="254" width="365" height="162" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="44" y="243" width="168" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="128.0" y="257.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">SHARED MEMORY (SMEM)</text>
+<text x="52" y="284" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">128×128 Block Tile + K-Slice</text>
+<text x="52" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">As[128][BK=8], Bs[BK=8][128]</text>
+<text x="52" y="321" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Cooperative float4 global → SMEM loads</text>
+<text x="52" y="336" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Reused across 4 × 2 = 8 warps per block</text>
+<text x="52" y="351" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Eliminates redundant HBM reads (BK× reuse)</text>
+<text x="52" y="366" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Double-buffered or padded to avoid bank conflicts</text>
+<rect x="425" y="254" width="365" height="162" rx="10" fill="#2a3140" stroke="#8b7aa8" stroke-width="1.5"/>
+<rect x="439" y="243" width="154" height="22" rx="5" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="516.0" y="257.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">REGISTER FILE (RF)</text>
+<text x="447" y="284" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">8×8 Thread Tile Outer Product</text>
+<text x="447" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">regM[8] × regN[8] → regC[8][8]</text>
+<text x="447" y="321" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">16 register loads feed 64 FMA instructions</text>
+<text x="447" y="336" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">4:1 compute-to-register-load ratio</text>
+<text x="447" y="351" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Vectorized LDS.128 / float4 SMEM → RF loads</text>
+<text x="447" y="366" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Peak arithmetic intensity inside each warp</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Tiling hierarchy matches GPU memory latency: HBM (~400 cyc) → SMEM (~20 cyc) → Registers (1 cyc).</text>
 </svg>

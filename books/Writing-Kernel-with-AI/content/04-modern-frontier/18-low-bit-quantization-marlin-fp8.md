@@ -1,175 +1,109 @@
 ---
 title: 'Low-Bit Quantization Kernels: Marlin W4A16/W4A8, Block FP8, and MXFP8'
 ---
-
 # Low-Bit Quantization Kernels: Marlin W4A16/W4A8, Block FP8, and MXFP8
 
-## Thesis
+![Low-bit quantization kernels comparing Marlin-style W4A16 packed uint32 in-register lop3 and FP16 magic-bias dequantization against per-tensor FP8, block-wise 1x128 and 128x128 FP8, and OCP MXFP8](../../images/diagram-low-bit-quantization-marlin-fp8.svg)
 
-Hardware **NVFP4** on Blackwell (`SM100`, covered in [Blackwell & NVFP4](05-blackwell-and-nvfp4.md)) executes 4-bit matrix multiplication natively in Tensor Cores—but most production clusters today still run on **Ampere (`SM80`)** and **Hopper (`SM90`)**, where Tensor Cores accept **FP16/BF16**, **INT8**, or **FP8**, not INT4. Serving 4-bit weights (**W4A16 / W4A8**) and accurate 8-bit models (**Block-wise FP8** and **OCP MXFP8**) at peak speed requires kernel designs built around two ideas: **in-register dequantization with zero SMEM round-trips** (Marlin) and **fine-grained block scaling promoted in CUDA cores** (DeepSeek-V3 / DeepGEMM).
+Autoregressive LLM decoding at small batch sizes ($B \in [1, 32]$) operates deep inside the memory-bandwidth-bound regime. For a matrix-vector GEMV with weight matrix $W \in \mathbb{R}^{K \times N}$ and batch size $B$:
 
-![Low-bit quantization kernels comparing Marlin-style W4A16 packed uint32 in-register lop3 and FP16 magic-bias dequantization against per-tensor FP8, block-wise 1x128 and 128x128 FP8, and OCP MXFP8.](../../images/diagram-low-bit-quantization-marlin-fp8.svg)
+$$I(B) = \frac{2 B K N}{2(B K + K N + B N)} \approx B \quad \text{FLOP/byte (in FP16)}$$
 
-## Mental model
+On an H100 SXM ($989\text{ TFLOP/s}$ FP16 Tensor Core, $3.35\text{ TB/s}$ HBM3), the ridge point is $I^* = \frac{989 \times 10^{12}}{3.35 \times 10^{12}} \approx 295\text{ FLOP/byte}$. At $B = 1$, FP16 execution achieves $< 0.35\%$ of peak Tensor Core FLOP/s. Compressing weights from 16 bits to 4 bits (**W4A16**) cuts HBM weight traffic by $4\times$, raising effective arithmetic intensity $4\times$ and trading surplus ALU/CUDA Core cycles for in-register dequantization.
 
-| Format / Kernel | Precision (Act × Wt) | Scale Granularity | Bottleneck Solved | Primary Silicon |
-| :--- | :--- | :--- | :--- | :--- |
-| **Marlin W4A16** | FP16/BF16 × INT4 | Per-group (e.g., `g=128`) FP16 | **HBM weight bandwidth** in decode (`M ≤ 64`) | Ampere (`SM80`), Ada (`SM89`), Hopper (`SM90`) |
-| **Marlin / QServe W4A8** | INT8/FP8 × INT4 | Group + per-channel | **2× Tensor Core compute** + 4× smaller weights | Ada (`SM89`), Hopper (`SM90`) |
-| **Per-Tensor FP8** | E4M3 × E4M3 | 1 scalar per matrix | Fast `wgmma`, but outlier channels clip precision | Hopper (`SM90`) |
-| **Block-Wise FP8** | E4M3 × E4M3 | `1×128` (Act) + `128×128` (Wt) FP32 | Stops outliers + fixes Hopper FP8 accumulator precision | Hopper (`SM90` / DeepGEMM) |
-| **OCP MXFP8** | E4M3 × E4M3 | `1×32` with `E8M0` ($2^e$) scale | Hardware-fused microscaling inside Tensor Cores | Blackwell (`SM100`) |
+## Marlin W4A16 and W4A8: Zero-Overhead In-Register Dequantization
 
-## Worked examples
+Naive INT4-to-FP16 kernels suffer from three bottlenecks:
+1. **Shared-memory bank conflicts** when unpacking 4-bit nibbles into FP16 arrays in SMEM.
+2. **Warp shuffle overhead** to match Tensor Core `mma.sync.m16n8k16` operand fragment layouts.
+3. **Slow integer-to-float conversion** (`cvt.rn.f16.u32`) on every nibble.
 
-### 1. Marlin-style W4A16: preshuffling + the FP16 magic-bias register trick
+**Marlin** eliminates all three through **offline weight repacking** and **in-register bit-manipulation**.
 
-In small-batch LLM decoding ($M \in [1, 32]$), a dense `FP16` matmul spends >95% of its time streaming weights from HBM. Quantizing weights to **INT4** cuts HBM bytes by **4×**—but only if dequantizing INT4 back to FP16 does not create an instruction bottleneck or extra SMEM traffic!
+### Offline Repacking and `lop3.b32` + Magic-Bias Dequantization
 
-**Marlin** (Frantar et al., 2024) hits near-ideal 4× decode speedups using four kernel tricks working together:
+Before inference, weights are permuted offline so that a single `uint32` loaded by one thread already contains the exact 8 4-bit weights needed by that thread's `mma.sync` fragment, interleaved in `[w0, w2, w4, w6, w1, w3, w5, w7]` order.
 
-1. **Offline weight preshuffling:** Instead of storing weights row-major and permuting in shared memory at runtime, an offline packer reorders the `uint32` words (each holding **8 packed INT4 nibbles**) to match the *exact* thread-to-register layout required by Ampere/Hopper `mma.sync.m16n8k16`. A single coalesced `LDG.E.128` / `cp.async` loads weights straight toward their final MMA fragments.
-2. **Interleaved nibble order (`0, 2, 4, 6, 1, 3, 5, 7`):** Packing even nibbles and odd nibbles into alternating bit positions lets one bitmask + shift extract two FP16 values into a packed `half2` register in parallel.
-3. **The FP16 magic-bias trick (`lop3` + `hsub2`, zero `I2F` stalls):** Converting integer bits directly via `int2float` (`I2F`) burns slow conversion pipes. Instead, Marlin masks a 4-bit unsigned integer $q \in [0, 15]$ into the mantissa bits of `FP16(1024.0)` (`0x6400`), because in IEEE-754 half precision ($1\text{ sign} + 5\text{ exp} + 10\text{ mantissa}$), exponent `25` (`bias 15 + 10`) means the low 4 mantissa bits have **weight $2^0 = 1$**! Subtracting `1024.0 + 8.0` (`1032.0`, for zero-point 8) in a single `FP16` `hsub2` gives the exact signed float `q - 8` in 2 instructions:
+Inside the kernel, each thread unpacks 8 4-bit unsigned integers (`u4` $\in [0, 15]$) into four `half2` registers (`8 × fp16`) using only `lop3.b32` (3-input bitwise LUT) and an IEEE-754 **magic-bias trick**:
 
-```cuda
-// marlin_dequant.cuh — Classic lop3 + FP16 magic-bias INT4->half2 register unpack (illustrative CUDA)
-__device__ __forceinline__ void unpack_int4_to_half2(uint32_t q_packed, half2* out4) {
-    // q_packed holds 8x 4-bit unsigned ints (zero-point = 8) interleaved as [n1, n0, ...]
-    const uint32_t LO_MASK  = 0x000F000F;
-    const uint32_t HI_MASK  = 0x00F000F0;
-    const uint32_t FP16_EXP = 0x64006400; // Two packed FP16(1024.0) exponents
-    const half2    BIAS     = __floats2half2_rn(-1032.0f, -1032.0f); // -(1024 + 8)
-    const half2    BIAS_HI  = __floats2half2_rn(-1024.0f, -1024.0f);
+In IEEE-754 `fp16` (1 sign bit, 5 exponent bits, 10 mantissa bits, bias $= 15$), any number with exponent field $e = 25$ (representing $2^{25 - 15} = 2^{10} = 1024$) and mantissa $m \in [0, 1023]$ equals:
 
-    // 1. Low nibbles: (q & 0x000F000F) | 0x64006400  --> FP16(1024 + q)
-    uint32_t lo0 = (q_packed & LO_MASK) | FP16_EXP;
-    // 2. High nibbles shifted into bits [7:4] have weight 1/16 unless shifted, or use scale=1/16:
-    //    Wait: in bit positions [7:4], value is 16*q, so FP16(1024 + 16*q) - 1024 gives 16*q,
-    //    or shift right by 4 first so weight is 1.
-    uint32_t hi0 = ((q_packed >> 4) & LO_MASK) | FP16_EXP;
+$$\text{fp16}(0, 25, m) = 1024.0 + m$$
 
-    out4[0] = __hadd2(*reinterpret_cast<half2*>(&lo0), BIAS);
-    out4[1] = __hadd2(*reinterpret_cast<half2*>(&hi0), BIAS);
+The bit pattern of $1024.0$ in `fp16` is `0x6400`. Therefore, placing a 4-bit integer $u \in [0, 15]$ directly into the low 4 bits of `0x6400` yields the exact `fp16` value $1024.0 + u$, and subtracting `0x6400` (`1024.0`)—or `0x6408` (`1032.0`) for symmetric zero-point $z = 8$—converts two integers in parallel with a single `sub.f16x2` instruction, bypassing `i2f` conversion units entirely:
 
-    uint32_t lo1 = ((q_packed >> 8)  & LO_MASK) | FP16_EXP;
-    uint32_t hi1 = ((q_packed >> 12) & LO_MASK) | FP16_EXP;
-    out4[2] = __hadd2(*reinterpret_cast<half2*>(&lo1), BIAS);
-    out4[3] = __hadd2(*reinterpret_cast<half2*>(&hi1), BIAS);
+```cpp
+#include <cuda_fp16.h>
+#include <cstdint>
+
+// Dequantizes 8 packed 4-bit unsigned weights in `q` into 4 half2 registers.
+// `q` nibble layout after offline Marlin permutation:
+//   bits [3:0]   -> w0, bits [7:4]   -> w4, ...
+//   shifter shifts by 4 for the odd-indexed pair so lop3 extracts 2 nibbles at once.
+__device__ __forceinline__ void dequant_u4_to_f16x2(
+    uint32_t q, half2 (&frag)[4])
+{
+    constexpr uint32_t LO_MASK = 0x000F000F;
+    constexpr uint32_t EXPONENT_MAGIC = 0x64006400; // {1024.0h, 1024.0h}
+    constexpr uint32_t SUB_MAGIC = 0x64086408;      // {1032.0h, 1032.0h} (zero-point = 8)
+
+    uint32_t* out = reinterpret_cast<uint32_t*>(frag);
+
+    // Extract nibbles 0 & 4, 1 & 5, 2 & 6, 3 & 7 using PTX lop3 (LUT = 0xEA: (A & B) | C)
+    // A = q (or shifted q), B = 0x000F000F, C = 0x64006400
+    asm volatile("lop3.b32 %0, %1, %2, %3, 0xEA;\n"
+                 : "=r"(out[0]) : "r"(q), "n"(LO_MASK), "n"(EXPONENT_MAGIC));
+    asm volatile("lop3.b32 %0, %1, %2, %3, 0xEA;\n"
+                 : "=r"(out[1]) : "r"(q >> 4), "n"(LO_MASK), "n"(EXPONENT_MAGIC));
+    asm volatile("lop3.b32 %0, %1, %2, %3, 0xEA;\n"
+                 : "=r"(out[2]) : "r"(q >> 8), "n"(LO_MASK), "n"(EXPONENT_MAGIC));
+    asm volatile("lop3.b32 %0, %1, %2, %3, 0xEA;\n"
+                 : "=r"(out[3]) : "r"(q >> 12), "n"(LO_MASK), "n"(EXPONENT_MAGIC));
+
+    const half2 sub_bias = *reinterpret_cast<const half2*>(&SUB_MAGIC);
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) {
+        frag[i] = __hsub2(frag[i], sub_bias);
+    }
 }
 ```
 
-4. **Async global→SMEM prefetch + group scales:** `cp.async` double/triple-buffers upcoming compressed `K`-tiles while warps unpack and issue `mma.sync` on the current tile, multiplying by group scales (`g=128`) right before or inside the MMA accumulator.
+By pairing this dequantizer with a **multi-stage `cp.async` global-to-shared pipeline** (double/triple-buffered in SMEM) and **parallel split-K reduction** across SMs when $N$ is small, Marlin sustains $>85\%$ of theoretical HBM bandwidth up to batch size $B \approx 64$.
 
-### 2. Block-wise FP8 scaling (DeepSeek-V3 / DeepGEMM) and why Hopper needs CUDA-core promotion
+In **W4A8** (INT4 weights, FP8 `E4M3` activations), the same `lop3` trick constructs `E4M3` bit patterns (`0x4000` / exponent bias 7) or converts `u4` to `fp8x4`, enabling Hopper `wgmma.mma_async.s8`/`e4m3` to double Tensor Core peak throughput from $989\text{ TFLOP/s}$ (FP16) to $1979\text{ TFLOP/s}$ (FP8) at larger batch sizes ($B \ge 64$).
 
-Standard **per-tensor FP8** (`E4M3`, max representable value `448.0`) uses one scalar scale $s = \max|X| / 448$ for an entire `[M, K]` activation or `[K, N]` weight matrix. If a single outlier token or channel hits `200.0`, normal weights around `0.01` quantize into the bottom subnormal bits or flush to zero.
+## Block-Wise FP8 (`1×128` Activations, `128×128` Weights)
 
-**Block-wise FP8** (DeepSeek-V3 / DeepGEMM) solves both accuracy *and* a subtle Hopper hardware limitation:
+Per-tensor FP8 (`E4M3`, max representable value $448.0$) fails on large language models because activation channels exhibit systematic outliers ($10\times$–$100\times$ larger than median magnitudes), forcing the per-tensor scale $s = \frac{\max(|X|)}{448}$ to underflow small values to zero.
 
-- **Fine-grained tiles:** Activations are quantized per **`1 × 128`** token-channel tile; weights are quantized per **`128 × 128`** block. Every block carries its own `fp32` scale.
-- **Two-level accumulation (the Hopper `wgmma` fix):** Hopper's `wgmma.mma_async` with `fp8` inputs uses a reduced-precision internal accumulator (~14 mantissa bits) that loses accuracy over long `K` reductions (`K = 7168`). DeepGEMM therefore accumulates only one `BLOCK_K = 128` tile inside `wgmma`, then **promotes to CUDA-core `FFMA` (`fp32`)** every $K$-tile while applying the block scales:
+Fine-grained **block-wise FP8 scaling** (popularized in DeepSeek-V3 training and inference) bounds outliers locally without runtime channel permutation:
+- **Activations $A \in \mathbb{R}^{M \times K}$:** Quantized in **$1 \times 128$** tiles along the reduction dimension $K$, with one `fp32` scale $s^A_{i, \lfloor k/128 \rfloor}$ per 128 elements.
+- **Weights $B \in \mathbb{R}^{K \times N}$:** Quantized in **$128 \times 128$** square blocks, with one `fp32` scale $s^B_{\lfloor k/128 \rfloor, \lfloor n/128 \rfloor}$ per block.
 
-$$C_{ij} \mathrel{+}= \left(s^{(A)}_{i, k} \cdot s^{(W)}_{k, j}\right) \cdot \text{WGMMA}\!\left(A^{\text{fp8}}_{i,k},\; W^{\text{fp8}}_{k,j}\right)$$
+### Two-Level FP32 Accumulation for Hopper WGMMA
 
-### 3. OCP MXFP8 (`1 × 32` + `E8M0` shared exponent)
+Inside Hopper's FP8 Tensor Core instruction (`wgmma.mma_async.sync.aligned.m64nNk32.f32.e4m3.e4m3`), the internal hardware accumulator uses reduced precision (effectively ~14-bit / FP22 mantissa truncation across a $K$-group) before writing to FP32 registers. Over long $K$ reductions ($K = 7168$), accumulating purely inside WGMMA accumulates measurable drift.
 
-The **Open Compute Project (OCP) Microscaling** specification standardizes **`MXFP8`** (and `MXFP4`): blocks of **32** `E4M3` elements share a single **8-bit `E8M0` scale factor**—an unsigned pure exponent $2^{e - 127}$ with **zero mantissa bits**. Because multiplying by $2^e$ only shifts the floating-point exponent without a multiplier circuit, **Blackwell (`SM100`) `tcgen05.mma`** fuses `MXFP8` scale multiplication directly inside Tensor Core hardware, eliminating DeepGEMM's CUDA-core promotion overhead.
+Block-wise FP8 GEMM kernels solve this while applying the $1 \times 128$ and $128 \times 128$ scales in one unified **two-level accumulation** step:
+1. Run `wgmma` over one $K_{\text{block}} = 128$ tile ($4$ consecutive `k=32` WGMMA instructions) into temporary FP32 registers $C_{\text{tmp}}$.
+2. On CUDA Cores, multiply $C_{\text{tmp}}$ by $s^A_{i, b} \cdot s^B_{b, j}$ and accumulate into the true IEEE-754 FP32 register accumulator $C_{\text{acc}}$:
 
-### 4. Runnable lab: verify Marlin bit-trick & compare Per-Tensor, Block FP8, and MXFP8
+$$C_{\text{acc}} \leftarrow C_{\text{acc}} + \left(s^A_{i, b} \cdot s^B_{b, j}\right) \odot C_{\text{tmp}}$$
 
-This self-contained PyTorch script runs on CPU (no GPU needed) and verifies:
-1. Exact bit-level equivalence of the **FP16 magic-bias dequantization** trick (`0x6400` exponent insertion) against ground-truth signed `int4` arithmetic.
-2. Relative L2 quantization error across **Per-Tensor FP8**, **Block-Wise (`1×128`) FP8**, and **OCP MXFP8 (`1×32`, `E8M0`)** on a realistic tensor containing LLM channel outliers.
+Because `FFMA` runs on CUDA Cores only once every $K = 128$ elements (every 4 WGMMA instructions), the scaling + promotion overhead is hidden behind the next `wgmma` pipeline stage.
 
-```python
-# quant_kernels_lab.py — Verify Marlin FP16 magic-bias unpack + FP8/MXFP8 error comparison
-import torch
+> [!CAUTION]
+> Never apply block-wise FP8 scales inside the inner `k=32` loop if $K_{\text{block}} = 128$; doing so quadruples CUDA Core `FFMA` pressure and stalls the WGMMA Tensor Core pipeline. Always align the promotion cadence to the quantization block size ($K_{\text{block}} = 128$).
 
+## OCP MXFP8 and Hardware Block Scaling
 
-def verify_marlin_magic_bias():
-    """Verify IEEE-754 FP16(1024.0) bit-OR trick decodes every 4-bit int q in [0, 15]."""
-    q = torch.arange(16, dtype=torch.int32)
-    # Insert 4-bit integer into mantissa of FP16(1024.0) == 0x6400
-    fp16_bits = (0x6400 | q).to(torch.uint16)
-    decoded = fp16_bits.view(torch.float16).float() - 1032.0  # signed [-8, +7]
-    expected = (q - 8).float()
-    assert torch.equal(decoded, expected), f"Mismatch: {decoded} vs {expected}"
-    print("Marlin FP16 magic-bias dequant (q in 0..15 -> [-8..7]): EXACT MATCH")
+The **Open Compute Project (OCP) Microscaling (MX)** standard formalizes block quantization in hardware (supported natively in Blackwell `tcgen05.mma.kind::mxf8f6f4.block_scale`).
 
+| Format | Element Type | Block Size | Scale Format | Bits / Element (Effective) | Hardware Support |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Per-Tensor FP8** | `E4M3` / `E5M2` | Whole tensor | `FP32` (1 scalar) | $8.0$ | Hopper, Ada, CDNA3 |
+| **Block FP8 (DeepSeek)** | `E4M3` | $1 \times 128$ / $128 \times 128$ | `FP32` | $8.25$ (act) / $8.002$ (wt) | Hopper (software promotion) |
+| **OCP MXFP8** | `E4M3` / `E5M2` | $1 \times 32$ | `UE8M0` (8-bit exp) | $8.25$ | Blackwell (`tcgen05` hardware) |
+| **NVFP4** | `E2M1` | $1 \times 16$ | `E4M3` (+ tensor `FP32`) | $4.5$ | Blackwell (`tcgen05` hardware) |
 
-def _to_e4m3_roundtrip(x: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-    q = (x / scale.clamp(min=1e-12)).clamp(-448.0, 448.0).to(torch.float8_e4m3fn)
-    return q.float() * scale
-
-
-def per_tensor_fp8(x: torch.Tensor) -> torch.Tensor:
-    scale = x.abs().amax() / 448.0
-    return _to_e4m3_roundtrip(x, scale)
-
-
-def blockwise_fp8(x: torch.Tensor, block_k: int = 128) -> torch.Tensor:
-    orig = x.shape
-    b = x.float().reshape(-1, block_k)
-    scale = b.abs().amax(dim=-1, keepdim=True) / 448.0
-    return _to_e4m3_roundtrip(b, scale).reshape(orig)
-
-
-def mxfp8_e8m0(x: torch.Tensor, block_size: int = 32) -> torch.Tensor:
-    """OCP MXFP8: 32-element block with power-of-two (E8M0) shared exponent scale."""
-    orig = x.shape
-    b = x.float().reshape(-1, block_size)
-    amax = b.abs().amax(dim=-1, keepdim=True).clamp(min=1e-12)
-    # Round scale up to exact power of 2 (E8M0: 8 exponent bits, 0 mantissa bits)
-    exp = torch.ceil(torch.log2(amax / 448.0)).clamp(-127, 127)
-    scale = torch.pow(2.0, exp)
-    return _to_e4m3_roundtrip(b, scale).reshape(orig)
-
-
-if __name__ == "__main__":
-    verify_marlin_magic_bias()
-
-    torch.manual_seed(0)
-    x = torch.randn(64, 512)
-    x[:, 7] *= 40.0    # Simulated transformer activation outlier channel
-    x[12, 200] = 180.0 # Extreme token outlier
-
-    for name, fn in [
-        ("Per-Tensor FP8", per_tensor_fp8),
-        ("Block-Wise FP8 (1x128)", blockwise_fp8),
-        ("OCP MXFP8 (1x32, E8M0)", mxfp8_e8m0),
-    ]:
-        recon = fn(x)
-        rel_l2 = ((x - recon).norm() / x.norm()).item()
-        print(f"{name:24s} -> rel L2 error = {rel_l2:.5f}")
-```
-
-## Trap
-
-**Running a naive W4A16 dequant kernel that materializes unpacked FP16 weights in global memory—or ignoring Hopper FP8 accumulator drift.**
-
-Two mistakes turn quantization from a speedup into a regression:
-
-1. **Two-kernel dequant (`dequant_int4_to_fp16` → `cublasHgemm`):** Writing unpacked FP16 weights back to HBM reads 0.5 bytes/param and writes **2 bytes/param**, then `cuBLAS` reads those 2 bytes/param again—total HBM traffic is **2.25× worse** than a normal FP16 GEMM! Always dequantize **in registers** fused with MMA.
-2. **Accumulating `K >= 4096` purely inside Hopper `wgmma` FP8 accumulators:** Without periodic CUDA-core promotion (DeepGEMM's `128`-step `FFMA` rescale), long-K projections accumulate noticeable numerical drift on large MoE and linear layers.
-
-## Boring rule
-
-Match your quantization kernel to your hardware regime and batch size:
-
-- **Decode (`M ≤ 64`) on Ampere/Hopper:** Use **W4A16 / W4A8 Marlin-style register dequant** (cuts HBM weight bytes 4×).
-- **Prefill / Training on Hopper (`SM90`):** Use **Block-wise FP8 (`1×128` × `128×128`)** with CUDA-core FP32 promotion (`DeepGEMM` style).
-- **Blackwell (`SM100`):** Move to hardware **`MXFP8`** (`1×32`, `E8M0`) or **`NVFP4`** (`1×16`, `E4M3`) executed natively inside `tcgen05.mma`.
-
-## Try this
-
-1. Run `quant_kernels_lab.py` on CPU and verify that `Block-Wise FP8` and `MXFP8` slash relative L2 error compared to `Per-Tensor FP8` on outlier tensors.
-2. Extend `verify_marlin_magic_bias()` to decode two packed `int4` values into a `uint32` representing `half2` in parallel using vectorized shifts and masks.
-3. Compare `MXFP8` (`1×32`, `E8M0` power-of-two scale) with `NVFP4` (`1×16`, `E4M3` fractional scale) from [Blackwell & NVFP4](05-blackwell-and-nvfp4.md): why does `NVFP4` need `E4M3` scales while `MXFP8` gets away with `E8M0`?
-
-## Sources
-
-- [Marlin: Mixed-Precision Auto-Regressive Parallel Inference on GPUs](https://github.com/IST-DASLab/marlin)
-- [DeepGEMM: Clean and Efficient FP8 GEMM Kernels with Fine-Grained Scaling](https://github.com/deepseek-ai/DeepGEMM)
-- [OCP Microscaling Formats (MX) Specification v1.0](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)
-- [Blackwell & NVFP4](05-blackwell-and-nvfp4.md)
+In **MXFP8**, every 32 contiguous elements along $K$ share an unsigned 8-bit pure-exponent scale **`UE8M0`** ($2^{e - 127}$, zero mantissa bits). Because `UE8M0` is a pure power of two, computing the scale requires only finding the maximum exponent in the 32-element vector—no floating-point division—and Blackwell's Tensor Cores multiply the 32-element `E4M3` dot products by $2^{e_A + e_B - 254}$ directly inside the systolic/MMA datapath with zero CUDA Core `FFMA` overhead.

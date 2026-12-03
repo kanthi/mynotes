@@ -1,79 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Distributed collective kernels comparing NCCL Ring vs Tree AllReduce, MoE All-to-All dispatch/combine, and NVSHMEM symmetric memory compute-communication overlap" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="860" height="320" fill="#ffffff" rx="8"/>
-  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Distributed Collective Kernels: Ring/Tree AllReduce, MoE All-to-All, and NVSHMEM</text>
-
-  <!-- Panel 1: Ring vs Tree -->
-  <rect x="20" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="150" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">1. Ring vs. Tree AllReduce</text>
-
-  <rect x="36" y="84" width="228" height="92" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="150" y="102" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#3b5b85">Ring: 2(N-1)/N * M bytes</text>
-  <circle cx="80" cy="136" r="14" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-  <text x="80" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">G0</text>
-  <circle cx="150" cy="136" r="14" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-  <text x="150" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">G1</text>
-  <circle cx="220" cy="136" r="14" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-  <text x="220" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">G2</text>
-  <line x1="94" y1="136" x2="134" y2="136" stroke="#3b5b85" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <line x1="164" y1="136" x2="204" y2="136" stroke="#3b5b85" stroke-width="1.5" marker-end="url(#arrow)"/>
-  <text x="150" y="166" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">BW-optimal, O(N) hop latency</text>
-
-  <rect x="36" y="186" width="228" height="98" rx="6" fill="#ffffff" stroke="#c0392b"/>
-  <text x="150" y="204" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#c0392b">Tree: O(log N) hops</text>
-  <rect x="132" y="214" width="36" height="20" rx="4" fill="#f4f7fb" stroke="#c0392b"/>
-  <text x="150" y="228" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">Root</text>
-  <rect x="64" y="248" width="36" height="20" rx="4" fill="#f4f7fb" stroke="#3b5b85"/>
-  <text x="82" y="262" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">G0</text>
-  <rect x="200" y="248" width="36" height="20" rx="4" fill="#f4f7fb" stroke="#3b5b85"/>
-  <text x="218" y="262" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1f2a36">G1</text>
-  <line x1="88" y1="248" x2="134" y2="232" stroke="#c0392b" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-  <line x1="212" y1="248" x2="166" y2="232" stroke="#c0392b" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
-  <text x="150" y="279" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" fill="#5a6b7d">Best for small/medium payloads</text>
-
-  <!-- Panel 2: MoE All-to-All -->
-  <rect x="300" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="430" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2. MoE EP All-to-All</text>
-
-  <rect x="316" y="88" width="90" height="84" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="361" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">Rank 0</text>
-  <text x="361" y="128" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Tokens [T, H]</text>
-  <text x="361" y="144" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Experts E0, E1</text>
-  <text x="361" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">send_counts</text>
-
-  <rect x="454" y="88" width="90" height="84" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="499" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">Rank 1</text>
-  <text x="499" y="128" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Tokens [T, H]</text>
-  <text x="499" y="144" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Experts E2, E3</text>
-  <text x="499" y="160" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">recv_counts</text>
-
-  <line x1="406" y1="116" x2="452" y2="116" stroke="#c0392b" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
-  <line x1="454" y1="146" x2="408" y2="146" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#arrow)"/>
-
-  <rect x="316" y="190" width="228" height="94" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="430" y="210" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">Dispatch → GroupedGEMM → Combine</text>
-  <text x="430" y="230" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">1. Quantize tokens (FP8/INT8) pre-send</text>
-  <text x="430" y="248" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">2. Asymmetric NVLink + RDMA routing</text>
-  <text x="430" y="266" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">3. Weighted sum on combine</text>
-
-  <!-- Panel 3: NVSHMEM & Overlap -->
-  <rect x="580" y="48" width="260" height="252" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="710" y="70" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#c0392b">3. NVSHMEM &amp; Overlap</text>
-
-  <rect x="596" y="88" width="228" height="88" rx="6" fill="#ffffff" stroke="#3b5b85"/>
-  <text x="710" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">Symmetric Heap (PE 0..N-1)</text>
-  <text x="710" y="126" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">nvshmem_putmem_nbi(dst, src, sz, pe)</text>
-  <text x="710" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">nvshmem_signal_op(..., NVSHMEM_SIGNAL_ADD)</text>
-  <text x="710" y="162" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#c0392b">Zero CPU launch or NCCL proxy lag</text>
-
-  <rect x="596" y="188" width="228" height="96" rx="6" fill="#ffffff" stroke="#c0392b"/>
-  <text x="710" y="208" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#1f2a36">Compute-Comm Overlap</text>
-  <rect x="610" y="220" width="96" height="22" rx="4" fill="#3b5b85"/>
-  <text x="658" y="235" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#ffffff">GEMM Tile k</text>
-  <rect x="714" y="220" width="96" height="22" rx="4" fill="#c0392b"/>
-  <text x="762" y="235" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#ffffff">Put Tile k-1</text>
-  <text x="710" y="266" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="#5a6b7d">Warp-specialized or chunked streams</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 485" role="img" aria-label="Distributed collective kernels comparing NCCL Ring vs Tree AllReduce, MoE All-to-All dispatch/combine, and NVSHMEM symmetric memory compute-communication overlap" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="485" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="485" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="469" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Distributed Collective Kernels: NCCL &amp; NVSHMEM</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Ring vs Tree AllReduce, MoE Expert-Parallel All-to-All, and symmetric memory GEMM overlap</text>
+<path d="M 153 237 V 274" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 410 237 V 274" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 666 237 V 274" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="36" y="82" width="235" height="155" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="50" y="71" width="147" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="123.5" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">1. NCCL ALLREDUCE</text>
+<text x="58" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Ring vs Tree Topology</text>
+<text x="58" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Ring: 2(N-1)/N | Tree: O(log N)</text>
+<text x="58" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Ring: bandwidth-optimal</text>
+<text x="58" y="164" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Tree: low-latency small msg</text>
+<text x="58" y="179" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• NVLink + IB hierarchical</text>
+<rect x="95" y="274" width="116" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="153.0" cy="311.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 141.0 311.0 H 165.0 M 153.0 299.0 V 323.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="109" cy="286" r="2.2" fill="#22c55e"/>
+<circle cx="117" cy="286" r="2.2" fill="#3b82f6"/>
+<text x="153.0" y="364" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Ring / Tree Fabric</text>
+<text x="153.0" y="379" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">NVSwitch + NIC</text>
+<rect x="292" y="82" width="235" height="155" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="306" y="71" width="147" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="379.5" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">2. MOE ALL-TO-ALL</text>
+<text x="314" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Expert Parallel Dispatch</text>
+<text x="314" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">dispatch -&gt; experts -&gt; combine</text>
+<text x="314" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Sparse routing sends tokens</text>
+<text x="314" y="164" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">  to remote expert GPUs</text>
+<text x="314" y="179" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Combine gathers outputs</text>
+<rect x="340" y="274" width="140" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="350" y="284" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="358" cy="291" r="2.5" fill="#22c55e"/>
+<circle cx="367" cy="291" r="2.5" fill="#b7791f"/>
+<rect x="352.0" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="371.7" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="391.3" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="430.7" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="450.3" y="306" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="360" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">All-to-All Switch</text>
+<text x="410.0" y="375" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">token dispatch/combine</text>
+<rect x="548" y="82" width="236" height="155" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="562" y="71" width="154" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="639.0" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">3. NVSHMEM OVERLAP</text>
+<text x="570" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Symmetric Memory + GEMM</text>
+<text x="570" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">nvshmem_putmem_nbi() + MMA</text>
+<text x="570" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Kernel-initiated RDMA/NVLink</text>
+<text x="570" y="164" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Zero CPU launch or sync</text>
+<text x="570" y="179" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Tile-level compute overlap</text>
+<rect x="592" y="274" width="148" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="603.0" y="284.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="635.5" y="284.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="668.0" y="284.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="700.5" y="284.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="603.0" y="309.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="635.5" y="309.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="668.0" y="309.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="700.5" y="309.0" width="28.0" height="21.0" rx="2.5" fill="#e8eef5" stroke="#2f855a" stroke-width="1"/>
+<rect x="603" y="333" width="126" height="7" rx="2" fill="#2f855a" opacity="0.35"/>
+<text x="666.0" y="364" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Fused Comm+GEMM</text>
+<text x="666.0" y="379" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tile put + tensor core</text>
+<text x="410.0" y="467" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Modern distributed kernels fuse NVSHMEM symmetric-memory puts directly into GEMM and MoE tile loops.</text>
 </svg>

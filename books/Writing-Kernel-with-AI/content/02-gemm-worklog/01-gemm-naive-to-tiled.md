@@ -4,203 +4,149 @@ title: 'GEMM Worklog I: Naive to Tiled'
 
 # GEMM Worklog I: Naive to Tiled
 
-General Matrix Multiply (**GEMM**) is the computational engine of modern artificial intelligence. Fully connected layers, multi-head attention projections, convolutional layers (via `im2col`), and mixture-of-experts routers all compile down to GEMM:
+General Matrix Multiplication (GEMM) computes:
 
-$$C = \alpha (A \times B) + \beta C$$
+$$C = \alpha (A \cdot B) + \beta C$$
 
-where $A \in \mathbb{R}^{M \times K}$, $B \in \mathbb{R}^{K \times N}$, and $C \in \mathbb{R}^{M \times N}$.
+where $A \in \mathbb{R}^{M \times K}$, $B \in \mathbb{R}^{K \times N}$, and $C \in \mathbb{R}^{M \times N}$. Setting $\alpha = 1$ and $\beta = 0$ isolates the core contraction:
 
-In this worklog, we embark on the canonical kernel engineering journey: elevating a naive GEMM achieving less than **1.5%** of GPU capacity to a shared-memory tiled kernel achieving over **36%** of theoretical peak compute.
+$$C_{i,j} = \sum_{k=0}^{K-1} A_{i,k} B_{k,j}$$
 
----
+Every output element requires $K$ fused multiply-add (FMA) operations ($2K$ FLOPs), giving a total operation count of $2MNK$ FLOPs. Under an ideal cache that loads $A$ and $B$ from HBM once and writes $C$ once in FP32 ($b = 4$ bytes per element), the minimum HBM traffic is $4(MK + KN + MN)$ bytes. The theoretical upper-bound arithmetic intensity is:
 
-## 1. Dissecting the Naive GEMM: Why is it Slow?
+$$\text{AI}_{\text{ideal}} = \frac{2MNK}{4(MK + KN + MN)}$$
 
-In a naive GEMM implementation, each thread computes a single output element $C_{i,j}$ by performing a dot product between row $i$ of matrix $A$ and column $j$ of matrix $B$.
+For a square matrix with $M = N = K = 4096$, $\text{AI}_{\text{ideal}} = \frac{4096}{6} \approx 682.7\text{ FLOP/byte}$. Compare this against the FP32 ridge point of modern GPUs: an NVIDIA H100 SXM5 delivers $\sim 67\text{ TFLOP/s}$ FP32 at $3.35\text{ TB/s}$ HBM3 bandwidth ($\text{ridge} = 20.0\text{ FLOP/byte}$), and an RTX 4090 delivers $\sim 82.6\text{ TFLOP/s}$ at $1.008\text{ TB/s}$ GDDR6X ($\text{ridge} = 81.9\text{ FLOP/byte}$). Mathematically, large GEMM is deeply compute-bound. Achieving that bound in hardware requires systematically eliminating redundant HBM and shared-memory (SMEM) traffic.
 
-```text
-Matrix A (M x K)              Matrix B (K x N)              Matrix C (M x N)
-+-------------------+         +-----+---+-----+             +-----+---+-----+
-|                   |         |     | | |     |             |     | | |     |
-|-------------------| (Row i) |     | | |     |             |     | | |     |
-|                   |    x    |     | | |     |      =      +-----+-v-+-----+
-|                   |         |     | | |     |             |     |C_ij|    |
-+-------------------+         +-----+-v-+-----+             +-----+---+-----+
-                                    (Col j)
-```
+## Kernel 0: Naive Global-Memory GEMM and Coalescing
 
-### The Naive CUDA Kernel
+The simplest CUDA kernel assigns one thread to each output coordinate $(i, j)$ and loops over $k \in [0, K)$ directly in global memory:
 
-```cuda
-__global__ void gemm_naive(const float* __restrict__ A,
-                           const float* __restrict__ B,
-                           float* __restrict__ C,
-                           int M, int N, int K) {
-    // Determine row and column for this thread
+```cpp
+__global__ void gemm_naive(
+    const float* __restrict__ A,
+    const float* __restrict__ B,
+    float* __restrict__ C,
+    int M, int N, int K
+) {
+    // Coalesced mapping: threadIdx.x varies along columns (N),
+    // threadIdx.y varies along rows (M).
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
 
     if (row < M && col < N) {
-        float sum = 0.0f;
-        // Compute dot product along dimension K
+        float acc = 0.0f;
         for (int k = 0; k < K; ++k) {
-            sum += A[row * K + k] * B[k * N + col];
+            acc += A[row * K + k] * B[k * N + col];
         }
-        C[row * N + col] = sum;
+        C[row * N + col] = acc;
     }
 }
 ```
 
-### Performance Autopsy
+### Thread-to-Coordinate Mapping and Coalescing
 
-Consider running this kernel on an NVIDIA A100 ($M = N = K = 4096$):
-1. **Flop Count:** $2 \times M \times N \times K = 2 \times 4096^3 \approx 137.4 \times 10^9 \text{ FLOPs}$.
-2. **Global Memory Loads:**
-   - For every step of loop $k$, thread $(i, j)$ fetches $A_{i,k}$ (4 bytes) and $B_{k,j}$ (4 bytes) from off-chip DRAM.
-   - Total bytes loaded from DRAM across all threads = $M \times N \times K \times 2 \times 4 \text{ B} \approx 549.7 \times 10^9 \text{ Bytes}$ (**~550 GB**).
-3. **Operational Intensity:**
-   $$I_{\text{naive}} = \frac{2 \text{ FLOPs}}{8 \text{ Bytes}} = 0.25 \text{ FLOPs/Byte}$$
-4. **The Bottleneck:**
-   - On the A100, the ridge point is $I^* = 9.6 \text{ FLOPs/Byte}$.
-   - At $I = 0.25$, the kernel is trapped deep within the **Memory-Bound regime**.
-   - Maximum attainable performance:
-     $$P_{\text{naive}} = 2,039 \text{ GB/s} \times 0.25 \text{ FLOPs/Byte} \approx 509.7 \text{ GFLOP/s}$$
-   - **Result:** $509.7 \text{ GFLOP/s} / 19,500 \text{ GFLOP/s} = \mathbf{2.6\%}$ of theoretical peak. In reality, uncoalesced memory traffic on matrix $B$ drags actual performance down to **~1.3%** (~260 GFLOP/s).
+In row-major storage, adjacent columns $j$ and $j+1$ are contiguous in memory. Within a warp of 32 threads, `threadIdx.x` increments fastest. Mapping `col` to `threadIdx.x` produces two distinct warp access patterns inside the `k` loop:
 
----
+1. **`B[k * N + col]`**: Consecutive lanes $0 \dots 31$ read $B_{k, j}, B_{k, j+1}, \dots, B_{k, j+31}$. This is a contiguous 128-byte aligned range, serviced by a single 128-byte L1/L2 cache-line transaction (or four 32-byte sectors).
+2. **`A[row * K + k]`**: For a $32 \times 1$ or $16 \times 16$ block where `threadIdx.y` is constant across a half-warp or full warp, all 32 lanes read the exact same address `A[row * K + k]`. The memory unit broadcasts a single 4-byte scalar to all lanes.
 
-## 2. The Breakthrough: Shared Memory 2D Block Tiling
+Swapping `row` and `col` (`row = blockIdx.x * blockDim.x + threadIdx.x`) breaks coalescing catastrophically: consecutive lanes in a warp read `A[row * K + k]` with stride $K$ floats ($4K$ bytes). For $K = 4096$, every load of `A` triggers 32 separate 32-byte sector fetches ($1024$ bytes transferred for $128$ bytes used, $87.5\%$ wasted bandwidth), while `C` writes suffer the same 32-sector penalty.
 
-To escape the memory bottleneck, we must **reuse loaded data**.
+### Why Naive GEMM Hits the Memory Wall
 
-Notice:
-- All threads in the same row $i$ need the exact same value $A_{i,k}$.
-- All threads in the same column $j$ need the exact same value $B_{k,j}$.
+Even with coalesced `col` mapping, each thread performs $2K$ global memory reads ($8K$ bytes) for $2K$ FLOPs:
 
-Instead of streaming from global memory for every multiply-add, thread blocks load a 2D tile of $A$ and a 2D tile of $B$ into ultra-fast on-chip **Shared Memory (SRAM)**, synchronize, and then perform multiple arithmetic operations from SRAM.
+$$\text{AI}_{\text{naive}} = \frac{2K\text{ FLOPs}}{8K\text{ bytes}} = 0.25\text{ FLOP/byte}$$
 
-```text
-               Global Memory (Slow HBM)
-                     |
-           (Coalesced Block Load)
-                     v
-             Shared Memory Tile
-         s_a [TILE x TILE]   s_b [TILE x TILE]
-                     |
-       (All threads reuse data TILE times!)
-                     v
-             Registers & ALUs
-```
+At $0.25\text{ FLOP/byte}$ on an H100 ($3.35\text{ TB/s}$), peak achievable performance is bounded by:
 
-### Tile Dimensions and Reuse Factor
+$$P_{\text{naive}} \le 3.35\text{ TB/s} \times 0.25\text{ FLOP/byte} = 0.838\text{ TFLOP/s}$$
 
-With a tile size of $\text{TILE} = 32$:
-- Each thread loads **1 element** of $A$ and **1 element** of $B$ into shared memory.
-- During the inner multiplication loop, each loaded element is read and reused by **32 separate threads**!
-- Global memory traffic drops by a factor of **$32\times$**.
-- Operational intensity jumps from $0.25 \text{ FLOPs/Byte}$ to:
-  $$I_{\text{tiled}} = 0.25 \times 32 = \mathbf{8.0 \text{ FLOPs/Byte}}$$
+That is **$1.25\%$** of the H100's $67\text{ TFLOP/s}$ FP32 peak, even assuming zero L2 cache misses on `A` and `B` reuse across blocks. Without explicit on-chip caching, L1/L2 capacity thrashing prevents systematic reuse across the $M$ and $N$ dimensions.
 
-At $8.0 \text{ FLOPs/Byte}$, we are right next to the hardware Ridge Point ($I^* = 9.6$).
+## Kernel 1: Shared-Memory Tiling
 
----
+To convert global reuse into on-chip reuse, partition $C$ into $B_M \times B_N$ thread-block tiles and march along $K$ in slabs of width $B_K$. Each thread block collaboratively loads a $B_M \times B_K$ tile of $A$ and a $B_K \times B_N$ tile of $B$ into shared memory (`__shared__`), synchronizes, and computes the outer-product sum over the $B_K$ slab.
 
-## 3. The 2D Tiled CUDA Kernel
+$$\text{AI}_{\text{SMEM-tile}} = \frac{2 B_M B_N B_K}{b (B_M B_K + B_K B_N)} = \frac{2}{b \left(\frac{1}{B_N} + \frac{1}{B_M}\right)}$$
 
-```cuda
-#include <cuda_runtime.h>
-#include <stdio.h>
+Notice that $B_K$ cancels out of the HBM arithmetic intensity! Increasing $B_M$ and $B_N$ directly raises HBM arithmetic intensity. For square tiles $B_M = B_N = T$ in FP32 ($b = 4$):
 
-#define TILE_WIDTH 32
+$$\text{AI}_{\text{SMEM-tile}} = \frac{2}{4 \cdot (2 / T)} = \frac{T}{4}\text{ FLOP/byte}$$
 
-__global__ void gemm_tiled_shared_mem(const float* __restrict__ A,
-                                      const float* __restrict__ B,
-                                      float* __restrict__ C,
-                                      int M, int N, int K) {
-    // 2D shared memory cache tiles
-    __shared__ float s_A[TILE_WIDTH][TILE_WIDTH];
-    __shared__ float s_B[TILE_WIDTH][TILE_WIDTH];
+With $T = 32$ ($32 \times 32 = 1024$ threads per block, the hardware maximum per block on NVIDIA GPUs), $\text{AI}_{\text{SMEM-tile}} = 8.0\text{ FLOP/byte}$—a **$32\times$ reduction in HBM traffic** compared to the naive kernel.
 
-    int tx = threadIdx.x;
-    int ty = threadIdx.y;
+```cpp
+template <int BM, int BN, int BK>
+__global__ void gemm_smem_tiled(
+    const float* __restrict__ A,
+    const float* __restrict__ B,
+    float* __restrict__ C,
+    int M, int N, int K
+) {
+    __shared__ float As[BM][BK];
+    __shared__ float Bs[BK][BN];
 
-    // Output coordinate in matrix C
-    int row = blockIdx.y * TILE_WIDTH + ty;
-    int col = blockIdx.x * TILE_WIDTH + tx;
+    const int tx = threadIdx.x; // [0, BN)
+    const int ty = threadIdx.y; // [0, BM)
+    const int row = blockIdx.y * BM + ty;
+    const int col = blockIdx.x * BN + tx;
 
     float acc = 0.0f;
 
-    // Number of phase tiles needed along dimension K
-    int num_tiles = (K + TILE_WIDTH - 1) / TILE_WIDTH;
+    for (int k_base = 0; k_base < K; k_base += BK) {
+        // Collaborative load into SMEM with zero-padding on out-of-bounds
+        int a_col = k_base + tx;
+        As[ty][tx] = (row < M && a_col < K) ? A[row * K + a_col] : 0.0f;
 
-    for (int t = 0; t < num_tiles; ++t) {
-        // 1. Collaborative loading of Tile A into shared memory
-        int a_col = t * TILE_WIDTH + tx;
-        if (row < M && a_col < K) {
-            s_A[ty][tx] = A[row * K + a_col];
-        } else {
-            s_A[ty][tx] = 0.0f;
-        }
+        int b_row = k_base + ty;
+        Bs[ty][tx] = (b_row < K && col < N) ? B[b_row * N + col] : 0.0f;
 
-        // 2. Collaborative loading of Tile B into shared memory
-        int b_row = t * TILE_WIDTH + ty;
-        if (b_row < K && col < N) {
-            s_B[ty][tx] = B[b_row * N + col];
-        } else {
-            s_B[ty][tx] = 0.0f;
-        }
-
-        // 3. Barrier synchronization: ensure entire tile is present in SRAM
+        // Barrier 1: all threads must finish writing As and Bs before any reads
         __syncthreads();
 
-        // 4. Accumulate partial dot product from shared memory
         #pragma unroll
-        for (int k = 0; k < TILE_WIDTH; ++k) {
-            acc += s_A[ty][k] * s_B[k][tx];
+        for (int k = 0; k < BK; ++k) {
+            acc += As[ty][k] * Bs[k][tx];
         }
 
-        // 5. Barrier synchronization: ensure computation finishes before next tile load
+        // Barrier 2: all threads must finish reading As and Bs before next tile overwrites them
         __syncthreads();
     }
 
-    // Write final accumulated result to global memory
     if (row < M && col < N) {
         C[row * N + col] = acc;
     }
 }
 ```
 
----
+> [!WARNING]
+> Omitting the second `__syncthreads()` at the end of the `k_base` loop introduces a classic warp race condition. Fast warps that finish the `k` inner loop early will immediately enter the next `k_base` iteration and overwrite `As` and `Bs` while slower warps are still reading the previous tile.
 
-## 4. Benchmark Results on NVIDIA A100
+### Bounds Checking and Zero-Padding
 
-Evaluating on square FP32 matrices ($M = N = K = 4096$):
+When $M, N,$ or $K$ is not an exact multiple of $B_M, B_N,$ or $B_K$, branching inside the inner `for (int k = 0; k < BK; ++k)` loop would serialize control flow and inhibit unrolling. Instead, the load phase clamps out-of-bounds reads to `0.0f` in shared memory. Because `0.0f * x == 0.0f`, the inner accumulation loop stays completely branch-free, and only the final global store checks `row < M && col < N`.
 
-```text
-Performance (TFLOP/s)
-  ^
-  |                                        cuBLAS Peak (~18.2 TFLOP/s)
-  |                                      +-----------------------------
-  |
-  |                        Tiled GEMM (~7.1 TFLOP/s)
-  |                      +-----------+ (36.5% of peak)
-  |
-  |  Naive GEMM (~0.26 TFLOP/s)
-  |  + (1.3% of peak)
-  +--+-------------------+-----------+--------------------------------->
-    Naive             Shared Tiled               cuBLAS
-```
+### Shared Memory Bank Layout for `32 x 32` Tiles
 
-| Implementation | Execution Time ($M=N=K=4096$) | Measured TFLOP/s | % of Theoretical Peak Compute |
-| :--- | :--- | :--- | :--- |
-| **Naive GEMM** | 528.4 ms | 0.26 TFLOP/s | 1.3% |
-| **2D Tiled Shared Memory GEMM** | **19.3 ms** | **7.12 TFLOP/s** | **36.5%** |
-| **NVIDIA cuBLAS (Closed Source)**| **7.5 ms** | **18.32 TFLOP/s** | **93.9%** |
+NVIDIA shared memory is organized into 32 banks, each 4 bytes (32 bits) wide, cycling across consecutive 4-byte words. In `gemm_smem_tiled<32, 32, 32>`:
 
-### Why Did Performance Jump by 27x?
+- **`Bs[k][tx]`**: Across a warp (`tx = 0..31`, `ty` constant), lane `tx` accesses bank `(k * 32 + tx) % 32 = tx`. All 32 lanes hit 32 distinct banks—zero bank conflicts.
+- **`As[ty][k]`**: Within a single warp of 32 threads (`tx = 0..31`, `ty` constant), every lane reads the exact same `As[ty][k]`. Shared memory hardware services all 32 lanes with a single broadcast—zero bank conflicts.
 
-1. **Global Memory Bandwidth Slashed:** Memory traffic dropped from 550 GB to ~17 GB.
-2. **Coalesced Reads:** Both $A$ and $B$ tiles are fetched using contiguous thread indexing (`tx`).
-3. **Latency Hiding:** Staged data in shared memory is accessed in ~20 cycles instead of ~400 cycles.
+## The Next Bottleneck: Shared-Memory Bandwidth
 
-In the next chapter, we push further into the micro-architecture: register micro-tiling, `float4` vectorization, and warp-level hierarchical tiling to close the gap to cuBLAS.
+Although SMEM tiling cuts HBM traffic by $32\times$, it hits two fundamental ceilings that cap performance far below FP32 peak:
+
+1. **Block-size ceiling**: One thread per output element limits $B_M \times B_N \le 1024$ (the max threads per block). Thus $T \le 32$, capping HBM arithmetic intensity at $8.0\text{ FLOP/byte}$—still below the H100 ($20.0$) and RTX 4090 ($81.9$) ridge points.
+2. **SMEM-to-register bandwidth wall**: Inside the `k` loop, every single FMA (`acc += As[ty][k] * Bs[k][tx]`) issues **two** 32-bit shared-memory load instructions (`LDS.32`) for **one** `FFMA` instruction. On Ampere/Hopper SMs, the SMEM read bandwidth per cycle is 128 bytes/SM/cycle (32 banks $\times$ 4 bytes), while FP32 FMA throughput is 128 FMAs/SM/cycle (Ada/Ampere) or 128 FP32 cores/SM (Hopper). Requiring 8 bytes of SMEM reads per FMA (256 bytes/cycle for 128 FMAs, or 2 `LDS` instructions per `FFMA`) saturates the SMEM and LSU pipelines at $\le 50\%$ of compute peak, and stalls warps on `LDS` scoreboard dependencies.
+
+| Kernel | Block Tile | HBM AI (FP32) | SMEM Loads / FMA | Primary Bottleneck |
+| :--- | :--- | :--- | :--- | :--- |
+| Naive (uncoalesced) | $1 \times 1$ | $0.031\text{ FLOP/B}$ (effective) | $0$ | Uncoalesced HBM sectors |
+| Naive (coalesced) | $1 \times 1$ | $0.25\text{ FLOP/B}$ | $0$ | HBM bandwidth |
+| SMEM Tiled ($T=16$) | $16 \times 16$ | $4.0\text{ FLOP/B}$ | $2$ (`LDS.32`) | HBM + SMEM bandwidth |
+| SMEM Tiled ($T=32$) | $32 \times 32$ | $8.0\text{ FLOP/B}$ | $2$ (`LDS.32`) | SMEM bandwidth + block thread limit |
+
+Breaking both ceilings requires decoupling thread count from output tile size: each thread must compute a $T_M \times T_N$ sub-tile of $C$ in registers, amortizing both HBM and SMEM loads across multiple FMAs. That 4-level hierarchy—Grid, Block, Warp, and Thread Register Tile—is developed in [GEMM Worklog II: Registers & Warp Tiling](02-gemm-registers-and-warptiling.md), using the bounds established in [The Roofline Model & Hardware Limits](../01-parallelism-cpu-to-gpu/02-roofline-model-and-limits.md).

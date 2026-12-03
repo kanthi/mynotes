@@ -4,81 +4,132 @@ title: Triton → CUTLASS → CuTe-DSL
 
 # Triton → CUTLASS → CuTe-DSL
 
-Modern GPU kernel authoring spans a clear abstraction ladder: **Triton** for rapid, high-productivity tile programming in Python; **CUTLASS / CuTe C++** for full silicon control over Hopper/Blackwell hardware pipelines; and **CuTe-DSL** (Python front-end over CuTe's layout algebra and MLIR lowering) for combining Python ergonomics with near-100% hardware peak.
+GPU kernel engineering sits on a spectrum between **compiler automation** and **explicit hardware control**. Triton maximizes developer velocity by inferring thread layouts, shared memory staging, and software pipelining from block-level Python. CUTLASS C++ exposes every hardware primitive through CuTe's layout algebra, at the cost of heavy template metaprogramming and slow `nvcc` compile times. **CuTe-DSL** (introduced in CUTLASS 4.x) bridges both worlds: it brings CuTe's exact layout, `TiledMMA`, TMA, and Blackwell `tcgen05` abstractions into Python with sub-second MLIR/LLVM JIT compilation.
 
-## Choosing the right abstraction layer
+## Comparing the Three Abstractions
 
-| Framework | Programming granularity | Strengths | When to drop lower |
+| Capability | Triton (3.x) | CUTLASS C++ (3.x) | CuTe-DSL (CUTLASS 4.x) |
 | :--- | :--- | :--- | :--- |
-| **OpenAI Triton** | Block/tile level in Python | Auto-coalescing, auto-SMEM, fast iteration, huge PyTorch ecosystem | When you need warp specialization, custom TMA/mbarrier rings, or Blackwell TMEM |
-| **CUTLASS 3.x / CuTe (C++)** | Thread, warp, warp-group, & cluster | Exact layout algebra, TMA, WGMMA, `tcgen05`, maximum TFLOP/s | Steep C++ template compile times and verbose boilerplate |
-| **CuTe-DSL (Python)** | Explicit CuTe layouts + Python syntax | Sub-second JIT compile, direct access to Hopper/Blackwell MMA & TMEM | Still newer ecosystem than Triton for non-NVIDIA targets |
+| **Programming Unit** | Tile / Program (`tl.dot`, `tl.load`) | Thread / Warp Group / CTA (`Layout`, `Tensor`) | Thread / Warp Group / CTA (`cute.Layout`, `TiledMMA`) |
+| **Shared Memory & Swizzle** | Compiler-managed | Explicit `Swizzle<B, M, S>` + `Layout` | Explicit `cute.make_swizzle` + `Layout` |
+| **Warp Specialization & `setmaxnreg`** | Limited (compiler heuristics) | Full manual control | Full manual control in Python |
+| **Compile Time** | ~0.2–1 s (JIT) | 30–120 s (`nvcc` C++ templates) | ~0.5–2 s (MLIR/LLVM JIT) |
+| **Portability** | NVIDIA + AMD ROCm | NVIDIA only | NVIDIA only (Hopper / Blackwell focus) |
+| **Debugging / IR** | TTIR / TTGIR / LLIR | C++ template errors / SASS | Python tracebacks + MLIR / PTX / SASS |
 
-## OpenAI Triton: fused row-wise Softmax example
+## CuTe's Core Algebra: `Layout = (Shape, Stride)`
 
-Beyond trivial vector addition, Triton shines on **memory-bound fused ops** (Softmax, LayerNorm, RMSNorm, RoPE, fused cross-entropy) where writing one clean tile kernel matches or beats hand-written CUDA:
+Both CUTLASS C++ and CuTe-DSL are built on a single mathematical primitive: a **Layout** $L = (S, D)$ is a function mapping a logical coordinate $c$ (or tuple of coordinates) to a linear memory offset:
+
+$$L(c) = \sum_{i} c_i \cdot d_i$$
+
+where $S = (s_0, s_1, \dots)$ is the **Shape** and $D = (d_0, d_1, \dots)$ is the **Stride**. Shapes and strides can be nested arbitrarily (hierarchical tuples), allowing a single `Layout` object to represent a 2D matrix, a 4D blocked tile, or a thread-to-register mapping.
+
+Four algebraic operations power every kernel in CuTe:
+
+1. **Composition ($A \circ B$)**: Evaluates layout $A$ at the offsets produced by layout $B$: $(A \circ B)(c) = A(B(c))$. Used to apply a tile layout on top of a global tensor or a swizzle on top of shared memory.
+2. **Complement ($\text{complement}(A, N)$)**: Finds the "rest" layout of size $N$ whose image is disjoint from $A$, used to tile a tensor cleanly.
+3. **Logical Divide ($A \oslash B$)**: Splits layout $A$ into two modes: `(tile_elements, rest_of_tiles)` using $A \circ (B, \text{complement}(B, \text{size}(A)))$.
+4. **Logical Product ($A \otimes B$)**: Repeats tile $A$ according to layout $B$, used to replicate a `TiledMMA` or `TiledCopy` atom across threads and blocks.
+
+### Eliminating Bank Conflicts with `Swizzle<B, M, S>`
+
+A 2D shared memory tile of shape `(64, 64)` in `fp16` with row-major stride `(64, 1)` has 32-way bank conflicts when accessed column-wise (because consecutive rows land in the same 32-bit shared memory banks). CuTe composes the tile layout with a bitwise XOR **Swizzle** functor `Swizzle<B, M, S>`:
+
+$$\text{swizzle}(x) = x \oplus \left(\left(x \gg S\right) \ \& \ ((1 \ll B) - 1)\right) \ll M$$
+
+For example, `Swizzle<3, 3, 3>` XORs bits `[6, 9)` (row bits) into bits `[3, 6)` (bank bits of 16-byte `int4` chunks), guaranteeing conflict-free 128-bit `LDS.128`/`STS.128` accesses in both row-major and TMA/WGMMA layouts.
+
+## Writing a Tiled Kernel Across All Three Levels
+
+Consider a tiled copy + `MMA` tile setup. In **Triton**, the compiler hides all thread and register mappings:
 
 ```python
 import triton
 import triton.language as tl
 
 @triton.jit
-def fused_softmax_kernel(
-    output_ptr, input_ptr, input_row_stride, output_row_stride, n_cols,
-    BLOCK_SIZE: tl.constexpr,
-):
-    row_idx = tl.program_id(0)
-    col_offsets = tl.arange(0, BLOCK_SIZE)
-    mask = col_offsets < n_cols
+def matmul_triton(a_ptr, b_ptr, c_ptr, M, N, K, stride_am, stride_ak,
+                  stride_bk, stride_bn, stride_cm, stride_cn,
+                  BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):
+    pid_m = tl.program_id(0)
+    pid_n = tl.program_id(1)
+    rm = pid_m * BM + tl.arange(0, BM)
+    rn = pid_n * BN + tl.arange(0, BN)
+    rk = tl.arange(0, BK)
 
-    row_start = input_ptr + row_idx * input_row_stride
-    row = tl.load(row_start + col_offsets, mask=mask, other=-float("inf"))
-
-    row_minus_max = row - tl.max(row, axis=0)
-    numerator = tl.exp(row_minus_max)
-    softmax_out = numerator / tl.sum(numerator, axis=0)
-
-    out_start = output_ptr + row_idx * output_row_stride
-    tl.store(out_start + col_offsets, softmax_out, mask=mask)
+    acc = tl.zeros((BM, BN), dtype=tl.float32)
+    for k in range(0, K, BK):
+        a = tl.load(a_ptr + rm[:, None] * stride_am + (k + rk[None, :]) * stride_ak)
+        b = tl.load(b_ptr + (k + rk[:, None]) * stride_bk + rn[None, :] * stride_bn)
+        acc = tl.dot(a, b, acc)
+    tl.store(c_ptr + rm[:, None] * stride_cm + rn[None, :] * stride_cn, acc.to(tl.float16))
 ```
 
-## CuTe Layout Algebra: $\text{Layout} = (\text{Shape}, \text{Stride})$
-
-CUTLASS 3.x unifies global memory, shared memory, swizzled layouts, and Tensor Core register fragments under one mathematical object: a **Layout** mapping logical coordinates to 1D memory offsets via inner product with a stride tuple:
-
-$$\text{Layout} = (\text{Shape}, \text{Stride}), \qquad f(c_0, c_1) = c_0 \cdot s_0 + c_1 \cdot s_1$$
+In **CUTLASS C++ (CuTe)**, you explicitly construct the `Layout`, `TiledCopy`, and `TiledMMA` types at compile time:
 
 ```cpp
-#include <cute/tensor.hpp>
 using namespace cute;
 
-// 8x16 row-major tile vs. 8x16 column-major tile
-auto row_major = make_layout(make_shape(Int<8>{}, Int<16>{}), make_stride(Int<16>{}, Int<1>{}));
-auto col_major = make_layout(make_shape(Int<8>{}, Int<16>{}), make_stride(Int<1>{}, Int<8>{}));
+// 64x64 SMEM tile with 128-byte swizzle
+auto smem_layout = composition(
+    Swizzle<3, 3, 3>{},
+    make_layout(make_shape(Int<64>{}, Int<64>{}), make_stride(Int<64>{}, Int<1>{}))
+);
 
-// Tile an M x N matrix into 128 x 128 CTA blocks in one algebraic call:
-// auto tiled_A = local_tile(mA, Shape<_128, _64>{}, make_coord(blockIdx.x, _));
+// Partition a global tensor into CTA tiles and thread-level slices
+Tensor gA = local_tile(mA, make_shape(Int<64>{}, Int<64>{}), make_coord(blockIdx.x, _));
+TiledCopy copy_a = make_tiled_copy(
+    Copy_Atom<SM80_CP_ASYNC_CACHEALWAYS<uint128_t>, half_t>{},
+    Layout<Shape<_16, _8>, Stride<_8, _1>>{}, // 128 threads: 16x8
+    Layout<Shape<_1, _8>>{}                    // 8 fp16s (128-bit) per thread
+);
+ThrCopy thr_copy_a = copy_a.get_thread_slice(threadIdx.x);
+Tensor tAgA = thr_copy_a.partition_S(gA);
+Tensor tAsA = thr_copy_a.partition_D(sA);
+copy(copy_a, tAgA(_, _, _, k_tile), tAsA);
 ```
 
-## Hands-on lab: verify CuTe layout coordinate mapping in Python
+In **CuTe-DSL (CUTLASS 4.x)**, the exact same CuTe algebra, `TiledCopy`, `TiledMMA`, and Hopper/Blackwell hardware intrinsics are written in Python, compiled via MLIR directly to CUBIN without `nvcc` template bottlenecks:
 
 ```python
-def cute_offset(coord: tuple[int, ...], stride: tuple[int, ...]) -> int:
-    return sum(c * s for c, s in zip(coord, stride))
+import cutlass
+import cutlass.cute as cute
 
-shape = (4, 8)
-row_stride = (8, 1)
-col_stride = (1, 4)
+@cute.kernel
+def copy_and_mma_kernel(gA: cute.Tensor, gB: cute.Tensor, gC: cute.Tensor,
+                        tiled_mma: cute.TiledMma, smem_layout: cute.ComposedLayout):
+    tidx, _, _ = cute.arch.thread_idx()
+    bidx, bidy, _ = cute.arch.block_idx()
 
-for c in [(0, 0), (1, 3), (3, 7)]:
-    print(f"coord {c} -> row_major offset={cute_offset(c, row_stride):2d} | col_major offset={cute_offset(c, col_stride):2d}")
+    smem = cutlass.utils.SmemAllocator()
+    sA = smem.allocate_tensor(gA.element_type, smem_layout, byte_alignment=128)
+
+    # Partition global and shared tensors using identical CuTe algebra
+    tA = cute.local_tile(gA, (64, 64), (bidx, None))
+    thr_mma = tiled_mma.get_slice(tidx)
+    tCrA = thr_mma.make_fragment_A(thr_mma.partition_A(sA))
+    tCrC = thr_mma.make_fragment_C(thr_mma.partition_C(gC))
+
+    # Cooperative copy / TMA + MMA execution
+    ...
+
+@cute.jit
+def launch(mA: cute.Tensor, mB: cute.Tensor, mC: cute.Tensor):
+    smem_layout = cute.make_composed_layout(
+        cute.make_swizzle(3, 3, 3), 0, cute.make_layout((64, 64), stride=(64, 1))
+    )
+    tiled_mma = cute.nvgpu.warp.make_tiled_mma(...)
+    copy_and_mma_kernel(mA, mB, mC, tiled_mma, smem_layout).launch(
+        grid=(mA.shape[0] // 64, mB.shape[1] // 64, 1),
+        block=(128, 1, 1),
+    )
 ```
 
-## Summary
+## Choosing the Right Layer
 
-- Start with **Triton** for memory-bound fused ops and rapid prototyping; move to **CuTe-DSL** or **CUTLASS C++** when you need explicit warp specialization, TMA swizzling, or Blackwell `tcgen05` / TMEM control.
+- **Use Triton** when the kernel is memory-bound (RMSNorm, LayerNorm, RoPE, fused activations, quantization) or standard GEMM/attention where compiler-selected layouts already reach >85% of roofline.
+- **Move to CuTe-DSL** when profiling shows `convert_layout` SMEM bounces in Triton TTGIR, or when you need explicit Hopper/Blackwell features (`WGMMA`, `TMA` multicast, `setmaxnreg`, warp specialization, or Blackwell `tcgen05.mma` + TMEM) with fast Python iteration.
+- **Drop to CUTLASS C++** when integrating into a pure C++ serving binary without a Python runtime, or when extending existing CUTLASS 3.x/4.x collective mainloops.
 
-## Sources
-
-- [OpenAI Triton Tutorials](https://triton-lang.org/main/getting-started/tutorials/)
-- [NVIDIA CUTLASS CuTe Layout Documentation](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cute/01_layout.md)
+For concrete Hopper and Blackwell CuTe-DSL implementations, see [Beating cuBLAS on an H100](02-beating-cublas-on-h100.md) and [Blackwell GEMM in CuTe-DSL](05b-blackwell-gemm-in-cute-dsl.md).

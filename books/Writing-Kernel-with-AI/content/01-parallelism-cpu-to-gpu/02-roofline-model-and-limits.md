@@ -1,168 +1,149 @@
 ---
 title: 'Roofline Lab: Predict Then Measure'
 ---
-
 # Roofline Lab: Predict Then Measure
 
-Every high-performance kernel is bounded by one of two physical constraints:
-1. **Compute Bound:** The execution units (ALUs, FPUs, Tensor Cores) are saturated executing instructions; the memory interface has idle bandwidth.
-2. **Memory Bound:** The execution units starve waiting for data to arrive from off-chip DRAM (HBM or GDDR); arithmetic throughput is a fraction of hardware peak.
+Writing a fast kernel without knowing the hardware ceiling is guesswork. Before inspecting profiler traces or rewriting loops, calculate the theoretical upper bound from first principles, predict which resource saturates first, and then verify that prediction against measured hardware counters.
 
-Before writing a single line of CUDA, a kernel engineer must predict which regime the workload inhabits. Writing faster assembly or unrolling loops inside a memory-bound kernel achieves zero speedup. Conversely, optimizing memory tiling for a kernel already compute-bound yields diminishing returns.
+## Deriving the Roofline Model
 
----
+Every kernel performs some total number of arithmetic operations $W$ (measured in FLOPs) while moving $Q$ bytes of data between compute units and a target level of the memory hierarchy (typically main memory: DDR5 on CPU, HBM3/HBM3e on GPU).
 
-## 1. The Roofline Model Formulation
+The ratio of work to data movement is the **Arithmetic Intensity** (also called operational intensity), $I$:
 
-The Roofline Model, formulated by Williams et al. (Berkeley), visualizes maximum achievable performance as a function of **Operational Intensity** (also called Arithmetic Intensity).
+$$I = \frac{W}{Q} \quad \left[\frac{\text{FLOP}}{\text{byte}}\right]$$
 
-### Definitions
+Let $P_{\text{peak}}$ be the hardware's peak sustained compute throughput ($\text{FLOP/s}$) for the target precision, and $B_{\text{peak}}$ be the peak sustained memory bandwidth ($\text{byte/s}$).
 
-$$\text{Operational Intensity } (I) = \frac{\text{Total Arithmetic Operations (FLOPs)}}{\text{Total Bytes Transferred from DRAM (Bytes)}}$$
+- Execution time cannot be shorter than the time required to compute $W$ FLOPs: $t_{\text{compute}} \ge W / P_{\text{peak}}$.
+- Execution time cannot be shorter than the time required to transfer $Q$ bytes: $t_{\text{mem}} \ge Q / B_{\text{peak}}$.
 
-$$\text{Attainable Performance } (P) = \min\left(\text{Peak Hardware Compute } (P_{\text{peak}}), \text{Peak Memory Bandwidth } (B) \times I\right)$$
+Assuming compute and memory transfers overlap completely (the optimistic limit), total time is bounded below by the slower of the two:
 
-```text
-Performance (TFLOP/s)
-  ^
-  |                           Peak Hardware Compute (P_peak)
-  |                       +--------------------------------------- (Compute Bound)
-  |                      /
-  |                     /
-  |                    /  Memory Bandwidth Slope
-  |                   /   (P = Bandwidth * I)
-  |                  /
-  |                 /
-  |                /      (Memory Bound)
-  |               /
-  +--------------+------------------------------------------------>
-  0             I* (Ridge Point)         Operational Intensity (FLOPs/Byte)
+$$t \ge \max\left(\frac{W}{P_{\text{peak}}}, \, \frac{Q}{B_{\text{peak}}}\right)$$
+
+Dividing $W$ by $t$ yields the **Roofline equation** for attainable performance $P(I)$:
+
+$$P(I) \le \min\left(P_{\text{peak}}, \, I \cdot B_{\text{peak}}\right)$$
+
+### The Ridge Point
+
+The transition between the memory-bound slope ($I \cdot B_{\text{peak}}$) and the compute-bound ceiling ($P_{\text{peak}}$) occurs at the **ridge point** $I^*$:
+
+$$I^* = \frac{P_{\text{peak}}}{B_{\text{peak}}} \quad \left[\frac{\text{FLOP}}{\text{byte}}\right]$$
+
+- If $I < I^*$, the kernel is **memory-bandwidth-bound**. Doubling ALU count or clock speed yields zero speedup; only reducing $Q$ (fusion, quantization, tiling) or increasing $B_{\text{peak}}$ helps.
+- If $I > I^*$, the kernel is **compute-bound**. Memory bandwidth is underutilized; optimization must target vectorization, Tensor Core utilization, instruction mix, and latency hiding.
+
+## Hardware Ridge Points (2025–2026)
+
+Hardware compute throughput has scaled much faster than DRAM bandwidth, pushing ridge points sharply upward—especially for low-precision Tensor Cores.
+
+| Architecture | Precision / Unit | Peak Compute ($P_{\text{peak}}$) | Peak Memory BW ($B_{\text{peak}}$) | Ridge Point ($I^*$) |
+| :--- | :--- | :--- | :--- | :--- |
+| Server CPU (64-core) | FP32 AVX-512 | $\sim 5\text{ TFLOP/s}$ | $0.40\text{ TB/s}$ (DDR5) | $12.5\text{ FLOP/byte}$ |
+| NVIDIA H100 SXM5 | FP32 CUDA Cores | $67\text{ TFLOP/s}$ | $3.35\text{ TB/s}$ (HBM3) | $20.0\text{ FLOP/byte}$ |
+| NVIDIA H100 SXM5 | BF16/FP16 Tensor Core (dense) | $989\text{ TFLOP/s}$ | $3.35\text{ TB/s}$ (HBM3) | $295.2\text{ FLOP/byte}$ |
+| NVIDIA H100 SXM5 | FP8 Tensor Core (dense) | $1{,}979\text{ TFLOP/s}$ | $3.35\text{ TB/s}$ (HBM3) | $590.7\text{ FLOP/byte}$ |
+| NVIDIA B200 SXM | BF16/FP16 Tensor Core (dense) | $2{,}250\text{ TFLOP/s}$ | $8.00\text{ TB/s}$ (HBM3e) | $281.3\text{ FLOP/byte}$ |
+| NVIDIA B200 SXM | NVFP4 Tensor Core (dense) | $9{,}000\text{ TFLOP/s}$ | $8.00\text{ TB/s}$ (HBM3e) | $1{,}125.0\text{ FLOP/byte}$ |
+
+> [!IMPORTANT]
+> On an H100 using BF16 Tensor Cores, a kernel must perform **295 FLOPs for every byte** read from or written to HBM3 just to break even between memory and compute. Virtually all elementwise ops, normalizations, and small-batch GEMVs fall deep in the memory-bound regime.
+
+## Worked Predictions: Three Canonical Kernels
+
+### 1. Elementwise Vector Add ($z = x + y$)
+
+For $N$ FP32 elements (4 bytes each), the kernel reads $x$ ($4N$ bytes), reads $y$ ($4N$ bytes), and writes $z$ ($4N$ bytes), performing $N$ additions:
+
+$$W = N, \quad Q = 12N\text{ bytes} \implies I = \frac{1}{12} \approx 0.083\text{ FLOP/byte}$$
+
+On an H100 SXM5 ($B_{\text{peak}} = 3.35\text{ TB/s}$), attainable compute throughput is capped at:
+
+$$P = 0.083 \times 3{,}350\text{ GB/s} \approx 279\text{ GFLOP/s}$$
+
+That is **$0.4\%$** of the H100's $67\text{ TFLOP/s}$ FP32 peak, yet it can still achieve $90\%+$ of HBM3 bandwidth—an optimal kernel!
+
+### 2. Dense Square GEMM ($C = A \cdot B$)
+
+For $A, B, C \in \mathbb{R}^{N \times N}$ in BF16 (2 bytes per element) accumulated in FP32:
+
+$$W = 2N^3, \quad Q_{\min} = 2 \cdot (3N^2) = 6N^2\text{ bytes}$$
+
+$$I_{\text{GEMM}} = \frac{2N^3}{6N^2} = \frac{N}{3}\text{ FLOP/byte}$$
+
+For $N = 4096$, $I_{\text{GEMM}} = 4096 / 3 \approx 1{,}365\text{ FLOP/byte} \gg 295.2\text{ FLOP/byte}$. Even accounting for imperfect L2 reuse where $Q$ is $2\times$ to $3\times$ higher than $Q_{\min}$, the kernel remains firmly compute-bound on Tensor Cores.
+
+### 3. Autoregressive LLM Decode GEMV ($M = 1$)
+
+During single-request autoregressive token generation, the activation is a vector ($M = 1, K = 8192, N = 8192$) multiplied by a BF16 weight matrix $W \in \mathbb{R}^{K \times N}$:
+
+$$W = 2 \cdot 1 \cdot K \cdot N, \quad Q \approx 2(K + KN + N) \approx 2KN\text{ bytes}$$
+
+$$I_{\text{GEMV}} \approx \frac{2KN}{2KN} = 1.0\text{ FLOP/byte}$$
+
+Even though matrix multiplication is "compute-intensive" in training or large-batch prefill, $M=1$ decode has $I \approx 1\text{ FLOP/byte}$ on a $295\text{ FLOP/byte}$ machine—achieving less than $0.4\%$ of Tensor Core peak. This explains why batching requests ($M = B$) or quantizing weights to INT4/FP4 directly multiplies decode throughput.
+
+## Kernel Fusion Through the Roofline Lens
+
+Suppose a Transformer block runs three unfused BF16 kernels sequentially on a tensor of $N$ elements: `add` (residual), `rmsnorm`, and `silu`.
+
+- **Unfused**: Each kernel reads inputs and writes outputs to HBM. Counting minimum traffic:
+  - Residual add ($x + r$): $2N$ read + $N$ write $= 3N$ elements ($6N$ bytes).
+  - RMSNorm: $N$ read + $N$ write $= 2N$ elements ($4N$ bytes).
+  - SiLU: $N$ read + $N$ write $= 2N$ elements ($4N$ bytes).
+  - Total HBM traffic: $Q_{\text{unfused}} = 14N$ bytes.
+- **Fused**: One kernel reads $x$ and $r$ once ($4N$ bytes), performs all arithmetic in registers/shared memory, and writes the final output once ($2N$ bytes):
+  - Total HBM traffic: $Q_{\text{fused}} = 6N$ bytes—a $2.33\times$ reduction in memory traffic and up to $2.33\times$ wall-clock speedup, plus elimination of two kernel launch overheads.
+
+## Lab Protocol: Predict, Benchmark, Verify
+
+Never trust a single uncached timing call. GPU clocks boost dynamically, L2 cache retains recently written tensors across iterations, and kernel launches are asynchronous on the host.
+
+1. **Predict**: Compute $W$, $Q_{\min}$, $I = W / Q_{\min}$, and $t_{\text{pred}} = \max(W / P_{\text{peak}}, Q_{\min} / B_{\text{peak}})$.
+2. **Benchmark cleanly**:
+   - Warm up the GPU so JIT compilation, allocator pools, and clock frequencies stabilize.
+   - Flush the L2 cache between timed iterations (e.g., memset a buffer larger than L2, typically $> 64\text{ MB}$ on H100) when measuring cold HBM bandwidth.
+   - Use `torch.cuda.Event(enable_timing=True)` (or `cudaEventElapsedTime`) around multiple iterations and report the median.
+3. **Verify with hardware counters**: Measure actual bytes transferred (`dram__bytes.sum`) and actual FLOPs executed via NVIDIA Nsight Compute (`ncu`) rather than assuming $Q = Q_{\min}$.
+
+```python
+import torch
+
+def benchmark_kernel(fn, *args, warmup=20, iters=100, flush_l2=True):
+    # Pre-allocate an L2 flush buffer larger than typical 50-60 MiB L2 caches.
+    l2_buffer = torch.empty(128 * 1024 * 1024 // 4, dtype=torch.float32, device="cuda") if flush_l2 else None
+
+    for _ in range(warmup):
+        fn(*args)
+    torch.cuda.synchronize()
+
+    starts = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
+    ends = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
+
+    for i in range(iters):
+        if l2_buffer is not None:
+            l2_buffer.zero_()
+        starts[i].record()
+        fn(*args)
+        ends[i].record()
+
+    torch.cuda.synchronize()
+    times_ms = sorted(s.elapsed_time(e) for s, e in zip(starts, ends))
+    return times_ms[len(times_ms) // 2]  # Median in milliseconds
+
+if __name__ == "__main__":
+    n = 64 * 1024 * 1024  # 64M elements = 256 MiB per tensor
+    x = torch.randn(n, dtype=torch.float32, device="cuda")
+    y = torch.randn(n, dtype=torch.float32, device="cuda")
+    out = torch.empty_like(x)
+
+    median_ms = benchmark_kernel(lambda: torch.add(x, y, out=out))
+    bytes_moved = 3 * x.numel() * x.element_size()
+    achieved_gb_s = (bytes_moved / 1e9) / (median_ms / 1e3)
+    print(f"Median: {median_ms:.3f} ms | Achieved BW: {achieved_gb_s:.1f} GB/s")
 ```
 
-### The Ridge Point ($I^*$)
-
-The intersection between the memory bandwidth slope and the peak compute roof defines the **Ridge Point** ($I^*$):
-
-$$I^* = \frac{P_{\text{peak}}}{B_{\text{peak}}}$$
-
-- If a workload's intensity $I < I^*$: The workload is **strictly memory-bound**. Maximum possible throughput is capped at $B_{\text{peak}} \times I$. To go faster, you must reduce memory traffic (e.g. through kernel fusion or caching).
-- If a workload's intensity $I \ge I^*$: The workload is **compute-bound**. Maximum possible throughput is capped at $P_{\text{peak}}$. To go faster, you must optimize instruction throughput, eliminate warp divergence, or switch to lower-precision numeric formats (e.g. FP16, BF16, FP8).
-
----
-
-## 2. Hardware Ridge Points Across Generations
-
-Notice how rapidly the Ridge Point has shifted over successive GPU generations. Compute capability has grown far faster than memory bandwidth:
-
-| GPU Model | FP32 Peak Compute | HBM / GDDR Bandwidth | Vector Ridge Point ($I^*_{\text{FP32}}$) | FP16 Tensor Compute | Tensor Ridge Point ($I^*_{\text{Tensor}}$) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tesla V100 (PCIe)** | 14.0 TFLOP/s | 900 GB/s | **15.5 FLOPs/B** | 112 TFLOP/s | **124.4 FLOPs/B** |
-| **Ampere A100 (SXM4)** | 19.5 TFLOP/s | 2,039 GB/s | **9.6 FLOPs/B** | 312 TFLOP/s | **153.0 FLOPs/B** |
-| **Hopper H100 (SXM5)** | 67.0 TFLOP/s | 3,350 GB/s | **20.0 FLOPs/B** | 989 TFLOP/s | **295.2 FLOPs/B** |
-| **Blackwell B200** | 90.0 TFLOP/s | 8,000 GB/s | **11.25 FLOPs/B** | 2,250 TFLOP/s (FP16) | **281.2 FLOPs/B** |
-
-> **Key Takeaway:** On an NVIDIA H100 running Tensor Core operations, an algorithm must execute nearly **300 floating-point operations for every single byte loaded from HBM** before it can even theoretically achieve peak compute saturation.
-
----
-
-## 3. Dissecting Common Machine Learning Operations
-
-Let us calculate the operational intensity for four fundamental deep learning operations executed on an NVIDIA A100 (SXM4: $B = 2,039 \text{ GB/s}$, $P_{\text{vector}} = 19.5 \text{ TFLOP/s}$).
-
-### Case 1: Vector Addition ($y = x + z$)
-
-Given two vectors of length $N = 10^7$ FP32 elements:
-- **Operations:** $N$ additions = $10^7$ FLOPs.
-- **Memory Traffic:**
-  - Read $x$: $10^7 \times 4 \text{ B} = 40 \text{ MB}$.
-  - Read $z$: $10^7 \times 4 \text{ B} = 40 \text{ MB}$.
-  - Write $y$: $10^7 \times 4 \text{ B} = 40 \text{ MB}$.
-  - Total Memory = $120 \text{ MB} = 1.2 \times 10^8 \text{ Bytes}$.
-- **Operational Intensity:**
-  $$I = \frac{10^7 \text{ FLOPs}}{1.2 \times 10^8 \text{ Bytes}} \approx 0.0833 \text{ FLOPs/Byte}$$
-- **Analysis:** $I = 0.0833 \ll I^* = 9.6$. Strictly memory bound.
-- **Maximum Theoretical Throughput:**
-  $$\text{Throughput} = 2,039 \text{ GB/s} \times 0.0833 \text{ FLOPs/Byte} \approx 169.8 \text{ GFLOP/s}$$
-  The GPU achieves less than **0.9%** of its FP32 compute capability. The ALU cores spend 99% of their time stalled waiting for memory controllers.
-
-### Case 2: LayerNorm / RMSNorm
-
-RMSNorm computes: $y_i = \frac{x_i}{\sqrt{\frac{1}{d}\sum_{j=1}^d x_j^2 + \epsilon}} \cdot \gamma_i$.
-For a hidden dimension $d = 4096$:
-- **Operations per token:**
-  - Square: $d$ FLOPs.
-  - Sum reduction: $d - 1$ FLOPs.
-  - Mean, add $\epsilon$, reciprocal square root (`rsqrt`): $\sim 4$ FLOPs.
-  - Scale by $\gamma$ and write: $2d$ FLOPs.
-  - Total $\approx 4d \approx 16,384$ FLOPs.
-- **Memory per token (unfused naive PyTorch):**
-  - Read input $x$: $d \times 4 \text{ B} = 16 \text{ KB}$.
-  - Intermediates written and re-read from global memory: $\sim 3 \times 16 \text{ KB} = 48 \text{ KB}$.
-  - Write output $y$: $16 \text{ KB}$.
-  - Total $\sim 80 \text{ KB}$.
-- **Operational Intensity:**
-  $$I = \frac{16,384 \text{ FLOPs}}{81,920 \text{ Bytes}} \approx 0.20 \text{ FLOPs/Byte}$$
-- **Analysis:** Completely memory bound. This is why fused normalization kernels (which keep intermediates in registers and shared memory) deliver massive 5x to 10x speedups.
-
-### Case 3: Dense Matrix Multiplication (GEMM)
-
-Compute $C = A \times B$ where $A, B, C \in \mathbb{R}^{M \times N}$, with $M = K = N = 4096$:
-- **Operations:** $2 \times M \times N \times K = 2 \times 4096^3 \approx 137.4 \times 10^9 \text{ FLOPs}$ (137.4 GFLOPs).
-- **Minimum Algorithmic Memory (I/O):**
-  - Read $A$: $4096^2 \times 4 \text{ B} = 67.1 \text{ MB}$.
-  - Read $B$: $4096^2 \times 4 \text{ B} = 67.1 \text{ MB}$.
-  - Write $C$: $4096^2 \times 4 \text{ B} = 67.1 \text{ MB}$.
-  - Total $\approx 201.3 \text{ MB}$.
-- **Operational Intensity (with perfect reuse):**
-  $$I_{\text{optimal}} = \frac{1.374 \times 10^{11} \text{ FLOPs}}{2.013 \times 10^8 \text{ Bytes}} \approx 682.6 \text{ FLOPs/Byte}$$
-- **Analysis:** $I = 682.6 > I^* = 9.6$ (and even $> I^*_{\text{Tensor}} = 153.0$).
-  Dense GEMM is **thoroughly compute-bound** when memory reuse is leveraged via shared memory tiling!
-
----
-
-## 4. The Multi-Tier Roofline (Hierarchy of Limits)
-
-Modern GPUs have multiple memory tiers. A kernel that exhausts L2 cache bandwidth or shared memory bandwidth hits an intermediate roofline before reaching DRAM:
-
-```text
-Throughput (TFLOP/s)
-  ^
-  |                                      Tensor Core Peak (989 TFLOP/s)
-  |                       +--------------------------------------------
-  |                      / (SM SRAM Bandwidth: ~19 TB/s)
-  |                     /
-  |                    /  (L2 Cache Bandwidth: ~5.2 TB/s)
-  |                   /
-  |                  /   (HBM3 DRAM Bandwidth: ~3.35 TB/s)
-  |                 /
-  +----------------+--------------------------------------------------->
-  0                                        Operational Intensity (FLOPs/B)
-```
-
-1. **HBM / DRAM Bandwidth:** The slowest and largest layer. Optimization goal: load each byte from DRAM exactly once into on-chip memory.
-2. **L2 Cache Bandwidth:** Over 2x to 3x faster than DRAM. Shared across all SMs.
-3. **Shared Memory / L1 SRAM Bandwidth:** Over 5x to 8x faster than DRAM (~19 TB/s aggregate on H100). Serves warps inside a single SM.
-4. **Register File Bandwidth:** Over 30 TB/s aggregate bandwidth. The only memory tier that can feed execution units at full single-cycle latency.
-
----
-
-## 5. Profiling Roofline Performance with NVIDIA Nsight Compute
-
-To verify where a kernel lands on the physical Roofline curve, run NVIDIA Nsight Compute (`ncu`):
-
-```bash
-# Profile Speed of Light and Roofline metrics
-ncu --set full \
-    --section SpeedOfLight \
-    --section SpeedOfLight_HierarchicalTensorRooflineChart \
-    -o profile_result \
-    ./my_cuda_binary
-```
-
-### Key NCU Metrics to Inspect:
-
-- `dram__throughput.avg.pct_of_peak_sustained_elapsed`: High percentage (>80%) indicates saturation of off-chip DRAM bandwidth (Memory Bound).
-- `sm__throughput.avg.pct_of_peak_sustained_elapsed`: High percentage (>80%) indicates saturation of SM computation pipelines (Compute Bound).
-- `gpu__time_duration.sum`: Total kernel wall clock time.
-
-By comparing these two percentages, you instantly know whether to optimize memory access patterns or computational instructions.
+> [!TIP]
+> If `achieved_gb_s` is close to your GPU's theoretical HBM bandwidth (e.g., $\sim 2.8\text{–}3.0\text{ TB/s}$ on H100 SXM5, $\sim 85\text{–}90\%$ of $3.35\text{ TB/s}$), no micro-optimization to the add kernel can make it faster; the only path forward is fusing it with adjacent work. If it is far below both $B_{\text{peak}}$ and $P_{\text{peak}}$, suspect uncoalesced memory access, low occupancy, or launch overhead—topics we dissect in [The CUDA Programming Model & GPU Puzzles](03-cuda-programming-model.md) and [The Memory Hierarchy in Anger: Matrix Transpose](04-memory-hierarchy-and-coalescing.md).

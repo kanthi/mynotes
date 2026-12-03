@@ -4,212 +4,169 @@ title: Inspecting PTX, SASS, and Triton IR
 
 # Inspecting PTX, SASS, and Triton IR
 
-## Thesis
+Source code and high-level profiler summaries rarely explain why a kernel misses its hardware ceiling. A CUDA kernel that looks coalesced in C++ can emit 32-bit `LDL`/`STL` register spills in machine code; a Triton kernel that looks clean in Python can insert shared-memory layout conversions between every loop iteration. Diagnosing these bottlenecks requires reading the compiler's intermediate representations (IR) and final machine assembly.
 
-Nsight Compute (`ncu`) tells you *which* hardware bottleneck hit your kernel—register spills, uncoalesced global loads, shared-memory bank conflicts, or scoreboard stalls. **PTX, SASS, and Triton IR tell you *why* the compiler emitted that instruction sequence** and whether your source edit actually fixed it. Treating the compiler as a black box turns kernel optimization into superstition; reading intermediate and assembly artifacts turns it into deterministic engineering.
+![Compiler IR inspection ladder mapping CUDA PTX-to-SASS and Triton TTIR, TTGIR, and LLIR lowering stages mapped to spills, layout conversions, and stalls](../../images/diagram-ptx-sass-triton-ir.svg)
 
-![Compiler IR inspection ladder showing CUDA PTX to SASS and Triton TTIR, TTGIR, and LLIR lowering stages mapped to spills, layout conversions, and stalls.](../../images/diagram-ptx-sass-triton-ir.svg)
+## The CUDA Compilation Pipeline: PTX vs. SASS
 
-## Mental model
+`nvcc` compiles CUDA C++ in two distinct stages:
 
-CUDA and Triton both pass through multiple lowering stages before a single warp executes on an SM:
-
-| Artifact | Scope & Abstraction | What You Can Diagnose Here | Tool / API |
-| :--- | :--- | :--- | :--- |
-| **PTX** | Virtual NVIDIA ISA (SSA-like, unlimited `%r`/`%f` virtual registers) | Whether `cp.async`, TMA, `ld.global.ca`, or FMA fusion survived front-end optimization | `nvcc --ptx`, `cuobjdump --dump-ptx` |
-| **SASS** | Real SM binary ISA (`R0`–`R255` physical registers, real scheduling & stalls) | **Register spills (`STL`/`LDL`)**, load width (`LDG.E.32` vs `.128`), Tensor Core ops (`HMMA`/`HGMMA`), `BAR`/`DEPBAR` waits | `cuobjdump --dump-sass`, `nvdisasm -c` |
-| **TTIR** | Triton target-independent tensor IR (`tt.load`, `tt.dot`) | Whether Python control flow, broadcasting, and operator fusions lowered cleanly | `compiled.asm["ttir"]` |
-| **TTGIR** | Triton GPU IR (`#blocked`, `#mma`, `#shared` layouts) | **Hidden SMEM round-trips (`ttg.convert_layout`)**, async software-pipeline stages, swizzled shared layouts | `compiled.asm["ttgir"]` |
-| **LLIR** | LLVM IR right before PTX codegen | Vectorized pointer math, unrolled loop bodies, predicate spills | `compiled.asm["llir"]` |
+1. **Frontend to PTX (`cicc` / `nvvm`)**: CUDA C++ is lowered to NVVM IR (an LLVM-based IR) and then to **PTX** (Parallel Thread Execution), a virtual ISA with an infinite virtual register file (`%r`, `%rd`, `%f`), abstract memory spaces (`.global`, `.shared`, `.local`, `.param`), and target-family capabilities such as `compute_90a`.
+2. **Assembler to SASS (`ptxas`)**: `ptxas` lowers PTX into **SASS** (Streaming Assembler), the actual binary microarchitecture ISA executed by a specific SM (`sm_80`, `sm_90a`, `sm_100a`). `ptxas` performs physical register allocation, instruction scheduling, predication, and dependency barrier assignment.
 
 > [!IMPORTANT]
-> **PTX does not show register spills or final instruction scheduling**
->
-> PTX uses an unbounded pool of virtual registers (`%r1`, `%r2`, ...). Physical register allocation, spilling to local memory (`STL`/`LDL`), and warp-scheduler stall hints happen inside **`ptxas`** when lowering PTX to **SASS**. Always inspect SASS (or `ptxas --ptxas-options=-v` / `compiled.n_spills`) to confirm zero spills.
+> PTX is **not** what runs on the GPU. An optimization that looks good in PTX (such as keeping a small array in virtual registers) can collapse in `ptxas` if physical register pressure forces those values into thread-local memory (`.local`, backed by L1/L2/HBM). Always verify register allocation and instruction scheduling in SASS.
 
-## Worked examples
+### Extracting PTX, SASS, and `ptxas` Diagnostics
 
-### 1. Inspecting CUDA `ptxas`, PTX, and SASS (`cuobjdump` / `nvdisasm`)
-
-Always compile with `-O3 -lineinfo` (never `-G`) so SASS instructions map cleanly back to CUDA source lines without disabling optimization.
+Compile with `-lineinfo` so SASS instructions map back to source lines, and pass `-Xptxas -v` to print physical resource usage per kernel:
 
 ```bash
-# 1. Print register count, static SMEM, constant banks, and spill bytes per kernel
-nvcc -O3 -lineinfo -arch=sm_90 --ptxas-options=-v gemm.cu -o gemm
-
-# 2. Emit human-readable PTX only
-nvcc -O3 -lineinfo -arch=sm_90 -ptx gemm.cu -o gemm.ptx
-
-# 3. Dump SASS with source-line interleaving from a compiled binary or fatbin
-cuobjdump --dump-sass --lineinfo gemm > gemm.sass
-
-# 4. Extract cubin and inspect control-flow graph + register live ranges with nvdisasm
-nvcc -O3 -lineinfo -arch=sm_90 -cubin gemm.cu -o gemm.cubin
-nvdisasm -c -g -life-range-mode=all gemm.cubin > gemm.nvdisasm.txt
+nvcc -O3 -arch=sm_90a -lineinfo -Xptxas="-v,-warn-spills" kernel.cu -o kernel
 ```
 
-What to grep for immediately in `ptxas` and `gemm.sass`:
+Representative `ptxas` output:
 
 ```text
-# Good ptxas output (0 spills, high occupancy headroom):
-ptxas info : Compiling entry function '_Z11warptile_f16...' for 'sm_90'
-ptxas info : Used 128 registers, used 1 barriers, 32768 bytes smem
-
-# Bad ptxas output (spilling registers to local DRAM!):
-ptxas info : Used 64 registers, 128 bytes stack frame, 96 bytes spill stores, 144 bytes spill loads
+ptxas info    : Compiling entry function '_Z11gemm_kernelPKfS0_Pfiii' for 'sm_90a'
+ptxas info    : Function properties for _Z11gemm_kernelPKfS0_Pfiii
+    64 bytes stack frame, 128 bytes spill stores, 128 bytes spill loads
+ptxas info    : Used 168 registers, used 1 barriers, 49152 bytes smem, 392 bytes cmem[0]
 ```
 
-Inside `gemm.sass`, four instruction patterns pinpoint microarchitectural bugs:
+Any non-zero `spill stores` or `spill loads` means `ptxas` ran out of physical registers (given the active occupancy target or [`__launch_bounds__`](01b-launch-bounds-and-register-pressure.md)) and inserted local-memory traffic. To inspect the generated PTX and SASS directly:
 
-1. **`STL` / `LDL` (Store/Load Local):** Every `STL`/`LDL` inside a hot inner loop is a register spill hitting L1/L2/HBM. Fix by shrinking accumulator tiles, reducing `num_stages`, or relaxing `__launch_bounds__(threads, minBlocks)`.
-2. **`LDG.E.32` instead of `LDG.E.128` (or `LDG.E.U128`):** The compiler failed to vectorize 4-byte loads into 16-byte transactions—usually because pointers lack `__restrict__`, base alignment is unknown, or row strides are odd.
-3. **`LDS` without `LDSM` / bank-conflict-prone offsets:** Unaligned shared-memory loads before `HMMA` force scalar `LDS.32` chains instead of matrix-tile `LDSM.16.M88.4` (`ldmatrix`).
-4. **Unexpected `MUFU.EX2` / `F2F` inside Tensor Core loops:** Type conversions (`fp16` → `fp32` → `fp16`) or special math unit (`MUFU`) calls placed *inside* the $K$-reduction loop instead of the epilogue.
+```bash
+# Emit PTX with source line correlation
+nvcc -O3 -arch=sm_90a -lineinfo -ptx kernel.cu -o kernel.ptx
 
-### 2. Dumping and reading Triton IR (`TTIR`, `TTGIR`, `LLIR`, `SASS`)
+# Disassemble SASS with C++ source interleaving and control-flow graph
+cuobjdump --dump-sass kernel > kernel.sass
+nvdisasm -c -g kernel.cubin > kernel_annotated.sass
+```
 
-You can inspect every Triton compiler stage directly from Python—even when cross-compiling for a GPU architecture without running it—by calling `triton.compile` or inspecting a warmed-up kernel's `.asm` dictionary.
+## Reading SASS: Opcodes, Spills, and Control Words
+
+SASS instructions encode both the operation and the hardware scheduling metadata. On modern NVIDIA architectures (Ampere, Hopper, Blackwell), instructions are 128-bit wide: 64 bits for the opcode/operands and 64 bits for the **scheduler control word**.
+
+```text
+/*0140*/  LDG.E.128.CONSTANT R8, [R2.64+0x40] ;      /* 0x000e20000c1e1981 */
+/*0150*/  STS.128 [R12], R8 ;                        /* 0x000fe20000000800 */
+/*0160*/  LDS.128 R16, [R14+0x80] ;                  /* 0x000e220000000900 */
+/*0170*/  HMMA.16816.F32 R20, R16, R24, R20 ;        /* 0x000fc40000000000 */
+```
+
+Key SASS patterns to recognize immediately:
+
+| SASS Pattern | Meaning | Diagnostic Signal |
+| :--- | :--- | :--- |
+| `LDG.E.128` / `STG.E.128` | 16-byte global load/store (`float4`) | Healthy vectorized global traffic |
+| `LDG.E` (32-bit) x4 | Uncoalesced or unaligned scalar loads | Missed vectorization (`__align__(16)` or pointer aliasing) |
+| `LDL` / `STL` | Local memory load/store | **Register spill** or dynamic indexing into register array |
+| `LDS` / `STS` | Shared memory load/store | Check for 32-bit vs 128-bit width and [bank conflicts](03-shared-memory-bank-conflicts.md) |
+| `HMMA` / `GMMA` | Ampere/Hopper Tensor Core MMA | Expected compute backbone for GEMM/Attention |
+| `FFMA` / `HFMA2` / `MUFU.EX2` | CUDA core FMA / fast exponential | Softmax / epilogue / address arithmetic |
+| `BAR.SYNC` / `WARPSYNC` | CTA barrier / warp convergence | Synchronization points |
+
+### Decoding the SASS Stall and Scoreboard Fields
+
+Because GPUs issue instructions in-order per warp without out-of-order hardware, `ptxas` encodes static stall counts and dynamic scoreboard barriers into every SASS instruction's control word:
+
+- **Stall count (`0`–`15`)**: Number of cycles the warp scheduler must wait before issuing the *next* instruction from the same warp (used for fixed-latency arithmetic like `FFMA` = 4 cycles).
+- **Yield flag**: Hints the warp scheduler to switch to another eligible warp.
+- **Write barrier (`WR0`–`WR5`)**: Attached to variable-latency instructions (`LDG`, `LDS`, `HMMA`). Sets a hardware scoreboard bit until data returns.
+- **Read/Wait barrier mask (`WAIT`)**: Attached to a consumer instruction, stalling the warp until the specified scoreboard bit clears.
+
+In [Nsight Compute](01d-nsight-compute-basics.md) (`ncu`), the **Source** view correlates PC-sampled warp stalls directly to SASS lines:
+
+- **`Stall Long Scoreboard`**: The warp is waiting on a `WAIT` barrier for `LDG` (global/L2/HBM) or `LDL` (spill). Fix by increasing ILP, prefetching earlier, or adding pipeline stages.
+- **`Stall Short Scoreboard`**: Waiting on `LDS` (shared memory) or `MUFU` (transcendentals like `EX2`).
+- **`Stall LG Throttle`**: The Load/Store global queue is full; batch scalar loads into `.128` vector loads or reduce redundant address math.
+- **`Stall MIO Throttle`**: Shared memory or special-function unit input queue is full; check bank conflicts or `LDS` instruction count.
+
+> [!TIP]
+> If an inner loop shows `LDL`/`STL` instructions, verify first whether an array indexed inside the loop had a non-constant index at compile time. Unrolling with `#pragma unroll` often converts `LDL`/`STL` into pure registers if the index becomes statically known.
+
+## The Triton 3.x Lowering Ladder
+
+Triton replaces CUDA C++'s thread-level model with a **tile-level** model, performing layout assignment, shared-memory staging, and software pipelining in MLIR passes before hitting LLVM. Every Triton kernel passes through five IR stages:
+
+1. **Python AST $\to$ TTIR (Triton IR)**: Target-independent MLIR operating on logical tensors (`tt.load`, `tt.dot`, `arith.addf`). No thread IDs, warps, or shared memory exist yet.
+2. **TTIR $\to$ TTGIR (TritonGPU IR)**: Target-aware MLIR that assigns **layouts** to every tensor (`#triton_gpu.blocked`, `#triton_gpu.nvidia_mma`, `#triton_gpu.shared`), inserts `ttg.convert_layout` ops where producer and consumer layouts disagree, and lowers loops into `ttg.async_copy_global_to_local` / TMA stages (`num_stages`).
+3. **TTGIR $\to$ LLIR (LLVM IR)**: Lowers tile ops into per-thread scalar/vector LLVM IR with `nvvm.*` intrinsics (`nvvm.mma.sync`, `nvvm.cp.async`, `nvvm.bar.sync`).
+4. **LLIR $\to$ PTX**: Standard LLVM NVPTX backend.
+5. **PTX $\to$ SASS**: `ptxas` invoked by the Triton driver.
+
+### Dumping Triton IRs Programmatically
+
+You can inspect every stage from Python without external tools, or dump all compiled kernels from any script via environment variables:
+
+```bash
+# Dump TTIR, TTGIR, LLIR, PTX, and CUBIN for every compiled Triton kernel
+export TRITON_KERNEL_DUMP=1
+export TRITON_DUMP_DIR=./triton_dumps
+python run_kernel.py
+```
+
+In Python, inspecting the compiled kernel object gives immediate access to each stage:
 
 ```python
-# inspect_triton_ir.py — Dump TTIR, TTGIR, LLIR, PTX, and register/spill stats
 import triton
 import triton.language as tl
-from triton.compiler import ASTSource
-
 
 @triton.jit
-def vec_scale_kernel(x_ptr, out_ptr, scale, n, BLOCK: tl.constexpr):
+def add_kernel(x_ptr, y_ptr, out_ptr, n, BLOCK: tl.constexpr):
     pid = tl.program_id(0)
     offs = pid * BLOCK + tl.arange(0, BLOCK)
     mask = offs < n
-    x = tl.load(x_ptr + offs, mask=mask, other=0.0)
-    tl.store(out_ptr + offs, x * scale, mask=mask)
+    x = tl.load(x_ptr + offs, mask=mask)
+    y = tl.load(y_ptr + offs, mask=mask)
+    tl.store(out_ptr + offs, x + y, mask=mask)
 
-
-def compile_and_inspect(target_arch: str = "sm_90"):
-    src = ASTSource(
-        fn=vec_scale_kernel,
-        signature={"x_ptr": "*fp16", "out_ptr": "*fp16", "scale": "fp32", "n": "i32"},
-        constexprs={"BLOCK": 1024},
-    )
-    compiled = triton.compile(src, target=triton.backends.compiler.GPUTarget("cuda", 90, 32))
-    print("n_regs:", compiled.metadata.num_regs)
-    print("n_spills:", compiled.metadata.n_spills)
-    print("shared_bytes:", compiled.metadata.shared)
-    for stage in ("ttir", "ttgir", "llir", "ptx"):
-        text = compiled.asm.get(stage, "")
-        print(f"=== {stage.upper()} ({len(text.splitlines())} lines) ===")
+# After compiling/running once:
+compiled = add_kernel.warmup(x, y, out, n, BLOCK=1024, grid=(1,))
+print(compiled.asm["ttir"])
+print(compiled.asm["ttgir"])
+print(compiled.asm["ptx"])
 ```
 
-You can also enable automatic IR dumping for any PyTorch + Triton workload with environment variables:
+## Diagnosing Triton Pathologies in TTGIR
 
-```bash
-# Dump every compiled Triton kernel's TTIR/TTGIR/LLIR/PTX into ./triton_ir_dump
-MLIR_ENABLE_DUMP=1 TRITON_DUMP_IR=1 TRITON_IR_DUMP_DIR=./triton_ir_dump python3 bench.py
+Most Triton performance surprises happen between **TTIR** and **TTGIR**, long before `ptxas` sees the code. Three patterns dominate real-world profiling:
 
-# Print PTXAS register/spill stats during Triton JIT compilation
-TRITON_PRINT_AUTOTUNING=1 python3 bench.py
+### 1. Expensive `convert_layout` Round-Trips
+
+When a `tt.dot` output (which has `#triton_gpu.nvidia_mma` layout) feeds an elementwise op or reduction that expects a `#triton_gpu.blocked` layout, or when two `tt.dot` calls disagree on operand layouts (common in fused attention where $P = \text{softmax}(QK^\top)$ feeds $P V$), TTGIR inserts `triton_gpu.convert_layout`:
+
+```mlir
+%0 = tt.dot %a, %b, %acc : tensor<128x64xf16, #dot_a> * tensor<64x64xf16, #dot_b> -> tensor<128x64xf32, #mma>
+%1 = triton_gpu.convert_layout %0 : tensor<128x64xf32, #mma> -> tensor<128x64xf32, #blocked>
 ```
 
-**Reading `ttg.convert_layout` in TTGIR:**
+Not all `convert_layout` ops are expensive: converting within the same warp/register distribution is free or uses `SHFL.IDX`. However, if TTGIR lowers `convert_layout` into `ttg.local_alloc` + `ttg.local_store` + `ttg.barrier` + `ttg.local_load`, it is round-tripping the entire tile through shared memory. Look for `local_alloc` in TTGIR inside inner loops; restructuring `num_warps` or tile dimensions (`BLOCK_M`, `BLOCK_N`) often eliminates the shared-memory bounce.
 
-The single most valuable diagnostic in **TTGIR** is `ttg.convert_layout`. Triton represents every register tensor with an explicit distributed layout (`#blocked`, `#nvidia_mma`, `#dot_op`, `#slice`). When two consecutive ops require incompatible register ownership—for example, reducing across `axis=1` after a `tl.dot` or transposing before a store—Triton inserts `ttg.convert_layout`.
+### 2. Failed Software Pipelining (`num_stages`)
 
-```text
-// Expensive TTGIR pattern: forces an SMEM allocation + barrier round-trip inside a loop!
-%14 = ttg.convert_layout %13 : tensor<128x64xf16, #mma> -> tensor<128x64xf16, #shared>
-%15 = ttg.local_load %14 : !ttg.memdesc<128x64xf16, #shared> -> tensor<128x64xf16, #dot_op>
-```
+When `num_stages > 1`, Triton attempts to convert `tt.load` inside `scf.for` into asynchronous multi-buffered `cp.async` (Ampere) or TMA (Hopper) loads overlapped with `tt.dot`. If the loop contains data-dependent control flow or unsupported indexing, Triton silently falls back to synchronous loads. Verify in TTGIR that `ttg.async_copy_global_to_local` and `ttg.async_commit_group` / `ttg.async_wait` appear inside the loop body, rather than a blocking `tt.load` followed immediately by `tt.dot`.
 
-If a `convert_layout` sits **inside a hot `for` loop**, check whether changing `BLOCK_M`/`BLOCK_N`, `num_warps`, or `tl.trans` ordering keeps operands in matching `#mma` / `#dot_op` layouts so the conversion happens in registers or disappears entirely.
+### 3. Register Pressure in LLIR and PTX
 
-### 3. Automated compiler-artifact linter (CPU runnable)
+Triton defaults to `num_warps=4` (128 threads/CTA). With large tile shapes (e.g., `128x128` `fp32` accumulators), each thread holds:
 
-In automated kernel engineering and AI-agent optimization loops, an agent should never guess whether a change spilled registers or dropped vector width—it should parse `ptxas`, SASS, and TTGIR automatically. The script below runs anywhere on CPU against sample artifacts to demonstrate the exact pattern rules.
+$$\text{Accumulator registers/thread} = \frac{128 \times 128}{128} = 128\text{ registers}$$
+
+Add operand staging, address arithmetic, and loop counters, and `ptxas` exceeds the 255-register hardware limit per thread, spilling to `LDL`/`STL`. Checking `compiled.n_spills` and `compiled.n_regs` in Python catches this immediately:
 
 ```python
-# ir_linter.py — Automated diagnostic linter for ptxas, SASS, and TTGIR dumps
-import re
-
-SAMPLE_PTXAS = """
-ptxas info : Compiling entry function 'attn_fwd' for 'sm_90'
-ptxas info : Used 168 registers, 256 bytes stack frame, 64 bytes spill stores, 96 bytes spill loads
-ptxas info : Used 65536 bytes smem
-"""
-
-SAMPLE_SASS = """
-        LDG.E.128 R4, [R2.64] ;
-        LDG.E.32 R8, [R10.64] ;
-        STL [R1+0x10], R12 ;
-        HGMMA.64x128x16.F32.BF16 R16, desc[UR4], desc[UR6] ;
-        LDL R12, [R1+0x10] ;
-"""
-
-SAMPLE_TTGIR = """
-  %8 = tt.dot %6, %7, %arg3 : tensor<64x32xf16, #ttg.dot_op<{opIdx = 0, parent = #mma}>>
-  %9 = ttg.convert_layout %8 : tensor<64x64xf32, #mma> -> tensor<64x64xf32, #blocked>
-  %10 = ttg.convert_layout %9 : tensor<64x64xf32, #blocked> -> tensor<64x64xf32, #mma>
-"""
-
-
-def lint_artifacts(ptxas_log: str, sass: str, ttgir: str) -> list[str]:
-    findings: list[str] = []
-
-    spill_match = re.search(r"(\d+)\s+bytes spill stores,\s+(\d+)\s+bytes spill loads", ptxas_log)
-    if spill_match and (int(spill_match.group(1)) > 0 or int(spill_match.group(2)) > 0):
-        findings.append(
-            f"SPILL: ptxas reports {spill_match.group(1)}B spill stores / {spill_match.group(2)}B spill loads."
-        )
-
-    stl_count = len(re.findall(r"\b(?:STL|LDL)\b", sass))
-    if stl_count:
-        findings.append(f"SASS_SPILL: {stl_count} local-memory spill ops (STL/LDL) found in SASS.")
-
-    narrow_loads = len(re.findall(r"\bLDG\.E(?:\.\w+)?\.32\b", sass))
-    wide_loads = len(re.findall(r"\bLDG\.E(?:\.\w+)?\.128\b", sass))
-    if narrow_loads and wide_loads:
-        findings.append(
-            f"VECTOR_WIDTH: {narrow_loads} narrow LDG.E.32 loads alongside {wide_loads} LDG.E.128 loads."
-        )
-
-    converts = re.findall(r"ttg\.convert_layout\s+.*?:.*#(\w+).*->.*#(\w+)", ttgir)
-    if len(converts) >= 2:
-        findings.append(f"TTGIR_LAYOUT: {len(converts)} convert_layout transitions ({converts}); check for SMEM round-trips.")
-
-    return findings
-
-
-if __name__ == "__main__":
-    for msg in lint_artifacts(SAMPLE_PTXAS, SAMPLE_SASS, SAMPLE_TTGIR):
-        print(msg)
+print(f"regs/thread={compiled.n_regs}, spills={compiled.n_spills}")
 ```
 
-## Trap
+If `n_spills > 0`, increase `num_warps` from `4` to `8` (halving registers per thread) or shrink `BLOCK_M`/`BLOCK_N`.
 
-**Optimizing PTX instead of SASS—and stripping `-lineinfo` in production builds.**
+## Systematic Inspection Workflow
 
-Two common mistakes derail IR inspection:
-
-1. **Trusting PTX register counts or dead-code guesses.** Hand-tweaking CUDA source to look cleaner in PTX often has zero effect—or backfires—because `ptxas` aggressively reorders instructions, packs predicates, and allocates physical registers differently across SM80 vs. SM90 vs. SM100. Always check the target SM's SASS.
-2. **Assuming `convert_layout` in TTGIR is always bad.** A `convert_layout` in the **epilogue** (after the $K$-loop finishes) is normal and cheap when writing final results to global memory. Only `convert_layout` instructions *inside* the inner reduction loop or paired with `local_alloc`/`local_store` threaten throughput.
-
-## Boring rule
-
-Whenever a kernel misses its Roofline target by >15%, run a three-line IR check before rewriting the algorithm:
-
-1. Check `ptxas -v` / `compiled.metadata.n_spills` for **0 spill bytes**.
-2. Grep SASS for `STL`/`LDL` (spills) and `LDG.E.32` (unvectorized loads), and verify Tensor Core ops (`HMMA` / `WGMMA` / `UTCQMMA`) appear in the hot loop.
-3. Inspect TTGIR for unexpected `ttg.convert_layout` inside the reduction loop.
-
-## Try this
-
-1. Take any Triton GEMM or FlashAttention kernel from earlier chapters, compile it for `sm_80` and `sm_90` using `triton.compile`, and diff `compiled.metadata.num_regs` and `compiled.asm["ttgir"]`.
-2. Add `__launch_bounds__(256, 4)` to a register-heavy CUDA kernel, re-run `nvcc --ptxas-options=-v`, and observe how `ptxas` trades register spills (`STL`/`LDL`) to hit 4 blocks/SM.
-3. Add `tl.multiple_of` and `tl.max_contiguous` hints to a Triton pointer offset and verify in SASS whether `LDG.E.32` promotes to `LDG.E.128`.
-
-## Sources
-
-- [NVIDIA CUDA Binary Utilities (`cuobjdump` and `nvdisasm`)](https://docs.nvidia.com/cuda/cuda-binary-utilities/index.html)
-- [NVIDIA PTX ISA Reference](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html)
-- [OpenAI Triton Compiler Passes (`TTIR` / `TTGIR` / `LLIR`)](https://triton-lang.org/main/dialects/TritonGPU.html)
-- [Nsight Compute Source & SASS Correlation Guide](https://docs.nvidia.com/nsight-compute/NsightCompute/index.html#source-page)
+1. **Measure first**: Run `ncu` or PyTorch Profiler to identify whether the kernel is compute-bound, memory-bound, or latency/stall-bound.
+2. **Check `ptxas` / `compiled.n_spills`**: Eliminate any `LDL`/`STL` register spills before tuning anything else.
+3. **For Triton, inspect TTGIR**: Verify `async_copy` / TMA pipelining is active and audit `convert_layout` ops inside inner loops for unexpected `local_alloc`/`barrier` pairs.
+4. **For CUDA/CuTe, inspect SASS**: Map the top `ncu` stall reasons (`Long Scoreboard`, `Short Scoreboard`, `MIO Throttle`) to specific `LDG`, `LDS`, `HMMA`/`GMMA`, and `WAIT` instructions.

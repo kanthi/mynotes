@@ -1,29 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="Comparison of eager CUDA kernel launches with idle GPU bubbles between CPU launches versus CUDA Graph replay launching an entire captured DAG in one host call with zero inter-kernel bubbles" color-scheme="light">
-<rect width="820" height="310" fill="#ffffff"/>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Eager Stream Launches vs. CUDA Graph Replay</text>
-<rect x="28" y="54" width="764" height="96" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="46" y="76" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">Eager Execution (CPU launch-bound for small decode kernels)</text>
-<rect x="46" y="92" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="101" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K1 (RMSNorm)</text>
-<text x="186" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">CPU gap</text>
-<rect x="218" y="92" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="273" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K2 (QKV GEMV)</text>
-<text x="358" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">CPU gap</text>
-<rect x="390" y="92" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="445" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K3 (RoPE)</text>
-<text x="530" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">CPU gap</text>
-<rect x="562" y="92" width="120" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="622" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K4 (Attention)</text>
-<rect x="28" y="170" width="764" height="96" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-<text x="46" y="192" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">CUDA Graph Replay (1 host launch -> GPU executes back-to-back)</text>
-<rect x="46" y="208" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="101" y="231" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K1 (RMSNorm)</text>
-<rect x="160" y="208" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="215" y="231" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K2 (QKV GEMV)</text>
-<rect x="274" y="208" width="110" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="329" y="231" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K3 (RoPE)</text>
-<rect x="388" y="208" width="120" height="38" rx="5" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="448" y="231" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">K4 (Attention)</text>
-<text x="645" y="231" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#c0392b">wall-clock saved</text>
-<text x="410" y="294" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">capture once with static shapes &amp; pointers; replay via cudaGraphLaunch with ~1 us host overhead</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Comparison of eager CUDA kernel launches with idle GPU bubbles between CPU launches versus CUDA Graph replay launching an entire captured DAG in one host call with zero inter-kernel bubbles" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">CUDA Graphs: Eager Launch vs Graph Replay</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Eliminating CPU launch latency bubbles by capturing a DAG of kernels into a single host replay</text>
+<path d="M 175 130 H 255" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="159.5" y="92.0" width="111" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="215" y="111.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">~5-15 us gap</text>
+<path d="M 175 312 H 255" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="163.0" y="274.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="215" y="293.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">1 host call</text>
+<rect x="45" y="92" width="130" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="56.0" y="101.0" width="50.0" height="25.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="114.0" y="101.0" width="50.0" height="25.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="56.0" y="134.0" width="50.0" height="25.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="114.0" y="134.0" width="50.0" height="25.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<text x="110.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Host CPU (Eager)</text>
+<text x="110.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">N separate launches</text>
+<path d="M 110.0 284.0 L 138.0 298.0 L 110.0 312.0 L 82.0 298.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 82.0 298.0 L 110.0 312.0 L 110.0 340.0 L 82.0 326.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 138.0 298.0 L 110.0 312.0 L 110.0 340.0 L 138.0 326.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="110.0" cy="298.0" r="3.5" fill="#2f855a"/>
+<text x="110.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Captured Graph</text>
+<text x="110.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">cudaGraphExec_t</text>
+<rect x="255" y="78" width="525" height="122" rx="10" fill="#ffffff" stroke="#c53030" stroke-width="1.5"/>
+<rect x="248.0" y="62.0" width="204" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="350" y="81.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">EAGER EXECUTION (BUBBLES)</text>
+<text x="272" y="118" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5c6b7a">CPU</text>
+<text x="272" y="162" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5c6b7a">GPU</text>
+<rect x="312" y="102" width="44" height="22" rx="4" fill="#fef3c7" stroke="#b7791f" stroke-width="1.1"/>
+<text x="334" y="117" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#5f370e">L1</text>
+<path d="M 334 124 L 344 144" stroke="#c53030" stroke-width="1.3" stroke-dasharray="3 2"/>
+<rect x="330" y="144" width="52" height="28" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="356" y="162" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e3a5f">K1</text>
+<rect x="385" y="148" width="36" height="20" rx="3" fill="#fde8e8" stroke="#c53030" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="403" y="161" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" fill="#742a2a">idle</text>
+<rect x="424" y="102" width="44" height="22" rx="4" fill="#fef3c7" stroke="#b7791f" stroke-width="1.1"/>
+<text x="446" y="117" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#5f370e">L2</text>
+<path d="M 446 124 L 456 144" stroke="#c53030" stroke-width="1.3" stroke-dasharray="3 2"/>
+<rect x="442" y="144" width="52" height="28" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="468" y="162" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e3a5f">K2</text>
+<rect x="497" y="148" width="36" height="20" rx="3" fill="#fde8e8" stroke="#c53030" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="515" y="161" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" fill="#742a2a">idle</text>
+<rect x="536" y="102" width="44" height="22" rx="4" fill="#fef3c7" stroke="#b7791f" stroke-width="1.1"/>
+<text x="558" y="117" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#5f370e">L3</text>
+<path d="M 558 124 L 568 144" stroke="#c53030" stroke-width="1.3" stroke-dasharray="3 2"/>
+<rect x="554" y="144" width="52" height="28" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="580" y="162" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e3a5f">K3</text>
+<rect x="609" y="148" width="36" height="20" rx="3" fill="#fde8e8" stroke="#c53030" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="627" y="161" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" fill="#742a2a">idle</text>
+<rect x="648" y="102" width="44" height="22" rx="4" fill="#fef3c7" stroke="#b7791f" stroke-width="1.1"/>
+<text x="670" y="117" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#5f370e">L4</text>
+<path d="M 670 124 L 680 144" stroke="#c53030" stroke-width="1.3" stroke-dasharray="3 2"/>
+<rect x="666" y="144" width="52" height="28" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="692" y="162" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e3a5f">K4</text>
+<rect x="255" y="260" width="525" height="122" rx="10" fill="#ffffff" stroke="#2f855a" stroke-width="1.5"/>
+<rect x="256.0" y="244.0" width="212" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="362" y="263.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">CUDA GRAPH REPLAY (PACKED)</text>
+<text x="272" y="300" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5c6b7a">CPU</text>
+<text x="272" y="344" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5c6b7a">GPU</text>
+<rect x="312" y="284" width="136" height="22" rx="4" fill="#e7f6ec" stroke="#2f855a" stroke-width="1.2"/>
+<text x="380" y="299" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="700" fill="#1e4620">cudaGraphLaunch()</text>
+<path d="M 340 306 L 340 326" stroke="#2f855a" stroke-width="1.6"/>
+<rect x="312" y="326" width="54" height="28" rx="4" fill="#e7f6ec" stroke="#2f855a" stroke-width="1.3"/>
+<text x="339" y="344" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e4620">K1</text>
+<rect x="370" y="326" width="54" height="28" rx="4" fill="#e7f6ec" stroke="#2f855a" stroke-width="1.3"/>
+<text x="397" y="344" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e4620">K2</text>
+<rect x="428" y="326" width="54" height="28" rx="4" fill="#e7f6ec" stroke="#2f855a" stroke-width="1.3"/>
+<text x="455" y="344" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e4620">K3</text>
+<rect x="486" y="326" width="54" height="28" rx="4" fill="#e7f6ec" stroke="#2f855a" stroke-width="1.3"/>
+<text x="513" y="344" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#1e4620">K4</text>
+<text x="562" y="344" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#2f855a">0 inter-kernel bubbles</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Small-batch decode kernels are launch-bound; CUDA Graphs amortize host overhead across the entire DAG.</text>
 </svg>

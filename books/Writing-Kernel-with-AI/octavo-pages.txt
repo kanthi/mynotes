@@ -6,7 +6,7 @@ content/01-parallelism-cpu-to-gpu/01-cpu-parallelism-simd-threads.html	Paralleli
 content/01-parallelism-cpu-to-gpu/02-roofline-model-and-limits.html	Roofline Lab: Predict Then Measure
 content/01-parallelism-cpu-to-gpu/03-cuda-programming-model.html	The CUDA Programming Model & GPU Puzzles
 content/01-parallelism-cpu-to-gpu/04-memory-hierarchy-and-coalescing.html	The Memory Hierarchy in Anger: Matrix Transpose
-content/01-parallelism-cpu-to-gpu/05-occupancy-mental-model.html	Occupancy as a Mental Model
+content/01-parallelism-cpu-to-gpu/05-occupancy-mental-model.html	Occupancy and Latency Hiding
 content/02-gemm-worklog/01-gemm-naive-to-tiled.html	GEMM Worklog I: Naive to Tiled
 content/02-gemm-worklog/02-gemm-registers-and-warptiling.html	GEMM Worklog II: Registers & Warp Tiling
 content/02-gemm-worklog/03-tensor-cores-and-wmma.html	Tensor Cores & WMMA: The Second Worklog
@@ -17,6 +17,7 @@ content/03-attention-and-profiling/01c-cuda-graphs-capture-replay.html	CUDA Grap
 content/03-attention-and-profiling/01d-nsight-compute-basics.html	Nsight Compute Basics for Kernel Authors
 content/03-attention-and-profiling/02-attention-and-flashattention-v1.html	Attention: The Kernel That Ate the World & FlashAttention v1
 content/03-attention-and-profiling/03-shared-memory-bank-conflicts.html	Shared Memory Bank Conflicts
+content/03-attention-and-profiling/04-ptx-sass-and-triton-ir-inspection.html	Inspecting PTX, SASS, and Triton IR
 content/04-modern-frontier/01-flashattention-from-scratch-fa1-to-fa3.html	FlashAttention from Scratch (FA1 → FA2 → FA3)
 content/04-modern-frontier/02-beating-cublas-on-h100.html	Beating cuBLAS on an H100
 content/04-modern-frontier/03-triton-cutlass-cute-dsl.html	Triton → CUTLASS → CuTe-DSL
@@ -41,6 +42,10 @@ content/04-modern-frontier/11-tilelang-pythonic-gpu-kernels.html	TileLang: Pytho
 content/04-modern-frontier/12-batch-invariant-kernels.html	Batch-invariant kernels: why temperature-0 decoding is still nondeterministic
 content/04-modern-frontier/13-tokenspeed-portable-triton.html	TokenSpeed — Portable Triton for Multi-Silicon
 content/04-modern-frontier/14-fused-linear-cross-entropy.html	Fused linear cross-entropy: training without the logits tensor
+content/04-modern-frontier/15-collective-kernels-nccl-nvshmem.html	Distributed Collective Kernels: NCCL, All-to-All, and NVSHMEM
+content/04-modern-frontier/16-backward-pass-and-autograd-kernels.html	Backward-Pass Kernels and Autograd Integration
+content/04-modern-frontier/17-amd-rocm-hip-and-tpu-pallas.html	Beyond NVIDIA: AMD ROCm (CDNA3 / HIP) and Google TPU (Pallas / Mosaic)
+content/04-modern-frontier/18-low-bit-quantization-marlin-fp8.html	Low-Bit Quantization Kernels: Marlin W4A16/W4A8, Block FP8, and MXFP8
 content/05-ai-written-kernels/01-deepseek-flashmla-and-deepgemm.html	DeepSeek: FlashMLA & DeepGEMM
 content/05-ai-written-kernels/02-llm-generated-kernels-agent-profiler-loop.html	LLM-Generated Kernels: The Agent + Profiler Loop
 content/05-ai-written-kernels/03-helion-gemm-vllm-backend.html	Helion GEMM as a portable vLLM linear backend

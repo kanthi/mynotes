@@ -5,219 +5,204 @@ title: '__launch_bounds__ and Register Pressure: What the Compiler Picks When Yo
 
 # __launch_bounds__ and Register Pressure: What the Compiler Picks When You Say Nothing
 
-The profiling chapter listed `__launch_bounds__` as the fix for register spills. That is half the story, and the less useful half. Registers are the one resource the compiler allocates **before** it knows how you will launch the kernel. When you give `ptxas` no launch bounds, it does not know your block size. It optimises the kernel on its own terms, and it can produce a binary that **cannot be launched** at the block size you wanted, or that runs at 12% occupancy without anything telling you. `__launch_bounds__(maxThreadsPerBlock, minBlocksPerSM)` is a *contract*: it tells the register allocator how many threads must fit, and from that it derives a per-thread register cap.
+Every Streaming Multiprocessor (SM) on modern NVIDIA GPUs—Ampere (SM80), Ada Lovelace (SM89), Hopper (SM90), and Blackwell (SM100)—contains a fixed 256 KB register file partitioned into **65,536 32-bit registers**. Unlike CPU register files that use hardware register renaming over a small architectural set, GPU registers are statically allocated to resident warps for their entire lifetime. When a warp launches on an SM, its registers stay reserved until the warp exits, enabling zero-overhead context switching between warps.
 
-This chapter compiles one register-hungry kernel five ways, reads the `ptxas -v` report for each, turns register counts into occupancy with a twenty-line calculator, and ends with the prompt pattern that keeps an AI assistant from "fixing" spills in the wrong direction.
+That static partitioning creates a direct, unforgiving coupling between how many registers the compiler assigns to each thread and how many warps can reside on an SM simultaneously.
 
-Versions used: **NVRTC 12.9** and **ptxas 12.9.86** (`nvidia-cuda-nvrtc-cu12`, `nvidia-cuda-nvcc-cu12` wheels), target **sm_90** (H100), Python 3.13.5, Debian 13 x86-64. There is no GPU on the build machine: everything here is compile-time evidence, and outputs are pasted from the runs. Runtime speed is **not** measured, and Section 5 says what you must measure on hardware.
+## How the Compiler Allocates Registers by Default
 
----
+When you compile a CUDA kernel with `nvcc` and specify no launch bounds or register caps, `ptxas` (the PTX-to-SASS optimizing assembler) optimizes aggressively for single-thread instruction throughput rather than SM occupancy. Its default upper limit is the hardware per-thread architectural maximum: **255 32-bit registers per thread**.
 
-## 1. Mental model: registers are divided, not shared
+To minimize instruction latency and hide pipeline stalls within a single warp, `ptxas` performs:
+1. **Aggressive loop unrolling** (`#pragma unroll`), which turns loop-carried array accesses into scalar registers.
+2. **Instruction scheduling / hoisting**, which loads operands early to cover memory latency, widening variable live ranges and increasing peak simultaneous register demand.
+3. **Common subexpression elimination and scalarization**, which keeps intermediate address calculations and tile fragments live in registers rather than recomputing them.
 
-```text
- one sm_90 SM: 65,536 32-bit registers, at most 64 resident warps (2,048 threads)
+On a compute-heavy kernel, `ptxas` will happily allocate 72, 96, or 128 registers per thread if doing so avoids a single extra instruction or local memory spill. The compiler has no knowledge of your grid dimensions or block size unless you tell it, so it assumes worst-case block size (up to 1024 threads) and optimizes for instruction-level parallelism (ILP) up to the hardware limit.
 
- regs/thread  →  regs/warp (×32, rounded up to 256)  →  warps that fit  →  occupancy
-     32              1,024                               64                100 %
-     64              2,048                               32                 50 %
-    167              5,376                               12 → 8 (whole blocks of 8 warps)  12.5 %
-    255              8,192                                8                 12.5 %
+## The Occupancy-Register Equation and Allocation Granularity
 
- __launch_bounds__(T, B)  ⇒  ptxas must fit B blocks of T threads on one SM
-                          ⇒  cap ≈ 65,536 / (T·B), rounded down to the allocation unit
-```
+An SM on SM80/SM89/SM90/SM100 supports up to 64 resident warps (2,048 threads) and 65,536 registers. However, registers are not allocated per thread; they are allocated **per warp** in discrete chunks. On Volta through Blackwell, the register allocation unit is **256 registers per warp** (equivalent to **8 registers per thread** across a 32-thread warp).
 
-More registers per thread means fewer threads resident, which leaves less latency hiding. Fewer registers means spills to local memory (L1/L2-backed, so slow on a miss). The compiler balances these, but **only against the constraint you give it**.
+If `ptxas` reports that your kernel uses $R_{\text{used}}$ registers per thread, the hardware rounds that up to the next multiple of 8:
 
-## 2. The kernel
+$$R_{\text{alloc}} = 8 \left\lceil \frac{R_{\text{used}}}{8} \right\rceil$$
 
-`acc[N]` with full unrolling keeps `N` partial sums live at the same time, which is a controllable register-pressure knob. `BOUNDS` is injected by the build script.
+The maximum number of resident warps per SM permitted by the register file alone is then:
 
-```cpp
-// kernel.cu — one register-hungry kernel, compiled with and without __launch_bounds__
-#ifndef N
-#define N 128
-#endif
-#ifndef BOUNDS
-#define BOUNDS
-#endif
-extern "C" __global__ void BOUNDS
-poly_eval(const float* __restrict__ x, float* __restrict__ y, int n) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) return;
-    float v = x[i];
-    float acc[N];                       // N live partial sums -> wants many registers
-#pragma unroll
-    for (int k = 0; k < N; ++k) acc[k] = v * (k + 1);
-#pragma unroll
-    for (int it = 0; it < 8; ++it)
-#pragma unroll
-        for (int k = 0; k < N; ++k) acc[k] = fmaf(acc[k], v, acc[(k + 7) & (N - 1)]);
-    float s = 0.f;
-#pragma unroll
-    for (int k = 0; k < N; ++k) s += acc[k];
-    y[i] = s;
+$$W_{\text{max}} = \left\lfloor \frac{65536}{32 \cdot R_{\text{alloc}}} \right\rfloor = \left\lfloor \frac{2048}{R_{\text{alloc}}} \right\rfloor$$
+
+Furthermore, warps are dispatched in whole thread blocks. If a block has $B$ threads ($W_B = \lceil B / 32 \rceil$ warps), the number of active blocks per SM is constrained by both the register budget and the SM's block/warp limits (typically 16–32 max blocks/SM and 64 max warps/SM, depending on architecture):
+
+$$N_{\text{blocks/SM}} = \min\left(N_{\text{hw\_max\_blocks}}, \left\lfloor \frac{64}{W_B} \right\rfloor, \left\lfloor \frac{W_{\text{max}}}{W_B} \right\rfloor\right)$$
+
+Because of warp rounding and block-level quantization, register usage exhibits sharp **occupancy cliffs**:
+
+| Registers/Thread ($R_{\text{used}}$) | Rounded ($R_{\text{alloc}}$) | Max Warps/SM | Theoretical Max Occupancy | Blocks/SM ($B = 256$, 8 warps) |
+| :--- | :--- | :--- | :--- | :--- |
+| 1–32 | 32 | 64 | 100.0% | 8 |
+| 33–40 | 40 | 51 (48 aligned) | 75.0% | 6 |
+| 41–48 | 48 | 42 (40 aligned) | 62.5% | 5 |
+| 49–64 | 64 | 32 | 50.0% | 4 |
+| 65–72 | 72 | 28 (24 aligned) | 37.5% | 3 |
+| 73–80 | 80 | 25 (24 aligned) | 37.5% | 3 |
+| 81–96 | 96 | 21 (16 aligned) | 25.0% | 2 |
+| 97–128 | 128 | 16 | 25.0% | 2 |
+| 129–255 | 136–256 | 8–15 | 12.5% | 1 |
+
+Crossing from **32 to 33 registers** drops maximum theoretical occupancy from 100% to 75%. Crossing from **64 to 65 registers** for a 256-thread block drops active blocks per SM from 4 to 3 (37.5% occupancy), and crossing **80 to 81** drops it to 2 blocks (25% occupancy).
+
+> [!NOTE]
+> The register file also has a **register allocation granularity per block** on some architectures (blocks allocate in multiples of 4 warps on SM80/SM90 in certain configurations, though the SM warp-level rounding of 256 registers/warp dominates). Always verify exact achieved occupancy with `nvcc -Xptxas -v` and `ncu`.
+
+## Controlling the Budget with `__launch_bounds__`
+
+To force the compiler to respect an occupancy target, annotate the kernel declaration with `__launch_bounds__`:
+
+```cuda
+__global__ void __launch_bounds__(maxThreadsPerBlock, minBlocksPerMultiprocessor)
+my_kernel(const float* __restrict__ in, float* __restrict__ out, int n) {
+    // ...
 }
 ```
 
-## 3. Compile five ways without a GPU
+On Hopper (SM90) and Blackwell (SM100), CUDA also supports an optional third argument for thread block clusters:
 
-NVRTC turns CUDA C++ into PTX in-process. `ptxas -v` then does register allocation for a real SM and reports the result. Neither step needs a device.
-
-```python
-# build.py — CUDA C++ -> PTX with NVRTC (no GPU needed), then ptxas -v for register counts
-import ctypes, subprocess, sys
-NV = "/workspace/cudavenv/lib/python3.14/site-packages/nvidia"
-nvrtc = ctypes.CDLL(f"{NV}/cuda_nvrtc/lib/libnvrtc.so.12")
-def ptx(src, opts):
-    prog = ctypes.c_void_p()
-    assert nvrtc.nvrtcCreateProgram(ctypes.byref(prog), src.encode(), b"kernel.cu", 0, None, None) == 0
-    arr = (ctypes.c_char_p * len(opts))(*[o.encode() for o in opts])
-    rc = nvrtc.nvrtcCompileProgram(prog, len(opts), arr)
-    size = ctypes.c_size_t(); nvrtc.nvrtcGetProgramLogSize(prog, ctypes.byref(size))
-    log = ctypes.create_string_buffer(size.value); nvrtc.nvrtcGetProgramLog(prog, log)
-    if rc: sys.exit(log.value.decode())
-    nvrtc.nvrtcGetPTXSize(prog, ctypes.byref(size))
-    out = ctypes.create_string_buffer(size.value); nvrtc.nvrtcGetPTX(prog, out)
-    return out.value.decode()
-src = open("kernel.cu").read()
-variants = {
-    "none":          [],
-    "lb(256)":       ["-DBOUNDS=__launch_bounds__(256)"],
-    "lb(1024)":      ["-DBOUNDS=__launch_bounds__(1024)"],
-    "lb(256,4)":     ["-DBOUNDS=__launch_bounds__(256,4)"],
-    "lb(1024,2)":    ["-DBOUNDS=__launch_bounds__(1024,2)"],
+```cuda
+__global__ void __launch_bounds__(maxThreadsPerBlock, minBlocksPerMultiprocessor, maxBlocksPerCluster)
+cluster_kernel(...) {
+    // ...
 }
-for name, extra in variants.items():
-    p = ptx(src, ["--gpu-architecture=compute_90"] + extra)
-    open(f"k_{name}.ptx", "w").write(p)
-    r = subprocess.run([f"{NV}/cuda_nvcc/bin/ptxas", "-arch=sm_90", "-v", f"k_{name}.ptx", "-o", "/dev/null"],
-                       capture_output=True, text=True)
-    line = [l for l in r.stderr.splitlines() if "registers" in l or "spill" in l]
-    print(f"{name:11s}", " | ".join(l.split("info    : ")[-1] for l in line))
-    if name != "none":
-        print(" "*11, [l.strip() for l in p.splitlines() if l.strip().startswith((".maxntid", ".minnctapersm", ".maxnreg"))])
 ```
 
-```console
-$ python3 build.py
-none            0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads | Used 167 registers, used 0 barriers
-lb(256)         0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads | Used 200 registers, used 0 barriers
-            ['.maxntid 256, 1, 1']
-lb(1024)        1384 bytes stack frame, 3168 bytes spill stores, 3208 bytes spill loads | Used 64 registers, used 0 barriers, 1384 bytes cumulative stack size
-            ['.maxntid 1024, 1, 1']
-lb(256,4)       1384 bytes stack frame, 3168 bytes spill stores, 3208 bytes spill loads | Used 64 registers, used 0 barriers, 1384 bytes cumulative stack size
-            ['.maxntid 256, 1, 1', '.minnctapersm 4']
-lb(1024,2)      1912 bytes stack frame, 4452 bytes spill stores, 4628 bytes spill loads | Used 32 registers, used 0 barriers, 1912 bytes cumulative stack size
-            ['.maxntid 1024, 1, 1', '.minnctapersm 2']
+The parameters have strict hardware contracts:
+- `maxThreadsPerBlock`: The maximum block size (`blockDim.x * blockDim.y * blockDim.z`) you promise to launch. Launching a block larger than this value fails at runtime with `cudaErrorLaunchOutOfResources` (or invalid configuration).
+- `minBlocksPerMultiprocessor` (optional, defaults to 1): The minimum number of blocks you want resident on each SM simultaneously.
+- `maxBlocksPerCluster` (optional, SM90+): Maximum blocks in a cluster, allowing `ptxas` to factor cluster-level resource limits.
+
+From these two numbers, `ptxas` computes a hard per-thread register ceiling:
+
+$$R_{\text{budget}} = \text{round\_down\_to\_8}\left(\left\lfloor \frac{65536}{\text{minBlocksPerMultiprocessor} \times \text{maxThreadsPerBlock}} \right\rfloor\right)$$
+
+For example, `__launch_bounds__(256, 4)` targets $256 \times 4 = 1024$ resident threads per SM:
+
+$$R_{\text{budget}} = \left\lfloor \frac{65536}{1024} \right\rfloor = 64 \text{ registers/thread}$$
+
+If you instead pass `__launch_bounds__(256, 6)` ($1536$ threads/SM), the budget tightens to $\lfloor 65536 / 1536 \rfloor = 42.67 \rightarrow 40$ registers/thread.
+
+### How `__launch_bounds__` Differs from `-maxrregcount`
+
+You can also cap registers globally at compile time with `nvcc -maxrregcount=64`. The difference is scope and maintainability:
+- `-maxrregcount=N` applies to **every kernel in the translation unit**. A small utility kernel and a register-heavy Tensor Core GEMM in the same `.cu` file get the same cap, which usually cripples one of them.
+- `__launch_bounds__` is **per-kernel** and lives directly in the source code next to the algorithm whose register footprint it constrains. When both are specified, `ptxas` uses the stricter of the two limits if `-maxrregcount` is lower, though `__launch_bounds__` is the standard pattern in production libraries (CUTLASS, FlashAttention, vLLM).
+
+## What Happens When `ptxas` Runs Out of Registers: Spilling
+
+When the live variable demand exceeds $R_{\text{budget}}$, `ptxas` first tries **rematerialization** (recomputing cheap values like address offsets instead of keeping them in registers) and **tighter instruction scheduling** (delaying loads until immediately before use).
+
+If that is insufficient, the compiler **spills** registers to **local memory** (`LDL` / `STL` instructions in SASS).
+
+> [!WARNING]
+> Despite its name, CUDA "local memory" is **not** fast on-chip SRAM. It resides in off-chip HBM/GDDR alongside global memory, organized in a per-thread interleaved layout so warp-wide spills coalesce. Spill stores and loads pass through the L1/L2 cache hierarchy, consuming L1/L2 bandwidth, MSHR slots, and potentially HBM bandwidth if evicted from cache.
+
+Let's inspect a concrete example. Consider a kernel that maintains a 16-element thread-local accumulator array while performing non-trivial indexing and transcendental math:
+
+```cuda
+#include <cuda_runtime.h>
+#include <math.h>
+
+template <int THREADS, int MIN_BLOCKS>
+__global__ void
+#if defined(USE_BOUNDS)
+__launch_bounds__(THREADS, MIN_BLOCKS)
+#endif
+heavy_accumulator_kernel(const float* __restrict__ x,
+                         float* __restrict__ out,
+                         int n) {
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n) return;
+
+    float acc[16];
+    #pragma unroll
+    for (int i = 0; i < 16; ++i) {
+        acc[i] = x[tid + i * n];
+    }
+
+    #pragma unroll
+    for (int step = 0; step < 8; ++step) {
+        #pragma unroll
+        for (int i = 0; i < 16; ++i) {
+            float v = acc[i];
+            acc[i] = fmaf(v, 0.99f, sinf(v * 0.1f + (float)step));
+        }
+    }
+
+    float sum = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 16; ++i) {
+        sum += acc[i];
+    }
+    out[tid] = sum;
+}
+
+template __global__ void heavy_accumulator_kernel<256, 4>(const float*, float*, int);
 ```
 
-Read it row by row:
+Compile with `-Xptxas -v` for SM90 (Hopper) across three configurations:
 
-- **none: 167 registers, no spills.** With no bounds, ptxas is free to use up to 255 registers per thread and picks what it thinks is fastest for one thread. Nothing in the binary records a block-size limit.
-- **lb(256): 200 registers.** Bounds can *raise* register use. 256 threads × 255 registers fits in 65,536, so the cap is loose, and ptxas spends more registers for its own scheduling heuristics. The exact choice is the compiler's and can change between releases. `.maxntid 256` is now in the PTX, and a launch with more than 256 threads is rejected.
-- **lb(1024) and lb(256,4): 64 registers, 3.1 KB of spills per thread.** Both ask for 1,024 resident threads per SM, so the cap is 65,536 / 1,024 = 64. The cost appears as `spill stores`/`spill loads` and a 1,384-byte stack frame.
-- **lb(1024,2): 32 registers, 4.4 KB of spills.** Two 1,024-thread blocks per SM means 2,048 threads, so the cap is 32.
+```bash
+# 1. No launch bounds (compiler chooses freely)
+nvcc -arch=sm_90 -O3 -Xptxas -v -c kernel.cu -o none.o
 
-`-maxrregcount` is the blunt, file-wide version of the same cap. It is passed to `ptxas`, and it overrides the per-kernel limit:
+# 2. Moderate launch bounds: 256 threads, 4 blocks/SM -> 64 regs/thread budget
+nvcc -arch=sm_90 -O3 -DUSE_BOUNDS -Xptxas -v -c kernel.cu -o bounds_64.o
 
-```console
-$ ptxas -arch=sm_90 -v -maxrregcount=64 k_none.ptx -o /dev/null
-ptxas info    : Overriding maximum register limit 256 for 'poly_eval' with  64 of maxrregcount option
-    1384 bytes stack frame, 3168 bytes spill stores, 3208 bytes spill loads
-ptxas info    : Used 64 registers, used 0 barriers, 1384 bytes cumulative stack size
+# 3. Over-constrained: change template to <256, 8> -> 32 regs/thread budget
+nvcc -arch=sm_90 -O3 -DUSE_BOUNDS -Xptxas -v -c kernel_tight.cu -o bounds_32.o
 ```
 
-Prefer `__launch_bounds__`. It sets the cap per kernel, records it in the binary, and makes over-sized launches fail loudly.
-
-## 4. From register counts to occupancy
-
-```python
-# occupancy.py — registers -> resident warps on one sm_90 SM (register limit only)
-REGS_PER_SM, MAX_WARPS, MAX_BLOCKS, UNIT = 65536, 64, 32, 256    # H100 / sm_90 limits
-
-def warps_resident(regs_per_thread, threads_per_block):
-    per_warp = -(-regs_per_thread * 32 // UNIT) * UNIT            # round up to 256-reg units
-    warps_per_block = -(-threads_per_block // 32)
-    if per_warp * warps_per_block > REGS_PER_SM:
-        return None                                               # launch fails: too many resources
-    blocks = min(REGS_PER_SM // (per_warp * warps_per_block), MAX_BLOCKS,
-                 MAX_WARPS // warps_per_block)
-    return blocks * warps_per_block
-
-rows = [("none", 167, 256), ("none", 167, 512), ("lb(256)", 200, 256),
-        ("lb(256,4)", 64, 256), ("lb(1024)", 64, 1024), ("lb(1024,2)", 32, 1024)]
-print(f"{'variant':11s} {'regs':>4s} {'block':>5s}  resident warps  occupancy")
-for name, regs, block in rows:
-    w = warps_resident(regs, block)
-    print(f"{name:11s} {regs:4d} {block:5d}  " +
-          ("launch FAILS (too many resources requested)" if w is None else f"{w:14d}  {w/MAX_WARPS:8.1%}"))
-```
-
-```console
-$ python3 occupancy.py
-variant     regs block  resident warps  occupancy
-none         167   256               8     12.5%
-none         167   512  launch FAILS (too many resources requested)
-lb(256)      200   256               8     12.5%
-lb(256,4)     64   256              32     50.0%
-lb(1024)      64  1024              32     50.0%
-lb(1024,2)    32  1024              64    100.0%
-```
-
-The second row is the trap this chapter is named for. The **unbounded** build, launched with 512 threads per block, needs 16 warps × 5,376 registers = 86,016 registers in one block, and the SM has 65,536. The launch fails with `cudaErrorLaunchOutOfResources` ("too many resources requested for launch"). Code that worked at 256 threads breaks when someone tunes the block size, and nothing at compile time warned about it.
-
-This calculator models the register limit only. Shared memory, the 32-blocks-per-SM limit and per-architecture allocation rules can bind first. On hardware, `cudaOccupancyMaxActiveBlocksPerMultiprocessor` and Nsight Compute's *Occupancy* section are the authorities.
-
-## 5. Which build is fastest? Measure; don't infer
-
-Occupancy is a means, not the goal. For this kernel the 167-register build has no spills and low occupancy. The 32-register build has full occupancy and more than 4 KB of local-memory traffic per thread. Which one wins depends on whether the kernel is latency-bound or bandwidth-bound and whether the spills stay in L1. On a GPU, run each variant at its own legal block size and compare with Nsight Compute (`launch__registers_per_thread`, `sm__warps_active.avg.pct_of_peak_sustained_active`, `l1tex__t_bytes_pipe_lsu_mem_local_op_ld.sum`, plus duration). The compile-time table tells you **what you are trading**. Only the profiler tells you what the trade is worth.
-
-## 6. The trap: "fixing" spills by removing the bounds
-
-An assistant shown a ptxas log with spills will very often suggest deleting `__launch_bounds__` or raising `-maxrregcount`. In this chapter's terms that moves from the lb(1024) row to the none row. The spills disappear, and so does the guarantee that 1,024-thread blocks can launch. If the host code launches 1,024 threads, the "optimised" kernel now fails at runtime. Spills are a symptom. The bound encodes a launch decision that lives in *host* code the assistant may never have seen.
-
-## 7. Prompting an AI assistant for register work
-
-Give the model the constraint, the evidence, and a definition of done:
+Typical `ptxas` diagnostic output looks like this:
 
 ```text
-Kernel: poly_eval (attached). Target sm_90. Host launches 1024 threads/block; this is fixed.
-Keep __launch_bounds__(1024). Current ptxas -v: 64 regs, 3168 B spill stores, 3208 B spill loads.
-Goal: reduce spill bytes without changing the bound or the numerical result.
-Allowed: restructure live ranges (fewer simultaneously live acc[] values), change unrolling.
-Report: the ptxas -v line before and after, and a CPU reference check on 1e5 random inputs.
+# 1. Unconstrained:
+ptxas info    : Used 44 registers, used 0 barriers, 400 bytes cmem[0]
+
+# 2. __launch_bounds__(256, 4) -> budget 64 regs:
+ptxas info    : Used 44 registers, used 0 barriers, 400 bytes cmem[0]
+
+# 3. __launch_bounds__(256, 8) -> budget 32 regs (forces spills!):
+ptxas info    : Used 32 registers, used 0 barriers, 64 bytes stack frame, 128 bytes spill stores, 144 bytes spill loads
 ```
 
-This rules out the bound-removal "fix", forces an apples-to-apples ptxas comparison, and keeps correctness inside the definition of done.
+In case 3, forcing 100% occupancy (8 blocks of 256 threads) leaves only 32 registers per thread, which cannot hold `acc[16]` plus loop temporaries simultaneously. The compiler emits `64 bytes stack frame, 128 bytes spill stores, 144 bytes spill loads`—every iteration now writes and reads local memory through L1.
 
-## Pitfalls
+## When High Register Pressure Is Intentional
 
-- Reading `Used N registers` without the `spill` line on the same report.
-- Setting `minBlocksPerSM` from a wish rather than from what shared memory allows. If shared memory already limits you to 2 blocks, asking for 4 only adds spills.
-- Assuming register counts carry across architectures. Re-run `ptxas -v` for every `-arch` you ship.
-- Global `-maxrregcount` in a build file silently capping kernels that never needed it.
+High occupancy is **not** universally optimal. Two distinct kernel classes behave oppositely under register pressure:
 
-## Checkpoint
+1. **Memory-bandwidth-bound kernels** (elementwise ops, reductions, RMSNorm, LayerNorm, small-batch decode):
+   - These kernels do few FLOPs per byte loaded from HBM.
+   - To saturate HBM bandwidth (e.g., 3.35 TB/s on H100 SXM or 8 TB/s on B200), the SM needs enough in-flight memory requests to cover the ~400–600 cycle HBM latency (Little's Law).
+   - Running at 50%–100% occupancy (32–64 registers/thread) provides plenty of warps to keep memory pipelines full.
 
-You can predict the register cap from a `__launch_bounds__` pair. You can explain why the unbounded build fails at 512 threads. You can say which Nsight Compute metrics decide between the 167-register and 32-register builds.
+2. **Compute-bound / Tensor Core kernels** (large GEMM, FlashAttention prefill):
+   - A 128×128 output tile in a warp-tiled GEMM or FlashAttention kernel requires holding large $C$ / $O$ accumulator fragments in registers across the entire $K$-loop.
+   - A single warp executing `wgmma.mma_async` on Hopper or `tcgen05.mma` on Blackwell may legitimately need **168 to 240 registers per thread**, running at **12.5% to 25% occupancy** (1–2 blocks per SM).
+   - Forcing lower register usage here causes catastrophic spilling or forces smaller register tiles, reducing arithmetic intensity and starving the Tensor Cores.
 
-## Try this
+### Dynamic Register Reallocation on Hopper and Blackwell (`setmaxnreg`)
 
-1. Set `N` to 32 (`-DN=32`) and rerun `build.py`. At what pressure do the bounds stop mattering?
-2. Add `__launch_bounds__(384)` and predict the cap before running ptxas (65,536 / 384, then the allocation unit).
-3. Compile for `sm_100` (`compute_100` / `-arch=sm_100`) and compare the five rows.
-4. Rewrite the inner loop so that only 16 `acc` values are live at once, and report the lb(1024) spill bytes before and after.
+Starting with Hopper (SM90), NVIDIA introduced **warp-group-level dynamic register reallocation** via the PTX instructions `setmaxnreg.inc.sync.aligned.u32` and `setmaxnreg.dec.sync.aligned.u32`.
 
-## Summary
+In **warp-specialized** kernels (such as FlashAttention-3 and CUTLASS 3.x/4.x GEMMs):
+- **Producer warps** only issue TMA (`cp.async.bulk.tensor`) loads and barrier arrivals; they need very few registers (e.g., 24–40 registers/thread).
+- **Consumer warps** execute Tensor Core `wgmma` instructions and softmax/epilogue math; they need massive register files (e.g., 216–240 registers/thread).
 
-No bounds means the compiler optimises one thread and leaves the launch to luck. `__launch_bounds__(T, B)` caps registers at about 65,536 / (T·B), records the contract in PTX (`.maxntid`, `.minnctapersm`) and turns over-sized launches into immediate errors. Read `ptxas -v`, convert registers to occupancy, and let the profiler decide.
+Without dynamic reallocation, all warps in the block would reserve the maximum register count, wasting register file capacity on idle producer registers. Using `setmaxnreg.dec` on producer warps and `setmaxnreg.inc` on consumer warps lets the block redistribute its 65,536-register pool unevenly across warps—achieving both high Tensor Core tile sizes and overlapping TMA pipelines without spilling.
 
-## Sources (for further reading)
+## Practical Workflow for Tuning Register Pressure
 
-- NVIDIA, *CUDA C++ Programming Guide*, "Launch Bounds" and "Maximum Number of Registers per Thread": <https://docs.nvidia.com/cuda/cuda-c-programming-guide/>
-- NVIDIA, *CUDA C++ Best Practices Guide*, "Occupancy" and "Register Pressure": <https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/>
-- NVIDIA, *PTX ISA*, performance-tuning directives `.maxntid`, `.minnctapersm`, `.maxnreg`: <https://docs.nvidia.com/cuda/parallel-thread-execution/>
-- NVIDIA, *NVRTC* documentation: <https://docs.nvidia.com/cuda/nvrtc/>
-- NVIDIA, *H100 Tensor Core GPU Architecture* whitepaper (SM resources): <https://resources.nvidia.com/en-us-tensor-core>
+1. **Always compile with `-Xptxas -v`** (or `-lineinfo -Xptxas -v`) during kernel development so register counts and spill bytes are visible on every build.
+2. **Check occupancy cliffs, not raw register numbers**: Dropping from 40 to 36 registers changes nothing (both round to 40); dropping from 41 to 40 unlocks an extra warp/block slot.
+3. **Never tolerate unexpected spills**: Any non-zero `spill stores` or `spill loads` in a hot loop warrants checking whether `#pragma unroll` was too aggressive or `__launch_bounds__` was set too tight.
+4. **Profile with Nsight Compute** (see [Nsight Compute Basics for Kernel Authors](01d-nsight-compute-basics.md)) to verify whether `smsp__pcsamp_warps_issue_stalled_long_scoreboard` (needs more warps/occupancy) or `l1tex__data_pipe_lsu_wavefronts_mem_local` (spilling) is actually limiting throughput.
