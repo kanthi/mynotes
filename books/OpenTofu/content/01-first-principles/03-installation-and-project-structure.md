@@ -4,166 +4,166 @@ title: Installation and Project Structure
 
 # Installation and Project Structure
 
-Pin the binary before you pin the providers. This chapter installs OpenTofu 1.13.2, checks that the binary is that release, and lays out a repository that a second engineer can clone.
+A reproducible OpenTofu workflow starts with deterministic binary installation, verified provider locks, and a repository layout that separates environment state from reusable module logic.
 
-## Learning goals
+## Installing OpenTofu
 
-- Install 1.13.2 on Linux, and know the macOS, Windows, and container equivalents
-- Confirm the version before trusting a plan
-- Create a one-resource project that applies
-- Name files so a stranger can find variables, and ignore the files that must not be committed
+In production CI/CD and engineering workstations, install OpenTofu via signed system packages, a version manager such as `tenv`, or pinned container images.
 
-## Installing OpenTofu: Linux, macOS, Windows, and Containerized Options
-
-The worked path in this book is Linux, with the version selected by a runtime manager so the repository and the laptop agree.
-
-**Linux, pinned with mise.** mise ships an OpenTofu backend. From the project directory:
+### Package Managers and Standalone Installer
 
 ```bash
-mise use opentofu@1.13.2
-mise exec -- tofu version
-```
+# macOS (Homebrew)
+brew install opentofu
 
-A global install is `mise use -g opentofu@1.13.2`. The project file mise writes belongs in git. A laptop without mise can install the same release from the official installer, which also configures the project's apt or rpm repository:
+# Arch Linux
+sudo pacman -S opentofu
 
-```bash
-curl --proto '=https' --tlsv1.2 -fsSL \
-  https://get.opentofu.org/install-opentofu.sh -o install-opentofu.sh
+# Debian / Ubuntu (official OpenTofu APT repository via installer script)
+curl --proto '=https' --tlsv1.2 -fsSL https://get.opentofu.org/install-opentofu.sh -o install-opentofu.sh
 chmod +x install-opentofu.sh
 ./install-opentofu.sh --install-method deb
+rm -f install-opentofu.sh
+
+# Verify installation
+tofu version
 ```
 
-`--install-method rpm` is the dnf/yum equivalent. The package name is `tofu`. An apt repository that tracks "latest" will walk off 1.13 the day 1.14 ships. A pin beats a floating distro package for this book.
-
-**macOS.** Homebrew's `brew install opentofu` is the OpenTofu tap and tracks current. For 1.13.2 specifically, use mise or the release tarball. 1.13 requires macOS 13 or newer. Official 32-bit builds are gone.
-
-**Windows.** Install the signed 1.13.2 package from the OpenTofu GitHub release, or the OpenTofu package in winget, and confirm the version in the next section. Windows on ARM64 is supported in 1.13. There is no official 32-bit build. WinRM provisioners are gone in this series. Use OpenSSH if a provisioner must reach Windows, and prefer not to use a provisioner at all (chapter 10).
-
-**Containers.** The project publishes images at `ghcr.io/opentofu/opentofu`. Pin the tag:
+For teams managing multiple repositories pinned to different OpenTofu minor versions (`1.8.x`, `1.9.x`, `1.10.x`), use **`tenv`**, which reads `.opentofu-version` files automatically:
 
 ```bash
-docker run --rm ghcr.io/opentofu/opentofu:1.13.2 version
+# Pin the repository's OpenTofu version
+echo "1.10.0" > .opentofu-version
+tenv tofu install
 ```
 
-Mount the working directory when you init or plan. `latest` is not a pin. The `minimal` tag is the one to copy a binary out of when you build your own image.
+In CI/CD pipelines, pin the official distroless/minimal image by digest or exact tag:
 
-## Verifying Your Installation and Checking Versions
+```yaml
+image: ghcr.io/opentofu/opentofu:1.10.0-minimal
+```
 
-`tofu version` prints the release and the platform. You want `1.13.2` on the platform you will apply from. A plan created on 1.13.2 should be applied by 1.13.2. Providers have their own versions, printed by `tofu version` after init and locked in `.terraform.lock.hcl`.
+### CLI Configuration and Plugin Caching
 
-Three versions are in play, and mixing them up wastes an afternoon:
+OpenTofu reads `~/.tofurc` (or the path in `TF_CLI_CONFIG_FILE`) for local caching and mirror settings. Enabling `plugin_cache_dir` avoids re-downloading hundreds of megabytes of provider binaries across workspaces:
 
-| Version | Where it lives | What breaks if it floats |
-|---------|----------------|--------------------------|
-| OpenTofu | `tofu version`, `.terraform-version`, mise | Language and state behaviour |
-| Provider | `required_providers` and the lock file | Arguments the resource accepts |
-| Module | `source` and `version` on a `module` block | Inputs the child expects |
-
-`required_version = "~> 1.13.0"` refuses to run on 1.12 and on 1.14. That pessimism is correct for a book pin. Widen it only when you have read the changelog.
-
-## The Minimal Working Project
-
-Create a directory with one file, `main.tf`, containing the `random_pet` configuration from chapter 2. Then:
+```hcl
+# ~/.tofurc
+plugin_cache_dir = "$HOME/.cache/opentofu/plugins"
+```
 
 ```bash
-tofu init
-tofu plan -out=tfplan
-tofu apply tfplan
-tofu output name
+mkdir -p ~/.cache/opentofu/plugins
 ```
 
-Init creates `.terraform/` and `.terraform.lock.hcl`. Plan writes a binary plan. Apply updates `terraform.tfstate`. Output prints the pet name. A second `tofu plan` should report no changes.
+> [!WARNING]
+> Do not share a single `plugin_cache_dir` across concurrent `tofu init` processes on the same host without filesystem locking or `TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=true` awareness. Parallel writes to the same cache directory can corrupt extracted provider binaries. In CI, either pre-populate a read-only cache or isolate caches per job.
 
-Delete the experiment with `tofu destroy` when you are done with it. The state file is not a secret worth keeping for a pet name, and it is a secret-shaped file the moment a real resource lands in it.
+## File Extensions: `.tofu` vs `.tf`
 
-## Directory Layout Conventions: Single Project vs. Modular Organization
+OpenTofu loads all `*.tf`, `*.tofu`, `*.tf.json`, and `*.tofu.json` files in the root directory of a module. When both a `.tf` and a `.tofu` file share the same base name (for example, `versions.tf` and `versions.tofu`), **OpenTofu loads only the `.tofu` file and ignores the `.tf` file**.
 
-A single project is one root module: the directory where you run `tofu`.
+Use this precedence rule deliberately:
+- Keep standard cross-compatible configuration in `*.tf`.
+- Place OpenTofu-specific syntax—such as `encryption {}` blocks or `ephemeral` variable declarations—in `*.tofu` files if a shared module must remain parseable by legacy Terraform tooling.
+- For greenfield OpenTofu-only repositories, either `*.tofu` or `*.tf` works consistently; pick one convention and enforce it in CI.
+
+## Production Project Layout
+
+A single root module containing all environments (dev, staging, prod) in one state file creates an unacceptable blast radius: a syntax error or state lock in dev blocks prod deployments. Separate state boundaries by environment while sharing logic through versioned modules.
 
 ```text
-network/
-├── main.tf            # resources, or a thin file that calls modules
-├── variables.tf       # input variables
-├── outputs.tf         # outputs
-├── versions.tf        # required_version and required_providers
-├── providers.tf       # provider configuration
-├── terraform.tfvars   # values for this environment, if not secret
-├── .terraform.lock.hcl
-└── .terraform-version
+infra-platform/
+├── .opentofu-version
+├── .gitignore
+├── modules/
+│   └── vpc-network/
+│       ├── main.tf
+│       ├── variables.tf
+│       ├── outputs.tf
+│       ├── versions.tf
+│       └── tests/
+│           └── vpc.tftest.hcl
+└── environments/
+    ├── dev/
+    │   ├── backend.tofu        # Remote state + client-side encryption
+    │   ├── versions.tf         # required_version and required_providers
+    │   ├── providers.tf        # Provider configuration (region, default_tags)
+    │   ├── variables.tf
+    │   ├── locals.tf
+    │   ├── main.tf             # Composes modules/vpc-network, etc.
+    │   ├── outputs.tf
+    │   ├── terraform.tfvars    # Non-secret environment inputs
+    │   └── .terraform.lock.hcl # Committed provider checksums
+    └── prod/
+        ├── backend.tofu
+        ├── versions.tf
+        ├── providers.tf
+        ├── variables.tf
+        ├── locals.tf
+        ├── main.tf
+        ├── outputs.tf
+        ├── terraform.tfvars
+        └── .terraform.lock.hcl
 ```
 
-Filenames are convention. OpenTofu loads every `.tf` and `.tofu` file in the directory and ignores the names. The split exists so a reviewer knows where to look.
+### Version Pinning in `versions.tf`
 
-A modular organisation pulls reusable blocks into child modules (chapter 8) and keeps each environment or each account as its own root module with its own state. That is the layout chapter 14 uses for production. Start in one directory until the pet example is boring. Splitting early hides the tool behind a forest of folders.
+Always constrain both the OpenTofu CLI version and every provider using pessimistic (`~>`) constraints so `tofu init -upgrade` cannot pull a breaking major release:
 
-## Configuration File Naming Rules: main.tf, variables.tf, and Beyond
+```hcl
+terraform {
+  required_version = ">= 1.9.0, < 2.0.0"
 
-| File | Put it here |
-|------|-------------|
-| `versions.tf` | `terraform` block: version, providers, backend, encryption |
-| `variables.tf` | `variable` blocks only |
-| `outputs.tf` | `output` blocks only |
-| `providers.tf` | `provider` blocks |
-| `main.tf` | Resources, or module calls, when the file stays readable |
-| `*.tfvars` | Values. Not logic |
-| `*.tofu` | OpenTofu-only syntax you must not let Terraform parse |
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.80"
+    }
+  }
+}
+```
 
-Do not use override files (`override.tf`) to smuggle a local tweak. They merge in a way reviewers miss. A variable does the same job in the open.
+## Multi-Platform Lockfiles and `.gitignore`
 
-JSON (`.tf.json`) is valid and a poor authoring format. Generate HCL, or generate JSON from a tool and review the diff. Hand-written JSON configurations rot.
+Commit `.terraform.lock.hcl` to Git. If developers work on macOS (`darwin_arm64`) while CI runs on Linux (`linux_amd64`), a lockfile generated on macOS alone will fail `tofu init -lockfile=readonly` in CI because the Linux binary hash is missing. Generate hashes for all target platforms up front:
 
-## .terraform-version, .gitignore, and Essential Project Files
+```bash
+tofu providers lock \
+  -platform=linux_amd64 \
+  -platform=linux_arm64 \
+  -platform=darwin_arm64
+```
 
-`.terraform-version` contains `1.13.2`. tfenv, tofuenv, and tenv read it. mise users can rely on `mise.toml` instead. One pin, not both, unless you have checked they agree.
-
-Commit:
-
-- `*.tf`, `*.tofu`, `*.tfvars` that hold no secrets
-- `.terraform.lock.hcl`
-- `.terraform-version` or `mise.toml`
-- A `README` with the init/plan/apply commands
-
-Never commit:
-
-- `.terraform/` (provider binaries)
-- `terraform.tfstate` and `terraform.tfstate.backup`
-- `*.tfplan` and `tfplan` (plans can contain sensitive values)
-- `crash.log`
-- `*.auto.tfvars` or `secret.auto.tfvars` if they hold credentials
-- `.terraformrc` when it contains tokens
-
-A `.gitignore` that encodes that list belongs in the first commit, before the first apply. The expensive mistake is committing a state file once. History keeps it after you delete the working copy.
-
-`TF_VAR_name` environment variables fill variable `name`. Prefer them for secrets. Chapter 12 is the full rule. Chapter 5 is how variables are declared so that path works.
-
-## Starter `.gitignore` for every OpenTofu repository
-
-Commit this `.gitignore` before your very first `tofu init`:
+Configure `.gitignore` to exclude local plugin directories, plaintext state, and binary plan files:
 
 ```gitignore
-# Local provider binaries and module caches
-.terraform/
+# Local .terraform directories
+**/.terraform/*
 
-# State files and backups (never commit)
+# Never commit state files or backups (they contain secrets)
 *.tfstate
 *.tfstate.*
 
-# Saved plans (can contain sensitive values)
+# Never commit saved binary plan files
 *.tfplan
 tfplan
 
-# Crash logs and local secret overrides
+# Exclude override files used only for local debugging
+override.tf
+override.tofu
+*_override.tf
+*_override.tofu
+
+# Crash logs
 crash.log
 crash.*.log
-*.auto.tfvars
-override.tf
-override.tf.json
-.terraformrc
-terraform.rc
 ```
 
-## Summary
+## Common Setup Failure Modes
 
-- Pin `1.13.2` with `mise`, the container image, or `.terraform-version`, then verify with `tofu version`.
-- `required_version = "~> 1.13.0"` enforces the series pin; commit `.terraform.lock.hcl` alongside your `.tf` files.
-- Keep `.terraform/`, `*.tfstate*`, and `*.tfplan` out of Git from commit zero.
+1. **Missing Platform Hashes in CI**: Running `tofu init` on macOS and pushing `.terraform.lock.hcl` without `-platform=linux_amd64` causes CI pipelines running `tofu init -lockfile=readonly` to fail. Fix by running `tofu providers lock` with all team and CI architectures.
+2. **Accidental State Commits**: Initializing without a remote backend writes `terraform.tfstate` locally. Always configure `backend.tofu` before the first `tofu apply` and enforce `.gitignore` plus pre-commit secret scanning.
+3. **Unpinned `required_providers`**: Omitting `version` in `required_providers` causes `tofu init` on a fresh machine without a lockfile to pull the latest major provider release, introducing unexpected resource replacement diffs.
+
+For details on airgapped provider mirroring, see [OCI Registries and Airgapped Mirrors](../03-providers-and-state/08-oci-registries-and-airgapped-mirrors.md). To start writing configuration blocks, continue to [HCL Syntax and Language Fundamentals](../02-language/04-hcl-syntax.md).

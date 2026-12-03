@@ -4,267 +4,190 @@ title: 'Refactoring Without Replacement: moved, removed and Deprecations'
 
 # Refactoring Without Replacement: moved, removed and Deprecations
 
-OpenTofu matches configuration to state **by address**. Rename `aws_instance.web` to `aws_instance.frontend` and, as far as the plan is concerned, one object vanished from the configuration and a new one appeared. The plan therefore says *destroy one, create one*. For a stateless VM that is an outage. For a database or a bucket it is data loss with a green checkmark.
+OpenTofu tracks infrastructure by comparing **configuration addresses** (the resource and module paths in `.tf`/`.tofu` files) against **state addresses** (the paths recorded in the state file). When you rename a resource, convert `count` to `for_each`, or extract resources into a child module, OpenTofu sees the old address disappear and the new address appear. Without explicit refactoring directives, `tofu plan` proposes destroying live production infrastructure and recreating it from scratch.
 
-This chapter covers the three declarative tools that let a configuration change shape without touching what it manages. `moved` changes an address. `removed` stops managing an object without destroying it. `deprecated` warns module callers before a breaking change lands.
+Declarative `moved`, `removed`, and `deprecated` constructs let you evolve configurations and module APIs safely through normal Git pull requests and CI/CD pipelines—replacing brittle, manual `tofu state mv` and `tofu state rm` commands.
 
-> [!WARNING]
-> Before using a refactoring pattern in production, run `tofu plan` and confirm the plan contains no unexpected destroys.
+## How `moved` Blocks Rewrite State Addresses
 
-## Learning goals
+A `moved` block instructs OpenTofu during `tofu plan` and `tofu apply` to update an existing state object's address from `from` to `to` before computing the diff. If the underlying resource attributes match, the plan reports zero creates and zero destroys.
 
-- Write `moved` blocks for renames, `count`/`for_each` changes, module renames and module splits
-- Know when a whole-resource move applies to every instance and when an instance key makes it instance-specific
-- Retire a resource from management with `removed` and `destroy = false`, and run a cleanup provisioner with `destroy = true`
-- Plan the lifetime of these blocks in shared modules, and warn callers with `deprecated`
-
-## `moved`: change the address, keep the object
+### Renaming a Resource or Changing `count` to `for_each`
 
 ```hcl
-resource "aws_instance" "b" {
-  count = 2
-  # ...
+# Before:
+# resource "aws_s3_bucket" "logs" {
+#   count  = 2
+#   bucket = "acme-logs-${count.index}"
+# }
+
+# After:
+locals {
+  log_buckets = {
+    app   = "acme-logs-0"
+    audit = "acme-logs-1"
+  }
+}
+
+resource "aws_s3_bucket" "archive" {
+  for_each = local.log_buckets
+  bucket   = each.value
 }
 
 moved {
-  from = aws_instance.a
-  to   = aws_instance.b
+  from = aws_s3_bucket.logs[0]
+  to   = aws_s3_bucket.archive["app"]
+}
+
+moved {
+  from = aws_s3_bucket.logs[1]
+  to   = aws_s3_bucket.archive["audit"]
 }
 ```
 
-Before planning `aws_instance.b`, OpenTofu looks for an object at `aws_instance.a` in state. If it finds one, it re-addresses the object and plans as if it had always been `b`. Both addresses here name the *whole resource*, so `a[0]` becomes `b[0]` and `a[1]` becomes `b[1]` without listing them. A configuration that never had `a` (a fresh environment using the same module) simply ignores the block.
+### Moving Resources Into or Between Modules
 
-### Changing how many: instance keys
-
-Once either address carries an instance key, the move is about **specific instances**:
+When extracting inline root resources into a child module (or splitting one module into two), `moved` blocks map across module boundaries:
 
 ```hcl
-# single resource -> for_each: keep the old object as "small"
-moved {
-  from = aws_instance.a
-  to   = aws_instance.a["small"]
+module "network" {
+  source = "../../modules/network"
+  name   = "prod"
 }
 
-# for_each key renamed
 moved {
-  from = aws_instance.b["small"]
-  to   = aws_instance.b["tiny"]
+  from = aws_vpc.main
+  to   = module.network.aws_vpc.this
 }
 
-# count -> for_each, one block per index
 moved {
-  from = aws_instance.c[0]
-  to   = aws_instance.c["small"]
-}
-moved {
-  from = aws_instance.c[1]
-  to   = aws_instance.c["tiny"]
-}
-
-# count -> single, keeping index 2
-moved {
-  from = aws_instance.d[2]
-  to   = aws_instance.d
+  from = aws_subnet.private
+  to   = module.network.aws_subnet.private
 }
 ```
 
-Adding `count` to a resource that had none makes OpenTofu move the existing object to `[0]` automatically, unless a `moved` block mentions that resource. Write the block anyway. The next reader sees intent instead of an implicit rule.
+Notice that moving an entire indexed resource (`aws_subnet.private` with `for_each` or `count`) preserves all element keys automatically when both `from` and `to` use the same indexing scheme.
 
-The common trap is switching `count` to `for_each` over the same list. Without `moved` blocks, every instance is destroyed and recreated, because `[0]` and `["web"]` are different addresses.
+### Chaining `moved` Blocks Across Releases
 
-### Modules
-
-Renaming a module call moves everything under it:
-
-```hcl
-module "b" {
-  source = "../modules/example"
-}
-
-moved {
-  from = module.a
-  to   = module.b
-}
-```
-
-`module.a.aws_instance.example` becomes `module.b.aws_instance.example`, for every instance if the call used `count` or `for_each`. Adding `count` to a module call works like adding it to a resource. Pick the key that inherits the existing objects:
-
-```hcl
-module "a" {
-  source = "../modules/example"
-  count  = 3
-}
-
-moved {
-  from = module.a
-  to   = module.a[2]   # existing objects become instance 2; 0 and 1 are created
-}
-```
-
-### Splitting a module
-
-A module that grew too big can be split into `x` and `y` while existing users upgrade in place. The original module becomes a **shim**: it calls the two new modules and records where each resource went.
-
-```hcl
-# the original module, now a shim
-module "x" {
-  source = "../modules/x"   # holds aws_instance.a and .b
-}
-
-module "y" {
-  source = "../modules/y"   # holds aws_instance.c
-}
-
-moved {
-  from = aws_instance.a
-  to   = module.x.aws_instance.a
-}
-moved {
-  from = aws_instance.b
-  to   = module.x.aws_instance.b
-}
-moved {
-  from = aws_instance.c
-  to   = module.y.aws_instance.c
-}
-```
-
-Addresses in `moved` are resolved **relative to the module that declares them**, and a module may only make statements about its own objects and its children's. So this breaks the usual "child module is a closed box" rule, and only makes sense when one team ships all three modules together. If the target call uses `count` or `for_each`, name the instance: `to = module.new[2].aws_instance.example`.
-
-### What `moved` cannot do
-
-- Turn a managed `resource` into a `data` source.
-- Move between resource *types* unless the provider supports migrating from the old type. Check its documentation.
-- Apply to `ephemeral` blocks, which are never in state.
-
-### The lifetime of a `moved` block
-
-Removing a `moved` block is a **breaking change**. Any state still at the old address will plan a destroy. In a module other people consume, keep historical moves indefinitely. When an object moves twice, chain the blocks so both kinds of user can upgrade:
+If a resource is refactored multiple times (`A -> B` in v1.1, then `B -> C` in v1.2), keep both `moved` blocks or chain them (`A -> B` and `B -> C`):
 
 ```hcl
 moved {
-  from = aws_instance.a
-  to   = aws_instance.b
+  from = aws_security_group.web
+  to   = aws_security_group.ingress
 }
+
 moved {
-  from = aws_instance.b
-  to   = aws_instance.c
+  from = aws_security_group.ingress
+  to   = module.edge.aws_security_group.ingress
 }
 ```
 
-In a private root configuration with a known set of states, you may delete the blocks once every state has applied the version that contains them.
+> [!IMPORTANT]
+> Never delete `moved` blocks from a shared module until every downstream environment (dev, staging, prod, and any external consumers) has applied a version containing them. If `prod` jumps directly from v1.0 to v1.3 and the `moved` block was deleted in v1.3, `prod` will destroy and recreate the resource. For public or multi-team modules, keep `moved` blocks until the next major breaking release.
 
-## `removed`: stop managing, keep the object
+### Constraints on `moved`
 
-Deleting a `resource` block plans a destroy. To hand an object over to another configuration, another tool or a human, delete the block and replace it with:
+- Both `from` and `to` must refer to the **same resource type** (for example, you cannot `moved` an `aws_s3_bucket_object` to an `aws_s3_object`; that requires `removed` + `import`).
+- `moved` blocks can only target addresses within the current module or its direct/nested child modules; a child module cannot move a resource out to its parent.
+- `moved` cannot reference dynamic expressions (`var`, `local`, `each`); addresses must be static literal paths.
+
+## Detaching State Safely with `removed`
+
+Introduced in OpenTofu 1.7, the `removed` block lets you drop a resource or module from OpenTofu management without running `tofu state rm` manually from a developer laptop. This is essential when handing a resource off to another state file, migrating to a different provider resource type, or retiring legacy state entries that must remain running in the cloud.
+
+### Retaining Infrastructure (`destroy = false`)
+
+To remove a resource from state while keeping the live cloud object intact, delete the `resource` block and add a `removed` block with `destroy = false`:
 
 ```hcl
 removed {
-  from = aws_instance.web
+  from = aws_iam_role.legacy_ci
+
   lifecycle {
     destroy = false
   }
 }
 ```
 
-The plan then shows the object being removed from state with nothing destroyed, sometimes summarised as "to forget". Rules:
+During `tofu plan`, OpenTofu clearly reports:
 
-- `from` names the resource without instance keys. `aws_instance.web[0]` is invalid.
-- `lifecycle` is optional, but OpenTofu warns when it is missing. State your intent.
-- `destroy = true` behaves exactly like deleting the block, and keeps a written record that the resource once existed.
-
-With `destroy = true`, a `removed` block can carry a destroy-time provisioner, so cleanup that lived on the old resource still runs:
-
-```hcl
-removed {
-  from = aws_s3_bucket.example
-  lifecycle {
-    destroy = true
-  }
-  provisioner "local-exec" {
-    when    = destroy
-    command = "echo 'destroying bucket ${self.bucket}'"
-  }
-}
+```text
+  # aws_iam_role.legacy_ci will no longer be managed by OpenTofu, but will not be destroyed
+  # (destroy = false is set in the lifecycle block)
 ```
 
-The provisioner runs only when both `destroy = true` and `when = destroy` are set. It can reference only `self`, `each.key` and `count.index`, which are what state still knows about the object.
+Once applied, the resource is gone from the state file, and you can delete the `removed` block in a follow-up commit (subject to the same multi-environment rollout rule as `moved`).
 
-`removed` is the reviewable, plan-visible form of `tofu state rm`. Use it in shared code and in pipelines. Keep the CLI for emergencies.
+### Controlled Destruction (`destroy = true`)
 
-### Handover recipe: moving an object to another configuration
+Setting `destroy = true` explicitly signals intent to destroy the removed resource and allows attaching a `provisioner` (for example, a cleanup hook) or `connection` block inside `removed` when the resource block itself is already gone from the codebase.
 
-1. In the receiving configuration, add the `resource` block and an `import` block for the object. Plan: one import, no changes.
-2. Apply the receiving side.
-3. In the giving configuration, replace the `resource` block with `removed { destroy = false }`. Plan: one removed from state, nothing destroyed.
-4. Apply the giving side. Delete the `removed` and `import` blocks in a later change.
+> [!CAUTION]
+> If the target resource has `prevent_destroy = true` in state or is referenced by a `removed` block with `destroy = false` while other live resources still depend on its attributes, `tofu plan` will fail until you remove those references or switch to data sources.
 
-Applying them in the other order leaves a window where nothing manages the object. Leaving out step 3 leaves two configurations fighting over it.
+### Transferring Ownership Between Two State Files
 
-## `deprecated`: warn callers first
+Splitting a monolithic state into smaller state files combines `removed` in the old root with an `import` block (covered in [Provisioners and Importing Existing Infrastructure](10-provisioners-and-import.md)) in the new root:
 
-Refactoring a module's *interface* (renaming an input or an output) needs action from callers. Variables and outputs take a `deprecated` attribute with a migration hint:
+1. **New root**: Add the `resource` block and an `import` block targeting the existing cloud resource ID, then run `tofu apply`. Both states temporarily track the object, which is safe as long as the old root does not modify it.
+2. **Old root**: Delete the `resource` block, add a `removed` block with `lifecycle { destroy = false }`, and run `tofu apply`.
+3. **Cleanup**: Remove the `import` and `removed` blocks once all environments have converged.
+
+## Deprecating Variables and Outputs Without Breaking Callers
+
+Module maintainers frequently need to rename variables, consolidate flat inputs into objects, or retire legacy outputs. Deleting them outright breaks every consumer on upgrade. OpenTofu supports the `deprecated` meta-attribute on both `variable` and `output` blocks.
+
+### Variable Deprecation
+
+Assigning a non-empty string to `deprecated` emits a compiler warning whenever a caller explicitly sets that variable (via a `module` block, `.tfvars`, or `-var`), while leaving callers who do not set it completely silent:
 
 ```hcl
 variable "instance_type" {
-  type       = string
-  default    = null
-  deprecated = "Use var.size instead; instance_type will be removed in v3."
+  type        = string
+  default     = null
+  description = "Legacy single-string instance type."
+  deprecated  = "Use 'compute.instance_type' instead. 'instance_type' will be removed in v3.0.0."
 }
 
-output "public_ip" {
-  value      = aws_instance.web.public_ip
-  deprecated = "Use the public_ips output (a map keyed by instance)."
+variable "compute" {
+  type = object({
+    instance_type = optional(string, "t4g.medium")
+    min_size      = optional(number, 2)
+  })
+  default     = {}
+  description = "Compute sizing configuration."
+}
+
+locals {
+  effective_instance_type = coalesce(var.instance_type, var.compute.instance_type)
 }
 ```
 
-Callers that set the variable or read the output get a warning. Output deprecation warnings appear on `tofu plan` and `tofu apply`, **not** on `tofu validate`, so CI that only validates won't show them.
+### Output Deprecation
 
-## Choosing the tool
+Similarly, adding `deprecated` to an `output` block emits a warning only when a downstream configuration actually references `module.<name>.<output>`:
 
-| You want to | Use | Not |
-|-------------|-----|-----|
-| Rename a resource or module call | `moved` | `tofu state mv` in a pipeline |
-| Switch `count` to `for_each` | `moved` per instance | Hoping keys match |
-| Split a module | Shim module plus `moved` | Asking every caller to run state commands |
-| Stop managing but keep | `removed` with `destroy = false` | Deleting the block |
-| Delete, with cleanup | `removed` with `destroy = true` and a provisioner | Leaving a provisioner on a dead resource |
-| Rename a module input or output | `deprecated` for one release, then remove | A silent breaking change |
+```hcl
+output "endpoint_url" {
+  value       = "https://${aws_lb.this.dns_name}"
+  description = "Primary HTTPS endpoint."
+}
 
-## Diagnosis
+output "lb_dns" {
+  value       = aws_lb.this.dns_name
+  description = "Legacy raw DNS name."
+  deprecated  = "Use 'endpoint_url' instead; 'lb_dns' will be removed in v3.0.0."
+}
+```
 
-| Plan shows | Likely cause | Fix |
-|------------|--------------|-----|
-| `-/+` or destroy plus create after a rename | No `moved` block, or `from` typo | Add or fix `moved` and re-plan until it reports "has moved to" |
-| Every instance replaced after a `count` to `for_each` change | Instance-level moves missing | One `moved` per index-to-key mapping |
-| A destroy after deleting old `moved` blocks | Some state was still at the old address | Restore the blocks |
-| Error on `removed` with `[0]` | Instance key in `from` | Use the bare resource address |
-| Warning: `removed` without `lifecycle` | Intent not stated | Add `lifecycle { destroy = ... }` |
-| No deprecation warnings in CI | Only `tofu validate` runs | Run `tofu plan` in CI |
+> [!TIP]
+> Always include three things in a `deprecated` message: what is deprecated, the exact replacement symbol, and the target major version for removal. Warnings surface directly in CI `tofu plan` output, giving teams time to migrate before a breaking major release.
 
-## Operational care
+## Refactoring Failure Modes
 
-- Make "no destroys" a review gate for refactor PRs. `tofu show -json` on a saved plan makes it scriptable.
-- Put `prevent_destroy` on stateful resources. It turns a missed `moved` into an error instead of an outage.
-- Keep refactors separate from functional changes so the plan diff is only address moves.
-- For shared modules, record moves in the changelog and keep the blocks. For root configurations, put the cleanup PR on a calendar.
-
-## Practice
-
-1. A root module has `aws_instance.app` with `count = 3`. You want `for_each` over `["blue", "green", "canary"]`. Write the `moved` blocks.
-2. You're moving `aws_route53_zone.main` from a monolith into a dedicated DNS configuration. Write both sides of the handover and give the apply order.
-3. Your published module renames output `vpc` to `network`. Plan the deprecation over two releases.
-
-## Recall card
-
-- State is keyed by address. Any rename without `moved` is destroy plus create.
-- A move without instance keys covers all instances. A move with a key covers that instance only.
-- `moved` resolves relative to its module and is a permanent upgrade path in shared modules. Chain repeated moves.
-- `removed { lifecycle { destroy = false } }` forgets without destroying. No instance keys. A destroy-time provisioner runs only with `destroy = true`.
-- `deprecated` on variables and outputs warns callers. Output warnings appear on plan and apply, not validate.
-
-## Sources
-
-- OpenTofu, [Refactoring](https://opentofu.org/docs/language/modules/develop/refactoring/)
-- OpenTofu, [Resource blocks: Removing Resources](https://opentofu.org/docs/language/resources/syntax/)
-- OpenTofu, [Input variables](https://opentofu.org/docs/language/values/variables/)
+1. **Implicit destroy-and-recreate on rename**: Refactoring a stateful resource (RDS database, KMS key, S3 bucket, VPC) without a `moved` block shows `1 to add, 1 to destroy` in `tofu plan`. Always inspect plan summaries for unexpected destroys before approving applies.
+2. **Premature cleanup of `moved` / `removed` blocks**: Deleting refactoring blocks right after applying to `dev` breaks `staging` and `prod` when those environments pull the main branch. Gate deletion on confirmation that every environment's state has converged.
+3. **Cross-type refactors with `moved`**: Attempting to `moved` between two different resource types (such as `aws_instance` to `aws_launch_template`, or `null_resource` to `terraform_data`) fails validation. Use `removed { lifecycle { destroy = false } }` plus `import` instead.
+4. **Silently ignored deprecations**: Setting `deprecated` on a variable without making its `default = null` and wiring a `coalesce()` fallback can cause callers who migrate to the new variable to still trigger the old default or collide with validation rules.

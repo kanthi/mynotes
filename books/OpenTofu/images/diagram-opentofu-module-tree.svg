@@ -1,26 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="OpenTofu module composition showing a root module with its own backend and providers passing input variables into network, data, and app child modules and wiring outputs between them" color-scheme="light">
-<rect width="820" height="330" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Root Module &amp; Child Module Composition</text>
-<rect x="190" y="52" width="440" height="64" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="410" y="78" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Root Module (roots/app-prod)</text>
-<text x="410" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">owns backend, state, provider configs, and pinned module versions</text>
-<rect x="44" y="182" width="220" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="154" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">module.network</text>
-<text x="154" y="228" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">in: cidr, azs</text>
-<text x="154" y="246" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">out: vpc_id, subnet_ids</text>
-<rect x="300" y="182" width="220" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="410" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">module.database</text>
-<text x="410" y="228" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">in: subnet_ids</text>
-<text x="410" y="246" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">out: endpoint</text>
-<rect x="556" y="182" width="220" height="82" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="666" y="208" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">module.service</text>
-<text x="666" y="228" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">in: vpc_id, endpoint</text>
-<text x="666" y="246" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">out: service_url</text>
-<line x1="290" y1="116" x2="175" y2="180" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="410" y1="116" x2="410" y2="180" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="530" y1="116" x2="645" y2="180" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="264" y1="223" x2="298" y2="223" stroke="#3b5b85" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a)"/>
-<line x1="520" y1="223" x2="554" y2="223" stroke="#3b5b85" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a)"/>
-<text x="410" y="302" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">children never declare backends; root passes explicit inputs and wires outputs across</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="OpenTofu module composition showing a root module with its own backend and providers passing input variables into network, data, and app child modules and wiring outputs between them" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Root &amp; Child Module Composition</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Root owns backend &amp; providers; child modules exchange data via inputs and outputs</text>
+<path d="M 365 204 V 245 H 130 V 295" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="182.0" y="229.0" width="96" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="230" y="248.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">cidr_block</text>
+<path d="M 410 204 V 295" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="372.0" y="234.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="410" y="253.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">db_size</text>
+<path d="M 455 204 V 245 H 680 V 293" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="535.5" y="229.0" width="89" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="580" y="248.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">image_tag</text>
+<path d="M 200 333 H 352" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="228.0" y="296.0" width="96" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="276" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">subnet_ids</text>
+<path d="M 468 333 H 600" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="493.0" y="296.0" width="82" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="534" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">endpoint</text>
+<rect x="325" y="82" width="170" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="336.0" y="91.0" width="70.0" height="27.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="414.0" y="91.0" width="70.0" height="27.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="336.0" y="126.0" width="70.0" height="27.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="414.0" y="126.0" width="70.0" height="27.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="410.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Root Module</text>
+<text x="410.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">backend + provider blocks</text>
+<rect x="60" y="295" width="140" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="130.0" cy="333.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 118.0 333.0 H 142.0 M 130.0 321.0 V 345.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="74" cy="307" r="2.2" fill="#22c55e"/>
+<circle cx="82" cy="307" r="2.2" fill="#3b82f6"/>
+<text x="130.0" y="387" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">module.network</text>
+<text x="130.0" y="402" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">VPC + Subnets</text>
+<path d="M 352 306 L 352 362 A 58.0 11 0 0 0 468 362 L 468 306 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 352 325.6 A 58.0 9.35 0 0 0 468 325.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 352 345.2 A 58.0 9.35 0 0 0 468 345.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="410.0" cy="306" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 406.0 324 V 320 A 4 4 0 0 1 414.0 320 V 324" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="403.0" y="324" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="410.0" y="389" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">module.data</text>
+<text x="410.0" y="404" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">RDS + KMS</text>
+<rect x="600" y="293" width="160" height="82" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="612" y="303" width="136" height="18" rx="4" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="680.0" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">kube-apiserver</text>
+<rect x="612.0" y="329" width="41.3" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="632.7" cy="341" r="4" fill="#22c55e"/>
+<rect x="618.0" y="350" width="29.3" height="6" rx="2" fill="#ffffff"/>
+<rect x="659.3" y="329" width="41.3" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="680.0" cy="341" r="4" fill="#22c55e"/>
+<rect x="665.3" y="350" width="29.3" height="6" rx="2" fill="#ffffff"/>
+<rect x="706.7" y="329" width="41.3" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="727.3" cy="341" r="4" fill="#22c55e"/>
+<rect x="712.7" y="350" width="29.3" height="6" rx="2" fill="#ffffff"/>
+<text x="680.0" y="391" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">module.app</text>
+<text x="680.0" y="406" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">EKS + Service</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Root module owns backend &amp; providers; child modules communicate via explicit inputs and outputs</text>
 </svg>

@@ -1,23 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-label="OpenTofu ephemeral value flow showing ephemeral variable or ephemeral resource opened in memory, passed into a provider block or write-only attribute with version trigger, while state and plan store null" color-scheme="light">
-<rect width="820" height="320" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Ephemeral Values &amp; Write-Only Attributes (Zero State Persistence)</text>
-<rect x="28" y="64" width="210" height="72" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="133" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">ephemeral source</text>
-<text x="133" y="112" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">ephemeral var or block</text>
-<rect x="286" y="56" width="236" height="88" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="404" y="86" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">In-Memory Run Only</text>
-<text x="404" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">locals / provider / *_wo</text>
-<text x="404" y="124" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">closed when run exits</text>
-<rect x="572" y="64" width="220" height="72" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="682" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Cloud API / Vault</text>
-<text x="682" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">receives secret_wo</text>
-<rect x="240" y="198" width="330" height="62" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="405" y="224" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">State File &amp; Saved Plan</text>
-<text x="405" y="244" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">secret_wo = null; secret_wo_version = 2</text>
-<line x1="238" y1="100" x2="284" y2="100" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="522" y1="100" x2="570" y2="100" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="404" y1="144" x2="404" y2="196" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4,4"/>
-<text x="478" y="176" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">secret never written</text>
-<text x="410" y="294" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">bump *_wo_version to trigger rotation; state tracks only the version integer</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="OpenTofu ephemeral value flow showing ephemeral variable or ephemeral resource opened in memory, passed into a provider block or write-only attribute with version trigger, while state and plan store null" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Ephemeral Values &amp; Write-Only Attribute Flow</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Secrets remain in memory only; plan and state persist null plus version triggers</text>
+<path d="M 180 175 H 255 V 134 H 335" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="196.0" y="98.0" width="118" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="255" y="117.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">open() in RAM</text>
+<path d="M 485 134 H 610" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="492.5" y="94.0" width="111" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="548" y="113.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">secret + ver</text>
+<path d="M 410 215 V 290" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="347.5" y="229.0" width="125" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="410" y="248.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">stores null</text>
+<text x="410" y="262.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">(version only)</text>
+<rect x="50" y="145" width="130" height="82" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="115.0" cy="186.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="115.0" cy="186.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="124.0" y1="186.0" x2="131.0" y2="186.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="115.0" y1="195.0" x2="115.0" y2="202.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="106.0" y1="186.0" x2="99.0" y2="186.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="115.0" y1="177.0" x2="115.0" y2="170.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="115.0" y="243" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Ephemeral Source</text>
+<text x="115.0" y="258" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">ephemeral = true / vault</text>
+<rect x="335" y="95" width="150" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="346.0" y="104.0" width="60.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="414.0" y="104.0" width="60.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="346.0" y="138.0" width="60.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="414.0" y="138.0" width="60.0" height="26.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="410.0" y="189" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">In-Memory Eval</text>
+<text x="410.0" y="204" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">OpenTofu Runtime (RAM)</text>
+<rect x="610" y="95" width="156" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="622" y="106" width="132" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="627" y1="109" x2="627" y2="115" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="632" y1="109" x2="632" y2="115" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="637" y1="109" x2="637" y2="115" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="109" x2="642" y2="115" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="652" y="108.5" width="82" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="112" r="2.3" fill="#22c55e"/>
+<rect x="622" y="124" width="132" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="627" y1="127" x2="627" y2="133" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="632" y1="127" x2="632" y2="133" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="637" y1="127" x2="637" y2="133" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="127" x2="642" y2="133" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="652" y="126.5" width="82" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="130" r="2.3" fill="#3b82f6"/>
+<rect x="622" y="142" width="132" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="627" y1="145" x2="627" y2="151" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="632" y1="145" x2="632" y2="151" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="637" y1="145" x2="637" y2="151" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="145" x2="642" y2="151" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="652" y="144.5" width="82" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="148" r="2.3" fill="#2f855a"/>
+<text x="688.0" y="189" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Provider / Write-Only</text>
+<text x="688.0" y="204" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">password_wo + version=1</text>
+<path d="M 352 301 L 352 357 A 58.0 11 0 0 0 468 357 L 468 301 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 352 320.6 A 58.0 9.35 0 0 0 468 320.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 352 340.2 A 58.0 9.35 0 0 0 468 340.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="410.0" cy="301" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 406.0 319 V 315 A 4 4 0 0 1 414.0 315 V 319" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="403.0" y="319" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="410.0" y="384" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Plan &amp; State Files</text>
+<text x="410.0" y="399" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">value = null | ver = 1</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Ephemeral values exist only in memory during plan/apply; plan and state record null plus version triggers</text>
 </svg>

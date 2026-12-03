@@ -1,44 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" role="img" aria-label="Splitting a monolithic OpenTofu state using backup and tofu state mv into isolated network, database, and app roots coordinated by a DAG orchestrator" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-  </defs>
-  <rect width="860" height="310" fill="#11161d" rx="8"/>
-  <text x="430" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">State Splitting, Recovery, and Multi-Root DAG Orchestration</text>
-
-  <rect x="26" y="76" width="196" height="148" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-  <text x="124" y="102" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Monolith State</text>
-  <text x="124" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">legacy.tfstate (serial 412)</text>
-  <text x="124" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">1. tofu state pull &gt; bak</text>
-  <text x="124" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">2. state mv -state-out=...</text>
-  <text x="124" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">3. verify empty plan</text>
-
-  <rect x="296" y="54" width="214" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="403" y="79" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Root: network</text>
-  <text x="403" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">network.tfstate (VPC, DNS)</text>
-
-  <rect x="296" y="124" width="214" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="403" y="149" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Root: database</text>
-  <text x="403" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">db.tfstate (RDS, KMS)</text>
-
-  <rect x="296" y="194" width="214" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="403" y="219" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Root: app</text>
-  <text x="403" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">app.tfstate (EKS, ingress)</text>
-
-  <rect x="584" y="76" width="250" height="148" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="709" y="102" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">DAG Orchestrator</text>
-  <text x="709" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Terragrunt / Atlantis / TACOS</text>
-  <text x="709" y="148" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">1. Apply network outputs</text>
-  <text x="709" y="168" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">2. Apply database outputs</text>
-  <text x="709" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">3. Fan out app plans + locks</text>
-
-  <line x1="222" y1="130" x2="294" y2="83" stroke="#ff7b6b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
-  <line x1="222" y1="150" x2="294" y2="153" stroke="#ff7b6b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
-  <line x1="222" y1="170" x2="294" y2="223" stroke="#ff7b6b" stroke-width="1.7" marker-end="url(#arrow-accent)"/>
-
-  <line x1="510" y1="83" x2="582" y2="128" stroke="#7fa7d9" stroke-width="1.7" marker-end="url(#arrow)"/>
-  <line x1="510" y1="153" x2="582" y2="153" stroke="#7fa7d9" stroke-width="1.7" marker-end="url(#arrow)"/>
-  <line x1="510" y1="223" x2="582" y2="178" stroke="#7fa7d9" stroke-width="1.7" marker-end="url(#arrow)"/>
-
-  <text x="430" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">Small states keep blast radius low; orchestrators enforce dependency order and per-root locking</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Splitting a monolithic OpenTofu state using backup and tofu state mv into isolated network, database, and app roots coordinated by a DAG orchestrator" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">State Splitting &amp; Multi-Root DAG Orchestration</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Migrating a monolithic state via backup and state mv into isolated roots with DAG ordering</text>
+<path d="M 158 191 H 210" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="146.0" y="148.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="184" y="167.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">backup</text>
+<path d="M 370 175 H 424 V 109 H 476" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 370 191 H 482" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 370 207 H 424 V 364 H 468" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="383.0" y="230.0" width="82" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="424" y="249.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">state mv</text>
+<path d="M 672 220 H 644 V 109 H 612" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<path d="M 672 234 H 606" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<path d="M 672 248 H 644 V 364 H 620" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="599.5" y="282.0" width="89" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="644" y="301.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">DAG order</text>
+<path d="M 34 161 L 34 221 A 62.0 11 0 0 0 158 221 L 158 161 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 182.0 A 62.0 9.35 0 0 0 158 182.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 34 203.0 A 62.0 9.35 0 0 0 158 203.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="96.0" cy="161" rx="62.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="96.0" y="248" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Monolithic State</text>
+<text x="96.0" y="263" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">terraform.tfstate (all)</text>
+<rect x="214" y="148" width="156" height="86" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 214 166 L 214 157 Q 214 148 223 148 L 361 148 Q 370 148 370 157 L 370 166 Z" fill="#363d4a"/>
+<line x1="214" y1="166" x2="370" y2="166" stroke="#475569" stroke-width="0.9"/>
+<circle cx="226" cy="157" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="236" cy="157" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="246" cy="157" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="224" y="182" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ tofu state pull &gt; bak</text>
+<text x="224" y="197" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ tofu state mv</text>
+<text x="224" y="212" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  -state-out=db.tfstate</text>
+<text x="292.0" y="250" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Backup &amp; Split</text>
+<text x="292.0" y="265" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">state mv / removed {}</text>
+<rect x="480" y="76" width="128" height="66" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="544.0" cy="109.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 532.0 109.0 H 556.0 M 544.0 97.0 V 121.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="494" cy="88" r="2.2" fill="#4ade80"/>
+<circle cx="502" cy="88" r="2.2" fill="#60a5fa"/>
+<text x="544.0" y="158" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Network Root</text>
+<text x="544.0" y="173" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">vpc.tfstate</text>
+<path d="M 486 209 L 486 257 A 58.0 11 0 0 0 602 257 L 602 209 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 486 225.8 A 58.0 9.35 0 0 0 602 225.8" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 486 242.6 A 58.0 9.35 0 0 0 602 242.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="544.0" cy="209" rx="58.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="544.0" y="284" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Database Root</text>
+<text x="544.0" y="299" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">rds.tfstate</text>
+<rect x="472" y="326" width="144" height="76" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="484" y="336" width="120" height="18" rx="4" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="544.0" y="348.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#c5d0dc">kube-apiserver</text>
+<rect x="484.0" y="362" width="36.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="502.0" cy="374" r="4" fill="#4ade80"/>
+<rect x="490.0" y="383" width="24.0" height="6" rx="2" fill="#2a3140"/>
+<rect x="526.0" y="362" width="36.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="544.0" cy="374" r="4" fill="#4ade80"/>
+<rect x="532.0" y="383" width="24.0" height="6" rx="2" fill="#2a3140"/>
+<rect x="568.0" y="362" width="36.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="586.0" cy="374" r="4" fill="#4ade80"/>
+<rect x="574.0" y="383" width="24.0" height="6" rx="2" fill="#2a3140"/>
+<text x="544.0" y="418" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">App Root</text>
+<text x="544.0" y="433" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">app.tfstate</text>
+<rect x="672" y="196" width="118" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="683.0" y="205.0" width="44.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="735.0" y="205.0" width="44.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="683.0" y="238.0" width="44.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="735.0" y="238.0" width="44.0" height="25.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<text x="731.0" y="288" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">DAG Orchestrator</text>
+<text x="731.0" y="303" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Terragrunt / CI</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Split blast radius by moving resources into independent state files, then coordinate apply order with a DAG.</text>
 </svg>

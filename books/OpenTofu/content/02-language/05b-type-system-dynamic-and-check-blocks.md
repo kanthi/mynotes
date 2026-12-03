@@ -4,118 +4,57 @@ title: Type System Depth, Dynamic Blocks, and Continuous Checks
 
 # Type System Depth, Dynamic Blocks, and Continuous Checks
 
-Simple modules pass strings and numbers. Real modules accept structured maps of optional attributes, iterate safely without index-shift destruction, unwrap messy JSON with `try()`, and verify live assumptions with `precondition`, `postcondition`, and continuous `check` blocks. This chapter covers the language mechanics in OpenTofu 1.13.2 that keep complex HCL predictable.
+OpenTofu's static and runtime safety rests on three mechanisms: a structural-versus-collection type system that normalizes inputs at module boundaries, `dynamic` blocks that generate repeated nested configuration blocks from typed data, and a four-stage assertion pipeline that separates hard deployment blockers from non-blocking operational checks.
 
-![HCL validation, precondition, postcondition, and continuous check lifecycle showing stages 1 to 3 as hard errors and stage 4 check blocks as non-blocking warnings.](../../images/diagram-opentofu-checks-lifecycle.svg)
+## Structural vs Collection Types
 
-## Learning goals
+HCL distinguishes **collection** types (homogeneous elements) from **structural** types (heterogeneous, position- or key-defined elements):
 
-- Model structured inputs with `object(...)`, `optional(...)`, and explicit collection conversions
-- Avoid index-shift destruction by choosing `for_each` over `count` for keyed resources
-- Generate nested blocks with `dynamic` without sacrificing plan readability
-- Use `try()` and `can()` cleanly for defensive lookups and input validation
-- Enforce hard resource invariants (`precondition` / `postcondition`) and non-blocking operational probes (`check`)
+| Category | Types | Element Rules | Typical Use |
+| :--- | :--- | :--- | :--- |
+| Primitive | `string`, `number`, `bool` | Scalar values; `null` represents absence | Flags, ports, names |
+| Collection | `list(T)`, `map(T)`, `set(T)` | Every element must share type `T` | Homogeneous subnets, tags, rules |
+| Structural | `object({...})`, `tuple([...])` | Each attribute or index has its own type | Module configs, mixed records |
+| Dynamic | `any` | Accepts any type; defers unification | Generic pass-throughs (avoid in public APIs) |
 
-## HCL Type System in Depth
+When a value crosses a `variable` boundary, OpenTofu unifies and coerces it to match the declared constraint. For example, passing a `tuple([string, number])` into a `list(string)` variable coerces the `number` to `string` (`"443"`). Conversely, passing a `list(string)` into a `set(string)` deduplicates elements and discards ordering.
 
-HCL evaluates expressions into three categories of types:
+### Optional Attributes and Defaults in Objects
 
-| Category | Types | Behaviour |
-|----------|-------|-----------|
-| Primitive | `string`, `number`, `bool` | Coerce automatically in simple cases (`"10"` to `10`), unless strict conversion is requested |
-| Collection | `list(T)`, `set(T)`, `map(T)` | Homogeneous elements of type `T`; `set` is unordered and deduplicated |
-| Structural | `tuple([T1, T2])`, `object({ k = T1 })` | Heterogeneous fixed positions or named attributes |
-
-Two special pseudo-types appear in module interfaces: `any` (a wildcard placeholder resolved at call time) and `null` (absence of a value, compatible with any type when `nullable = true`).
-
-### Structural Objects and `optional()` Attributes
-
-Unstructured `map(any)` inputs push validation bugs into resource blocks. An `object` type with `optional(type, default)` gives callers a clean schema where omitted fields receive deterministic defaults:
-
-```hcl
-variable "services" {
-  description = "Map of service definitions keyed by short service slug."
-  type = map(object({
-    port        = number
-    protocol    = optional(string, "https")
-    public      = optional(bool, false)
-    health_path = optional(string, "/healthz")
-    tags        = optional(map(string), {})
-  }))
-
-  validation {
-    condition     = alltrue([for _, svc in var.services : svc.port >= 1 && svc.port <= 65535])
-    error_message = "Every service port must be between 1 and 65535."
-  }
-}
-```
-
-When a caller passes `{ api = { port = 8443 } }`, OpenTofu normalizes `var.services["api"]` so `protocol` is `"https"`, `public` is `false`, `health_path` is `"/healthz"`, and `tags` is `{}`. Even if a caller explicitly passes `protocol = null`, the two-argument `optional(string, "https")` replaces `null` with `"https"`. Omit the second argument (`optional(string)`) only when `null` itself carries distinct meaning.
-
-### Type Normalization and `convert()`
-
-Functions such as `jsondecode()` and `yamldecode()` return structural types (`object` or `tuple`) whose exact shape depends on the input string. Passing them into resources or `for_each` often fails because OpenTofu sees an unknown or mismatched type constraint.
-
-- `tolist()`, `toset()`, and `tomap()` normalize tuples/objects into homogeneous collections.
-- `tostring()`, `tonumber()`, and `tobool()` coerce primitives explicitly.
-- In OpenTofu 1.13.2, `convert(value, type_constraint)` converts dynamic data (such as a decoded JSON blob) into an exact structural type at evaluation time, as covered in [convert and the assume Functions](05a-convert-and-assume-functions.md).
-
-## `for_each` vs `count` Pitfalls
-
-Both `count` and `for_each` replicate resources and modules, but they store instances under completely different state addresses:
-
-- `count` addresses instances by **integer index**: `aws_subnet.private[0]`, `aws_subnet.private[1]`, `aws_subnet.private[2]`.
-- `for_each` addresses instances by **string key**: `aws_subnet.private["eu-west-1a"]`, `aws_subnet.private["eu-west-1b"]`.
-
-### Why `count` Over a List Causes Cascading Destruction
-
-Suppose you define subnets with `count = length(var.cidrs)` and `var.cidrs = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]`. Removing `"10.0.1.0/24"` from the front shifts index `1` to `0` and `2` to `1`. OpenTofu plans to **destroy and recreate** two live subnets just because their array positions moved.
-
-Use `count` only for:
-
-1. Boolean feature toggles (`count = var.enabled ? 1 : 0`) — though in OpenTofu 1.13.2, the native `enabled` meta-argument ([Provider Instances and enabled](../04-composition/09a-provider-instances-and-enabled.md)) is cleaner and avoids `[0]` indexing.
-2. Identical, stateless workers where any index is interchangeable.
-
-Use `for_each` for everything with identity: subnets, buckets, IAM roles, DNS records, and customer tenants.
-
-### Common `for_each` Traps
-
-1. **Sensitive keys are forbidden.** OpenTofu refuses `for_each = var.sensitive_map` because instance keys appear in state addresses, plans, and logs. Put non-sensitive identifiers in the keys and keep secrets in the map's values (or use `ephemeral` values as shown in [Ephemeral Values and Write-Only Attributes](../05-confidence/12a-ephemeral-values-and-write-only-attributes.md)).
-2. **Unknown keys abort planning.** Keys passed to `for_each` must be known during `tofu plan`. If a key comes from an uncreated resource attribute, move the key into variables/locals or apply the upstream resource first.
-3. **Lists must become sets or maps.** `for_each` accepts only a `set(string)` or `map(any)`. Convert lists with `toset(var.names)` or project a list of objects into a map: `{ for item in var.items : item.name => item }`.
-
-### Migrating From `count` to `for_each` Without Replacement
-
-Never switch `count` to `for_each` directly on live infrastructure without `moved` blocks ([Refactoring Without Replacement](../04-composition/08a-refactoring-moved-removed.md)). Map each old numeric index to its new string key:
-
-```hcl
-moved {
-  from = aws_subnet.private[0]
-  to   = aws_subnet.private["eu-west-1a"]
-}
-
-moved {
-  from = aws_subnet.private[1]
-  to   = aws_subnet.private["eu-west-1b"]
-}
-```
-
-## Dynamic Blocks
-
-A `dynamic` block generates repeated nested configuration blocks inside a resource, data source, or provider block:
+Modern modules use `optional(type)` and `optional(type, default)` inside `object(...)` constraints to provide clean defaults without forcing callers to repeat boilerplate:
 
 ```hcl
 variable "ingress_rules" {
-  type = list(object({
-    description = string
+  type = map(object({
     port        = number
-    cidrs       = list(string)
+    protocol    = optional(string, "tcp")
+    cidr_blocks = optional(list(string), ["10.0.0.0/8"])
+    description = optional(string) # defaults to null when omitted
+    rate_limit = optional(object({
+      requests_per_second = number
+      burst               = optional(number, 50)
+    }))
   }))
 }
+```
 
-resource "aws_security_group" "app" {
-  name   = "app-sg"
-  vpc_id = var.vpc_id
+Two rules govern `optional()` defaults:
+
+1. **Omitted vs explicit `null`**: If a caller omits `protocol`, OpenTofu substitutes `"tcp"`. If a caller explicitly passes `protocol = null`, OpenTofu **also** substitutes `"tcp"` when a default is specified—unlike older workarounds using `coalesce()`.
+2. **Nested `optional(object({...}))`**: If the outer `rate_limit` key is omitted, `rate_limit` itself is `null` (its inner `burst` default does not materialize a phantom object). When the caller provides `rate_limit = { requests_per_second = 100 }`, OpenTofu populates `burst = 50`.
+
+> [!WARNING]
+> Avoid `type = any` on public module variables. Using `any` disables static type checking at `tofu validate`, hides typos in nested keys until a provider rejects them during `tofu apply`, and prevents downstream expressions from knowing attribute types at plan time.
+
+## Generating Nested Blocks with dynamic
+
+Many provider resources accept repeated nested blocks (`ingress`, `egress`, `setting`, `lifecycle_rule`) rather than list-of-object attributes. The `dynamic` block iterates over a collection or map and synthesizes one nested block per element:
+
+```hcl
+resource "aws_security_group" "service" {
+  name        = "service-sg"
+  description = "Service ingress rules"
+  vpc_id      = var.vpc_id
 
   dynamic "ingress" {
     for_each = var.ingress_rules
@@ -125,194 +64,168 @@ resource "aws_security_group" "app" {
       description = rule.value.description
       from_port   = rule.value.port
       to_port     = rule.value.port
-      protocol    = "tcp"
-      cidr_blocks = rule.value.cidrs
+      protocol    = rule.value.protocol
+      cidr_blocks = rule.value.cidr_blocks
     }
   }
 }
 ```
 
-Setting `iterator = rule` avoids repeating `ingress.value` inside `content` (especially helpful when nesting a second `dynamic` block inside the first).
+Key mechanics of `dynamic` blocks:
 
-> [!TIP]
-> Do not turn every fixed nested block into a `dynamic` block just to look DRY. If a resource always has one or two static blocks, writing them out directly makes `tofu plan` diffs and `git blame` far easier to audit. Reserve `dynamic` for genuine caller-driven lists of nested blocks—and prefer standalone child resources (like `aws_vpc_security_group_ingress_rule`) over inline nested blocks whenever the provider offers them, because standalone resources can be added or removed independently without modifying the parent resource.
+- **`for_each`**: Accepts any `map`, `set`, or `list`. Using a `map` (such as `var.ingress_rules`) is preferred over a `list` because map keys give stable identifiers in diffs.
+- **`iterator`**: Renames the loop variable inside `content` from the block label (`ingress.key` / `ingress.value`) to a clearer domain name (`rule.key` / `rule.value`).
+- **Conditional inclusion**: Passing `for_each = var.enable_access_logs ? [1] : []` renders the nested block zero or one time without duplicating the parent resource.
 
-## Defensive Expressions: `try()` and `can()`
+### Flattening Nested Loops
 
-External JSON/YAML payloads and optional deep objects often have missing keys. Before `try()`, authors wrote deeply nested `lookup(lookup(obj, "a", {}), "b", "default")` chains.
-
-`try(expr1, expr2, ...)` evaluates arguments left to right and returns the first expression that succeeds without an evaluation error:
+Nested `dynamic` blocks inside `dynamic` blocks quickly become unreadable and hard to diff. When generating a matrix of nested blocks (for example, multiple ports across multiple CIDR groups), flatten the data structure in `locals` first using `flatten()`:
 
 ```hcl
 locals {
-  raw_config = jsondecode(file("${path.module}/config.json"))
-  log_level  = try(local.raw_config.observability.logging.level, "info")
-  timeout_ms = try(tonumber(local.raw_config.http.timeout_ms), 3000)
+  flattened_rules = flatten([
+    for svc_name, svc in var.services : [
+      for port in svc.ports : {
+        key         = "${svc_name}-${port}"
+        port        = port
+        cidr_blocks = svc.cidr_blocks
+        description = "Allow ${svc_name} on ${port}"
+      }
+    ]
+  ])
 }
-```
 
-`can(expr)` returns `true` if `expr` evaluates without error and `false` otherwise. It belongs almost exclusively inside `validation`, `precondition`, and `postcondition` blocks:
+resource "aws_security_group" "matrix" {
+  name   = "matrix-sg"
+  vpc_id = var.vpc_id
 
-```hcl
-variable "cidr_block" {
-  type = string
-
-  validation {
-    condition     = can(cidrhost(var.cidr_block, 0))
-    error_message = "cidr_block must be a valid IPv4 or IPv6 CIDR range."
-  }
-}
-```
-
-> [!WARNING]
-> Do not wrap large multi-line expressions in `try(..., null)`. `try()` catches **all** evaluation errors—including a typo in an attribute name (`var.sevrice.port`)—and silently falls back to `null` instead of failing loudly. Keep the expression inside `try()` as small as possible, typically a single attribute path or parse function.
-
-## Preconditions and Postconditions
-
-Variable `validation` checks inputs in isolation. Resource `lifecycle` conditions check cross-resource and live-attribute invariants.
-
-- **`precondition`** runs **before** OpenTofu plans or creates/updates the resource (and before reading a data source). It can reference variables, locals, and other resources or data sources.
-- **`postcondition`** runs **after** the resource or data source is read or applied, and has access to `self`—the final attributes returned by the provider.
-
-```hcl
-data "aws_ami" "ubuntu" {
-  most_recent = true
-  owners      = ["099720109477"]
-
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
-  }
-
-  lifecycle {
-    postcondition {
-      condition     = self.architecture == "x86_64"
-      error_message = "Selected AMI must match x86_64 architecture."
+  dynamic "ingress" {
+    for_each = { for r in local.flattened_rules : r.key => r }
+    iterator = rule
+    content {
+      description = rule.value.description
+      from_port   = rule.value.port
+      to_port     = rule.value.port
+      protocol    = "tcp"
+      cidr_blocks = rule.value.cidr_blocks
     }
   }
 }
+```
 
-resource "aws_instance" "worker" {
-  ami           = data.aws_ami.ubuntu.id
-  instance_type = var.instance_type
-  subnet_id     = var.subnet_id
+## Four-Stage Validation and Continuous Checks
+
+OpenTofu enforces invariants across four distinct lifecycle stages, separating hard deployment gates from non-blocking operational verification:
+
+![HCL validation, precondition, postcondition, and continuous check lifecycle showing stages 1 to 3 as hard errors and stage 4 check blocks as non-blocking warnings.](../../images/diagram-opentofu-checks-lifecycle.svg)
+
+| Stage | Construct | Evaluation Timing | On Failure | Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `validation` | Input evaluation (before graph operations) | Hard error | Input `variable` blocks |
+| 2 | `precondition` | Before resource/data read or mutation | Hard error | `resource`, `data`, `output` `lifecycle` |
+| 3 | `postcondition` | After resource/data read or mutation | Hard error | `resource`, `data` `lifecycle` (with `self`) |
+| 4 | `check` + `assert` | End of `plan` and `apply` | Warning (non-blocking) | Top-level infrastructure health |
+
+### Stage 1: Variable Validation
+
+`validation` blocks reject malformed inputs before OpenTofu plans resource changes. Modern OpenTofu allows `validation` conditions to reference other variables, `locals`, and `data` sources in addition to `var.<name>`, enabling cross-field checks such as verifying that `var.max_capacity >= var.min_capacity`:
+
+```hcl
+variable "min_capacity" {
+  type    = number
+  default = 2
+}
+
+variable "max_capacity" {
+  type    = number
+  default = 6
+
+  validation {
+    condition     = var.max_capacity >= var.min_capacity
+    error_message = "max_capacity must be greater than or equal to min_capacity."
+  }
+}
+```
+
+### Stages 2 and 3: Preconditions and Postconditions
+
+`precondition` and `postcondition` blocks live inside a `lifecycle` block on a `resource`, `data` source, or `output` (for `precondition` only). Use `precondition` to verify upstream assumptions before mutating infrastructure, and `postcondition` to verify properties of the created or read object via `self`:
+
+```hcl
+resource "aws_ebs_volume" "data" {
+  availability_zone = var.az
+  size              = var.size_gb
+  encrypted         = var.encrypt_volume
 
   lifecycle {
     precondition {
-      condition     = contains(["t3.medium", "m7i.large"], var.instance_type)
-      error_message = "Worker instance_type must be an approved family."
+      condition     = var.size_gb >= 100
+      error_message = "Production data volumes must be at least 100 GiB."
     }
 
     postcondition {
-      condition     = self.private_ip != ""
-      error_message = "Instance must receive a private IP in the target subnet."
+      condition     = self.encrypted == true
+      error_message = "Volume encryption must be enabled after provisioning."
     }
   }
 }
 ```
 
-Outputs can also declare a `precondition` block to enforce module return contracts before downstream callers consume them.
+> [!IMPORTANT]
+> A `postcondition` failure occurs **after** the cloud API has already created or modified the resource. OpenTofu records the new resource in state and then aborts the run with an error so the next run or operator must remediate it.
 
-## Continuous Validation with `check` Blocks
+### Stage 4: Continuous Checks
 
-`validation`, `precondition`, and `postcondition` are hard gates: if any evaluates to `false`, `tofu plan` or `tofu apply` aborts with a non-zero exit code. Sometimes you want to assert an operational truth—such as "the deployed endpoint returns HTTP 200" or "the TLS certificate expires in more than 14 days"—without blocking an unrelated apply that is fixing the outage.
+`check` blocks are top-level assertions evaluated at the end of both `tofu plan` and `tofu apply`. Unlike stages 1–3, a failed `assert` inside a `check` block emits a **warning** rather than aborting the run.
 
-A `check` block runs at the end of every `tofu plan` and `tofu apply` and emits a **warning** rather than an error when an `assert` fails:
+A `check` block can declare its own **scoped `data` source** that exists solely for verification and cannot be referenced by resources outside the `check` block:
 
 ```hcl
-check "service_health_endpoint" {
+check "api_health_endpoint" {
   data "http" "health" {
     url = "https://${aws_lb.api.dns_name}/healthz"
+
+    request_headers = {
+      Accept = "application/json"
+    }
   }
 
   assert {
     condition     = data.http.health.status_code == 200
-    error_message = "API health endpoint returned ${data.http.health.status_code} instead of 200."
+    error_message = "API health endpoint returned ${data.http.health.status_code}, expected 200."
   }
 }
 ```
 
-Key rules for `check` blocks:
+Because `check` blocks run on every `plan` as well as `apply`, scheduled drift-detection plans automatically surface expired certificates, degraded health endpoints, or out-of-band configuration changes without halting unrelated infrastructure updates.
 
-1. A `data` block nested inside `check` is **scoped exclusively to that `check` block**. Other resources cannot reference `data.http.health`, and failures inside that scoped `data` block become check warnings instead of aborting the run.
-2. `check` blocks are evaluated last, after resource changes are planned or applied.
-3. Because failures produce warnings rather than errors, `check` blocks fit scheduled drift-detection pipelines and post-deploy verification without trapping operators during incident recovery.
+## Failure Modes and Operational Traps
 
-## Hands-on Lab: Local Type Normalization, `dynamic` Rules, and `check`
+### Sensitive or Unknown Values in dynamic for_each
 
-You can test every concept in this chapter locally with `hashicorp/random` and OpenTofu 1.13.2 without cloud credentials. Create `main.tf` in a fresh directory:
+OpenTofu prohibits `sensitive` values in any `for_each` argument, including `dynamic` blocks, because `for_each` keys appear in plaintext inside plan output and state addresses. If you need to generate nested blocks from sensitive data (such as secret environment variables), pass non-sensitive keys into `for_each` and look up the sensitive values inside `content`:
 
 ```hcl
-terraform {
-  required_version = "~> 1.13.0"
-  required_providers {
-    random = { source = "hashicorp/random", version = "~> 3.7" }
-  }
+locals {
+  secret_names = toset(keys(nonsensitive(var.secret_map)))
 }
 
-variable "workloads" {
-  type = map(object({
-    words     = optional(number, 2)
-    separator = optional(string, "-")
-    meta      = optional(map(string), {})
-  }))
-  default = {
-    api    = { words = 2, meta = { tier = "web" } }
-    worker = { words = 3, separator = "_" }
-  }
-}
-
-resource "random_pet" "workload" {
-  for_each = var.workloads
-
-  length    = each.value.words
-  separator = each.value.separator
-
-  lifecycle {
-    precondition {
-      condition     = each.value.words >= 2 && each.value.words <= 4
-      error_message = "Workload ${each.key} must use 2 to 4 words."
-    }
-
-    postcondition {
-      condition     = length(self.id) > 3
-      error_message = "Generated pet name unexpectedly short."
+resource "aws_ecs_task_definition" "app" {
+  # ...
+  dynamic "secrets" {
+    for_each = local.secret_names
+    content {
+      name      = secrets.value
+      valueFrom = var.secret_map[secrets.value]
     }
   }
 }
-
-check "tier_metadata_present" {
-  assert {
-    condition     = alltrue([for k, v in var.workloads : try(v.meta["tier"], "") != ""])
-    error_message = "One or more workloads omit meta.tier (non-blocking warning)."
-  }
-}
-
-output "pet_ids" {
-  value = { for k, r in random_pet.workload : k => r.id }
-}
 ```
 
-Run `tofu init && tofu apply -auto-approve`. Notice how `random_pet.workload["api"]` and `random_pet.workload["worker"]` are created cleanly, while the `check` block prints a non-blocking warning because `worker` omitted `meta.tier`:
+### Silent Degradation in check Blocks
 
-```text
-╷
-│ Warning: Check block assertion failed
-│
-│   on main.tf line 44, in check "tier_metadata_present":
-│   44:     condition     = alltrue([for k, v in var.workloads : try(v.meta["tier"], "") != ""])
-│     ├────────────────
-│     │ var.workloads is map of object with 2 elements
-│
-│ One or more workloads omit meta.tier (non-blocking warning).
-╵
-```
+Because `check` failures emit warnings, CI/CD pipelines that only inspect exit codes (`0` vs non-zero) will treat a failing `check` as a green deployment. When a `check` block validates critical SLOs or compliance invariants in automation, parse `tofu plan -json` or `tofu apply -json` for `"@level": "warn"` diagnostics and route them to alerting or policy gates.
 
-Clean up with `tofu destroy -auto-approve`.
+### Scoped Data Source Errors During Initial Provisioning
 
-## Summary
-
-- Use `object(...)` with `optional(type, default)` to define strict, self-documenting module contracts.
-- Choose `for_each` over `count` for any resource with identity; migrate existing numeric indices with `moved` blocks.
-- Keep `dynamic` blocks for genuinely variable nested schemas, and keep `try()` expressions narrow so typos fail loudly.
-- Use `precondition`/`postcondition` for hard correctness invariants and `check` blocks for continuous, non-blocking operational assertions.
+On a greenfield `tofu plan` before `aws_lb.api` exists, the scoped `data "http" "health"` URL is unknown, so OpenTofu defers the `check` evaluation until `apply` completes. However, if the `data` source fails during `apply` (for instance, DNS has not propagated yet or a security group blocks the runner), OpenTofu reports a warning rather than failing the apply—pair `check` blocks with retry-capable data sources or dedicated readiness probes when strict synchronous gating is required.

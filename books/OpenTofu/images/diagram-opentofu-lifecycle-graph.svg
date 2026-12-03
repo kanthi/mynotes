@@ -1,26 +1,177 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-label="OpenTofu resource replacement lifecycle comparing default destroy-then-create against create_before_destroy and showing prevent_destroy guarding stateful resources" color-scheme="light">
-<rect width="820" height="320" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Resource Replacement &amp; Lifecycle Guards</text>
-<rect x="28" y="58" width="366" height="92" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="211" y="82" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Default Replacement (-/+)</text>
-<rect x="46" y="96" width="144" height="40" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1.5"/>
-<text x="118" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">1. Destroy old</text>
-<rect x="232" y="96" width="144" height="40" rx="6" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="304" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">2. Create new</text>
-<line x1="190" y1="116" x2="230" y2="116" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="426" y="58" width="366" height="92" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-<text x="609" y="82" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">create_before_destroy = true (+/-)</text>
-<rect x="444" y="96" width="144" height="40" rx="6" fill="#ffffff" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="516" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">1. Create new</text>
-<rect x="630" y="96" width="144" height="40" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1.5"/>
-<text x="702" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">2. Destroy old</text>
-<line x1="588" y1="116" x2="628" y2="116" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="28" y="182" width="366" height="80" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="211" y="210" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">prevent_destroy = true</text>
-<text x="211" y="232" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">aborts any plan that would delete a stateful resource</text>
-<rect x="426" y="182" width="366" height="80" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="609" y="210" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">ignore_changes = [tags]</text>
-<text x="609" y="232" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">ignores specific attributes owned by external controllers</text>
-<text x="410" y="296" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">use moved blocks for renames and -replace for intentional single-resource recreation</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="OpenTofu resource replacement lifecycle comparing default destroy-then-create against create_before_destroy and showing prevent_destroy guarding stateful resources" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Resource Replacement &amp; Lifecycle Guards</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Comparing default replacement, zero-downtime create_before_destroy, and prevent_destroy</text>
+<path d="M 185 123 H 255" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 391 123 H 495" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="405.0" y="84.0" width="76" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="443" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">then</text>
+<path d="M 185 253 H 255" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 391 253 H 495" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="405.0" y="214.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="443" y="233.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">cutover</text>
+<path d="M 185 384 H 265" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 381 384 H 505" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="384.0" y="345.0" width="118" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="443" y="364.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">blocks delete</text>
+<rect x="35" y="90" width="150" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 35 108 L 35 99 Q 35 90 44 90 L 176 90 Q 185 90 185 99 L 185 108 Z" fill="#e8eef5"/>
+<line x1="35" y1="108" x2="185" y2="108" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="47" cy="99" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="57" cy="99" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="67" cy="99" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="45" y="124" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">default lifecycle</text>
+<text x="45" y="139" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">forces replacement</text>
+<rect x="255" y="88" width="136" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="267" y="99" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="102" x2="272" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="102" x2="277" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="102" x2="282" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="102" x2="287" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="101.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="105" r="2.3" fill="#22c55e"/>
+<rect x="267" y="117" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="120" x2="272" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="120" x2="277" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="120" x2="282" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="120" x2="287" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="119.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="123" r="2.3" fill="#3b82f6"/>
+<rect x="267" y="135" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="138" x2="272" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="138" x2="277" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="138" x2="282" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="138" x2="287" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="137.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="141" r="2.3" fill="#c53030"/>
+<text x="323.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Destroy Old</text>
+<text x="323.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">downtime window</text>
+<rect x="495" y="88" width="136" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="507" y="99" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="102" x2="512" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="102" x2="517" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="102" x2="522" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="102" x2="527" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="101.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="105" r="2.3" fill="#22c55e"/>
+<rect x="507" y="117" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="120" x2="512" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="120" x2="517" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="120" x2="522" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="120" x2="527" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="119.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="123" r="2.3" fill="#3b82f6"/>
+<rect x="507" y="135" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="138" x2="512" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="138" x2="517" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="138" x2="522" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="138" x2="527" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="137.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="141" r="2.3" fill="#3b82c4"/>
+<text x="563.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Create New</text>
+<text x="563.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">new resource ID</text>
+<rect x="682.0" y="100.0" width="76" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="720" y="119.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">default</text>
+<text x="720" y="133.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">order</text>
+<rect x="35" y="220" width="150" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 35 238 L 35 229 Q 35 220 44 220 L 176 220 Q 185 220 185 229 L 185 238 Z" fill="#e8eef5"/>
+<line x1="35" y1="238" x2="185" y2="238" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="47" cy="229" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="57" cy="229" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="67" cy="229" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="45" y="254" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">lifecycle {</text>
+<text x="45" y="269" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f"> create_before_destroy</text>
+<rect x="255" y="218" width="136" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="267" y="229" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="232" x2="272" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="232" x2="277" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="232" x2="282" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="232" x2="287" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="231.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="235" r="2.3" fill="#22c55e"/>
+<rect x="267" y="247" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="250" x2="272" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="250" x2="277" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="250" x2="282" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="250" x2="287" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="249.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="253" r="2.3" fill="#3b82f6"/>
+<rect x="267" y="265" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="272" y1="268" x2="272" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="277" y1="268" x2="277" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="282" y1="268" x2="282" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="287" y1="268" x2="287" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="297" y="267.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="373" cy="271" r="2.3" fill="#2f855a"/>
+<text x="323.0" y="304" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Create New</text>
+<text x="323.0" y="319" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">zero-downtime</text>
+<rect x="495" y="218" width="136" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="507" y="229" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="232" x2="512" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="232" x2="517" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="232" x2="522" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="232" x2="527" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="231.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="235" r="2.3" fill="#22c55e"/>
+<rect x="507" y="247" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="250" x2="512" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="250" x2="517" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="250" x2="522" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="250" x2="527" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="249.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="253" r="2.3" fill="#3b82f6"/>
+<rect x="507" y="265" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="512" y1="268" x2="512" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="517" y1="268" x2="517" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="268" x2="522" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="268" x2="527" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="537" y="267.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="613" cy="271" r="2.3" fill="#b7791f"/>
+<text x="563.0" y="304" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Destroy Old</text>
+<text x="563.0" y="319" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">after cutover</text>
+<rect x="672.0" y="230.0" width="96" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="720" y="249.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">blue/green</text>
+<text x="720" y="263.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">swap</text>
+<rect x="35" y="351" width="150" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 35 369 L 35 360 Q 35 351 44 351 L 176 351 Q 185 351 185 360 L 185 369 Z" fill="#e8eef5"/>
+<line x1="35" y1="369" x2="185" y2="369" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="47" cy="360" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="57" cy="360" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="67" cy="360" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="45" y="385" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">lifecycle {</text>
+<text x="45" y="400" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f"> prevent_destroy=true</text>
+<rect x="265" y="348" width="116" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="323.0" cy="384.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="323.0" cy="384.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="332.0" y1="384.0" x2="339.0" y2="384.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="323.0" y1="393.0" x2="323.0" y2="400.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="314.0" y1="384.0" x2="307.0" y2="384.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="323.0" y1="375.0" x2="323.0" y2="368.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="323.0" y="436" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Destroy Guard</text>
+<text x="323.0" y="451" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">aborts plan/apply</text>
+<path d="M 505 357 L 505 409 A 58.0 11 0 0 0 621 409 L 621 357 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 505 375.2 A 58.0 9.35 0 0 0 621 375.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 505 393.4 A 58.0 9.35 0 0 0 621 393.4" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="563.0" cy="357" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 559.0 375 V 371 A 4 4 0 0 1 567.0 371 V 375" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="556.0" y="375" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="563.0" y="436" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Stateful DB</text>
+<text x="563.0" y="451" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">protected data</text>
+<rect x="657.5" y="361.0" width="125" height="46" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="720" y="380.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">ignore_changes</text>
+<text x="720" y="394.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">for drift</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Default replacement destroys first; create_before_destroy avoids downtime; prevent_destroy blocks deletion</text>
 </svg>

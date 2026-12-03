@@ -1,23 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-label="OpenTofu client-side state encryption showing plaintext state and plan encrypted in-process with AES-GCM via KMS, OpenBao, or PBKDF2 key providers before upload to a locked, versioned remote backend" color-scheme="light">
-<rect width="820" height="320" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">OpenTofu Client-Side State &amp; Plan Encryption</text>
-<rect x="28" y="64" width="176" height="72" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="116" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Plaintext in RAM</text>
-<text x="116" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">state JSON + tfplan</text>
-<rect x="252" y="56" width="218" height="88" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="361" y="86" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">encryption { aes_gcm }</text>
-<text x="361" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">enforced = true</text>
-<text x="361" y="124" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">encrypts before upload</text>
-<rect x="520" y="64" width="272" height="72" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="656" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Remote Backend (Ciphertext)</text>
-<text x="656" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">S3 use_lockfile + versioning + SSE</text>
-<rect x="220" y="198" width="282" height="62" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="361" y="224" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Key Provider</text>
-<text x="361" y="244" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">aws_kms / gcp_kms / openbao / pbkdf2</text>
-<line x1="204" y1="100" x2="250" y2="100" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="470" y1="100" x2="518" y2="100" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="494" y="90" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">TLS</text>
-<line x1="361" y1="198" x2="361" y2="146" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="294" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">storage admins see only ciphertext; fallback blocks allow zero-downtime key rotation</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="OpenTofu client-side state encryption showing plaintext state and plan encrypted in-process with AES-GCM via KMS, OpenBao, or PBKDF2 key providers before upload to a locked, versioned remote backend" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">OpenTofu Client-Side State &amp; Plan Encryption</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">In-process AES-GCM encryption with KMS, OpenBao, or PBKDF2 before remote backend storage</text>
+<path d="M 186 151 H 234 V 303 H 282" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="171.5" y="212.0" width="125" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="234" y="231.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">plaintext JSON</text>
+<path d="M 350 210 V 261" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="305.5" y="220.0" width="89" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="350" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">DEK / KEK</text>
+<path d="M 414 303 H 572" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="441.0" y="251.0" width="104" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="493" y="270.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">ciphertext</text>
+<text x="493" y="284.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">AES-256-GCM</text>
+<rect x="34" y="110" width="152" height="82" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 128 L 34 119 Q 34 110 43 110 L 177 110 Q 186 110 186 119 L 186 128 Z" fill="#e8eef5"/>
+<line x1="34" y1="128" x2="186" y2="128" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="119" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="119" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="119" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ tofu apply</text>
+<text x="44" y="159" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  state + plan JSON</text>
+<text x="44" y="174" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  (plaintext in RAM)</text>
+<text x="110.0" y="208" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">OpenTofu Process</text>
+<text x="110.0" y="223" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">terraform { encryption {} }</text>
+<rect x="290" y="92" width="120" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="350.0" cy="130.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="350.0" cy="130.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="359.0" y1="130.0" x2="366.0" y2="130.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="350.0" y1="139.0" x2="350.0" y2="146.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="341.0" y1="130.0" x2="334.0" y2="130.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="350.0" y1="121.0" x2="350.0" y2="114.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="350.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Key Provider</text>
+<text x="350.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">KMS / OpenBao / PBKDF2</text>
+<rect x="286" y="265" width="128" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="297.0" y="274.0" width="49.0" height="25.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="354.0" y="274.0" width="49.0" height="25.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="297.0" y="307.0" width="49.0" height="25.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="354.0" y="307.0" width="49.0" height="25.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<text x="350.0" y="357" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">AES-GCM Method</text>
+<text x="350.0" y="372" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">method.aes_gcm</text>
+<path d="M 576 274 L 576 332 A 64.0 11 0 0 0 704 332 L 704 274 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 576 294.3 A 64.0 9.35 0 0 0 704 294.3" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 576 314.6 A 64.0 9.35 0 0 0 704 314.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="640.0" cy="274" rx="64.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 636.0 292 V 288 A 4 4 0 0 1 644.0 288 V 292" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="633.0" y="292" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="640.0" y="359" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Remote Backend</text>
+<text x="640.0" y="374" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">S3 / GCS (Locked + Versioned)</text>
+<rect x="494" y="100" width="292" height="108" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="508" y="89" width="130" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="573.0" y="103.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">KEY ROTATION</text>
+<text x="516" y="130" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Zero-Downtime Fallback</text>
+<text x="516" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">fallback { method = method.aes_gcm.old }</text>
+<text x="516" y="167" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Reads existing state using fallback key</text>
+<text x="516" y="182" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Re-encrypts new state with primary key</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Plaintext state and plan data never leave the OpenTofu process; remote storage holds only authenticated ciphertext.</text>
 </svg>

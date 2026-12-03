@@ -4,200 +4,142 @@ title: Variables, Locals, and Outputs
 
 # Variables, Locals, and Outputs
 
-Variables are the module's arguments. Locals are its private names. Outputs are the only values a parent should read. This chapter is that contract.
+Clean module interfaces rely on three constructs: **input variables** (`var.*`) as the public API, **locals** (`local.*`) for internal transformation and deduplication, and **outputs** (`output.*`) to expose computed attributes to callers or CLI consumers.
 
 ![OpenTofu variable precedence and module dataflow from defaults, TF_VAR, tfvars, and CLI flags through var, local, resource, and output.](../../images/diagram-opentofu-hcl-dataflow.svg)
 
-## Learning goals
+## Input Variables (`variable`)
 
-- Declare a variable with a type, a default, and a validation
-- Load values from a tfvars file without committing a secret
-- Use locals to name a repeated expression once
-- Pass outputs from a child into a parent without reaching into the child's resources
-
-## Input Variables: Types, Defaults, Validation Rules, and Sensitive Values
+A `variable` block defines a typed parameter with optional defaults, validation rules, and sensitivity controls:
 
 ```hcl
-variable "pet_length" {
-  description = "Words in the generated name."
-  type        = number
-  default     = 2
+variable "cluster_config" {
+  type = object({
+    name              = string
+    min_nodes         = number
+    max_nodes         = number
+    enable_encryption = optional(bool, true)
+  })
+  description = "Kubernetes cluster sizing and security settings."
+  nullable    = false
 
   validation {
-    condition     = var.pet_length >= 1 && var.pet_length <= 4
-    error_message = "pet_length must be from 1 to 4."
+    condition     = var.cluster_config.max_nodes >= var.cluster_config.min_nodes
+    error_message = "max_nodes must be greater than or equal to min_nodes."
   }
 }
 
-variable "name_prefix" {
-  description = "Optional prefix. Null means no prefix."
+variable "db_master_password" {
   type        = string
-  default     = null
-  nullable    = true
+  description = "Initial database administrator password."
+  sensitive   = true
+  ephemeral   = true
 }
 ```
 
-`type` is what stops a string from arriving where a number belongs. `default` makes the variable optional. No default means the caller must supply it. `description` is the documentation. `nullable = false` rejects an explicit null when a default exists and null would be a mistake.
+Key attributes for production hardening:
+- **`nullable = false`**: Prevents a caller passing `null` from overriding `default` with `null`, which otherwise causes downstream `null` dereference errors.
+- **`validation` blocks**: Fail fast during `tofu validate` and `tofu plan` before any API call is attempted. In OpenTofu 1.9+, `validation` conditions can reference other `var.*` and `local.*` values to enforce cross-variable invariants.
+- **`sensitive = true`**: Redacts the value from CLI plan/apply output (note: non-ephemeral sensitive values are still stored in state unless state encryption is enabled).
+- **`ephemeral = true`** (OpenTofu 1.10+): Marks a variable as transient so it is never persisted in state or plan files at all; see [Ephemeral Values and Write-Only Attributes](../05-confidence/12a-ephemeral-values-and-write-only-attributes.md).
 
-`validation` runs on the value the caller passed. It can see `var.pet_length`. It cannot see other resources' computed attributes in a useful way, and it should not try. Validate shape and policy here: length, prefix, membership in a list. Validate the live infrastructure with a plan or a test, not with a variable block.
+## Variable Precedence Rules
 
-`sensitive = true` marks the value so plans redact it. The value is still in state and still in memory. Sensitivity is a display flag. Chapter 12's rule stands: do not put the long-lived credential in a variable that gets stored at all if you can pass it only to a provider from the environment.
+When a root module variable is set in multiple places, OpenTofu resolves the value in strict order from **lowest to highest precedence**:
 
-## Variable Files (.tfvars): Environment-Specific Configuration Management
-
-`terraform.tfvars` and `*.auto.tfvars` load automatically. Any other name loads with `-var-file=prod.tfvars`. A variable file is assignment, not logic:
-
-```hcl
-pet_length = 3
-```
-
-Typical layout once you have more than one environment: a root module per environment, each with its own backend and a small tfvars file, rather than one root module and a pile of var-files you forget to pass. Chapter 9 explains why workspaces are a weak substitute for that split. Chapter 14 draws the directories.
-
-Precedence, from lowest to highest: defaults, environment variables `TF_VAR_pet_length`, `terraform.tfvars`, `*.auto.tfvars` in name order, `-var-file`, `-var`. A value supplied later wins. In automation, pass `-var-file` explicitly so the file you reviewed is the file that ran. Do not rely on an `auto.tfvars` nobody mentioned in the pipeline.
-
-Secrets do not go in a tfvars file that is committed. `TF_VAR_state_passphrase` from the pipeline's secret store is the ordinary path. A local `secret.auto.tfvars` that is gitignored works on a laptop and will eventually be copied into a ticket. Prefer the environment.
-
-## Locals: Organizing Complex Logic and Avoiding Repetition
-
-Locals are names for expressions. They are not inputs. Callers cannot set them.
-
-```hcl
-locals {
-  prefix    = var.name_prefix == null ? "" : "${var.name_prefix}-"
-  pet_words = var.pet_length
-}
-
-resource "random_pet" "service" {
-  length = local.pet_words
-  prefix = local.prefix == "" ? null : trimsuffix(local.prefix, "-")
-}
-```
-
-Use a local when the same expression appears twice, or when a conditional is too long to sit inside a resource. Do not use a local as a second, undocumented input. If a caller should change it, it is a variable.
-
-Locals can refer to resources. That reference is unknown until apply when the resource is being created, and everything downstream inherits the unknown. Keep locals that feed `for_each` keys on variables and static data.
-
-## Outputs: Exposing Information and Connecting Modules
-
-```hcl
-output "name" {
-  description = "Generated pet name."
-  value       = random_pet.service.id
-}
-
-output "state_passphrase_in_use" {
-  description = "Never the passphrase. Only whether one was set."
-  value       = var.state_passphrase != null
-  sensitive   = false
-}
-```
-
-Outputs are the root module's result (`tofu output`) and the child module's return values (`module.pets.name`). Mark an output `sensitive = true` when its value is sensitive, or OpenTofu will refuse to let a sensitive value flow into it. The flag still does not encrypt the output. Root outputs end up available to anyone who can read the state.
-
-Export the minimum: an id, an ARN, a name. Do not export an entire resource object. Callers will depend on attributes you did not mean to support, and a provider upgrade will break them.
-
-## Passing Data Between Modules: The Parent-Child Contract
-
-A parent passes variables. A child returns outputs. That is the whole contract.
-
-```hcl
-module "pets" {
-  source     = "./modules/pets"
-  pet_length = 2
-}
-
-output "pet_name" {
-  value = module.pets.name
-}
-```
-
-The parent does not read `module.pets.random_pet.service.id`. That path reaches into the child's resources, couples the parent to names that are none of its business, and breaks the day the child renames a resource. If the parent needs the value, the child grows an output.
-
-The same rule applies sideways. Two root modules do not read each other's variables. They read each other's outputs through remote state (chapter 7), and only the outputs. Remote state is a dependency you should notice in review, because it is an apply-order dependency between projects.
-
-Document the contract next to the variables: units, whether null is allowed, and what the module will create. A variable named `name` that sometimes is a prefix is how two teams apply two different conventions into one account.
-
-## Hands-on lab: variable precedence, validation, and module contracts
-
-In this lab you will test variable validation, verify precedence between defaults, `TF_VAR_`, `terraform.tfvars`, and `-var`, and wire a parent-child module contract locally.
-
-### Step 1: Create `variables.tf`, `main.tf`, and `outputs.tf`
-
-```hcl
-# variables.tf
-variable "environment" {
-  description = "Deployment tier (dev, staging, or prod)."
-  type        = string
-  default     = "dev"
-
-  validation {
-    condition     = contains(["dev", "staging", "prod"], var.environment)
-    error_message = "environment must be one of: dev, staging, prod."
-  }
-}
-
-variable "pet_length" {
-  description = "Number of words in the generated pet name."
-  type        = number
-  default     = 2
-
-  validation {
-    condition     = var.pet_length >= 1 && var.pet_length <= 4
-    error_message = "pet_length must be between 1 and 4."
-  }
-}
-```
-
-```hcl
-# main.tf
-terraform {
-  required_version = "~> 1.13.0"
-  required_providers {
-    random = { source = "hashicorp/random", version = "~> 3.7" }
-  }
-}
-
-locals {
-  name_prefix = "acme-${var.environment}"
-}
-
-resource "random_pet" "service" {
-  length = var.pet_length
-  prefix = local.name_prefix
-}
-```
-
-```hcl
-# outputs.tf
-output "service_name" {
-  description = "Prefixed service identifier."
-  value       = random_pet.service.id
-}
-```
-
-### Step 2: Test precedence and validation failures
+1. `default` attribute inside the `variable` block
+2. Environment variables (`TF_VAR_<name>`)
+3. `terraform.tfvars` or `terraform.tfvars.json` (if present)
+4. `*.auto.tfvars` or `*.auto.tfvars.json` (loaded in lexical filename order)
+5. `-var` and `-var-file` CLI flags (in the order passed on the command line; last wins)
 
 ```bash
-mkdir -p ~/tofu-labs/05-vars-locals && cd ~/tofu-labs/05-vars-locals
-tofu init
-
-# 1. Default wins (environment = "dev", pet_length = 2)
-tofu plan
-
-# 2. TF_VAR_ overrides default
-TF_VAR_environment=staging tofu plan
-
-# 3. -var overrides TF_VAR_
-TF_VAR_environment=staging tofu plan -var="environment=prod" -var="pet_length=3"
-
-# 4. Validation rejects invalid input immediately
-tofu plan -var="environment=qa"
+# Example: override environment-specific file with an explicit CLI flag
+export TF_VAR_region="us-west-2"
+tofu plan -var-file="env/prod.tfvars" -var="region=us-east-1"
+# Result: var.region resolves to "us-east-1"
 ```
 
-Confirm that `-var="environment=qa"` fails at plan time with your custom `error_message`.
+> [!NOTE]
+> When setting complex types (lists, maps, objects) via `TF_VAR_*`, pass valid JSON or HCL syntax in the environment variable, such as `export TF_VAR_tags='{"env":"prod","owner":"platform"}'`.
 
-## Summary
+## Early Evaluation in OpenTofu
 
-- Variables are typed, validated module inputs; `sensitive = true` redacts terminal output but does not encrypt state.
-- Precedence flows from defaults → `TF_VAR_*` → `terraform.tfvars` → `*.auto.tfvars` → `-var-file` → `-var`.
-- Locals hold private transformations; outputs are the only supported public interface between modules.
+OpenTofu evaluates `var.*` and `local.*` early—before initializing backends or downloading modules—when those expressions do not depend on `resource` or `data` blocks. This enables native parameterization of `terraform.backend` and `module` sources without external wrapper scripts:
+
+```hcl
+variable "env" {
+  type = string
+}
+
+locals {
+  module_ref = var.env == "prod" ? "v2.4.0" : "v2.5.0-rc1"
+}
+
+module "network" {
+  source = "git::https://github.com/acme/tf-modules.git//network?ref=${local.module_ref}"
+}
+```
+
+## Locals (`locals`)
+
+`locals` compute derived values once and keep `resource` blocks readable. Use them to normalize inputs, construct `for_each` maps, and centralize naming/tagging conventions:
+
+```hcl
+locals {
+  name_prefix = "${var.cluster_config.name}-${var.env}"
+
+  common_tags = {
+    Environment = var.env
+    Cluster     = var.cluster_config.name
+    ManagedBy   = "opentofu"
+  }
+
+  # Normalize a list of CIDR strings into a stable map for for_each
+  subnet_map = {
+    for idx, cidr in var.private_cidrs :
+    "subnet-${idx}" => {
+      cidr = cidr
+      az   = var.availability_zones[idx % length(var.availability_zones)]
+    }
+  }
+}
+```
+
+Avoid creating one-line `locals` that simply rename a variable (`vpc_cidr = var.vpc_cidr`) without adding structure or transformation; unnecessary indirection obscures dataflow.
+
+## Outputs (`output`)
+
+`output` blocks export values from a child module to its parent (`module.network.vpc_id`) or from a root module to CLI/CI consumers:
+
+```hcl
+output "cluster_endpoint" {
+  value       = aws_eks_cluster.main.endpoint
+  description = "Control plane API server URL."
+
+  precondition {
+    condition     = startswith(aws_eks_cluster.main.endpoint, "https://")
+    error_message = "Cluster endpoint must use HTTPS."
+  }
+}
+
+output "kubeconfig_raw" {
+  value     = local.kubeconfig
+  sensitive = true
+}
+```
+
+In CI/CD pipelines, extract root outputs cleanly in machine-readable JSON:
+
+```bash
+tofu output -json | jq -r '.cluster_endpoint.value'
+```
+
+## Common Dataflow Failure Modes
+
+1. **Precedence Surprises with `*.auto.tfvars`**: A forgotten `dev.auto.tfvars` file in the working directory silently overrides `TF_VAR_*` environment variables set by CI. Audit `*.auto.tfvars` files in `.gitignore` or pass explicit `-var-file` flags in automation.
+2. **`nullable = true` Breaking `default`**: By default, `nullable` is `true`. If a parent module passes `my_var = var.optional_override` where `var.optional_override` is `null`, the child module receives `null` instead of its `default` value. Set `nullable = false` whenever a variable must always hold a concrete value.
+3. **Secret Leakage in `locals` and `outputs`**: Assigning a `sensitive = true` variable into a non-sensitive `output` fails at plan time, but interpolating it into a resource tag or non-ephemeral attribute writes it in plaintext to state. Combine `sensitive = true`, `ephemeral = true` (where supported), and client-side state encryption.
+4. **Validation Referencing Unknowns**: A `variable` `validation` block must evaluate during `plan`. If a cross-variable check references a `local` that depends on a `data` source or `resource` attribute unknown until `apply`, OpenTofu rejects the configuration. Keep `validation` rules pure functions of `var.*` and static `locals`.
+
+For module composition patterns using these inputs and outputs, see [Modules](../04-composition/08-modules.md) and [HCL Syntax and Language Fundamentals](04-hcl-syntax.md).

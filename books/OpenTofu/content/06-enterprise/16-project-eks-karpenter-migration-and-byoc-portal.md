@@ -4,78 +4,109 @@ title: 'Project: Zero-Downtime ECS-to-EKS Migration, Karpenter & BYOC Portal'
 
 # Project: Zero-Downtime ECS-to-EKS Migration, Karpenter & BYOC Portal
 
-This capstone builds a complete multi-root **OpenTofu 1.13.2** platform covering three connected milestones: provisioning an EKS cluster with **Karpenter** autoscaling, OIDC Workload Identity (IRSA/Pod Identity), and **Vault/OpenBao External Secrets**; shifting live production traffic from ECS/Docker Compose to Kubernetes with **zero dropped requests** via weighted ALB/DNS routing; and packaging a **Day-0 to Day-2 Self-Service BYOC (Bring Your Own Cloud) Portal** driven by OpenTofu, Helm, and GitHub Actions `workflow_dispatch` with clean teardown.
+Migrating stateful and high-throughput microservices from Amazon ECS to Amazon EKS cannot be done as a big-bang cutover without risking dropped connections, cold-start autoscaling lag, or DNS caching outages. At the same time, enterprise SaaS platforms increasingly offer Bring-Your-Own-Cloud (BYOC) deployments where the control plane provisions the exact same EKS + Karpenter stack inside a customer-owned AWS account. This project implements both: a zero-downtime weighted cutover from ECS to EKS 1.32+ with Karpenter v1, and a multi-tenant BYOC onboarding architecture with strict cross-account security boundaries.
 
-## Architecture and Root Separation
+## Architecture Overview
 
-Follow the blast-radius boundaries from [Enterprise-Scale Patterns](14-enterprise-patterns.md) and [State Recovery, Splitting, and Multi-Root Orchestration](../04-composition/11-state-recovery-and-orchestration.md) by splitting the estate into four roots:
+The migration uses a **parallel-run strangler pattern** behind a shared Application Load Balancer (or Route53 weighted records) so traffic shifts incrementally (`100/0` -> `95/5` -> `50/50` -> `0/100`) while ECS and EKS share the same VPC and RDS/ElastiCache data plane:
 
 ```text
-byoc-eks-platform/
-├── modules/
-│   ├── vpc/
-│   ├── eks-karpenter/
-│   └── ingress-shift/
-└── roots/
-    ├── 01-network/          # VPC, private/public subnets, NAT, Karpenter discovery tags
-    ├── 02-eks-core/         # EKS control plane, Pod Identity, Karpenter controller + NodePool
-    ├── 03-traffic-shift/    # ALB weighted target groups (ECS <-> EKS) + Route53 failover
-    └── 04-byoc-tenant/      # Parameterized per-customer root invoked by workflow_dispatch
+                       ┌──────────────────────────┐
+                       │   Route53 / CloudFront   │
+                       └────────────┬─────────────┘
+                                    │
+                       ┌────────────▼─────────────┐
+                       │   Shared Edge ALB (443)  │
+                       └──┬────────────────────┬──┘
+             weight: ecs  │                    │ weight: eks
+               ┌──────────▼─────────┐ ┌────────▼───────────┐
+               │ ECS Target Group   │ │ EKS IP TargetGroup │
+               │ (Legacy Fargate)   │ │ (AWS LB Controller)│
+               └──────────┬─────────┘ └────────┬───────────┘
+                          │                    │
+                          └─────────┬──────────┘
+                                    ▼
+                        Shared Aurora & ElastiCache
 ```
 
-## Milestone 1: EKS Cluster, Karpenter IAM, and Secrets Integration
+For BYOC customers, a self-service portal collects the customer's AWS Account ID, generates a unique `ExternalId`, and triggers an OpenTofu pipeline that assumes a customer-provisioned bootstrap role to deploy the EKS + Karpenter data plane into their account while keeping state encrypted in the vendor's control plane.
 
-### VPC Subnet Tagging for Karpenter Discovery (`modules/vpc/main.tf`)
+## Phase 1: EKS Cluster, Pod Identity, and Karpenter v1 Foundation
 
-Karpenter discovers subnets and security groups by tag rather than hardcoded IDs. Keep tags consistent across `01-network`:
-
-```hcl
-terraform {
-  required_version = "~> 1.13.0"
-}
-
-resource "aws_subnet" "private" {
-  for_each = var.private_subnets
-
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = each.value.cidr
-  availability_zone = each.value.az
-
-  tags = merge(var.common_tags, {
-    Name                     = "${var.cluster_name}-private-${each.key}"
-    "kubernetes.io/role/internal-elb" = "1"
-    "karpenter.sh/discovery" = var.cluster_name
-  })
-}
-```
-
-### EKS Core + Karpenter Helm Release (`roots/02-eks-core/main.tf`)
-
-Provision the EKS cluster with an initial small managed node group solely for critical system add-ons (`coredns`, `karpenter`), while application pods schedule onto Karpenter-managed Spot and On-Demand nodes:
+Modern EKS deployments replace legacy IRSA OIDC annotations with **EKS Pod Identity** (`eks-pod-identity-agent`) and deploy **Karpenter v1.x** (`NodePool` and `EC2NodeClass` CRDs) for sub-minute bin-packing and Spot-to-On-Demand fallback.
 
 ```hcl
+# modules/eks-platform/main.tf
 terraform {
-  required_version = "~> 1.13.0"
+  required_version = ">= 1.10.0"
   required_providers {
-    aws        = { source = "hashicorp/aws", version = "~> 5.80" }
-    helm       = { source = "hashicorp/helm", version = "~> 2.17" }
-    kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.35" }
+    aws = {
+      source  = "registry.opentofu.org/hashicorp/aws"
+      version = "~> 5.80"
+    }
+    helm = {
+      source  = "registry.opentofu.org/hashicorp/helm"
+      version = "~> 2.17"
+    }
+    kubectl = {
+      source  = "registry.opentofu.org/alekc/kubectl"
+      version = "~> 2.1"
+    }
   }
 }
 
-resource "aws_eks_cluster" "this" {
-  name     = var.cluster_name
-  role_arn = aws_iam_role.cluster.arn
-  version  = "1.31"
+module "eks" {
+  source  = "registry.opentofu.org/terraform-aws-modules/eks/aws"
+  version = "~> 20.31"
 
-  vpc_config {
-    subnet_ids              = var.private_subnet_ids
-    endpoint_private_access = true
-    endpoint_public_access  = true
+  cluster_name                   = var.cluster_name
+  cluster_version                = "1.32"
+  cluster_endpoint_public_access = false
+  vpc_id                         = var.vpc_id
+  subnet_ids                     = var.private_subnet_ids
+
+  enable_cluster_creator_admin_permissions = true
+
+  cluster_addons = {
+    coredns                = { most_recent = true }
+    kube-proxy             = { most_recent = true }
+    vpc-cni                = { most_recent = true }
+    eks-pod-identity-agent = { most_recent = true }
   }
 
-  access_config {
-    authentication_mode = "API_AND_CONFIG_MAP"
+  # Minimal managed node group solely for Karpenter controller & CoreDNS
+  eks_managed_node_groups = {
+    system = {
+      instance_types = ["m6i.large", "m6a.large"]
+      min_size       = 2
+      max_size       = 4
+      desired_size   = 2
+      taints = {
+        critical = {
+          key    = "CriticalAddonsOnly"
+          value  = "true"
+          effect = "NO_SCHEDULE"
+        }
+      }
+    }
+  }
+
+  node_security_group_tags = {
+    "karpenter.sh/discovery" = var.cluster_name
+  }
+}
+
+module "karpenter" {
+  source  = "registry.opentofu.org/terraform-aws-modules/eks/aws//modules/karpenter"
+  version = "~> 20.31"
+
+  cluster_name          = module.eks.cluster_name
+  enable_pod_identity   = true
+  create_pod_identity_association = true
+
+  # Grant Spot & EC2 Fleet permissions to Karpenter node role
+  node_iam_role_additional_policies = {
+    AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }
 }
 
@@ -84,118 +115,157 @@ resource "helm_release" "karpenter" {
   name             = "karpenter"
   repository       = "oci://public.ecr.aws/karpenter"
   chart            = "karpenter"
-  version          = "1.1.1"
+  version          = "1.2.1"
   wait             = true
 
-  set {
-    name  = "settings.clusterName"
-    value = aws_eks_cluster.this.name
-  }
-  set {
-    name  = "settings.interruptionQueue"
-    value = aws_sqs_queue.karpenter_interruption.name
-  }
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = aws_iam_role.karpenter_controller.arn
-  }
+  values = [
+    yamlencode({
+      settings = {
+        clusterName       = module.eks.cluster_name
+        clusterEndpoint   = module.eks.cluster_endpoint
+        interruptionQueue = module.karpenter.queue_name
+      }
+      tolerations = [
+        {
+          key      = "CriticalAddonsOnly"
+          operator = "Exists"
+        }
+      ]
+    })
+  ]
 }
 ```
 
-### Karpenter `NodePool` and `EC2NodeClass`
+> [!IMPORTANT]
+> Always pin Karpenter's controller pods onto a dedicated `system` managed node group with a `CriticalAddonsOnly` taint. If Karpenter schedules itself onto a Karpenter-provisioned Spot node, a Spot interruption can terminate the controller while it is trying to replace capacity.
 
-Apply the `EC2NodeClass` and `NodePool` manifests via `kubernetes_manifest` (or Argo CD/Flux once the cluster is bootstrapped as discussed in [CI/CD Integration and GitOps](13-cicd-gitops.md)):
+### Karpenter v1 `NodePool` and `EC2NodeClass`
 
-```yaml
-apiVersion: karpenter.sh/v1
-kind: NodePool
-metadata:
-  name: general-purpose
-spec:
-  limits:
-    cpu: "200"
-    memory: 800Gi
-  template:
-    spec:
-      nodeClassRef:
-        group: karpenter.k8s.aws
-        kind: EC2NodeClass
-        name: default
-      requirements:
-        - key: karpenter.sh/capacity-type
-          operator: In
-          values: ["spot", "on-demand"]
-        - key: kubernetes.io/arch
-          operator: In
-          values: ["amd64", "arm64"]
-        - key: karpenter.k8s.aws/instance-category
-          operator: In
-          values: ["c", "m", "r"]
-  disruption:
-    consolidationPolicy: WhenEmptyOrUnderutilized
-    consolidateAfter: 60s
-```
-
-### External Secrets Operator With Vault / OpenBao OIDC
-
-Bind the Kubernetes ServiceAccount to an OpenBao or HashiCorp Vault Kubernetes auth role so secrets never pass through `terraform.tfstate`:
-
-```yaml
-apiVersion: external-secrets.io/v1beta1
-kind: ClusterSecretStore
-metadata:
-  name: openbao-prod
-spec:
-  provider:
-    vault:
-      server: "https://bao.internal.example.net"
-      path: "kv"
-      version: "v2"
-      auth:
-        kubernetes:
-          mountPath: "kubernetes"
-          role: "eks-app-reader"
-          serviceAccountRef:
-            name: "external-secrets"
-            namespace: "external-secrets"
-```
-
-## Milestone 2: Zero-Downtime Weighted Traffic Shifting
-
-Shift production requests gradually between the legacy ECS target group and the new EKS ALB target group without recreating the listener rule (`roots/03-traffic-shift/main.tf`):
+Define a `NodePool` that prefers Spot capacity for stateless microservices, falls back to On-Demand automatically if Spot pools are exhausted, and consolidates underutilized nodes after 60 seconds:
 
 ```hcl
-variable "eks_traffic_weight" {
-  description = "Percentage (0-100) of live traffic routed to EKS."
-  type        = number
-  default     = 0
+# modules/eks-platform/karpenter-pools.tf
+resource "kubectl_manifest" "karpenter_node_class" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.k8s.aws/v1"
+    kind       = "EC2NodeClass"
+    metadata = {
+      name = "default"
+    }
+    spec = {
+      role = module.karpenter.node_iam_role_name
+      amiSelectorTerms = [
+        { alias = "bottlerocket@latest" }
+      ]
+      subnetSelectorTerms = [
+        { tags = { "karpenter.sh/discovery" = var.cluster_name } }
+      ]
+      securityGroupSelectorTerms = [
+        { tags = { "karpenter.sh/discovery" = var.cluster_name } }
+      ]
+      blockDeviceMappings = [
+        {
+          deviceName = "/dev/xvda"
+          ebs = {
+            volumeSize = "40Gi"
+            volumeType = "gp3"
+            encrypted  = true
+          }
+        }
+      ]
+    }
+  })
+
+  depends_on = [helm_release.karpenter]
+}
+
+resource "kubectl_manifest" "karpenter_node_pool" {
+  yaml_body = yamlencode({
+    apiVersion = "karpenter.sh/v1"
+    kind       = "NodePool"
+    metadata = {
+      name = "general-compute"
+    }
+    spec = {
+      template = {
+        spec = {
+          nodeClassRef = {
+            group = "karpenter.k8s.aws"
+            kind  = "EC2NodeClass"
+            name  = "default"
+          }
+          expireAfter = "720h"
+          requirements = [
+            {
+              key      = "karpenter.sh/capacity-type"
+              operator = "In"
+              values   = ["spot", "on-demand"]
+            },
+            {
+              key      = "karpenter.k8s.aws/instance-category"
+              operator = "In"
+              values   = ["c", "m", "r"]
+            },
+            {
+              key      = "karpenter.k8s.aws/instance-generation"
+              operator = "Gt"
+              values   = ["5"]
+            }
+          ]
+        }
+      }
+      limits = {
+        cpu    = "200"
+        memory = "800Gi"
+      }
+      disruption = {
+        consolidationPolicy = "WhenEmptyOrUnderutilized"
+        consolidateAfter    = "60s"
+      }
+    }
+  })
+
+  depends_on = [kubectl_manifest.karpenter_node_class]
+}
+```
+
+## Phase 2: Zero-Downtime Weighted Cutover from ECS to EKS
+
+Instead of flipping DNS TTLs—which clients and recursive resolvers frequently ignore—attach both the existing ECS target group and the new EKS `ip`-mode target group (managed by AWS Load Balancer Controller's `TargetGroupBinding`) to the same ALB listener rule using weighted forward actions:
+
+```hcl
+# envs/prod/traffic-shift/main.tf
+variable "traffic_split" {
+  description = "Percentage weights for zero-downtime ECS-to-EKS cutover"
+  type = object({
+    ecs = number
+    eks = number
+  })
+  default = {
+    ecs = 100
+    eks = 0
+  }
 
   validation {
-    condition     = var.eks_traffic_weight >= 0 && var.eks_traffic_weight <= 100
-    error_message = "eks_traffic_weight must be between 0 and 100."
+    condition     = var.traffic_split.ecs + var.traffic_split.eks == 100
+    error_message = "Traffic split weights for ecs and eks must sum to 100."
   }
 }
 
-resource "aws_lb_listener_rule" "weighted_migration" {
-  listener_arn = aws_lb_listener.https.arn
+resource "aws_lb_listener_rule" "api_weighted_cutover" {
+  listener_arn = data.aws_lb_listener.https.arn
   priority     = 100
-
-  condition {
-    host_header {
-      values = ["api.example.net"]
-    }
-  }
 
   action {
     type = "forward"
     forward {
       target_group {
-        arn    = var.ecs_target_group_arn
-        weight = 100 - var.eks_traffic_weight
+        arn    = data.aws_lb_target_group.ecs_api.arn
+        weight = var.traffic_split.ecs
       }
       target_group {
-        arn    = var.eks_target_group_arn
-        weight = var.eks_traffic_weight
+        arn    = data.aws_lb_target_group.eks_api.arn
+        weight = var.traffic_split.eks
       }
       stickiness {
         enabled  = false
@@ -204,86 +274,96 @@ resource "aws_lb_listener_rule" "weighted_migration" {
     }
   }
 
-  lifecycle {
-    precondition {
-      condition     = var.eks_target_group_healthy_hosts >= 2 || var.eks_traffic_weight == 0
-      error_message = "Refusing to shift traffic to EKS while fewer than 2 healthy targets exist."
+  condition {
+    host_header {
+      values = ["api.acme.internal"]
     }
   }
 }
 ```
 
-```text
-DNS / ALB Weighted Target Group
-   ├── 100% -> Legacy ECS Service  --->  90%  --->  50%  --->  0% (decommission)
-   └──   0% -> EKS Service (Karpenter + HPA) ---> 10%  ---> 50% ---> 100%
+### Cutover Execution Sequence
+
+1. **Pre-warm EKS**: Deploy workloads to EKS with `traffic_split = { ecs = 100, eks = 0 }`. Verify `TargetGroupBinding` health checks are `healthy` and Karpenter has provisioned initial nodes.
+2. **Canary (`95 / 5`)**: Open a PR changing `traffic_split = { ecs = 95, eks = 5 }`. Monitor p99 latency, 5xx rates, and database connection pool usage for 30 minutes.
+3. **Progressive Shift (`50 / 50` -> `0 / 100`)**: Incrementally shift weight to EKS. Keep ECS tasks running at minimum capacity for 24 hours at `0 / 100` so an instant rollback only requires reverting `traffic_split` to `{ ecs = 100, eks = 0 }`.
+4. **Decommission ECS**: Once EKS has carried 100% of production traffic cleanly, remove the ECS target group from `forward` and destroy the ECS service via a separate PR.
+
+## Phase 3: BYOC Onboarding Portal Architecture
+
+In a BYOC model, your SaaS control plane provisions the `eks-platform` module inside **each customer's AWS account**. Never ask customers to paste static IAM access keys into your portal. Instead, generate a one-click CloudFormation / OpenTofu bootstrap template for the customer that creates a cross-account IAM role restricted by a unique `ExternalId` (preventing confused-deputy attacks):
+
+```hcl
+# byoc-customer-bootstrap/main.tf (executed in customer's AWS account)
+variable "vendor_control_plane_account_id" {
+  type = string
+}
+
+variable "customer_external_id" {
+  type      = string
+  sensitive = true
+}
+
+data "aws_iam_policy_document" "byoc_trust" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${var.vendor_control_plane_account_id}:role/byoc-tofu-runner"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "sts:ExternalId"
+      values   = [var.customer_external_id]
+    }
+  }
+}
+
+resource "aws_iam_role" "byoc_deploy" {
+  name               = "AcmeBYOCProvisionerRole"
+  assume_role_policy = data.aws_iam_policy_document.byoc_trust.json
+}
 ```
 
-Promote weights in four reviewed commits: `0 -> 10 -> 50 -> 100`. If error budgets spike during `10%` or `50%`, revert the variable in one PR or run `tofu apply -var="eks_traffic_weight=0"` to drain EKS instantly without tearing down pods.
+In the vendor's control plane, each onboarded tenant gets an isolated state key (`s3://vendor-byoc-state/tenants/<tenant_id>/eks.tfstate`) encrypted with the vendor's KMS key, and a parameterized OpenTofu run passes the tenant's `role_arn` and `external_id` via `ephemeral` or environment-injected variables:
 
-## Milestone 3: Day-0 to Day-2 Self-Service BYOC Portal
+```hcl
+# byoc-runner/provider.tf
+variable "tenant_role_arn" {
+  type = string
+}
 
-Package `roots/04-byoc-tenant/` so customer environments provision into isolated state keys (`byoc/<tenant_id>/terraform.tfstate`) via GitHub Actions `workflow_dispatch`:
+variable "tenant_external_id" {
+  type      = string
+  ephemeral = true
+}
 
-```yaml
-# .github/workflows/byoc-portal.yml
-name: BYOC Tenant Provisioner
-on:
-  workflow_dispatch:
-    inputs:
-      tenant_id:
-        description: "Lowercase slug (e.g. acme-eu)"
-        required: true
-      action:
-        type: choice
-        options: [plan, apply, destroy]
-        default: plan
-      customer_role_arn:
-        description: "Cross-account IAM role ARN in customer AWS account"
-        required: true
+provider "aws" {
+  region = var.tenant_region
 
-permissions:
-  id-token: write
-  contents: read
-
-jobs:
-  run:
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.action == 'destroy' && 'byoc-destroy-approval' || 'byoc-provision' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
-        with:
-          tofu_version: 1.13.2
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ inputs.customer_role_arn }}
-          aws-region: eu-west-1
-      - name: Init tenant state
-        working-directory: roots/04-byoc-tenant
-        run: |
-          tofu init \
-            -backend-config="bucket=platform-byoc-state" \
-            -backend-config="key=tenants/${{ inputs.tenant_id }}/terraform.tfstate" \
-            -backend-config="region=eu-west-1" \
-            -backend-config="use_lockfile=true"
-      - name: Execute ${{ inputs.action }}
-        working-directory: roots/04-byoc-tenant
-        run: |
-          if [ "${{ inputs.action }}" = "plan" ]; then
-            tofu plan -var="tenant_id=${{ inputs.tenant_id }}" -no-color
-          elif [ "${{ inputs.action }}" = "apply" ]; then
-            tofu apply -auto-approve -var="tenant_id=${{ inputs.tenant_id }}"
-          else
-            tofu destroy -auto-approve -var="tenant_id=${{ inputs.tenant_id }}"
-          fi
+  assume_role {
+    role_arn     = var.tenant_role_arn
+    external_id  = var.tenant_external_id
+    session_name = "acme-byoc-${var.tenant_id}"
+  }
+}
 ```
 
-> [!WARNING]
-> Before running `tofu destroy` on a BYOC tenant, verify that Kubernetes `LoadBalancer` Services and Karpenter-provisioned EC2 instances have drained first (for instance by running a pre-destroy step that deletes tenant Helm releases so the cloud controller manager cleans up ENIs and ALBs before `01-network` deletes the VPC).
+Using `ephemeral = true` (OpenTofu 1.10+) ensures `tenant_external_id` is available during `AssumeRole` in memory without ever being persisted to the tenant's state file.
 
-## Acceptance Drills and Verification
+## Verification and Failure-Mode Analysis
 
-1. **Zero-downtime shift drill:** Start a synthetic load generator (`hey -z 120s -q 50 https://api.example.net/healthz`), step `eks_traffic_weight` through `0 -> 10 -> 50 -> 100`, and verify `0` HTTP 5xx responses and p99 latency within SLO.
-2. **Karpenter consolidation drill:** Scale the EKS Deployment down by 70% (`kubectl scale deploy api --replicas=3`) and verify within 90 seconds that Karpenter drains and terminates underutilized Spot/On-Demand nodes while PDBs prevent simultaneous pod evictions.
-3. **BYOC lifecycle & clean teardown drill:** Trigger `workflow_dispatch` with `tenant_id=drill-01` and `action=apply`, confirm the EKS endpoint passes health checks, then run `action=destroy` and verify `tofu state list` is empty and AWS Resource Explorer shows zero orphaned ENIs, security groups, or EBS volumes for `drill-01`.
+### Verification Checklist
+
+- Confirm `kubectl get nodes -l karpenter.sh/nodepool=general-compute` scales up within 45–60 seconds when a deployment scales replicas above existing capacity.
+- Verify `aws elbv2 describe-target-health` shows 100% healthy targets in both ECS and EKS target groups before shifting weight above `0`.
+- Test rollback by setting `traffic_split = { ecs = 100, eks = 0 }` and confirming `tofu apply` completes in under 15 seconds with zero dropped HTTP requests.
+
+### Common Failure Modes
+
+1. **PodDisruptionBudgets (PDBs) Blocking Karpenter Consolidation**: A `minAvailable: 100%` PDB prevents Karpenter from draining underutilized nodes, causing runaway EC2 spend. Configure `maxUnavailable: 1` or `minAvailable: 50%` on multi-replica services.
+2. **Security Group Rules Missing Between EKS Nodes and RDS**: ECS tasks used the ECS security group to reach Aurora (`5432`). If you forget to add the EKS node security group (or `karpenter.sh/discovery` SG) to RDS ingress *before* shifting `5%` weight, all EKS Canary requests fail with connection timeouts. Validate connectivity from a test pod before shifting any traffic.
+3. **Confused-Deputy Cross-Account Access in BYOC**: Omitting `sts:ExternalId` from the customer trust policy allows any other tenant who guesses the vendor runner ARN and another tenant's role ARN to trigger deployments into the wrong customer account. Always generate a cryptographically random `ExternalId` per tenant and enforce it in the IAM trust policy.

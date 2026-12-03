@@ -4,174 +4,171 @@ title: Providers, Resources, and Data Sources in Depth
 
 # Providers, Resources, and Data Sources in Depth
 
-A provider is a plugin with credentials. A resource is one object that plugin owns on your behalf. A data source is a question. This chapter is how those three show up for AWS, Azure, and GCP, and how you stop a floating provider version from rewriting the plan.
+OpenTofu core is a graph engine and state manager; it has no built-in knowledge of AWS, Kubernetes, Azure, or DNS. Every infrastructure capability enters through **providers**—standalone binaries communicating with OpenTofu over a local gRPC protocol—which expose **resources** (managed lifecycle objects), **data sources** (read-only queries), **ephemeral resources** (transient runtime values), and **provider-defined functions**.
 
-## Learning goals
+## Provider Architecture and Version Locking
 
-- Configure a provider without putting a long-lived key in the configuration
-- Read a resource schema as required, optional, computed, or deprecated
-- Write a small sketch for each of the three large clouds
-- Pin provider versions and commit the lock file
-
-## How Providers Work: Plugins, Authentication, and Configuration Blocks
-
-Init downloads a binary and records a checksum in `.terraform.lock.hcl`. Plan and apply start that binary and speak the plugin protocol. The provider configuration is the settings every resource of that type inherits:
+When `tofu init` runs, OpenTofu resolves provider sources from `registry.opentofu.org` (unless overridden by an explicit hostname or mirror), downloads the platform-specific binary, and records cryptographic checksums in `.terraform.lock.hcl`.
 
 ```hcl
 terraform {
-  required_version = "~> 1.13.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 5.0"
+      version = "~> 5.90"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
     }
   }
 }
 
 provider "aws" {
-  region = "eu-west-1"
-}
-```
+  region = var.aws_region
 
-Leave the access key out of the block. The AWS provider uses the standard credential chain: environment variables, a shared config file, or a role from the instance or the pipeline. Azure uses a service principal or workload identity. GCP uses application-default credentials or a workload identity pool. Chapter 12 lists those patterns as the security rule. The configuration above is the whole provider block when the environment already has credentials.
-
-`tofu providers` shows what is required and what was installed. `tofu providers lock` updates the lock file for the platforms you name, so a developer on ARM64 and a pipeline on AMD64 do not fight over checksums. Lock the platforms you actually run.
-
-## Resource Arguments: Required, Optional, Computed, and Deprecated
-
-The provider schema, not this book, decides which arguments exist. The categories are stable:
-
-| Kind | In configuration | In state after apply |
-|------|------------------|----------------------|
-| Required | You must set it | Stored |
-| Optional | You may set it. Null usually means "leave the provider default" | Stored if set |
-| Computed | You cannot set it, or you can set a related optional and the provider may override | Filled in by the provider |
-| Optional and computed | If you set it, it is yours. If you do not, the provider chooses and stores the choice | The next plan may want to adopt the provider's value |
-
-Computed-only attributes (an instance id, a bucket domain name) are outputs of the create call. Referencing them in the same plan is fine. Using them as a `for_each` key is the unknown-value problem from chapter 4.
-
-Deprecated arguments still work until a provider major version removes them. A plan that warns is a plan you schedule a follow-up for. Ignoring deprecations is how a provider bump becomes a rewrite. Pin the provider, read the changelog at the bump, and do not combine a provider major bump with an OpenTofu minor bump in the same change.
-
-## Creating Resources Across Clouds: AWS, Azure, GCP Examples
-
-These are sketches of the same idea: one named object, tags or labels from a variable, no embedded secrets. They will not apply until the matching provider is configured and the account exists. The pet project in chapter 3 is the one that applies as written.
-
-```hcl
-resource "aws_s3_bucket" "state" {
-  bucket = "example-tofu-state-203-0-113"
-}
-
-resource "azurerm_resource_group" "edge" {
-  name     = "example-tofu-rg"
-  location = "westeurope"
-}
-
-resource "google_storage_bucket" "state" {
-  name     = "example-tofu-state-203-0-113"
-  location = "EU"
-}
-```
-
-The shape to copy is not the resource type. It is the discipline around it. The name is explicit, not generated from an unknown. The region is an input. Tags that mark the owning team and the state key are how a human in the console knows the object is managed. Deleting the block later deletes the object. If the object must survive, it does not belong in this configuration, or it belongs behind `prevent_destroy` with a written reason.
-
-On-premises follows the same shape with a different provider: a hypervisor, a DNS server, a load balancer, an IPAM. If the provider is a community plugin, pin it harder and read who publishes it. The registry namespace is the publisher's identity.
-
-## Data Sources: Querying Existing Infrastructure Safely
-
-A data source is for an object you do not want this state to own.
-
-```hcl
-data "aws_caller_identity" "current" {}
-
-output "account_id" {
-  value = data.aws_caller_identity.current.account_id
-}
-```
-
-Use a data source when another team owns the object and you need its id. Do not use a data source to look up an object this same state created. Use that object's attribute. A data source that searches by a moving filter ("the most recent image") changes plans under you. Pin the identifier when the filter is only a convenience.
-
-A data source that fails because the object is missing fails the plan. That is the right failure when the dependency is real. It is the wrong tool for "create this if it does not exist." Existence-as-create is a resource.
-
-`depends_on` on a data source is occasionally required when the object is created in the same configuration and the data source would otherwise read too early. If you need that, you are usually one refactor away from passing the attribute directly.
-
-## Provider Aliases: Managing Multiple Configurations Simultaneously
-
-One default provider configuration is the unnamed block. An alias is a second configuration of the same provider, almost always for a second region or a second account.
-
-```hcl
-provider "aws" {
-  region = "eu-west-1"
-}
-
-provider "aws" {
-  alias  = "backup"
-  region = "eu-central-1"
-}
-
-resource "aws_s3_bucket" "backup" {
-  provider = aws.backup
-  bucket   = "example-tofu-backup-203-0-113"
-}
-```
-
-Resources use the default unless `provider` says otherwise. Modules do not inherit aliases. You pass them:
-
-```hcl
-module "backup" {
-  source = "./modules/bucket"
-  providers = {
-    aws = aws.backup
+  default_tags {
+    tags = {
+      ManagedBy = "OpenTofu"
+      Env       = var.environment
+    }
   }
 }
 ```
 
-The child declares `configuration_aliases` only when it must. A module that quietly creates objects in a region the caller did not pass is a bug. OpenTofu 1.9's `provider` `for_each` is how you build one module instance per region from a map without copying the alias block by hand. The map keys must be static.
+### Multi-Platform Dependency Lock Files
 
-## Version Constraints: Pinning Providers for Stability
+By default, `tofu init` only records `h1:` hashes for the host OS and architecture where `init` ran. If an engineer initializes a project on `darwin_arm64` and commits `.terraform.lock.hcl`, a Linux CI runner (`linux_amd64`) will fail `tofu init -lockfile=readonly` because its platform hash is missing.
 
-The constraint in `required_providers` is a range. The lock file is the selected build.
-
-| Constraint | Meaning |
-|------------|---------|
-| `= 5.70.0` | This build only. Heavy for a library module, right for a root you do not want surprised |
-| `~> 5.70` | Any 5.70.z. A reasonable root-module pin |
-| `~> 5.0` | Any 5.x. Fine for a reusable module that promises compatibility. Loose for a root |
-| `>= 5.0.0` | Anything newer, including 6.0.0, which may break. Avoid in roots |
-
-Commit `.terraform.lock.hcl`. A pipeline that runs `tofu init -upgrade` on every apply will take provider upgrades you did not review. Init without `-upgrade` uses the lock. Upgrade in a commit whose diff is the lock file and a plan you read.
-
-Provider major versions are allowed to change arguments and to force resource replacement. Schedule them. The OpenTofu pin and the provider pin move in separate commits so a bad plan has one cause.
-
-## Hands-on lab: lock multi-platform provider checksums locally
-
-When developers run macOS ARM64 laptops and CI runs Linux AMD64 containers, lock both platforms into `.terraform.lock.hcl` in one command:
+Pre-populate hashes for every execution architecture before committing the lock file:
 
 ```bash
-mkdir -p ~/tofu-labs/06-providers && cd ~/tofu-labs/06-providers
-cat << 'EOF' > versions.tf
-terraform {
-  required_version = "~> 1.13.0"
-  required_providers {
-    random = { source = "hashicorp/random", version = "~> 3.7" }
-  }
-}
-EOF
-
-tofu init
 tofu providers lock \
   -platform=linux_amd64 \
   -platform=linux_arm64 \
   -platform=darwin_arm64
-
-tofu providers
-grep -E 'provider |version |h1:' .terraform.lock.hcl
 ```
 
-Confirm `.terraform.lock.hcl` now records checksums for both Linux and macOS so CI `tofu init` never fails on missing platform hashes.
+Commit `.terraform.lock.hcl` to version control and run `tofu init -lockfile=readonly` in CI so pipelines fail immediately if a provider binary changes unexpectedly.
 
-## Summary
+> [!IMPORTANT]
+> Never delete `.terraform.lock.hcl` to resolve a version conflict. Update the constraint in `required_providers` and run `tofu init -upgrade` so OpenTofu audits and re-locks the exact transitive change.
 
-- Providers are plugins whose credentials come from the environment or workload identity, never hardcoded in `.tf` files.
-- Data sources read objects owned elsewhere; resources own lifecycle and state.
-- Pass provider aliases explicitly into child modules, and commit a multi-platform `.terraform.lock.hcl`.
+### Multiple Provider Configurations and Aliases
+
+Targeting multiple regions, accounts, or clusters requires named `alias` configurations (or provider `for_each` instances, covered in [Provider Instances and `enabled`](../04-composition/09a-provider-instances-and-enabled.md)):
+
+```hcl
+provider "aws" {
+  alias  = "us_west"
+  region = "us-west-2"
+}
+
+resource "aws_s3_bucket" "dr_replica" {
+  provider = aws.us_west
+  bucket   = "${var.prefix}-dr-replica"
+}
+```
+
+When passing an aliased provider into a child module, declare `configuration_aliases` in the child module's `required_providers` block and map them explicitly in the `module` call's `providers` map.
+
+## Resources and the CRUD Lifecycle
+
+A `resource` block declares a desired object that OpenTofu owns end-to-end. During `tofu plan` and `tofu apply`, OpenTofu invokes the provider's gRPC methods in a strict sequence:
+
+1. **Read (Refresh)**: Fetches current remote state using the ID stored in OpenTofu state and reconciles out-of-band drift.
+2. **PlanResourceChange**: Compares prior state, configuration, and proposed state to determine whether the change is a **no-op**, **in-place update**, or **replace** (`ForceNew`).
+3. **ApplyResourceChange**: Executes `Create`, `Update`, or `Delete` against the remote API and returns the updated state object.
+
+### In-Place Updates vs Replacement
+
+Providers mark immutable attributes (such as `availability_zone` on an EBS volume or `vpc_id` on a subnet) as requiring replacement. When an immutable attribute changes, OpenTofu schedules a destroy-and-recreate (`-/+`), or create-then-destroy (`+/-`) when `lifecycle { create_before_destroy = true }` is set:
+
+```hcl
+resource "aws_launch_template" "app" {
+  name_prefix   = "app-"
+  image_id      = var.ami_id
+  instance_type = var.instance_type
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+```
+
+Use `name_prefix` instead of a static `name` whenever `create_before_destroy = true` is enabled; otherwise, the new resource collides with the existing resource name before deletion runs.
+
+### Resource Timeouts
+
+Long-running operations such as RDS cluster creation or EKS node group provisioning can exceed default provider timeouts. Override them per resource with `timeouts`:
+
+```hcl
+resource "aws_rds_cluster" "main" {
+  cluster_identifier = "main-db"
+  engine             = "aurora-postgresql"
+
+  timeouts {
+    create = "90m"
+    update = "60m"
+    delete = "60m"
+  }
+}
+```
+
+### Ephemeral Resources vs Managed Resources
+
+Standard `resource` and `data` blocks persist their attributes in the state file. Since OpenTofu 1.11, `ephemeral` blocks and write-only resource attributes allow short-lived credentials, tokens, and TLS handshakes to exist strictly in memory during execution without ever touching state or plan files. See [Ephemeral Values and Write-Only Attributes](../05-confidence/12a-ephemeral-values-and-write-only-attributes.md) for full patterns.
+
+## Data Sources and Evaluation Timing
+
+A `data` block executes a read-only query against a provider. Unlike `resource` blocks, OpenTofu does not create, update, or delete the underlying object.
+
+Evaluation timing depends entirely on whether the `data` source's arguments are known at plan time:
+
+- **Known arguments**: OpenTofu reads the data source **during `tofu plan`**. Downstream resources receive concrete values immediately, producing an exact diff.
+- **Unknown arguments or `depends_on`**: If any argument references a `(known after apply)` attribute—or if `depends_on` points to a resource with pending changes—OpenTofu **defers the read until `tofu apply`**.
+
+```hcl
+# Read during plan: arguments are static strings
+data "aws_ami" "al2023" {
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-2023.*-x86_64"]
+  }
+}
+
+# Deferred until apply when aws_vpc.main does not yet exist
+data "aws_subnets" "private" {
+  filter {
+    name   = "vpc-id"
+    values = [aws_vpc.main.id]
+  }
+}
+```
+
+> [!CAUTION]
+> Never add `depends_on` to a `data` source unless ordering strictly requires an unreferenced side effect (for example, an IAM policy attachment propagating before reading STS caller identity). Adding `depends_on` to a `data` source forces OpenTofu to defer its read to `apply` whenever the target changes, turning all downstream attributes into `(known after apply)`.
+
+## Failure Modes and Diagnostics
+
+### Provider Produced Inconsistent Result After Apply
+
+This error occurs when the state returned by a provider's `ApplyResourceChange` RPC does not match the planned value—commonly caused by:
+
+- **Eventual consistency**: A cloud API accepts a write and immediately returns stale or empty fields on the follow-up read.
+- **Server-side normalization**: Passing `"10.0.0.0/16"` when the API canonicalizes or reorders JSON policies, tags, or CIDR lists.
+
+Use canonicalized JSON (`jsonencode` with consistent key types, or `aws_iam_policy_document` data sources) and avoid trailing whitespace or unnormalized lists where providers preserve server-side ordering.
+
+### Stale Data Source Assumptions in Long-Lived Plans
+
+Because known `data` sources execute during `tofu plan` and their results are embedded in the saved plan file (`tofu plan -out=tfplan`), a plan saved hours before `tofu apply` acts on stale `data` values (such as an outdated AMI ID or rotated secret). Keep plan-to-apply windows short in CI/CD, and never commit saved plan files.
+
+### Missing Provider Binary in Offline or Locked CI
+
+If `tofu init` fails with `Failed to query available provider packages` or `checksum list has no entry for linux_amd64`, verify `.terraform.lock.hcl` includes all target platforms and check mirror configuration in [OCI Registries, Plugin Caching, and Air-Gapped Mirrors](08-oci-registries-and-airgapped-mirrors.md).

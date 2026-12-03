@@ -4,160 +4,211 @@ title: Workspaces, Lifecycle Rules, and Dependencies
 
 # Workspaces, Lifecycle Rules, and Dependencies
 
-These are the controls that change what a plan is allowed to do: which state you are in, whether a resource may be destroyed, and which edges the graph waits for. They are also easy to use as a substitute for a layout you should have drawn in chapter 14.
+Managing infrastructure safely over time requires controlling three distinct dimensions: **where state is isolated** (workspaces vs. separate root directories), **how individual resources transition between states** (`lifecycle` rules), and **in what order OpenTofu traverses the graph** (implicit and explicit dependencies). Misconfiguring any of the three leads to cross-environment contamination, unexpected downtime during replacements, or cascading graph rebuilds.
 
 ![OpenTofu resource replacement lifecycle comparing default destroy-then-create against create_before_destroy and showing prevent_destroy and ignore_changes guards.](../../images/diagram-opentofu-lifecycle-graph.svg)
 
-## Learning goals
+## Workspaces vs. Directory/Backend Isolation
 
-- Explain a workspace as a separate state, not a separate configuration
-- Decide when a workspace is the wrong environment boundary
-- Set `create_before_destroy`, `prevent_destroy`, and `ignore_changes` for a reason
-- Read a dependency graph and force replacement without editing the cloud by hand
-
-## Workspaces: Multiple Environments from One Configuration
-
-A workspace is a named state inside one backend, selected with `tofu workspace select`. The configuration does not change when you switch. `terraform.workspace` (the name of the value, kept for compatibility) is a string you can interpolate, usually into names.
-
-```hcl
-resource "random_pet" "service" {
-  length = 2
-  prefix = terraform.workspace
-}
-```
-
-`default` exists even when you have never created another workspace. `tofu workspace new staging` makes a second state. Apply in `staging` does not update `default`. That isolation is the feature.
-
-The CLI remembers the selected workspace in local files. A pipeline must select the workspace explicitly (`tofu workspace select production`) and fail if the select fails. An apply that runs in `default` because the select was skipped is an apply into the wrong state.
-
-## When Workspaces Help (and When They Hurt): Practical Guidance
-
-Workspaces help when the environments are the same shape, the same permissions boundary, and the same blast radius: a developer sandbox per person, or a short-lived test state. They hurt when production and development differ in account, credentials, or who is allowed to apply.
-
-Production state in the same backend configuration as development, separated only by a workspace name, means a missed `workspace select` can plan against production with development credentials or the reverse. Separate root modules, separate backend keys, and separate pipelines make that mistake a file you did not mean to enter rather than a flag you forgot.
-
-Do not use the workspace name as the only difference in a large conditional (`terraform.workspace == "production" ? big : small`) that changes counts and providers. That configuration cannot be read without knowing which state it will meet. Two directories that call the same child module with different variables are longer and clearer.
-
-If you already have workspaces and they are small, keep them until the permission boundary appears. Do not migrate in the middle of an incident.
-
-## Lifecycle Arguments: create_before_destroy, prevent_destroy, ignore_changes
-
-`lifecycle` is a meta-argument on a resource.
-
-`create_before_destroy = true` creates the replacement before deleting the old object. Use it when the name can differ (so both can exist) and something else will retarget, such as a listener that follows the new instance. It fails when the identity must be unique, such as a fixed bucket name. The plan will tell you the create cannot proceed while the old object holds the name.
-
-`prevent_destroy = true` makes any plan that would destroy the resource an error. Use it on the state bucket's own configuration if that configuration lives in OpenTofu at all, and on data you cannot recreate. It also makes refactors louder, which is what you want. Removing the flag is a reviewed change, not a quick comment-out during an apply.
-
-`ignore_changes` tells the plan to leave listed arguments alone even if the configuration and the world differ.
-
-```hcl
-resource "random_pet" "service" {
-  length = 2
-
-  lifecycle {
-    ignore_changes = [separator]
-  }
-}
-```
-
-Ignore a field when something outside OpenTofu is the writer of that field and you have accepted the split: an autoscaler setting capacity, a security tool setting a tag. Ignoring `all` with `ignore_changes = all` hides every drift on that resource. That is rarely what you meant. Ignoring an argument you set yourself hides your own edits. Take the argument out of the configuration if OpenTofu should not own it.
-
-`replace_triggered_by` forces replacement when another value changes. Use it when a resource does not see an argument change that should have rebuilt it. Prefer fixing the argument over a trigger when the provider supports the change.
-
-## Dependency Management: Explicit depends_on vs. Implicit References
-
-A reference is a dependency. If `module.record` takes `module.name.name`, the record waits for the name. You do not add `depends_on` for that edge. The graph already has it.
-
-`depends_on` is for edges the configuration cannot see: a data source that reads an object created in the same apply, or a provisioner-shaped side effect you have not yet removed. Every explicit edge is a serialisation. A module-level `depends_on` waits for the entire module, which is coarser than waiting for one output and can slow the plan's apply for no gain.
-
-Do not `depends_on` a resource to paper over a missing attribute reference. Pass the attribute. The next reader can then see why the order exists.
-
-Cycles are errors. A cycle means two objects each need the other's id. Break it by creating one of them with a name you already know, or by splitting the states. A cycle is a design signal, not a flag to relax.
-
-## The Dependency Graph: Visualizing and Debugging Execution Order
-
-`tofu graph` prints a DOT graph of the addresses and their edges. Render it when you do not believe the order an apply is taking. Most of the time the plan's explanation of a replacement is enough and the full graph is noise.
-
-What you are looking for:
-
-- An edge you did not intend, usually from a reference used only in a tag
-- A missing edge, usually a data source that reads too early
-- A module that everything depends on because its outputs are a grab-bag
-
-`tofu apply -target=random_pet.service` applies only that node and what it requires. Targeting is a recovery tool. An apply that always targets has left the declarative model, and the untargeted objects drift from the configuration without anyone noticing. Follow a targeted apply with a full plan the same day.
-
-## Tainting Resources: Forcing Recreation When Needed
-
-Tainting marks an object so the next plan replaces it, even though the configuration did not change. The modern form is:
+Every OpenTofu backend starts with a single `default` workspace. Running `tofu workspace new <name>` creates an additional named state file within the *same* backend configuration and exposes the active name via `terraform.workspace`.
 
 ```bash
-tofu apply -replace=random_pet.service
+tofu workspace list
+tofu workspace new ephemeral-pr-412
+tofu workspace select ephemeral-pr-412
+tofu apply -var="branch=pr-412"
 ```
 
-`-replace` is the flag to use. The older `tofu taint` still exists and is easier to forget in state. Replacement runs the destroy and create according to `create_before_destroy` and the graph. For the pet resource that only changes a name. For a database it deletes data. Read the plan.
-
-Replace when the object is wrong in a way the configuration cannot express: a virtual machine whose user-data ran once and failed, a secret that was issued and must be reissued. Do not replace as a substitute for understanding a drift. If the configuration is wrong, fix the configuration. If the world is wrong and the configuration is right, replace.
-
-## Hands-on lab: test workspaces, `create_before_destroy`, `prevent_destroy`, and `-replace`
-
-In this lab you will exercise isolated workspaces, observe `+/-` create-before-destroy ordering, verify `prevent_destroy` blocking a deletion plan, and force recreation with `-replace`.
-
-### Step 1: Create `main.tf`
+Inside HCL, configurations typically branch on `terraform.workspace` for naming or sizing:
 
 ```hcl
-terraform {
-  required_version = "~> 1.13.0"
-  required_providers {
-    random = { source = "hashicorp/random", version = "~> 3.7" }
-  }
+locals {
+  is_prod = terraform.workspace == "prod"
+  db_size = local.is_prod ? "db.r7g.large" : "db.t4g.small"
 }
 
-resource "random_pet" "service" {
-  length = 2
-  prefix = terraform.workspace
+resource "aws_s3_bucket" "artifacts" {
+  bucket = "acme-artifacts-${terraform.workspace}"
+}
+```
+
+### Why Workspaces Fail for Long-Lived Environments
+
+Workspaces share the **exact same backend credentials, OpenTofu version, provider versions, and HCL code**. That coupling creates severe operational risks when used to separate `dev`, `staging`, and `prod`:
+
+| Criterion | Named Workspaces (`tofu workspace`) | Separate Root Directories / Stacks |
+| --- | --- | --- |
+| State isolation | Separate state keys in one backend bucket | Completely separate backends, accounts, and KMS keys |
+| IAM blast radius | Same backend role can read/write all workspaces | Least-privilege IAM role per environment |
+| Code & provider promotion | All workspaces run identical HCL simultaneously | Promote pinned module/provider versions `dev -> staging -> prod` |
+| Ideal use case | Ephemeral PR previews, feature branches, identical sandboxes | Long-lived environments (`dev`, `staging`, `prod`), multi-account |
+
+> [!WARNING]
+> Never rely solely on `if terraform.workspace == "prod"` conditionals to protect production. A developer who forgets to run `tofu workspace select dev` before `tofu destroy` can wipe production using valid credentials. Use separate root directories with distinct backend state keys and IAM roles for production environments.
+
+## Controlling Resource Transitions with `lifecycle`
+
+By default, when an immutable attribute changes (such as an AMI ID on an EC2 instance or a `name_prefix` change on a launch template), OpenTofu **destroys the existing resource first, then creates the replacement**. For stateless or zero-downtime components, that default causes an outage window. The `lifecycle` meta-argument overrides this behavior per resource.
+
+### `create_before_destroy`
+
+Setting `create_before_destroy = true` reverses the replacement order: OpenTofu provisions the replacement resource, updates downstream references to point to it, and only then destroys the old resource.
+
+```hcl
+resource "aws_launch_template" "app" {
+  name_prefix   = "app-node-"
+  image_id      = var.ami_id
+  instance_type = "t4g.medium"
 
   lifecycle {
     create_before_destroy = true
   }
 }
 
-resource "random_id" "critical_key" {
-  byte_length = 8
+resource "aws_autoscaling_group" "app" {
+  name_prefix         = "app-asg-"
+  vpc_zone_identifier = var.subnet_ids
+  min_size            = 2
+  max_size            = 6
+
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = "$Latest"
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+```
+
+Two rules govern `create_before_destroy`:
+
+1. **Avoid fixed unique names**: If a resource specifies a static `name = "app-sg"` instead of `name_prefix = "app-sg-"`, the cloud API will reject creating the replacement because the old resource still holds that name.
+2. **Propagation to dependencies**: OpenTofu automatically propagates `create_before_destroy` *upward* to any resource that the `create_before_destroy` resource depends on. You cannot create the new child before the old child is destroyed unless its new parent is also created before the old parent is destroyed.
+
+### `prevent_destroy`
+
+`prevent_destroy = true` causes `tofu plan` and `tofu apply` to abort with an error if any change would destroy the resource—whether from `tofu destroy`, removing the `resource` block, or modifying a force-replacement attribute.
+
+```hcl
+resource "aws_db_instance" "primary" {
+  identifier     = "orders-prod"
+  engine         = "postgres"
+  instance_class = "db.r7g.large"
 
   lifecycle {
     prevent_destroy = true
   }
 }
+```
 
-output "service_name" {
-  value = random_pet.service.id
+> [!NOTE]
+> `prevent_destroy` only protects a resource while its `resource` block exists in the configuration. If someone deletes the entire `resource` block from `.tf` files, `prevent_destroy` is gone too unless the state entry is guarded by IAM permissions, cloud deletion protection (`deletion_protection = true`), or a `removed` check in CI.
+
+### `ignore_changes`
+
+External controllers—such as Kubernetes Horizontal Pod Autoscalers, AWS Auto Scaling, or security scanners adding compliance tags—often mutate attributes after creation. `ignore_changes` tells OpenTofu to ignore diffs on specific attributes after initial creation:
+
+```hcl
+resource "aws_ecs_service" "api" {
+  name            = "checkout-api"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.api.arn
+  desired_count   = 3
+
+  lifecycle {
+    ignore_changes = [
+      desired_count,
+      tags["LastScannedAt"],
+    ]
+  }
 }
 ```
 
-### Step 2: Exercise workspaces, `-replace`, and `prevent_destroy`
+Avoid `ignore_changes = all` except when adopting legacy resources temporarily. Ignoring all attributes turns OpenTofu into a create-only tool that silently hides configuration drift.
 
-```bash
-mkdir -p ~/tofu-labs/09-lifecycle && cd ~/tofu-labs/09-lifecycle
-tofu init
-tofu workspace new sandbox
-tofu apply -auto-approve
+### `replace_triggered_by`
 
-# Force replacement of only random_pet.service (notice +/- create-before-destroy)
-tofu apply -replace=random_pet.service -auto-approve
+When a resource must be replaced whenever another resource or attribute changes—even if its own arguments did not change—use `replace_triggered_by`:
 
-# Attempt destroy: OpenTofu refuses because critical_key has prevent_destroy = true
-tofu destroy
+```hcl
+resource "terraform_data" "config_version" {
+  input = sha256(file("${path.module}/config/nginx.conf"))
+}
+
+resource "aws_instance" "proxy" {
+  ami           = var.ami_id
+  instance_type = "t4g.small"
+
+  lifecycle {
+    replace_triggered_by = [
+      terraform_data.config_version.output
+    ]
+  }
+}
 ```
 
-Remove `prevent_destroy = true` from `main.tf` to clean up cleanly:
+`replace_triggered_by` accepts references to managed resources, resource instances, or specific attributes of managed resources (not variables or locals directly; wrap those in `terraform_data` as shown above).
 
-```bash
-tofu destroy -auto-approve
-tofu workspace select default && tofu workspace delete sandbox
+### `precondition` and `postcondition`
+
+Embed domain invariants directly inside `lifecycle` blocks to fail fast with actionable messages instead of cryptic cloud API errors:
+
+```hcl
+resource "aws_subnet" "private" {
+  vpc_id            = var.vpc_id
+  cidr_block        = var.subnet_cidr
+  availability_zone = var.az
+
+  lifecycle {
+    precondition {
+      condition     = cidrsubnet(var.vpc_cidr, 0, 0) != "" && can(cidrnetmask(var.subnet_cidr))
+      error_message = "subnet_cidr must be a valid IPv4 CIDR block."
+    }
+
+    postcondition {
+      condition     = self.map_public_ip_on_launch == false
+      error_message = "Private subnets must never auto-assign public IPv4 addresses."
+    }
+  }
+}
 ```
 
-## Summary
+`precondition` runs before the resource operation using input variables and upstream data; `postcondition` runs after creation/update and can inspect `self` attributes returned by the provider.
 
-- A workspace is another state for the same configuration; separate roots whenever accounts, credentials, or blast radius differ.
-- `create_before_destroy` swaps replacement order (`+/-`), `prevent_destroy` blocks accidental deletion, and `ignore_changes` should name specific fields rather than `all`.
-- Implicit attribute references build the DAG; use `-replace` for targeted recreation and `-target` only for recovery followed by a full plan.
+## Dependency Graph: Implicit vs. Explicit (`depends_on`)
+
+OpenTofu builds a Directed Acyclic Graph (DAG) of all resources, data sources, modules, and outputs to maximize parallelism while preserving correctness.
+
+### Implicit Dependencies
+
+Whenever an expression in resource B references an attribute of resource A (such as `subnet_id = aws_subnet.private.id`), OpenTofu infers a dependency edge `A -> B`. Implicit dependencies are granular, self-documenting, and allow OpenTofu to know exactly which attributes are static versus `(known after apply)`.
+
+### Explicit Dependencies (`depends_on`)
+
+Use `depends_on` only when a hidden runtime dependency exists that is not expressed in HCL attributes—for example, an IAM role policy attachment that must propagate before an application container starts, even though the container only references the role ARN:
+
+```hcl
+resource "aws_iam_role_policy_attachment" "worker_s3" {
+  role       = aws_iam_role.worker.name
+  policy_arn = aws_iam_policy.s3_read.arn
+}
+
+resource "aws_ecs_service" "worker" {
+  name            = "worker"
+  cluster         = aws_ecs_cluster.main.id
+  task_definition = aws_ecs_task_definition.worker.arn
+
+  # No attribute of aws_iam_role_policy_attachment is passed to aws_ecs_service,
+  # yet the task fails to pull config from S3 if the policy isn't attached first.
+  depends_on = [aws_iam_role_policy_attachment.worker_s3]
+}
+```
+
+### Dependency Failure Modes
+
+1. **Graph cycles**: Resource A references Resource B while Resource B references Resource A (often via security group rules referencing each other inline). Break cycles by extracting separate `aws_vpc_security_group_ingress_rule` / `egress_rule` resources.
+2. **Overusing `depends_on` on `module` blocks**: Adding `depends_on = [module.iam]` to `module "app"` forces OpenTofu to defer *every* `data` source and resource inside `module.app` until `module.iam` finishes applying. This degrades plan readability by marking unrelated attributes as `(known after apply)` and can force unnecessary recreations.
+3. **Name collisions under `create_before_destroy`**: Enabling `create_before_destroy = true` on a resource with a hardcoded `name` causes `AlreadyExists` errors during replacement. Always pair `create_before_destroy = true` with `name_prefix` or content-hashed names.
+4. **`create_before_destroy` mismatch**: If parent `P` has `create_before_destroy = false` (default) and child `C` (referencing `P.id`) has `create_before_destroy = true`, OpenTofu will reject the configuration with a cycle/lifecycle conflict unless `P` also enables `create_before_destroy = true`.

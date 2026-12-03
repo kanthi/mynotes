@@ -1,37 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 280" role="img" aria-label="Custom OpenTofu provider communication over go-plugin gRPC protocol v6 using terraform-plugin-framework to execute CRUD against an external REST API" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="860" height="280" fill="#ffffff" rx="8"/>
-  <text x="430" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">Custom Provider Plugin Architecture (gRPC v6)</text>
-
-  <rect x="26" y="64" width="210" height="126" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="131" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">OpenTofu Core</text>
-  <text x="131" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Spawns plugin subprocess</text>
-  <text x="131" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">PlanResourceChange</text>
-  <text x="131" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">ApplyResourceChange</text>
-  <text x="131" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">ReadResource / Import</text>
-
-  <rect x="314" y="64" width="256" height="126" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="442" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Go Provider (Plugin Framework)</text>
-  <text x="442" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">providerserver.Serve (v6)</text>
-  <text x="442" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Schema + PlanModifiers</text>
-  <text x="442" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Create / Read / Update / Delete</text>
-  <text x="442" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">ImportState + Diagnostics</text>
-
-  <rect x="646" y="64" width="188" height="126" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="740" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Target Platform API</text>
-  <text x="740" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Internal REST / gRPC</text>
-  <text x="740" y="134" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Bearer / mTLS auth</text>
-  <text x="740" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Idempotent CRUD</text>
-  <text x="740" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">404 -> RemoveFromState</text>
-
-  <line x1="236" y1="127" x2="312" y2="127" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)" marker-start="url(#arrow-accent)"/>
-  <text x="274" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#c0392b">gRPC</text>
-  <line x1="570" y1="127" x2="644" y2="127" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-  <text x="607" y="115" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#3b5b85">HTTPS</text>
-
-  <rect x="26" y="216" width="808" height="42" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1"/>
-  <text x="430" y="241" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">dev_overrides in ~/.tofurc lets tofu run your local Go build; TF_ACC=1 verifies real CRUD and drift plans</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Custom OpenTofu provider communication over go-plugin gRPC protocol v6 using terraform-plugin-framework to execute CRUD against an external REST API" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Custom OpenTofu Providers in Go (gRPC v6)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">HashiCorp go-plugin subprocess lifecycle, terraform-plugin-framework, and CRUD mapping</text>
+<path d="M 186 161 H 244" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="177.0" y="120.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="215" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">exec</text>
+<path d="M 394 161 H 452" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="382.0" y="120.0" width="82" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="423" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Protobuf</text>
+<path d="M 606 161 H 654" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="592.0" y="120.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="630" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">HTTPS</text>
+<path d="M 726 117 V 86 H 110 V 116" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="269.0" y="70.0" width="298" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="418" y="89.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">State &amp; Diagnostics (diag.Diagnostics)</text>
+<rect x="34" y="120" width="152" height="82" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 138 L 34 129 Q 34 120 43 120 L 177 120 Q 186 120 186 129 L 186 138 Z" fill="#e8eef5"/>
+<line x1="34" y1="138" x2="186" y2="138" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="129" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="129" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="129" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="154" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ tofu plan / apply</text>
+<text x="44" y="169" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  spawn plugin</text>
+<text x="44" y="184" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  stdin/stdout pipe</text>
+<text x="110.0" y="218" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">OpenTofu Core</text>
+<text x="110.0" y="233" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">CLI Process (Go)</text>
+<rect x="248" y="129" width="146" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="258" y="139" width="126" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="266" cy="146" r="2.5" fill="#22c55e"/>
+<circle cx="275" cy="146" r="2.5" fill="#7c3aed"/>
+<rect x="260.0" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="280.7" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="301.3" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="322.0" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="342.7" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="363.3" y="161" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="321.0" y="209" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">go-plugin (gRPC v6)</text>
+<text x="321.0" y="224" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tfplugin6.Provider</text>
+<rect x="456" y="123" width="150" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="467.0" y="132.0" width="60.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="535.0" y="132.0" width="60.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="467.0" y="165.0" width="60.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="535.0" y="165.0" width="60.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="531.0" y="215" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Custom Provider</text>
+<text x="531.0" y="230" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">terraform-plugin-framework</text>
+<path d="M 688.6 185.8 H 765.1 C 780.4 185.8 788.9 174.3 788.9 161.0 C 788.9 148.6 780.4 140.0 768.5 140.0 C 764.2 127.7 751.5 122.9 737.9 126.7 C 729.4 122.0 712.4 122.9 705.6 136.2 C 690.3 132.4 676.7 142.0 676.7 157.2 C 666.5 159.1 663.1 168.6 666.5 177.2 C 669.9 183.9 678.4 185.8 688.6 185.8 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="692.0" y="156.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="717.0" y="156.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="742.0" y="156.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="726.0" y="217" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">External REST API</text>
+<text x="726.0" y="232" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">JSON / HTTPS CRUD</text>
+<rect x="34" y="280" width="360" height="112" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="48" y="269" width="140" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="118.0" y="283.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">PROTOCOL v6 RPCs</text>
+<text x="56" y="310" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Schema &amp; State Lifecycle</text>
+<text x="56" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">GetProviderSchema -&gt; Configure -&gt; PlanResourceChange</text>
+<text x="56" y="347" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ApplyResourceChange executes Create / Read / Update / Delete</text>
+<text x="56" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ReadResource refreshes drift into tfsdk.State</text>
+<rect x="426" y="280" width="368" height="112" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="440" y="269" width="147" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="513.5" y="283.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">FRAMEWORK MAPPING</text>
+<text x="448" y="310" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Typed Model &amp; Diagnostics</text>
+<text x="448" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">resource.Resource + types.String / types.Int64</text>
+<text x="448" y="347" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">req.Plan.Get() -&gt; HTTP Client -&gt; resp.State.Set()</text>
+<text x="448" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Errors and warnings returned via diag.Diagnostics</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">OpenTofu launches the provider binary as a local subprocess and exchanges typed state over gRPC v6.</text>
 </svg>

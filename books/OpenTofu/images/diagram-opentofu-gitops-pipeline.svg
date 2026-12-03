@@ -1,30 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="OpenTofu CI/CD pipeline showing pull request checks with fmt, validate, plan, OPA policy and Trivy scan, human approval gate, and main branch apply using OIDC short-lived credentials" color-scheme="light">
-<rect width="820" height="310" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Production OpenTofu CI/CD Pipeline</text>
-<rect x="24" y="72" width="144" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="96" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">1. Pull Request</text>
-<text x="96" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">fmt + validate</text>
-<text x="96" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tofu test</text>
-<rect x="196" y="72" width="160" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="276" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">2. Plan + Policy</text>
-<text x="276" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">tofu plan -out</text>
-<text x="276" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">OPA + Trivy</text>
-<rect x="384" y="68" width="146" height="82" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="457" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">3. Human Gate</text>
-<text x="457" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">review diff &amp;</text>
-<text x="457" y="136" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">merge to main</text>
-<rect x="558" y="72" width="236" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="676" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">4. Apply (Protected Env)</text>
-<text x="676" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">OIDC role -> tofu apply tfplan</text>
-<text x="676" y="136" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">locked encrypted remote state</text>
-<rect x="196" y="196" width="430" height="54" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="411" y="219" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">OIDC Short-Lived Cloud Role (One Role Per Root)</text>
-<text x="411" y="237" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">zero static IAM keys; separate plan and apply trust policies</text>
-<line x1="168" y1="109" x2="194" y2="109" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="356" y1="109" x2="382" y2="109" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="530" y1="109" x2="556" y2="109" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="300" y1="196" x2="276" y2="148" stroke="#3b5b85" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a)"/>
-<line x1="540" y1="196" x2="620" y2="148" stroke="#3b5b85" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a)"/>
-<text x="410" y="284" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">PRs never apply; protected main branch applies reviewed plan with pinned tofu 1.13.2</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="OpenTofu CI/CD pipeline showing pull request checks with fmt, validate, plan, OPA policy and Trivy scan, human approval gate, and main branch apply using OIDC short-lived credentials" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Production OpenTofu CI/CD &amp; GitOps Pipeline</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Read-only PR validation &amp; policy gates before OIDC-authenticated main-branch apply</text>
+<path d="M 190 134 H 265" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="190.0" y="96.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="228" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">pass</text>
+<path d="M 411 134 H 500" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="410.5" y="96.0" width="89" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="455" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">plan.json</text>
+<path d="M 626 134 H 685" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="617.0" y="96.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="655" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">0 deny</text>
+<path d="M 735 215 V 334 H 606" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="676.0" y="252.0" width="118" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="735" y="271.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">merge to main</text>
+<path d="M 480 334 H 390" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="390.5" y="296.0" width="89" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="435" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">STS creds</text>
+<path d="M 230 334 H 171" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="162.0" y="296.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="200" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">update</text>
+<rect x="40" y="95" width="150" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 40 113 L 40 104 Q 40 95 49 95 L 181 95 Q 190 95 190 104 L 190 113 Z" fill="#e8eef5"/>
+<line x1="40" y1="113" x2="190" y2="113" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="52" cy="104" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="104" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="104" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="129" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ git push pr/feat</text>
+<text x="50" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">tofu fmt -check</text>
+<text x="50" y="159" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">tofu validate</text>
+<text x="115.0" y="189" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. PR Checks</text>
+<text x="115.0" y="204" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">fmt + validate + test</text>
+<rect x="265" y="95" width="146" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="276.0" y="104.0" width="58.0" height="26.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="342.0" y="104.0" width="58.0" height="26.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="276.0" y="138.0" width="58.0" height="26.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="342.0" y="138.0" width="58.0" height="26.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="338.0" y="189" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. Speculative Plan</text>
+<text x="338.0" y="204" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tofu plan -out=tfplan</text>
+<rect x="500" y="98" width="126" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="563.0" cy="134.0" r="22" fill="#e8eef5" stroke="#b7791f" stroke-width="1.4"/>
+<path d="M 551.0 134.0 H 575.0 M 563.0 122.0 V 146.0" stroke="#b7791f" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="514" cy="110" r="2.2" fill="#22c55e"/>
+<circle cx="522" cy="110" r="2.2" fill="#3b82f6"/>
+<text x="563.0" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Policy &amp; Scan</text>
+<text x="563.0" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">OPA / Conftest + Trivy</text>
+<rect x="685" y="95" width="100" height="78" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="735.0" cy="134.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="735.0" cy="134.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="744.0" y1="134.0" x2="751.0" y2="134.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="735.0" y1="143.0" x2="735.0" y2="150.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="726.0" y1="134.0" x2="719.0" y2="134.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="735.0" y1="125.0" x2="735.0" y2="118.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="735.0" y="189" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. Approval</text>
+<text x="735.0" y="204" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">PR Review Gate</text>
+<rect x="480" y="295" width="126" height="78" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="543.0" cy="334.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="543.0" cy="334.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="552.0" y1="334.0" x2="559.0" y2="334.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="543.0" y1="343.0" x2="543.0" y2="350.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="534.0" y1="334.0" x2="527.0" y2="334.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="543.0" y1="325.0" x2="543.0" y2="318.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="543.0" y="389" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">5. OIDC Token</text>
+<text x="543.0" y="404" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Short-Lived Role</text>
+<path d="M 266.0 359.4 H 356.0 C 374.0 359.4 384.0 347.7 384.0 334.0 C 384.0 321.3 374.0 312.5 360.0 312.5 C 355.0 299.8 340.0 295.0 324.0 298.9 C 314.0 294.0 294.0 295.0 286.0 308.6 C 268.0 304.7 252.0 314.5 252.0 330.1 C 240.0 332.0 236.0 341.8 240.0 350.6 C 244.0 357.4 254.0 359.4 266.0 359.4 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="276.0" y="329.92" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="301.0" y="329.92" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="326.0" y="329.92" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="310.0" y="391" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">6. Main Apply</text>
+<text x="310.0" y="406" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tofu apply tfplan</text>
+<path d="M 55 306 L 55 362 A 58.0 11 0 0 0 171 362 L 171 306 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 55 325.6 A 58.0 9.35 0 0 0 171 325.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 55 345.2 A 58.0 9.35 0 0 0 171 345.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="113.0" cy="306" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 109.0 324 V 320 A 4 4 0 0 1 117.0 320 V 324" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="106.0" y="324" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="113.0" y="389" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Remote State</text>
+<text x="113.0" y="404" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Encrypted + Locked</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Pull requests run read-only checks and policy scans; protected main merges trigger OIDC-authenticated apply</text>
 </svg>

@@ -4,225 +4,228 @@ title: Provider Instances with for_each and the enabled Meta-Argument
 
 # Provider Instances with for_each and the enabled Meta-Argument
 
-Chapter 6 introduced aliases: a second, hand-written provider block for a second region or account. Chapter 8 used `for_each` to stamp out module instances. This chapter joins the two. Since OpenTofu 1.9 a provider block can itself take `for_each`, so the set of regions becomes data instead of copy-pasted blocks. Since 1.11 the `enabled` meta-argument replaces the `count = var.x ? 1 : 0` trick for "zero or one" resources. Both are on the pinned 1.13.2, and both have one rule you must learn before production: what happens when something is *removed*.
+Two long-standing HCL limitations forced teams into awkward workarounds: copy-pasting aliased `provider` blocks for every region or AWS account, and writing `count = var.create_x ? 1 : 0` with `[0]` indexing everywhere to toggle a single resource or module. OpenTofu 1.9 introduced `for_each` on `provider` blocks, and OpenTofu 1.11 introduced `lifecycle.enabled` to replace the `count` toggle idiom cleanly.
 
-## Learning goals
+![Retiring a region in two applies: the provider iterates the superset, resources the subset.](../../images/diagram-provider-instance-superset.svg)
 
-- Declare many instances of one provider configuration from a map or set
-- Bind resources and whole modules to a chosen provider instance
-- Retire a region without a "provider instance not present" error
-- Use `lifecycle { enabled = ... }` for optional single resources and migrate from `count`
+## Dynamic Provider Instances with `for_each` (OpenTofu 1.9+)
 
-## Static aliases do not scale
+Before OpenTofu 1.9, deploying across five AWS regions or twenty Kubernetes clusters required writing five or twenty static `provider` blocks with hardcoded `alias` names—and duplicating every `module` call to match. OpenTofu 1.9 allows `for_each` directly inside an aliased `provider` block.
 
-With aliases, three regions mean three provider blocks, and every module call is written three times. Adding a region is a code change in several places, and forgetting one is silent. What you want is a variable:
+### Syntax and Rules
+
+1. **An `alias` is mandatory**: Default (unaliased) providers cannot use `for_each`.
+2. **Valid collection types**: `for_each` accepts a `map`, an `object`, or a `set(string)`.
+3. **Static-enough keys**: Keys in the provider `for_each` cannot depend on resource attributes that are unknown at plan time; they must resolve from variables, locals, or early-evaluated expressions.
 
 ```hcl
-variable "aws_regions" {
+variable "regions" {
   type = map(object({
-    vpc_cidr_block = string
+    vpc_cidr = string
+    az_count = number
   }))
+  default = {
+    "us-east-1" = { vpc_cidr = "10.10.0.0/16", az_count = 3 }
+    "eu-west-1" = { vpc_cidr = "10.20.0.0/16", az_count = 3 }
+  }
 }
 
 provider "aws" {
   alias    = "by_region"
-  for_each = var.aws_regions
-  region   = each.key
-}
-```
+  for_each = var.regions
 
-```hcl
-# terraform.tfvars
-aws_regions = {
-  eu-central-2   = { vpc_cidr_block = "10.1.0.0/16" }
-  ap-northeast-1 = { vpc_cidr_block = "10.2.0.0/16" }
-}
-```
+  region = each.key
 
-The rules for the provider block:
-
-- `for_each` is allowed only together with `alias`. The *default* configuration of a provider must always be exactly one instance, so OpenTofu can pick it automatically.
-- The value must be a map, an object, or a set of strings. Map keys (or set elements) become **instance keys**.
-- Provider configuration is evaluated before anything is applied, so the collection must be known at plan time: input variables and literals, not attributes of resources created in the same run.
-
-## Selecting an instance
-
-A provider reference is not an ordinary expression. It may appear only in a resource's or data source's `provider` argument, or in a module's `providers` map. With `for_each`, the reference grows an index:
-
-```hcl
-resource "aws_vpc" "private" {
-  for_each = {
-    for region, config in var.aws_regions : region => config
-    if config != null
+  default_tags {
+    tags = {
+      Region = each.key
+    }
   }
-  provider   = aws.by_region[each.key]
-  cidr_block = each.value.vpc_cidr_block
 }
 ```
 
-The configuration name (`aws.by_region`) is static so OpenTofu can draw the dependency graph before evaluating anything. Only the key in brackets is dynamic. Consequently every instance of one resource block binds to *the same* provider block, though each may bind to a different instance of it.
+### Selecting Provider Instances in Resources and Modules
 
-### One module instance per region
-
-The more common shape is a whole module per region. The child module uses only its *default* AWS provider and knows nothing about regions:
+Resources, data sources, and ephemeral resources reference a specific provider instance with bracket notation `provider = <name>.<alias>[<key>]`:
 
 ```hcl
-module "per_region" {
-  source   = "./per-region"
-  for_each = {
-    for region, config in var.aws_regions : region => config
-    if config != null
+resource "aws_kms_key" "regional" {
+  for_each = var.regions
+  provider = aws.by_region[each.key]
+
+  description             = "Regional encryption key for ${each.key}"
+  deletion_window_in_days = 30
+}
+```
+
+Child modules declare a single `configuration_aliases` entry in `required_providers` (the module itself does not need to know how many regions exist) and receive one provider instance per `for_each` module call:
+
+```hcl
+# modules/regional_vpc/versions.tf
+terraform {
+  required_providers {
+    aws = {
+      source                = "hashicorp/aws"
+      version               = "~> 5.80"
+      configuration_aliases = [aws]
+    }
   }
+}
+```
+
+```hcl
+# root main.tf
+module "vpc" {
+  for_each = var.regions
+  source   = "../../modules/regional_vpc"
 
   providers = {
     aws = aws.by_region[each.key]
   }
 
-  region_name    = each.key
-  vpc_cidr_block = each.value.vpc_cidr_block
+  cidr_block = each.value.vpc_cidr
+  az_count   = each.value.az_count
 }
 ```
 
-This is the payoff. The child stays simple and reusable, the root decides where it runs, and adding a region is one entry in `terraform.tfvars`.
+## Retiring a Provider Instance Without Errors: The Two-Apply Superset Pattern
 
-## The removal rule
+State files record the provider instance address (such as `aws.by_region["eu-west-1"]`) alongside every managed resource. When OpenTofu plans to destroy a resource, it must initialize the **exact provider instance** that owns that resource in state.
 
-OpenTofu uses a resource's provider instance for *every* action on it, including destroying it after it disappears from configuration. So a provider instance must outlive all of its resources by at least one plan/apply round.
-
-If the provider and the resource share the same `for_each` collection, deleting a key removes both at once, and the plan fails:
+If you remove `"eu-west-1"` from `var.regions` in a single step, both the `provider "aws"` instance `aws.by_region["eu-west-1"]` and `module.vpc["eu-west-1"]` disappear simultaneously. OpenTofu aborts with:
 
 ```text
-│ Error: Provider instance not present
-│
-│ To work with aws_cloudwatch_log_group.lambda_cloudfront["sa-east-1"]
-│ its original provider instance at
-│ provider["registry.opentofu.org/hashicorp/aws"].by_region["sa-east-1"]
-│ is required, but it has been removed.
+Error: Provider configuration not present
+To work with module.vpc["eu-west-1"].aws_vpc.this its original provider configuration
+at provider["registry.opentofu.org/hashicorp/aws"].by_region["eu-west-1"] is required,
+but it has been removed.
 ```
 
-OpenTofu warns you earlier, at the moment you write it, with *"Provider configuration for_each matches resource"*. Treat that warning as a design error. Two patterns avoid it.
+### Safe Two-Apply Decommissioning
 
-**Null means retiring.** The examples above filter out `null` values for the resource but not for the provider. Setting a region's value to `null` keeps its provider instance while the plan destroys its resources. Delete the key on the next round.
-
-**An explicit disabled set.** Clearer to reviewers:
+Separate the **provider instance lifecycle** from the **active workload lifecycle** using a superset variable for the provider and a subset variable for resources/modules:
 
 ```hcl
-variable "aws_active_regions" {
-  type    = set(string)
-  default = ["us-east-1", "sa-east-1"]
+variable "provider_regions" {
+  type        = set(string)
+  description = "Superset of all regions that either host live resources or still have resources in state being destroyed."
+  default     = ["us-east-1", "eu-west-1"]
 }
 
-variable "aws_disabled_regions" {
-  description = "Regions whose resources should be destroyed."
+variable "active_regions" {
   type        = set(string)
-  default     = []
+  description = "Subset of regions where infrastructure should exist."
+  default     = ["us-east-1"]
 }
 
 provider "aws" {
   alias    = "by_region"
-  for_each = var.aws_active_regions # superset
+  for_each = var.provider_regions
   region   = each.key
 }
 
-resource "aws_cloudwatch_log_group" "lambda_cloudfront" {
-  for_each = setsubtract(var.aws_active_regions, var.aws_disabled_regions)
-  provider = aws.by_region[each.key]
-  name     = "/aws/lambda/${each.key}.lambda"
+module "vpc" {
+  for_each = var.active_regions
+  source   = "../../modules/regional_vpc"
+
+  providers = {
+    aws = aws.by_region[each.key]
+  }
 }
 ```
 
-![Retiring a region in two applies: the provider iterates the superset, resources the subset.](../../images/diagram-provider-instance-superset.svg)
+The retirement workflow takes two clean applies:
 
-Retiring `sa-east-1` is then two reviewed changes: add it to `aws_disabled_regions` and apply (resources destroyed, provider kept), then remove it from both sets and apply again. If you are already stuck with a shared collection, the escape hatch the warning suggests is a targeted destroy first: `tofu apply -destroy -target=...` for the affected addresses, then remove the key.
+1. **Apply 1 (Destroy workloads)**: Remove `"eu-west-1"` from `active_regions` while keeping it in `provider_regions`. OpenTofu uses `aws.by_region["eu-west-1"]` to cleanly destroy all `eu-west-1` resources and remove them from state.
+2. **Apply 2 (Retire provider)**: Remove `"eu-west-1"` from `provider_regions`. No state entries reference `aws.by_region["eu-west-1"]` anymore, so the provider instance retires cleanly.
 
-## `enabled`: zero or one, without `[0]`
+> [!TIP]
+> Add a `validation` rule on `active_regions` checking `length(setsubtract(var.active_regions, var.provider_regions)) == 0` so a caller can never accidentally request a region whose provider instance was not instantiated.
 
-The other half of "how many of these" is the optional single resource. The old idiom was:
+## Conditional Creation with `lifecycle.enabled` (OpenTofu 1.11+)
 
-```hcl
-resource "aws_instance" "bastion" {
-  count = var.create_bastion ? 1 : 0
-  # ...
-}
+Historically, toggling a single resource or module on or off required `count = var.enable_waf ? 1 : 0`. That forced every downstream reference to use `aws_wafv2_web_acl.this[0].arn` or `one(aws_wafv2_web_acl.this[*].arn)` and turned simple singletons into list types in state.
 
-output "bastion_id" {
-  value = length(aws_instance.bastion) > 0 ? aws_instance.bastion[0].id : null
-}
-```
+OpenTofu 1.11 introduces `enabled` inside the `lifecycle` block for `resource`, `data`, `ephemeral`, and `module` blocks. Placing `enabled` inside `lifecycle` avoids colliding with provider resource arguments that happen to be named `enabled` (such as `aws_s3_bucket_lifecycle_configuration` rules).
 
-It works, but every reference carries `[0]`, and the address in state is `aws_instance.bastion[0]`. OpenTofu 1.11 added `enabled` inside `lifecycle`:
+### Using `enabled` on Resources, Data Sources, and Modules
 
 ```hcl
-variable "create_bastion" {
+variable "create_waf" {
   type    = bool
   default = false
 }
 
-resource "aws_instance" "bastion" {
-  # ...
+data "aws_wafv2_ip_set" "allowlist" {
+  name  = "corporate-egress"
+  scope = "REGIONAL"
+
   lifecycle {
-    enabled = var.create_bastion
+    enabled = var.create_waf
   }
 }
 
-output "bastion_id" {
-  value = aws_instance.bastion != null ? aws_instance.bastion.id : null
+resource "aws_wafv2_web_acl" "edge" {
+  name  = "edge-acl"
+  scope = "REGIONAL"
+
+  default_action {
+    allow {}
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = "edge-acl"
+    sampled_requests_enabled   = true
+  }
+
+  lifecycle {
+    enabled = var.create_waf
+  }
+}
+
+module "waf_logging" {
+  source = "../../modules/waf_logging"
+
+  lifecycle {
+    enabled = var.create_waf
+  }
+
+  web_acl_arn = aws_wafv2_web_acl.edge.arn
 }
 ```
 
-When `enabled` is `false`, the resource is not created and the expression `aws_instance.bastion` evaluates to `null`. Reading an attribute of it directly is an error ("Attempt to get attribute from null value"), so guard with a null check or `try()`. The docs note that `try()` is concise but also masks unrelated errors, so prefer the explicit null check in modules other people consume.
+When `var.create_waf` is `false`:
+- `data.aws_wafv2_ip_set.allowlist` is not queried during plan or apply.
+- `aws_wafv2_web_acl.edge` is absent from state (or destroyed if it previously existed).
+- `module.waf_logging` is skipped completely, so `aws_wafv2_web_acl.edge.arn` is never evaluated inside the disabled module.
 
-`enabled` works on `resource` and `module` blocks (and on ephemeral resources). Its restrictions:
+When `var.create_waf` is `true`, references use direct singleton syntax (`aws_wafv2_web_acl.edge.arn`), with no `[0]` index anywhere.
 
-- It cannot be combined with `count` or `for_each` on the same block.
-- Its value must be a known, non-null, non-sensitive, non-ephemeral boolean at plan time.
+### Referencing Conditionally Enabled Resources From Always-Enabled Blocks
 
-### Migrating from count
+If an *always-enabled* output or resource needs to read an attribute from a conditionally enabled resource, guard the reference with a conditional or `try()` because a disabled resource evaluates to `null`:
 
-Replace `count = var.x ? 1 : 0` with `lifecycle { enabled = var.x }` and drop the `[0]` from references. On the next apply OpenTofu moves the state entry from `aws_instance.bastion[0]` to `aws_instance.bastion` by itself. No `moved` block and no `tofu state mv` are needed. Read the plan anyway: it should show a move, not a destroy and create.
+```hcl
+output "waf_acl_arn" {
+  value       = var.create_waf ? aws_wafv2_web_acl.edge.arn : null
+  description = "ARN of the WAF Web ACL, or null when WAF is disabled."
+}
+```
 
-## Choosing the construct
+### Migrating From `count` Toggle to `lifecycle.enabled`
 
-| Need | Use |
-|------|-----|
-| Optional single resource or module | `lifecycle { enabled = ... }` |
-| Several numbered, interchangeable copies | `count` |
-| Several named copies | `for_each` |
-| Same infrastructure in a dynamic set of regions or accounts | provider `for_each` plus module `for_each`, with a superset provider collection |
-| Fixed second region, never changes | a plain alias (chapter 6) |
+Existing configurations using `count = var.create_waf ? 1 : 0` store the instance in state at index `[0]` (for example `aws_wafv2_web_acl.edge[0]`). Switching directly to `lifecycle.enabled` changes the state address to the unindexed `aws_wafv2_web_acl.edge`. Pair the change with a `moved` block so OpenTofu migrates the state without replacing the resource:
 
-## Diagnosis
+```hcl
+moved {
+  from = aws_wafv2_web_acl.edge[0]
+  to   = aws_wafv2_web_acl.edge
+}
+```
 
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| "Provider configuration for_each matches resource" warning | Same collection on provider and resource/module | Give the provider a superset; filter the resource |
-| "Provider instance not present" error | Key removed while resources still exist | Re-add the key, retire via null or the disabled set, then remove |
-| Error that `for_each` is only valid with `alias` | `for_each` on a default provider block | Add `alias` and pass instances explicitly |
-| Provider `for_each` value unknown | Collection derives from a resource attribute | Drive it from variables or literals |
-| "Attempt to get attribute from null value" | Reading a disabled resource directly | Null check or `try()` |
-| Plan wants to destroy and recreate after switching to `enabled` | Running a version older than 1.11, or `count` still present | Check `tofu version`; remove `count` |
+### Constraints and Failure Modes
 
-## Operational care
-
-- Keep the region map in one tfvars file per root and review changes to it like code. It now decides where infrastructure exists.
-- Each provider instance is a separate plugin configuration, with its own API calls on every plan. Dozens of regions or accounts make plans slower; split roots before that becomes painful.
-- Document in module READMEs that the module expects only a default provider, so callers know to pass `aws = aws.by_region[each.key]`.
-
-## Practice
-
-1. Convert a configuration with three hand-written regional aliases to a single `aws.by_region` provider with a map variable and a per-region module.
-2. Retire one region using the disabled-set pattern and write down the two plans you expect, before you run them.
-3. Find a `count = ... ? 1 : 0` resource in your code base. Migrate it to `enabled` and confirm the plan shows a move.
-
-## Recall card
-
-- Provider `for_each` requires `alias`; keys must be known at plan time.
-- Bind with `aws.by_region[each.key]`; the block name is static, the key is dynamic.
-- The provider collection must be a superset of its resources' collections. Retire in two applies.
-- `lifecycle { enabled = bool }` gives zero-or-one without `[0]`, and migrates from `count` automatically.
-
-## Sources
-
-- OpenTofu, [Provider configuration: `for_each`](https://opentofu.org/docs/language/providers/configuration/)
-- OpenTofu, [The `providers` meta-argument: module instances with differing provider instances](https://opentofu.org/docs/language/meta-arguments/module-providers/)
-- OpenTofu, [The `enabled` meta-argument](https://opentofu.org/docs/language/meta-arguments/enabled/)
+1. **Mutually exclusive with `count` and `for_each`**: A block cannot combine `lifecycle { enabled = ... }` with `count` or `for_each`. Use `for_each` with a filtered map (`{ for k, v in var.items : k => v if v.enabled }`) when toggling individual elements of a collection.
+2. **Non-boolean or unknown `enabled` expressions**: `enabled` must evaluate to a `bool` (`true` or `false`). Passing `null` or a string fails type validation; if `enabled` depends on a value that is `(known after apply)`, OpenTofu may defer downstream planning until the boolean resolves.
+3. **Dropping provider `for_each` keys prematurely**: Removing a key from `provider` `for_each` in the same apply that destroys its resources always fails with `Provider configuration not present`. Always use the two-apply superset pattern.

@@ -4,134 +4,189 @@ title: Enterprise-Scale Patterns and Production Operations
 
 # Enterprise-Scale Patterns and Production Operations
 
-Enterprise scale is not a bigger state file. It is a set of root modules with owners, a promotion path that does not rely on a workspace name, and an upgrade habit that reads changelogs. This chapter is that layout for cloud and on-premises together.
+As an organization grows from a handful of engineers managing one VPC to dozens of product teams provisioning multi-region clusters, databases, and landing zones, monolithic OpenTofu configurations collapse under slow plan times, high blast radius, and state-lock contention. Scaling OpenTofu to enterprise workloads requires architectural boundaries around state, repeatable module distribution, multi-account orchestration, end-to-end state encryption, and automated compliance gates.
 
-## Learning goals
+## Blast-Radius Isolation and State Decomposition
 
-- Split accounts and on-premises estates into roots with separate state
-- Give a team a repository boundary and a shared module, not a shared apply role
-- Promote a change from development to production by reviewing the same module at a new pin
-- Upgrade OpenTofu and providers as their own commits, with a plan attached
+A single root module containing VPCs, IAM roles, Kubernetes clusters, RDS databases, and DNS records forces every small DNS change to refresh hundreds of unrelated API resources and locks out the entire platform team during applies.
 
-## Multi-Cloud and Hybrid Infrastructure: Managing AWS, Azure, GCP, and On-Premises Together
+### Layering by Rate of Change and Ownership
 
-One root module may talk to several providers. A root that talks to all of them because they appear on one architecture slide is a root that fails when any one of them fails, and that only one team is allowed to apply.
-
-Split by blast radius and by credential:
-
-| Root | Owns | Does not own |
-|------|------|----------------|
-| `identity` | The accounts, folders, and projects other roots use | The networks inside them |
-| `network` | Shared networks, once per cloud account | Application buckets |
-| `app-<name>` | That application's resources in one account | The shared network. It takes ids as variables or remote outputs |
-| `onprem-<site>` | Appliances and DNS at that site | The cloud account, except for a narrow handoff such as a VPN endpoint id |
-
-Hybrid is two roots and an explicit handoff value, not one configuration with every provider alias. The on-premises provider's token and the cloud role should not sit in the same pipeline job unless the change truly crosses that line in one apply. Most changes do not.
-
-Naming and tags carry the root's identity into the console: `managed-by=opentofu`, the root name, and the repository URL. A human who edits the object can see who will overwrite the edit.
-
-## Organizational Structure: Team-Based Repository Layouts and Shared Responsibility
-
-A layout that matches the way reviews work:
+Decompose infrastructure into independent state files ordered by **change frequency** and **failure impact**:
 
 ```text
-infra/
-├── modules/                 # versioned when more than one root calls them
-│   └── pets/
-├── roots/
-│   ├── pets-dev/
-│   │   ├── versions.tf
-│   │   ├── backend.tf
-│   │   └── main.tf          # calls modules/pets
-│   └── pets-prod/
-└── policy/                  # Rego, pinned by the pipeline
+envs/prod/
+├── 00-foundation/        # AWS Organizations, SCPs, KMS root keys, OIDC providers (changes: quarterly)
+├── 10-network/           # VPC, Transit Gateway, subnets, NAT, Route53 zones (changes: monthly)
+├── 20-data/              # RDS Aurora, ElastiCache, S3 buckets (changes: weekly)
+├── 30-compute-platform/  # EKS cluster, Karpenter, ingress controllers (changes: weekly)
+└── 40-app-edge/          # CloudFront, WAF, app-specific IAM roles, SQS (changes: daily)
 ```
 
-The team that owns the application owns `roots/pets-*` and reviews those plans. A platform team owns `modules/` and the policy repository. They do not need to approve every pet-name change. They do need to approve a new major of a module the application roots pin.
+Each layer exposes only the minimal contract needed by downstream layers—either via `terraform_remote_state` (read-only S3/GCS state access) or, preferably, via **SSM Parameter Store / Cloud Parameter** lookups so downstream layers have zero IAM access to upstream state files (which may contain sensitive attributes).
 
-A monorepo is fine when one organisation wants one history. Many repositories are fine when ownership is the point. Do not split so far that a module and its only caller move in lockstep across a version boundary for no reason. Do not stay monolithic so far that a plan for a sandbox prints the production network.
+```hcl
+# In 10-network/outputs.tf — publish non-sensitive IDs to SSM
+resource "aws_ssm_parameter" "private_subnet_ids" {
+  name  = "/platform/prod/network/private_subnet_ids"
+  type  = "StringList"
+  value = join(",", aws_subnet.private[*].id)
+}
 
-CODEOWNERS, or the equivalent, maps directories to reviewers. The apply role for `pets-prod` is assumable by the production pipeline, not by every developer token. Developers plan in dev. They open a pull request for prod. Chapter 13 is that pipeline.
+# In 30-compute-platform/data.tf — consume without reading network state
+data "aws_ssm_parameter" "private_subnet_ids" {
+  name = "/platform/prod/network/private_subnet_ids"
+}
 
-## Environment Strategy: Development, Staging, Production Separation Patterns
-
-Separate roots, separate backend keys, separate roles. Development may use smaller instances and may allow destroy. Production sets `prevent_destroy` on the data you cannot recreate and requires the approval gate.
-
-Promotion is "the prod root moves its module pin from 1.4.2 to 1.5.0", not "we apply the dev workspace with a different variable." The module version is the artifact. The root's variables are the environment. If prod and dev call different code, you are not promoting. You are maintaining two systems.
-
-Staging exists when a change can break a dependency you cannot see in dev, such as a provider behaviour against a real load balancer. It is another root, smaller than production, with production-like configuration. It is not a workspace name inside the production state.
-
-Ephemeral environments, one per pull request, are a root created by automation with a backend key that includes the request id, destroyed when the request closes. They need a budget, a janitor for leftovers, and a ban on using production data. They are a later optimisation, not the first layout.
-
-## Versioning and Upgrades: OpenTofu Versions, Provider Updates, and Breaking Changes
-
-Keep a matrix and look at it on a schedule. As of 21 October 2026 the supported OpenTofu lines are 1.13 (until 1 August 2027) and 1.12 (until 1 February 2027). 1.11 and older are out of security support. This book uses 1.13.2. A production estate on 1.6 is not "stable." It is unpatched.
-
-Upgrade OpenTofu in its own change:
-
-1. Read the series changelog, including the breaking notes. For 1.13 those include WinRM provisioner removal, `base64gzip` byte changes, macOS 13, and the end of 32-bit builds
-2. Bump the pin in mise or `.terraform-version` and `required_version`
-3. `tofu init` and `tofu plan` in a non-production root
-4. Read the plan. An empty plan is the goal. A surprise replace is a stop
-5. Apply non-production, then production, with the normal gate
-
-Provider upgrades are a different change, even when you do them the same week. `-upgrade` rewrites the lock file. Commit that diff alone. Major provider versions get a changelog reading and a plan in dev before prod's pin moves.
-
-Modules follow semver. A root that uses `~> 1.4` will take 1.4.z on the next init without a commit if you also forgot the lock. Commit the lock. Take minors on purpose.
-
-Do not upgrade OpenTofu, the AWS provider, and the network module in one pull request. A bad plan then has three causes.
-
-## Debugging and Logging: Tracing Failures in Complex Deployments
-
-`tofu plan` and the error it prints are the first tool. Provider errors include the API message. Read it before you turn on tracing.
-
-`TF_LOG=info` is enough for "which resource, which retry." `TF_LOG=trace` is enormous and includes values that may be sensitive. Use trace on a throwaway reproduction, write it to a file you delete, and do not paste it into a ticket without reading it.
-
-`TF_LOG_PROVIDER=debug` on one provider keeps the core quiet. `TF_LOG_PATH` writes the log to a file instead of mixing it with the plan.
-
-When a plan hangs, it is usually a lock, a provider waiting on a credential, or a data source waiting on an API. Check the lock before you kill the process. Killing an apply can leave the lock and can leave an object half-created. The next plan tells you which. Resume from a clean init rather than from a half-written local `.terraform`.
-
-Crash logs (`crash.log`) go with the bug report to the provider or to OpenTofu, not into the repository. Reproduce on 1.13.2 and the provider version from the lock file, or the report is incomplete.
-
-## Real-World Case Studies: Production Patterns from Leading Organizations
-
-Three patterns cover most estates this book is willing to call production. They are patterns, not claims about a particular company's internals.
-
-**The single-application team.** One repository, two roots (`dev` and `prod`), one module for the application, GitHub Actions with OIDC, state in a locked and encrypted bucket the application role cannot reconfigure. Plans on pull requests. Apply on main after one approval. This is the pet example grown up, and it is enough for a product company that is not a cloud provider.
-
-**The platform team and many application roots.** The platform team publishes modules and Rego. Application teams pin them. Each application has its own state and its own role. The platform team does not apply application changes. A weekly job reports roots whose OpenTofu pin is not 1.13.x. The report is a pull request, not a silent upgrade.
-
-**The hybrid estate.** Cloud roots as above. An on-premises root per site, with the appliance provider pinned and the token injected per job. The only shared values are outputs: an IP, a BGP peer, a DNS zone id. A change that touches both sides is two pull requests with an order written on them, applied in that order, each with an empty follow-up plan.
-
-What all three refuse: a single state for every environment, a shared admin key, an apply from a laptop as the normal path, and an upgrade with no plan attached.
-
-## Concrete governance artifacts: `CODEOWNERS` and upgrade checklist
-
-```text
-# .github/CODEOWNERS
-/modules/              @acme/platform-team
-/policy/               @acme/security-team @acme/platform-team
-/roots/network-*/      @acme/network-team
-/roots/billing-prod/   @acme/billing-leads @acme/platform-team
+locals {
+  private_subnet_ids = split(",", data.aws_ssm_parameter.private_subnet_ids.value)
+}
 ```
 
-### Safe version-bump runbook (one axis per PR)
+> [!TIP]
+> Prefer parameter stores (AWS SSM Parameter Store, GCP Secret Manager/Config, Azure App Configuration) or dedicated read-only output endpoints over `terraform_remote_state`. `terraform_remote_state` grants read access to the entire upstream state JSON, coupling IAM permissions and exposing upstream attributes that were never meant to be shared.
 
-```bash
-# PR 1: OpenTofu binary bump only (e.g., 1.13.1 -> 1.13.2)
-mise use opentofu@1.13.2
-tofu init
-tofu plan -detailed-exitcode   # Expect exit code 0 (empty plan)
+### Avoiding Anti-Patterns: Workspaces for Environment Isolation
 
-# PR 2: Provider minor/patch bump only (separate commit)
-tofu init -upgrade
-git diff .terraform.lock.hcl
-tofu plan -detailed-exitcode   # Inspect every diff before merging
+CLI workspaces (`tofu workspace select prod`) share the same backend configuration and IAM role by default. A single typo or forgotten `workspace select` can apply `dev` changes against `prod`, or grant `dev` developers read access to `prod` state in the same S3 bucket. For production isolation across `dev`, `staging`, and `prod`, use **separate directories (or separate state keys in separate cloud accounts)** with distinct OIDC IAM roles per environment. Reserve CLI workspaces strictly for ephemeral feature-branch previews inside a sandbox account.
+
+## Repository Topologies: Monorepo vs. Polyrepo
+
+| Dimension | Monorepo (`infra-live` + `modules/`) | Polyrepo (Per-Domain Repos + Versioned Module Repos) |
+| :--- | :--- | :--- |
+| **Refactoring** | Atomic PRs can update a module and all callers together | Requires publishing a module release, then opening PRs in N consumer repos |
+| **Access Control** | Coarse (Git CODEOWNERS + CI directory checks) | Fine-grained GitHub/GitLab repo permissions per team |
+| **CI Complexity** | Requires path filtering or orchestrators (Digger, Terramate) | Simple per-repo pipelines; triggers only on relevant commits |
+| **Module Versioning** | Relative paths (`../../modules/vpc`) or pinned Git tags | Strict SemVer Git tags or OCI registry artifacts (`oci://...`) |
+
+Most high-performing platform teams adopt a **hybrid model**:
+
+- **Platform Modules** live in dedicated versioned repositories (or an internal OCI registry; see [OCI Registries and Air-Gapped Mirrors](../03-providers-and-state/08-oci-registries-and-airgapped-mirrors.md)) released with SemVer tags (`v2.4.0`).
+- **Live Environments** (`dev`, `staging`, `prod`) live in a structured monorepo organized by account/region/layer, orchestrated by Terramate or Digger so cross-layer dependencies are explicit.
+
+## Multi-Account and Multi-Region Orchestration
+
+Enterprise cloud estates isolate workloads across dozens or hundreds of AWS accounts, GCP projects, or Azure subscriptions. Hardcoding `provider "aws"` blocks for each account creates brittle copy-paste configurations.
+
+### Dynamic Role Assumption with OpenTofu Provider Iteration
+
+Since OpenTofu 1.9+, `for_each` is supported on `provider` blocks, enabling declarative multi-region or multi-account deployments without duplicating provider blocks (see [Provider Instances and Enabled](../04-composition/09a-provider-instances-and-enabled.md)).
+
+```hcl
+variable "target_regions" {
+  type    = set(string)
+  default = ["us-east-1", "eu-west-1", "ap-southeast-1"]
+}
+
+provider "aws" {
+  alias  = "regional"
+  region = each.value
+  for_each = var.target_regions
+
+  assume_role {
+    role_arn     = "arn:aws:iam::${var.workload_account_id}:role/PlatformDeployRole"
+    session_name = "tofu-regional-rollout"
+  }
+}
+
+module "regional_guardrails" {
+  for_each = var.target_regions
+  source   = "oci://ghcr.io/acme-platform/tofu-modules/regional-guardrails?tag=1.3.0"
+
+  providers = {
+    aws = aws.regional[each.key]
+  }
+}
 ```
 
-## Summary
+### Stack Orchestration with Terramate
 
-- Split roots by credential and blast radius, including on-premises sites.
-- Application teams own their roots; platform teams own versioned modules and Rego policy.
-- Separate dev, staging, and prod into independent states and promote by advancing a pinned module version.
-- Upgrade OpenTofu, providers, and modules in separate commits with verified empty or reviewed plans.
+When you must apply changes in topological order (`00-foundation` -> `10-network` -> `30-compute-platform`) across 40 accounts, raw `tofu` commands do not know about cross-state ordering. Terramate adds a DAG layer on top of standard OpenTofu root modules without wrapping state in proprietary formats:
+
+```hcl
+# envs/prod/30-compute-platform/stack.tm.hcl
+stack {
+  name        = "prod-compute-platform"
+  description = "EKS and Karpenter platform layer"
+  id          = "a8f4c12e-9b10-4c72-8f11-1d2e3f4a5b6c"
+
+  after = [
+    "../10-network",
+    "../20-data",
+  ]
+
+  tags = ["prod", "eks"]
+}
+```
+
+Running `terramate run --changed -- tofu plan -out=tfplan` detects only the stacks touched by the current Git diff (plus their transitive dependents if configured), orders them according to `after`, and runs native `tofu` inside each directory.
+
+## End-to-End State and Plan Encryption
+
+Standard S3 or GCS server-side encryption (SSE-KMS) encrypts state at rest in the cloud bucket, but anyone with `s3:GetObject`—or any backup snapshot—receives plaintext JSON containing database passwords, TLS private keys, and API tokens. OpenTofu's native `encryption` block encrypts both state files and saved plan files **client-side** before they ever leave the runner.
+
+```hcl
+terraform {
+  encryption {
+    key_provider "aws_kms" "state_key" {
+      kms_key_id = "arn:aws:kms:us-east-1:111122223333:key/8c2d1f4a-1234-4abc-9def-0123456789ab"
+      region     = "us-east-1"
+    }
+
+    method "aes_gcm" "default" {
+      keys = key_provider.aws_kms.state_key
+    }
+
+    state {
+      method   = method.aes_gcm.default
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.default
+      enforced = true
+    }
+  }
+}
+```
+
+With `enforced = true`, OpenTofu refuses to read or write unencrypted state or plan files. Even if an attacker compromises the state bucket or exfiltrates a CI artifact, the payload is unreadable without `kms:Decrypt` permission on the KMS key.
+
+> [!WARNING]
+> During migration from unencrypted state to encrypted state, temporarily add a `fallback` block inside `state { ... }` pointing to `method.unencrypted.migration` (`enforced = false`), run `tofu apply` or `tofu refresh` once so OpenTofu re-writes the state encrypted, and then remove the `fallback` block and set `enforced = true`.
+
+## Module Governance and Internal Registries
+
+Unconstrained `source = "git::https://..."` references across teams lead to version sprawl, broken transitive dependencies, and supply-chain risk.
+
+1. **Publish modules to an OCI registry**: OpenTofu natively pulls modules from OCI-compliant registries (`ghcr.io`, AWS ECR, Google Artifact Registry, Harbor) using `tofu init`. OCI artifacts support immutable digests, Cosign cryptographic signatures, and vulnerability scanning.
+2. **Enforce SemVer pinning and deprecation**: Require `version` constraints (`~> 2.3.0`) or immutable OCI tags; block `main` or `latest` branch refs in CI via OPA.
+3. **Provide golden modules with opinionated defaults**: A golden RDS module should default to `storage_encrypted = true`, `deletion_protection = true`, `backup_retention_period >= 14`, and `publicly_accessible = false`, exposing escape hatches only behind explicit, auditable boolean variables.
+
+## FinOps, Guardrails, and Drift Operations
+
+Production operations require continuous feedback loops after `tofu apply` succeeds:
+
+- **Pre-merge cost estimation**: Tools like Infracost parse `tfplan.json` on every PR and post the monthly delta (`+$412/mo` for a NAT Gateway + `m6i.xlarge` nodes), flagging unexpected spend before merge.
+- **Policy-as-Code (OPA/Conftest)**: Evaluate `tfplan.json` against Rego rules—for example, blocking `0.0.0.0/0` ingress on port 22, requiring `Owner` and `CostCenter` tags, or denying unapproved instance families.
+- **Scheduled drift detection**: Run `tofu plan -detailed-exitcode -lock=false` on a cron schedule (every 4–12 hours). Exit code `2` indicates out-of-band console changes; alert the owning team via Slack/PagerDuty or open an automated reconciliation PR.
+
+## Production Operations Failure Modes
+
+### 1. State File Bloat and Refresh Latency
+
+A single state file exceeding 1,500–2,000 resources causes `tofu plan` to hit cloud API rate limits (`ThrottlingException`) and take 15+ minutes per run.
+
+- **Fix**: Split the state along service boundaries using `moved` and `removed` blocks (or `tofu state mv` between backends) so each root module manages at most 100–300 resources. For urgent hotfixes during an incident, use `-refresh=false` only when you are certain no out-of-band drift affects the target resource.
+
+### 2. Circular Dependencies Across State Layers
+
+Layer A (`network`) needs an ALB DNS name from Layer B (`compute`), while Layer B needs VPC subnet IDs from Layer A.
+
+- **Fix**: Break the cycle at the architectural boundary. Either create the Route53 hosted zone in `network` and delegate record creation to `compute`, or introduce a thin `40-app-edge` layer that consumes outputs from both `network` and `compute` without either depending on the other.
+
+### 3. KMS Key Deletion or Rotation Locking Out Encrypted State
+
+If the KMS key used by `encryption.key_provider.aws_kms` is scheduled for deletion or its key policy revokes the CI role's `kms:Decrypt` permission, all `tofu` commands fail immediately.
+
+- **Fix**: Protect state-encryption KMS keys with `deletion_window_in_days = 30`, `lifecycle { prevent_destroy = true }`, and an SCP denying `kms:ScheduleKeyDeletion` on keys tagged `Purpose = opentofu-state-encryption`. Always maintain an emergency break-glass IAM role in the KMS key policy.

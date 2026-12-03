@@ -4,143 +4,97 @@ title: Architecture and Core Concepts
 
 # Architecture and Core Concepts
 
-Six words carry the rest of the book: configuration, plan, state, provider, resource, data source. This chapter defines them before any cloud account appears.
+OpenTofu is not a monolithic cloud SDK. It is a **graph-based state-reconciliation engine** (`tofu` core) paired with out-of-process **provider plugins** that translate declarative resource schemas into cloud, SaaS, or local API calls. Separating the orchestration engine from API-specific logic allows OpenTofu Core to evolve independently of thousands of providers.
 
 ![OpenTofu core execution architecture showing HCL configuration files loaded by tofu core, state backend and lock, gRPC provider plugins, and target APIs.](../../images/diagram-opentofu-architecture.svg)
 
-## Learning goals
+## OpenTofu Core and Provider Plugins
 
-- Separate what you write from what `tofu` does
-- Walk init, plan, apply, and destroy without memorising flags
-- Explain why state exists
-- Tell a resource from a data source
+When you invoke `tofu plan` or `tofu apply`, two distinct process layers collaborate over local loopback gRPC:
 
-## The Declarative Paradigm: What You Define vs. What Happens
+1. **OpenTofu Core (`tofu`)**: Parses `.tofu`/`.tf` HCL files, resolves module trees, evaluates expressions, loads and locks state from the configured backend, constructs the Directed Acyclic Graph (DAG), computes diffs, and schedules operations.
+2. **Provider Plugins (`terraform-provider-*`)**: Standalone Go binaries downloaded into `.terraform/providers/` during `tofu init`. Core spawns each required provider as a subprocess and communicates using HashiCorp's `go-plugin` protocol (plugin protocol v5 or v6 over gRPC).
 
-You write the desired end state. You do not write the API calls. A resource block says "this object should exist with these arguments." OpenTofu's job is to notice the difference between that text and the recorded reality, and to call the provider until the difference is gone or the plan says it cannot be done without a destructive change.
+Providers expose four primary RPC contracts to Core:
+- **Schema**: Declares resource types, data sources, ephemeral resources, attribute types, sensitivity flags, and `ForceNew` (replacement-triggering) constraints.
+- **Validate**: Checks configuration blocks statically before state or network calls occur.
+- **PlanResourceChange**: Takes prior state and proposed configuration, returning the planned new state and which attributes require in-place update vs replacement.
+- **ApplyResourceChange**: Executes the actual `Create`, `Read`, `Update`, or `Delete` HTTP/gRPC calls against the target API and returns the authoritative resulting state.
 
-That is declarative in the useful sense, not in the absolute sense. The order of blocks in a file is not the order of API calls. A `local-exec` provisioner is an imperative escape hatch, which is why chapter 10 discourages it. Arguments you set are desired state. Attributes the provider fills in (an id, a generated name) are observed state. Mixing those up is the first source of plans that fight you.
+> [!IMPORTANT]
+> OpenTofu Core never makes cloud API calls for resources directly. Every AWS, Azure, GCP, Kubernetes, or DNS call is executed by a provider plugin binary, except for **state backend** operations (such as reading/writing S3 or GCS state files), which Core handles itself.
 
-Idempotence is the promise: apply, then apply again, and the second plan is empty when nothing outside the configuration changed. Drift is the world editing itself. A person in a console, or another tool, changes an object the state still tracks. The next plan proposes to put it back. That proposal is the point of the tool.
+## The Dependency Graph (DAG)
 
-## OpenTofu’s Execution Model: Plan, Apply, Destroy
+OpenTofu models every configuration element as a node in a Directed Acyclic Graph:
+- **Resource nodes** (`aws_vpc.main`, `aws_subnet.private`)
+- **Data source nodes** (`data.aws_ami.ubuntu`)
+- **Provider configuration nodes** (`provider.aws`)
+- **Variable, local, and output nodes**
+- **Module expansion nodes**
 
-The commands you will actually live in:
+Core infers edges automatically whenever one block references an attribute of another (for example, `vpc_id = aws_vpc.main.id`). When `tofu apply` walks the graph, independent branches execute concurrently—controlled by `-parallelism=N` (default `10`)—while dependent nodes wait for their upstream predecessors to finish.
 
-| Command | Reads | Writes | Talks to the infrastructure |
-|---------|-------|--------|------------------------------|
-| `tofu init` | `required_providers`, backend, modules | `.terraform/`, lock file | Downloads providers and modules |
-| `tofu plan` | Configuration, state, data sources | A plan file if you ask | Refreshes and computes a diff |
-| `tofu apply` | A plan, or it makes one and waits | State | Creates, updates, and destroys objects |
-| `tofu destroy` | Configuration and state | State | Destroys what state tracks |
-
-`plan` is a dry run with teeth. It refreshes state by default, so it does contact APIs. It does not change infrastructure. `apply` with no plan file plans and then prompts. In automation you save the plan (`tofu plan -out=tfplan`) and apply that exact file (`tofu apply tfplan`) so the change a human approved is the change that runs.
-
-Destroy is not the opposite of a git revert. It deletes the objects in state. A revert of the configuration, followed by apply, also deletes objects that disappeared from the configuration. Both are destructive. Chapter 9's `prevent_destroy` is how you make a specific resource refuse.
-
-## Providers: The Bridge Between Configuration and Reality
-
-OpenTofu does not know what an S3 bucket is. A provider plugin does. `tofu` starts the plugin, hands it the resource configuration, and stores whatever identity the plugin returns.
-
-The `required_providers` block names the source and the version. Init downloads the plugin and writes `.terraform.lock.hcl`. That lock file is how the next machine gets the same plugin build. Commit it. Chapter 6 is authentication, aliases, and version constraints. For now, the bridge is: configuration in, API calls out, attributes back.
-
-A provider configuration block (`provider "aws" { ... }`) is not a resource. It is credentials, region, and endpoints for every resource of that type. No block is required for providers that need no credentials. `random` is the one this book applies for real.
-
-## Resources: The Fundamental Building Blocks
-
-A resource has a type and a local name: `resource "random_pet" "service"`. The address you use everywhere else is `random_pet.service`. The type is the provider's. The local name is yours, unique among that type in the module.
-
-Arguments are what you set. After apply, the state holds those plus computed attributes. The next plan compares both. Changing an argument that the provider cannot update in place produces a destroy and a create. The plan says so with `-/+` or a replacement. Read that line before you approve it.
-
-`count` and `for_each` make many instances from one block. Instances have addresses like `random_pet.service["api"]`. Those addresses are how state finds the object. Renaming the key is a destroy and a create unless you move the state. Chapter 9 covers `moved` blocks and dependencies.
-
-## State: Why It Exists and How It Works
-
-The configuration says what you want. It does not remember the id of the object it created last Tuesday. State does. State is a JSON document mapping each resource address to a provider-specific id and the attribute values from the last refresh.
-
-Without state, the next apply would try to create a second copy, or would have to guess which remote object belongs to which block. Guessing is how tools delete the wrong thing. State is the memory that makes the guess unnecessary.
-
-Local state is a file named `terraform.tfstate` in the working directory. It is enough for the pet example. It is the wrong place for anything a second person, or a pipeline, must update. Two applies against two copies of state create two worlds. Chapter 7 moves state to a backend with locking. State also stores attribute values, including ones marked sensitive. Sensitive means "do not print it in the plan UI." It does not mean "omit it from the state file."
-
-## Data Sources: Reading the World Without Creating It
-
-A data source reads. It does not create, update, or destroy. `data "aws_ami" "latest"` asks the provider a question and stores the answer for the rest of the configuration to interpolate.
-
-Data sources are refreshed during plan. A data source that changes under you changes the plan, which is what you want when you are looking up a current AMI, and what you do not want when the lookup is a moving target you should have pinned. Prefer a resource for anything you created and now need to remember. Prefer a data source for something that already existed and is owned elsewhere.
-
-Data sources land in state too, as a cache of the last read. They are not a second source of truth. The next refresh overwrites them.
-
-## Summary
-
-- You declare desired end state in HCL; OpenTofu builds the dependency graph and asks provider plugins to converge live reality.
-- `tofu init` fetches plugins and writes `.terraform.lock.hcl`; `tofu plan` refreshes and diffs; `tofu apply` mutates and updates state; `tofu destroy` deletes tracked objects in reverse order.
-- Resources own remote objects; data sources only read them; state remembers provider IDs and attributes (including sensitive ones).
-
-## Hands-on lab: observe plan, apply, idempotency, and replacement locally
-
-This lab exercises the entire OpenTofu execution model on your machine using `hashicorp/random` — no cloud account required.
-
-### Step 1: Create the configuration (`main.tf`)
-
-```hcl
-terraform {
-  required_version = "~> 1.13.0"
-
-  required_providers {
-    random = {
-      source  = "hashicorp/random"
-      version = "~> 3.7"
-    }
-  }
-}
-
-resource "random_id" "cluster" {
-  byte_length = 4
-}
-
-resource "random_pet" "service" {
-  length = 2
-  # Referencing random_id.cluster.hex creates an implicit dependency edge
-  keepers = {
-    cluster_id = random_id.cluster.hex
-  }
-}
-
-output "cluster_hex" {
-  description = "Short hexadecimal cluster identifier."
-  value       = random_id.cluster.hex
-}
-
-output "service_name" {
-  description = "Human-readable service name tied to the cluster ID."
-  value       = "${random_pet.service.id}-${random_id.cluster.hex}"
-}
-```
-
-### Step 2: Initialize, save a plan, and apply it
+You can inspect the exact graph OpenTofu constructs without touching any infrastructure:
 
 ```bash
-mkdir -p ~/tofu-labs/02-architecture && cd ~/tofu-labs/02-architecture
-tofu init
-tofu plan -out=tfplan
-tofu apply tfplan
-tofu output
+tofu graph -type=plan | dot -Tsvg > plan-graph.svg
 ```
 
-Notice that `random_id.cluster` is created before `random_pet.service` because `keepers` references `random_id.cluster.hex`.
+If two resources have a hidden runtime dependency that is not expressed through an attribute reference (such as an IAM policy attachment required before a Lambda function can invoke a KMS key), you declare an explicit edge using `depends_on`.
 
-### Step 3: Verify idempotency and inspect state
+## State and Distributed Locking
+
+Cloud APIs are eventually consistent and rarely store metadata about which IaC workspace owns a resource or why it was configured a certain way. **State** (`terraform.tfstate`) bridges that gap by recording:
+- The mapping between HCL resource addresses (`aws_s3_bucket.logs`) and real-world IDs (`acme-prod-logs-01`).
+- The last known attributes of each managed resource.
+- Metadata such as dependencies, schema versions, and `sensitive` / `moved` / `removed` tracking.
+
+In team and CI/CD environments, state must live in a remote **backend** (such as S3, GCS, AzureRM, or PostgreSQL) that supports **atomic locking**. Before `tofu plan` or `tofu apply` mutates anything, Core acquires a lock. If another engineer or pipeline holds the lock, OpenTofu aborts immediately rather than allowing two concurrent writes to corrupt the state file.
+
+> [!CAUTION]
+> Never use `tofu apply -lock=false` in shared environments unless you have verified that no other process is running and you are actively recovering from a wedged lock. Disabling locking allows concurrent applies to overwrite each other's state, leaving orphaned cloud resources that OpenTofu can no longer track.
+
+## The Four-Phase Execution Lifecycle
+
+Every infrastructure change follows four discrete phases:
+
+```text
+  tofu init  ──▶  tofu plan -out=tfplan  ──▶  tofu apply tfplan  ──▶  tofu destroy
+      │                    │                          │                    │
+  Downloads            Reads state,               Walks DAG in         Reverses DAG
+  providers &          refreshes live APIs,       topological order,   order to tear
+  modules;             computes diff,             mutates APIs,        down managed
+  initializes          writes binary plan         updates state        resources
+  backend
+```
+
+1. **`tofu init`**: Initializes the backend, downloads module sources into `.terraform/modules/`, and installs provider plugins matching `.terraform.lock.hcl`.
+2. **`tofu plan`**: Acquires a state lock, queries providers to refresh current live attributes (`Read`), compares desired HCL against refreshed state, and prints a human-readable diff (`+` create, `~` update in-place, `-` destroy, `-/+` destroy and recreate, `+/-` create before destroy). Saving the plan with `-out=tfplan` guarantees that `apply` executes the exact diff reviewed during `plan`.
+3. **`tofu apply`**: Executes the saved plan (or computes and confirms a fresh one interactively). After each resource operation completes, Core updates the in-memory state and persists it to the backend.
+4. **`tofu destroy`**: Computes a plan where every managed resource in state is marked for deletion and walks the DAG in reverse dependency order.
+
+### Refresh-Only and Targeted Runs
+
+When resources are modified outside OpenTofu (console hotfixes, emergency CLI changes), use a refresh-only plan to reconcile state without changing infrastructure:
 
 ```bash
-tofu plan                    # Expect: No changes. Your infrastructure matches the configuration.
-tofu state list
-tofu state show random_pet.service
+# Inspect drift between state and live APIs without proposing resource edits
+tofu plan -refresh-only
+
+# Sync state to match live APIs after reviewing the diff
+tofu apply -refresh-only
 ```
 
-Now change `byte_length = 4` to `byte_length = 6` in `main.tf` and run `tofu plan`: observe `-/+` replacement propagating from `random_id.cluster` down to `random_pet.service` via `keepers`.
+Avoid `-target=aws_instance.web` in routine workflows. Targeted applies create partial state convergence where upstream or downstream resources remain out of sync, often causing confusing diffs on the next full `tofu plan`.
 
-### Step 4: Clean up
+## Common Architectural Failure Modes
 
-```bash
-tofu destroy -auto-approve
-```
+| Failure Mode | Root Cause | Mitigation |
+| :--- | :--- | :--- |
+| **State Lock Contention** | A previous CI job crashed (`SIGKILL`) before releasing its backend lock. | Confirm no job is active, then run `tofu force-unlock <LOCK_ID>`. |
+| **Partial Apply** | Resource 4 of 10 fails (e.g., quota exceeded or invalid IAM policy); resources 1–3 are already created. | OpenTofu persists resources 1–3 to state so the next `tofu apply` resumes rather than duplicating them. |
+| **Out-of-Band Drift** | Manual console edits diverge from HCL and state. | Run `tofu plan -refresh-only` to inspect drift, then either import/adopt changes in HCL or re-apply. |
+| **Provider Schema Mismatch** | Upgraded provider binary alters attribute types or removes deprecated fields. | Pin provider versions in `required_providers` and `.terraform.lock.hcl`; test upgrades in staging first. |
+
+For deeper coverage of the language and state subsystems, see [HCL Syntax and Language Fundamentals](../02-language/04-hcl-syntax.md), [Providers, Resources, and Data Sources](../03-providers-and-state/06-providers-resources-data-sources.md), and [State and Backends](../03-providers-and-state/07-state-and-backends.md).

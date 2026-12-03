@@ -4,211 +4,176 @@ title: Testing, Validation, Formatting, and Policy Enforcement
 
 # Testing, Validation, Formatting, and Policy Enforcement
 
-A plan a human reads is the most important test. The commands in this chapter exist so that human never has to spend the review on indentation, a missing variable, or a security group open to the world. Sentinel is not one of those commands on OpenTofu.
+Shipping infrastructure changes without automated verification turns production into the test environment. Because cloud APIs are slow, stateful, and billed per resource-hour, effective OpenTofu verification uses a layered pyramid: fast, free static checks run on every keystroke and pull request, mocked unit tests validate module logic without cloud credentials, policy-as-code gates inspect the serialized plan before apply, and ephemeral integration tests verify real provider behavior in isolated sandboxes.
 
 ![OpenTofu validation, testing, and policy pyramid from static fmt and validate to mocked tofu test unit runs, OPA/Conftest plan checks, and ephemeral apply tests.](../../images/diagram-opentofu-testing-pyramid.svg)
 
-## Learning goals
+## Layer 1: Formatting and Static Validation
 
-- Run `tofu fmt` and `tofu validate` as a gate, not as a suggestion
-- Write a `tofu test` that fails when the pet length drifts
-- Put policy in Open Policy Agent, not in Sentinel
-- Scan configuration with Checkov or Trivy before the plan is the first time someone notices
+Static checks catch syntax errors, type mismatches, and style drift in milliseconds with zero network or cloud calls.
 
-## Formatting and Linting: tofu fmt, tofu validate, and Custom Rules
+### Formatting (`tofu fmt`)
 
-`tofu fmt -recursive` rewrites files to the canonical layout. `tofu fmt -check -recursive` exits non-zero when it would have changed something. The check belongs in the pipeline. The rewrite belongs in a pre-commit hook so the pipeline almost never sees a format failure.
-
-`tofu validate` loads the configuration, checks syntax, and checks that references and types line up. It does not call providers. A directory that has not been initialised can validate only partway. In CI, init with `-backend=false` so validate can see the providers without needing state credentials, then validate.
+`tofu fmt` enforces canonical HCL style (two-space indentation, aligned `=` signs, consistent block spacing). Run it in check mode inside pre-commit hooks and CI so unformatted code fails fast:
 
 ```bash
-tofu fmt -check -recursive
+# Rewrite files locally
+tofu fmt -recursive
+
+# Enforce formatting in CI (exits non-zero if any file differs)
+tofu fmt -check -diff -recursive
+```
+
+### Schema and Expression Validation (`tofu validate`)
+
+`tofu validate` initializes provider schemas (without backend state access) and checks argument names, type constraints, variable references, and expression validity:
+
+```bash
 tofu init -backend=false
 tofu validate
 ```
 
-Custom rules beyond the language are policy, covered below. A linter that reimplements the type system is redundant with validate. A linter that encodes "buckets must have versioning" is policy and should live where policy lives.
+For machine-readable CI annotations, pass `-json`:
 
-OpenTofu 1.13 includes early built-in lint work. Treat it as an extra signal in this series, and keep fmt and validate as the gates you require. Do not fail a production pipeline on an experimental lint until you have read what it considers an error.
+```bash
+tofu validate -json | jq '{valid, error_count, warning_count}'
+```
 
-## Pre-commit Hooks: Catching Errors Before They Reach the Repository
+### Static Linters and Security Scanners
 
-A pre-commit hook runs fmt and validate on the directories the commit touches. Keep the hook fast. Provider downloads inside a hook are how people start skipping the hook.
+`tofu validate` only checks what OpenTofu core and provider schemas enforce; it does not catch cloud-specific anti-patterns (such as invalid AWS instance types, unused variables, or overly permissive security groups). Pair it with:
 
-The hook is a convenience. The pipeline runs the same commands. A skipped hook must not be the only place a check existed. Document the hook as a one-line install in the repository README, and make the CI job the authority.
+- **TFLint**: Provider-aware linting for deprecated syntax, invalid instance/SKU names, and naming conventions.
+- **Trivy** (or **Checkov**): Static misconfiguration scanning for unencrypted storage, public S3 buckets, and wildcard IAM policies.
 
-Useful extra checks in the same hook: reject a commit that adds `terraform.tfstate`, reject `*.tfplan`, and reject a file that looks like a cloud access key. Those are secret checks, not format checks. Chapter 12 lists the patterns.
+```bash
+# Provider-aware linting
+tflint --init
+tflint --recursive
 
-## Testing Strategies: Unit Tests, Integration Tests, and Plan Validation
+# Static security & misconfiguration scan
+trivy config --severity HIGH,CRITICAL --exit-code 1 .
+```
 
-Three layers, cheapest first.
+## Layer 2: Input Validation, Preconditions, Postconditions, and `check` Blocks
 
-**Static.** fmt, validate, policy, and a scanner. No credentials. Every pull request.
+Embedding invariants directly in HCL ensures contracts are enforced during `tofu plan` and `tofu apply`, not only in external CI scripts.
 
-**Plan tests.** `tofu test` with `command = plan` asserts on values the plan can know: names, counts, policy documents built from locals. The `random` provider is enough for the pet module. No cloud account.
-
-**Apply tests.** `command = apply` creates real objects and destroys them at the end of the test. Run these in an account built for tests, with a budget and a janitor. They do not run on every keystroke. They run on the module when its contract changes, and nightly if you can afford the time.
-
-A plan a reviewer reads is still required for production roots. Tests do not replace that review. They make the review about the infrastructure change rather than about a typo.
-
-## OpenTofu Test Framework: Built-in Testing Capabilities
-
-Tests are files named `*.tftest.hcl`. A run block executes plan or apply and asserts.
+- **`variable` `validation` blocks**: Reject invalid caller inputs before planning begins.
+- **`lifecycle` `precondition` / `postcondition`**: Assert assumptions on dependencies and created attributes; a failed `postcondition` halts the apply before downstream resources consume bad outputs.
+- **`check` blocks**: Continuous assertions (evaluated during `plan` and `apply`) that emit warnings without aborting execution—ideal for verifying live HTTP health endpoints or certificate expiration dates (see [Type System, Dynamic, and Check Blocks](../02-language/05b-type-system-dynamic-and-check-blocks.md)).
 
 ```hcl
-# tests/pet.tftest.hcl
-run "two_words" {
-  command = plan
-
-  variables {
-    pet_length = 2
+variable "environment" {
+  type = string
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be one of dev, staging, or prod."
   }
+}
 
-  assert {
-    condition     = random_pet.service.length == 2
-    error_message = "The pet resource did not receive length 2."
+resource "aws_s3_bucket" "artifacts" {
+  bucket = "org-artifacts-${var.environment}"
+
+  lifecycle {
+    postcondition {
+      condition     = startswith(self.arn, "arn:aws:s3:::")
+      error_message = "Bucket ARN must be a valid AWS S3 ARN."
+    }
   }
 }
 ```
 
-`tofu test` from the module directory runs every file. A failing assert fails the command. Variables in the run override defaults. Mocking providers is available when a test would otherwise need a cloud API. Prefer a module boundary you can test with `random` or with pure locals over a large mock that restates the provider.
+## Layer 3: Native Testing with `tofu test`
 
-Test the contract: given this length, the resource is configured with this length, and the output is not null after an apply test. Do not test the provider's implementation. HashiCorp's and the provider's own tests already do that, and a copy of them in your module fails for reasons you cannot fix.
+OpenTofu's built-in test runner (`tofu test`) executes `.tftest.hcl` files against your module using either `command = plan` (fast dry-run assertions) or `command = apply` (real or mocked resource creation).
 
-`tofu test` is not a policy engine. An assert that "no security group allows 0.0.0.0/0" is policy that belongs on every repository, not only on modules that remembered to copy the test.
+```hcl
+# tests/storage.tftest.hcl
+variables {
+  environment = "prod"
+}
 
-## Policy as Code: Sentinel, OPA, and openpolicyagent Integration
+run "plan_enforces_prod_naming" {
+  command = plan
 
-Sentinel is HashiCorp's policy language, enforced in their commercial Terraform platform. OpenTofu does not run Sentinel. A `.sentinel` policy pack will not gate `tofu apply`. If a migration guide tells you to point Sentinel at OpenTofu, it is describing the other product.
+  assert {
+    condition     = aws_s3_bucket.artifacts.bucket == "org-artifacts-prod"
+    error_message = "Expected prod bucket name to include environment suffix."
+  }
+}
 
-Open Policy Agent is the policy tool that fits. You evaluate a plan JSON or a configuration JSON with a Rego policy. Conftest is a small runner around that. The usual place is CI, after `tofu plan -out=tfplan` and `tofu show -json tfplan > plan.json`.
+run "rejects_invalid_environment" {
+  command = plan
 
-```bash
-tofu plan -out=tfplan
-tofu show -json tfplan > plan.json
-conftest test plan.json --policy policy/
+  variables {
+    environment = "qa"
+  }
+
+  expect_failures = [
+    var.environment,
+  ]
+}
 ```
 
-A policy that denies `0.0.0.0/0` on a security group, or denies a resource type the team has banned, fails the job before apply. Write Rego against the plan JSON's resource changes, not against a cloud API. The plan is what you are about to do.
+`expect_failures` turns negative test cases (verifying that invalid inputs, preconditions, or `check` blocks fail as designed) into passing tests. For unit testing without cloud credentials using `mock_provider` and `override_*` blocks, see [Mocks and Overrides in tofu test](11b-mocks-and-overrides-in-tofu-test.md).
 
-Keep policies in a repository the infrastructure repositories consume at a pinned version. A policy copied into each repo will be edited in one of them during an incident and will never return. An exception is a reviewed waiver with an expiry, the same shape as any other break-glass.
+## Layer 4: Policy-as-Code on Plan Artifacts (OPA and Conftest)
 
-## Security Scanning: Detecting Misconfigurations with tfsec, checkov, and Trivy
-
-tfsec was a Terraform scanner. Its maintainers folded that work into Trivy. New pipelines should run Trivy or Checkov, not a frozen tfsec binary. The syllabus name is the history. The command you install is one of the living tools.
-
-Both read configuration and look for misconfigurations: public buckets, open security groups, unencrypted disks. They do not replace policy you wrote, and they do not know your naming rules. Run one of them in CI so a well-known mistake fails without a custom Rego rule.
+Static HCL scanners cannot evaluate computed values resolved during planning (for example, `for_each` maps, module outputs, or `locals` combining variables). Evaluating the JSON plan (`tofu show -json tfplan`) with Open Policy Agent (OPA) / Conftest enforces organizational guardrails on the exact infrastructure diff before apply.
 
 ```bash
-trivy config .
+tofu plan -out=tfplan.binary
+tofu show -json tfplan.binary > tfplan.json
+conftest test tfplan.json --policy policy/
 ```
 
-or:
-
-```bash
-checkov -d . --framework terraform
-```
-
-Checkov still says "terraform" for the framework name because the file format is the same. Point it at OpenTofu files. It does not need the Terraform binary.
-
-Triage the first run. A hundred historical findings are not a gate. Turn the gate on for severity you will actually fix, and file the rest. A scanner that fails every build teaches people to ignore scanners. Pin the scanner version the same way you pin OpenTofu, so a rule change is a commit.
-
-## Concrete OPA Rego guardrail for plan JSON
-
-Save this policy in `policy/guardrails.rego` to block any plan that deletes more than 5 resources without an explicit waiver or exposes SSH (`port 22`) to `0.0.0.0/0`:
+Write Rego policies in `policy/security.rego` to block unapproved resource changes, missing tags, or public exposure:
 
 ```rego
 package main
 
 import rego.v1
 
-# Block overly destructive plans
+required_tags := {"owner", "environment", "cost_center"}
+
 deny contains msg if {
-  deletes := [rc | some rc in input.resource_changes; "delete" in rc.change.actions]
-  count(deletes) > 5
-  msg := sprintf("Plan deletes %d resources (max 5 without break-glass waiver)", [count(deletes)])
+	some rc in input.resource_changes
+	rc.change.actions[_] in {"create", "update"}
+	tags := object.get(rc.change.after, "tags", {})
+	missing := required_tags - object.keys(tags)
+	count(missing) > 0
+	msg := sprintf("%s is missing required tags: %v", [rc.address, missing])
 }
 
-# Block public SSH ingress rules on AWS security groups
 deny contains msg if {
-  some rc in input.resource_changes
-  rc.type == "aws_security_group"
-  some rule in rc.change.after.ingress
-  rule.from_port <= 22
-  rule.to_port >= 22
-  "0.0.0.0/0" in rule.cidr_blocks
-  msg := sprintf("%s opens SSH (port 22) to 0.0.0.0/0", [rc.address])
+	some rc in input.resource_changes
+	rc.type == "aws_security_group_rule"
+	rc.change.actions[_] in {"create", "update"}
+	rc.change.after.type == "ingress"
+	"0.0.0.0/0" in rc.change.after.cidr_blocks
+	rc.change.after.from_port == 22
+	msg := sprintf("%s allows SSH (port 22) from 0.0.0.0/0", [rc.address])
 }
 ```
 
-## Hands-on lab: run `tofu fmt`, `tofu validate`, `tofu test`, and OPA plan checks locally
+> [!IMPORTANT]
+> Always run policy checks against `tofu show -json tfplan.binary` rather than raw `.tf` files alone. Only the plan JSON resolves dynamic expressions, `for_each` keys, and module composition into the concrete `resource_changes` array.
 
-### Step 1: Create a testable module (`main.tf`) and test file (`tests/pet.tftest.hcl`)
+## Layer 5: Ephemeral Integration Tests
 
-```hcl
-# main.tf
-terraform {
-  required_version = "~> 1.13.0"
-  required_providers {
-    random = { source = "hashicorp/random", version = "~> 3.7" }
-  }
-}
+Mocked `tofu test` runs cannot catch provider API quirks, IAM permission gaps, or resource quota limits. Reserve `command = apply` integration tests (or Go-based Terratest suites) for shared modules and critical paths:
 
-variable "pet_length" {
-  type    = number
-  default = 2
-  validation {
-    condition     = var.pet_length >= 1 && var.pet_length <= 4
-    error_message = "pet_length must be between 1 and 4."
-  }
-}
+- Run in a dedicated sandbox account with short-lived OIDC credentials.
+- Namespace all test resources with a random suffix (`random_id`) so parallel CI runs never collide.
+- Rely on `tofu test` automatic teardown—or a scheduled cloud-nuke/janitor job—to clean up orphaned resources if a test runner crashes mid-apply.
 
-resource "random_pet" "service" {
-  length = var.pet_length
-}
+## Recommended CI Pipeline Order
 
-output "name" {
-  value = random_pet.service.id
-}
-```
-
-```hcl
-# tests/pet.tftest.hcl
-run "valid_length_plan" {
-  command = plan
-  variables { pet_length = 3 }
-  assert {
-    condition     = random_pet.service.length == 3
-    error_message = "Expected pet length 3."
-  }
-}
-
-run "reject_invalid_length" {
-  command         = plan
-  variables       { pet_length = 9 }
-  expect_failures = [var.pet_length]
-}
-```
-
-### Step 2: Execute the full static + test + plan-JSON check
-
-```bash
-mkdir -p ~/tofu-labs/11-testing/tests && cd ~/tofu-labs/11-testing
-tofu fmt -check -recursive
-tofu init -backend=false
-tofu validate
-tofu test
-tofu plan -out=tfplan && tofu show -json tfplan > plan.json
-```
-
-If `conftest` is installed, evaluate `plan.json` against `policy/guardrails.rego`:
-
-```bash
-conftest test plan.json --policy policy/
-```
-
-## Summary
-
-- `tofu fmt -check` and `tofu validate` run in CI after `tofu init -backend=false`.
-- `tofu test` verifies module contracts and `expect_failures` with zero cloud credentials.
-- Sentinel does not run on OpenTofu; pair **OPA / Conftest** (org Rego rules on `plan.json`) with **Trivy** or **Checkov** (known cloud misconfigurations).
+| Stage | Command | Speed | Credentials Required | Blocking Gate |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Format & Lint** | `tofu fmt -check -recursive && tflint --recursive` | < 5s | None | Yes |
+| **2. Validate & Scan** | `tofu validate && trivy config .` | < 10s | None | Yes |
+| **3. Unit Tests** | `tofu test -filter=tests/unit_*.tftest.hcl` | < 15s | None (mocked) | Yes |
+| **4. Plan & Policy** | `tofu plan -out=tfplan && tofu show -json tfplan \| conftest test -` | 15–60s | Read-only / Plan | Yes |
+| **5. Integration** | `tofu test -filter=tests/int_*.tftest.hcl` | 2–15m | Sandbox Apply | On module release / merge |

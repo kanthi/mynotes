@@ -8,18 +8,26 @@ content/01-first-principles/03-installation-and-project-structure.html	Installat
 content/02-language/04-hcl-syntax.html	HCL Syntax and Language Fundamentals
 content/02-language/05-variables-locals-outputs.html	Variables, Locals, and Outputs
 content/02-language/05a-convert-and-assume-functions.html	Telling Plan What Apply Will Know: convert and the assume Functions
+content/02-language/05b-type-system-dynamic-and-check-blocks.html	Type System Depth, Dynamic Blocks, and Continuous Checks
 content/03-providers-and-state/06-providers-resources-data-sources.html	Providers, Resources, and Data Sources in Depth
 content/03-providers-and-state/07-state-and-backends.html	State Management and Backends
+content/03-providers-and-state/08-oci-registries-and-airgapped-mirrors.html	OCI Registries, Plugin Caching, and Air-Gapped Mirrors
 content/04-composition/08-modules.html	Modules: Building Reusable Infrastructure Components
 content/04-composition/08a-refactoring-moved-removed.html	Refactoring Without Replacement: moved, removed and Deprecations
 content/04-composition/09-workspaces-lifecycle-dependencies.html	Workspaces, Lifecycle Rules, and Dependencies
 content/04-composition/09a-provider-instances-and-enabled.html	Provider Instances with for_each and the enabled Meta-Argument
 content/04-composition/10-provisioners-and-import.html	Provisioners and Importing Existing Infrastructure
+content/04-composition/11-state-recovery-and-orchestration.html	State Recovery, Splitting, and Multi-Root Orchestration
 content/05-confidence/11-testing-validation-policy.html	Testing, Validation, Formatting, and Policy Enforcement
 content/05-confidence/11b-mocks-and-overrides-in-tofu-test.html	Mocks and Overrides in tofu test
 content/05-confidence/12-security-and-secrets.html	Security Best Practices and Secrets Management
 content/05-confidence/12a-ephemeral-values-and-write-only-attributes.html	Ephemeral Values and Write-Only Attributes
 content/06-enterprise/13-cicd-gitops.html	CI/CD Integration, GitOps, and Automation Workflows
 content/06-enterprise/14-enterprise-patterns.html	Enterprise-Scale Patterns and Production Operations
+content/06-enterprise/14b-custom-providers-in-go.html	Writing Custom OpenTofu Providers in Go
 content/06-enterprise/15-conclusion.html	Conclusion: Delivering on the Infrastructure-as-Code Promise
+content/06-enterprise/16-project-eks-karpenter-migration-and-byoc-portal.html	Project: Zero-Downtime ECS-to-EKS Migration, Karpenter & BYOC Portal
+content/06-enterprise/17-project-drift-detection-and-policy-as-code.html	Project: Scalr-Style Drift Detection & OPA Policy-as-Code Pipeline
+content/06-enterprise/18-project-chaos-dr-gameday-harness.html	Project: Chaos & Full Disaster Recovery "Game Day" Automation Harness
+content/06-enterprise/19-project-azure-landing-zone-and-drift-pipeline.html	Project: Azure Landing Zone & Scheduled Drift-Detection Pipeline
 index.html	OpenTofu

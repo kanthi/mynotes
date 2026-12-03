@@ -4,93 +4,124 @@ title: 'The OpenTofu Story: From Terraform to Open Source'
 
 # The OpenTofu Story: From Terraform to Open Source
 
-OpenTofu is the open-source continuation of the Terraform language and workflow, under the Mozilla Public License 2.0. This chapter is the history you need before you trust a module written for the other binary.
+Declarative Infrastructure as Code (IaC) solves a specific distributed-systems problem: converging live cloud APIs toward a desired topology without writing brittle, order-dependent imperative scripts. Instead of coding `create_vpc()`, `wait_for_vpc()`, and `if (!subnet_exists) create_subnet()`, you declare the end state in configuration files, and an engine computes the minimal diff against recorded state and executes API calls in topological order.
 
-## Learning goals
+For a decade, HashiCorp Terraform defined that workflow. In August 2023, HashiCorp relicensed Terraform from the Mozilla Public License 2.0 (MPL-2.0) to the Business Source License 1.1 (BSL 1.1), restricting commercial use by third-party platforms and managed services. Because MPL-2.0 grants irrevocable rights to existing versions, a coalition of infrastructure vendors and maintainers forked Terraform 1.5.x—first as OpenTF, then as **OpenTofu** under the Linux Foundation and the Cloud Native Computing Foundation (CNCF).
 
-- Say what OpenTofu is, and what it deliberately kept from Terraform
-- Place the August 2023 license change on a timeline
-- Tell a 1.5-era configuration from a feature that exists on only one of the two tools
-- Choose OpenTofu for a reason you can write down
+## Why the Fork Happened and How Governance Works
 
-## What Is OpenTofu?
+The BSL 1.1 license introduced legal ambiguity for any organization building internal developer platforms, CI/CD wrappers, or commercial SaaS tooling around Terraform. Even when an organization did not sell a competing IaC cloud, legal teams had to evaluate whether internal platform engineering portals fell under "competing offering" clauses.
 
-OpenTofu is a command-line tool, `tofu`, that reads HashiCorp Configuration Language (HCL) and reconciles it with infrastructure through provider plugins. You declare resources. It builds a plan. You apply the plan. It records what it created in a state file.
+OpenTofu resolved that risk by committing to **MPL-2.0 permanently** under neutral foundation governance:
 
-The project is a fork of Terraform as it stood under MPL 2.0. The Linux Foundation hosts it. In April 2025 the project was accepted into the CNCF sandbox. Providers are not rewritten by OpenTofu. The same provider plugins Terraform uses are published for the OpenTofu registry at `registry.opentofu.org`, and the protocol between `tofu` and those plugins is the Terraform plugin protocol.
+| Dimension | Terraform (1.6+) | OpenTofu (1.6+) |
+| :--- | :--- | :--- |
+| **License** | BSL 1.1 (source-available) | MPL-2.0 (OSI-approved open source) |
+| **Stewardship** | HashiCorp / IBM | Linux Foundation / CNCF |
+| **Default Registry** | `registry.terraform.io` | `registry.opentofu.org` |
+| **CLI Binary** | `terraform` | `tofu` |
+| **State & Plan Encryption** | Not built into OSS CLI | Native client-side encryption (`encryption` block) |
+| **Early Variable Evaluation** | Not supported in `backend` / `module` | Supported in `backend`, `module.source`, `module.version` |
+| **File Extension Precedence** | `.tf` / `.tf.json` | `.tofu` / `.tofu.json` override `.tf` / `.tf.json` |
 
-This book pins **1.13.2**, released 21 October 2026. The 1.13 series is the supported line until 1 August 2027. Terraform's version numbers are not OpenTofu's. In the same month Terraform's current release was in the 1.17 series. Equal numbers do not mean equal features, and a higher Terraform number does not mean OpenTofu is behind on every axis. State encryption shipped in OpenTofu 1.7 and is not a Terraform language feature.
+> [!NOTE]
+> OpenTofu maintains wire-protocol and state-format compatibility with Terraform 1.5.x providers and modules while shipping independent language, security, and distribution features in 1.6 through 1.10+.
 
-## The Terraform License Change: A Turning Point
+## The OpenTofu Registry and Supply-Chain Trust
 
-Through Terraform 1.5.x, HashiCorp shipped Terraform under MPL 2.0. On 10 August 2023 HashiCorp moved future releases of Terraform, and of several other products, to the Business Source License (BSL, also written BUSL) 1.1. The BSL is source-available. It is not an Open Source Initiative license. It restricts using the licensed software to offer a competing product.
+OpenTofu operates `registry.opentofu.org`, an open-source, CDN-backed registry whose index is backed by a public Git repository. When you run `tofu init`, OpenTofu resolves unqualified provider addresses (such as `hashicorp/aws` or `opentofu/aws`) against `registry.opentofu.org` rather than `registry.terraform.io`.
 
-1.5.x remained the last MPL release. Configurations, state, and the provider protocol up to that line are the common ancestor. Everything HashiCorp shipped as Terraform 1.6 and later is under the BSL. Everything OpenTofu shipped is under MPL 2.0, starting from that ancestor and then diverging on purpose.
+Provider binaries themselves are still fetched from the upstream publisher's GitHub Releases (or mirrored in an OCI registry), and OpenTofu verifies every downloaded archive against:
 
-The practical effect for an engineer: you can read either codebase, and your lawyer will care which binary you ship inside a product. The practical effect for a module: a file that only uses language from 1.5 loads in both. A file that uses a feature added on one side after the fork needs the binary that has it.
+1. **SHA-256 checksums** published by the provider maintainer.
+2. **GPG signatures** verified against the maintainer's public key distributed by the registry.
+3. **`.terraform.lock.hcl`**, which pins exact provider versions and multi-platform cryptographic hashes (`h1:` and `zh:` prefixes) in your repository.
 
-## HashiCorp vs. Linux Foundation: The Fork That Changed Everything
+For airgapped or regulated environments, OpenTofu also supports distributing providers and modules via standard OCI container registries, covered in [OCI Registries and Airgapped Mirrors](../03-providers-and-state/08-oci-registries-and-airgapped-mirrors.md).
 
-The fork was announced as an open-source Terraform, then named OpenTofu, and contributed to the Linux Foundation so the trademark and the governance were not a single vendor's. The first stable OpenTofu release was 1.6 in January 2024, compatible with the 1.5 language and ready to keep moving.
+## Key OpenTofu Capabilities (2025–2026)
 
-Governance is the part that is easy to skip and expensive to misunderstand. HashiCorp (later under IBM) decides Terraform's product direction, including HCP Terraform, Stacks, and Sentinel. The OpenTofu technical steering committee decides OpenTofu's direction in public issues and RFCs. A feature that is a commercial control plane on one side may be a CLI feature, or absent, on the other.
+OpenTofu did not freeze at Terraform 1.5. Production teams adopting OpenTofu rely on several capabilities that solve long-standing operational pain points:
 
-The registry split follows the same line. `registry.terraform.io` is HashiCorp's. `registry.opentofu.org` is the community registry. Provider namespaces such as `hashicorp/aws` exist on both because the providers themselves stayed available. When you write `source = "hashicorp/aws"` in this book, `tofu init` resolves it through the OpenTofu registry unless you override the host.
+### Client-Side State and Plan Encryption
 
-## OpenTofu vs. Terraform: Compatibility, Differences, and Trade-offs
+Cloud object stores (S3, GCS, Azure Blob) encrypt data at rest with server-side keys, meaning anyone with bucket read permissions or a compromised state-backend role can read plaintext secrets stored in state. OpenTofu allows configuring **client-side encryption** directly in the `terraform {}` block using PBKDF2 passphrases, AWS KMS, GCP KMS, Azure Key Vault, or OpenBao/Vault transit keys:
 
-Treat compatibility as three layers.
-
-| Layer | What still matches | What has diverged |
-|-------|--------------------|-------------------|
-| Language shared with 1.5 | Resources, modules, `count`, `for_each`, import blocks, checks, the testing framework's early form | — |
-| State | State written by Terraform through 1.5.x is the documented drop-in. Later state can often be migrated, and you test that migration. You do not assume it | Client-side encryption of state and plan files is OpenTofu (1.7+) |
-| Later language | Both grew ephemeral resources, write-only attributes, and `provider` `for_each` on their own timelines | OpenTofu 1.13 adds `convert` and `assumenotnull` to tame unknown values at plan time. Terraform 1.13+ added Stacks, a query workflow, and a commercial policy product. Version numbers crossed and the features did not |
-
-Other OpenTofu marks you will meet in later chapters: the `.tofu` file extension (1.8) for files that must not be read by Terraform, variables and locals inside module sources and backends (1.8), OCI registry addresses (1.10), S3 locking without a separate lock table (1.10), and the `enabled` meta-argument (1.11).
-
-1.13 also removes WinRM from the `file` and `remote-exec` provisioners, changes `base64gzip` output bytes, requires macOS 13 or newer, and drops official 32-bit builds. Windows on ARM64 is a supported package. Read the series changelog before you bump a production pin. Chapter 14 is that upgrade habit.
-
-## When to Choose OpenTofu (and When Not To)
-
-Choose OpenTofu when the license has to be MPL, when you want client-side state encryption in the CLI, or when you want the roadmap set by a foundation project rather than a commercial control plane. Choose it when your modules stay within the shared language, or within OpenTofu features you have pinned.
-
-Stay on Terraform when a system you already pay for requires the Terraform binary: an HCP Terraform workspace, a Sentinel policy pack you are not ready to rewrite as Open Policy Agent, or a module that uses a Terraform-only feature you have confirmed OpenTofu rejects. "We might use Stacks later" is not a reason. A failing `tofu init` on a required feature is.
-
-Do not run both binaries against the same state. Pick one per state file, pin it in `.terraform-version` or your runtime manager, and review the plan under that pin.
-
-## Hands-on lab: verify binary pin and `.tofu` file precedence
-
-OpenTofu 1.8+ recognizes the `.tofu` file extension for OpenTofu-only features (such as `encryption` or `convert`/`assume...` functions) so a Terraform binary will not attempt to parse them.
-
-```bash
-mkdir -p ~/tofu-labs/01-story && cd ~/tofu-labs/01-story
-tofu version
-
-cat << 'EOF' > main.tofu
+```hcl
 terraform {
-  required_version = "~> 1.13.0"
-}
+  encryption {
+    key_provider "aws_kms" "state_key" {
+      kms_key_id = "arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+      region     = "us-east-1"
+    }
 
-output "engine" {
-  value = convert("opentofu-1.13", string)
-}
-EOF
+    method "aes_gcm" "encrypted" {
+      keys = key_provider.aws_kms.state_key
+    }
 
-tofu init && tofu apply -auto-approve
-tofu output engine
-tofu destroy -auto-approve
+    state {
+      method   = method.aes_gcm.encrypted
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.encrypted
+      enforced = true
+    }
+  }
+}
 ```
 
-## Summary
+With `enforced = true`, OpenTofu refuses to read or write unencrypted state or plan artifacts, preventing accidental downgrade attacks.
 
-- OpenTofu is the MPL 2.0 fork of Terraform's 1.5-era CLI, hosted by the Linux Foundation and accepted into the CNCF sandbox.
-- Shared language does not mean shared version numbers; this book pins **1.13.2** (supported until 1 August 2027).
-- Client-side state encryption, `.tofu` files, provider `for_each`, `enabled`, and `convert`/`assume...` are OpenTofu features; Sentinel and HCP Terraform are not.
-- Never run both `tofu` and `terraform` against the same state file.
+### Early Variable and Local Evaluation
 
-## Sources
+Historically, `terraform.backend` blocks and `module` `source`/`version` attributes had to be static literals—forcing teams to maintain brittle wrapper scripts, `sed` pipelines, or `-backend-config` flags. OpenTofu evaluates `var.*` and `local.*` early in the initialization graph so you can parameterize backends and module versions natively:
 
-- OpenTofu project: <https://opentofu.org/>
-- Mozilla Public License 2.0: <https://www.mozilla.org/MPL/2.0/>
-- OpenTofu releases and the 1.13 changelog: <https://github.com/opentofu/opentofu/releases>
+```hcl
+variable "environment" {
+  type    = string
+  default = "prod"
+}
+
+terraform {
+  backend "s3" {
+    bucket       = "acme-tfstate-${var.environment}"
+    key          = "network/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+  }
+}
+```
+
+### Native `.tofu` Override Files
+
+OpenTofu loads both `*.tf` and `*.tofu` files. When `main.tf` and `main.tofu` coexist in the same directory, OpenTofu loads `main.tofu` and skips `main.tf` (and similarly for `.tofu.json` over `.tf.json`). Module authors who still support Terraform users can keep standard HCL in `*.tf` and place OpenTofu-specific features—such as `encryption` blocks or `ephemeral` values—in `*.tofu` files without breaking downstream consumers.
+
+## Migrating from Terraform to OpenTofu
+
+For projects on Terraform 1.5.x or earlier, migration is a binary swap followed by re-initialization:
+
+```bash
+# 1. Back up current state before touching anything
+terraform state pull > pre-tofu-backup.tfstate
+
+# 2. Initialize with OpenTofu (updates .terraform/ and verifies .terraform.lock.hcl)
+tofu init -upgrade=false
+
+# 3. Verify zero unintended changes
+tofu plan -detailed-exitcode
+```
+
+`tofu plan -detailed-exitcode` exits with `0` when no changes are needed, `1` on error, and `2` if a diff exists.
+
+> [!WARNING]
+> Do not run `terraform apply` and `tofu apply` interchangeably on the same state file after enabling OpenTofu-only features (such as client-side state encryption or `removed` blocks with newer state metadata). Terraform cannot decrypt OpenTofu-encrypted state and will fail with a JSON parse error.
+
+### Common Migration Failure Modes
+
+1. **State Version Drift from Terraform 1.6+**: If a state file was already written by Terraform 1.7+ using newer state-format fields, inspect the `terraform_version` field in your state backup and test `tofu plan` in a non-destructive CI job before switching production pipelines.
+2. **Locked Registry Hostnames in `.terraform.lock.hcl`**: Older lockfiles record `provider "registry.terraform.io/hashicorp/aws"`. OpenTofu automatically maps `registry.terraform.io` entries when resolving `hashicorp/aws`, or you can regenerate hashes cleanly with `tofu providers lock -platform=linux_amd64 -platform=darwin_arm64`.
+3. **Missing `.gitignore` for State Backups**: Running `terraform state pull > pre-tofu-backup.tfstate` inside a working tree risks committing secrets if `*.tfstate*` is not ignored. Always store manual backups outside the Git working directory or encrypt them immediately.
+
+Next, examine how OpenTofu Core, provider gRPC plugins, and state backends interact in [Architecture and Core Concepts](02-architecture-and-core-concepts.md), then set up a clean toolchain and repository layout in [Installation and Project Structure](03-installation-and-project-structure.md).

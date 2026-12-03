@@ -1,39 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 280" role="img" aria-label="OpenTofu validation and assertion pipeline: input variable validation, resource preconditions and postconditions during apply, and non-blocking continuous check blocks" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-  </defs>
-  <rect width="860" height="280" fill="#11161d" rx="8"/>
-  <text x="430" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">HCL Validation, Conditions, and Continuous Check Lifecycle</text>
-
-  <rect x="24" y="64" width="178" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="113" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">1. Variable Validation</text>
-  <text x="113" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">validation { ... }</text>
-  <text x="113" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Strict type + optional()</text>
-  <text x="113" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">Fails early (Error)</text>
-
-  <rect x="234" y="64" width="188" height="122" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-  <text x="328" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">2. Precondition</text>
-  <text x="328" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">lifecycle { precondition }</text>
-  <text x="328" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Reads vars + data sources</text>
-  <text x="328" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">Blocks create/update</text>
-
-  <rect x="454" y="64" width="188" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="548" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">3. Postcondition</text>
-  <text x="548" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">lifecycle { postcondition }</text>
-  <text x="548" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Evaluates self.* attrs</text>
-  <text x="548" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">Halts apply on failure</text>
-
-  <rect x="674" y="64" width="162" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8" stroke-dasharray="5 3"/>
-  <text x="755" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">4. Check Block</text>
-  <text x="755" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">check "health" { ... }</text>
-  <text x="755" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Scoped data + assert</text>
-  <text x="755" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">Non-blocking Warning</text>
-
-  <line x1="202" y1="125" x2="232" y2="125" stroke="#7fa7d9" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="422" y1="125" x2="452" y2="125" stroke="#ff7b6b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
-  <line x1="642" y1="125" x2="672" y2="125" stroke="#7fa7d9" stroke-width="1.8" marker-end="url(#arrow)"/>
-
-  <rect x="24" y="212" width="812" height="44" rx="6" fill="#1a2330" stroke="#7fa7d9" stroke-width="1"/>
-  <text x="430" y="238" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">Stages 1–3 enforce hard contracts (exit non-zero); Stage 4 runs last on every plan/apply and emits warnings without tainting state</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="OpenTofu validation and assertion pipeline: input variable validation, resource preconditions and postconditions during apply, and non-blocking continuous check blocks" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#1c2129"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">OpenTofu Validation &amp; Continuous Check Lifecycle</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Stages 1-3 enforce hard errors; Stage 4 check blocks emit non-blocking warnings</text>
+<path d="M 520 158 V 178" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 520 254 V 274" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 520 350 V 370" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="70" y="82" width="680" height="76" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="84" y="71" width="168" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="168.0" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">STAGE 1 · HARD ERROR</text>
+<text x="92" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Input Variable Validation</text>
+<text x="92" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">variable &quot;env&quot; { validation { condition = contains([&quot;dev&quot;,&quot;prod&quot;], var.env) } }</text>
+<text x="92" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Evaluated early during plan before any provider calls or state reads.</text>
+<rect x="70" y="178" width="680" height="76" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="84" y="167" width="168" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="168.0" y="181.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">STAGE 2 · HARD ERROR</text>
+<text x="92" y="208" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Resource Preconditions</text>
+<text x="92" y="226" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">lifecycle { precondition { condition = data.aws_ami.app.arch == &quot;x86_64&quot; } }</text>
+<text x="92" y="245" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Checked before creating or updating the resource; aborts apply on failure.</text>
+<rect x="70" y="274" width="680" height="76" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="84" y="263" width="168" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="168.0" y="277.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">STAGE 3 · HARD ERROR</text>
+<text x="92" y="304" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Resource &amp; Output Postconditions</text>
+<text x="92" y="322" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">lifecycle { postcondition { condition = self.status == &quot;available&quot; } }</text>
+<text x="92" y="341" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Verified against real provider attributes after apply; blocks bad state propagation.</text>
+<rect x="70" y="370" width="680" height="76" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="84" y="359" width="183" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="175.5" y="373.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">STAGE 4 · NON-BLOCKING</text>
+<text x="92" y="400" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Continuous check Blocks</text>
+<text x="92" y="418" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">check &quot;api_health&quot; { data &quot;http&quot; &quot;ok&quot; { ... } assert { condition = ... } }</text>
+<text x="92" y="437" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Runs at the end of plan/apply; emits warnings without failing the run.</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Stages 1-3 halt execution on failure; Stage 4 check blocks surface operational warnings</text>
 </svg>
