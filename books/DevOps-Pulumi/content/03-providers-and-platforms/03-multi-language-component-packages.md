@@ -4,227 +4,262 @@ title: Multi-Language Component Packages
 
 # Multi-Language Component Packages
 
-Writing a `ComponentResource` in Python ([Component Resources](../01-foundations/06-component-resources.md)) eliminates duplication across Python stacks, but large engineering organizations rarely standardize on a single language. The platform team might build hardened networking and Kubernetes abstractions in Python or Go, while product teams write their services in TypeScript, .NET, or Java. **Pulumi Multi-Language Component (MLC) Packages** let you implement a component once in one canonical codebase and automatically generate native, strongly typed SDKs for every Pulumi language.
+A standard `ComponentResource` written in Python can only be imported by other Python stacks. When platform teams build golden paths—such as a hardened EKS cluster, a compliant S3 bucket, or a standard microservice runtime—product teams using TypeScript, Go, or C# cannot import that Python module directly. **Multi-Language Component (MLC) packages** solve this by packaging components as Pulumi provider plugins that expose a language-neutral gRPC interface (`Construct`), letting any Pulumi language consume the component with native, strongly typed SDKs.
 
-![Multi-Language Component Package architecture showing consumer SDKs in TypeScript, Go, or Python invoking Construct over gRPC on the component plugin, which registers child provider resources.](../../images/diagram-pulumi-mlc-package.svg)
+![Multi-Language Component Package architecture showing consumer SDKs in TypeScript, Go, or Python calling Construct over gRPC on a component provider plugin.](../../images/diagram-pulumi-mlc-package.svg)
 
-## How Pulumi Component Packages work
+## How Component Plugins Work (`Construct` gRPC RPC)
 
-Because the Pulumi deployment engine communicates over gRPC, a `ComponentResource` does not have to execute inside the same language runtime as the stack consuming it:
+Unlike a regular library import that executes inside the consumer's process, a Multi-Language Component runs as an out-of-process **component provider plugin** managed by the Pulumi engine:
 
-1. **Package author** creates a directory anchored by `PulumiPlugin.yaml` containing typed `ComponentResource` subclasses.
-2. **Schema inference & SDK generation**: Pulumi inspects the component's type annotations (`TypedDict`, `pulumi.Input[...]`, `pulumi.Output[...]`, and docstrings) to synthesize a language-neutral **Pulumi Package Schema**, or you can supply an explicit `schema.json` for advanced custom protocols.
-3. **Consumer installation**: Product teams run `pulumi package add <git-url-or-local-path>`. Pulumi generates a typed local SDK directly in their project (`sdks/<package>/`) with full IDE autocomplete.
-4. **Runtime execution (`Construct` RPC)**: When the consumer runs `pulumi preview` or `pulumi up`, the engine starts the component plugin, sends inputs via the `Construct` RPC, lets the component register its child resources with `parent=self`, and returns the resolved URN and component outputs back to the consumer's language host.
+1. The consumer program (in TypeScript, Go, Python, or .NET) instantiates a generated component class.
+2. The consumer SDK serializes the resource type token, inputs, and `ResourceOptions` into a `ConstructRequest` and sends it over gRPC to the Pulumi engine's resource monitor.
+3. The Pulumi engine launches the component provider plugin binary (or script runtime) and forwards the `Construct` RPC.
+4. Inside `Construct`, the component provider instantiates child resources (`aws.s3.BucketV2`, `k8s.apps.v1.Deployment`, etc.) with `parent=self`, sending `RegisterResource` calls back to the engine's resource monitor.
+5. The component calls `self.register_outputs(...)` and returns a `ConstructResponse` containing the component's `urn` and output `state` properties, which the consumer SDK wraps in native `Output[T]` values.
 
-| Sharing approach | Best for | Trade-offs |
-| :--- | :--- | :--- |
-| **Plain Python wheel (`pip install`)** | All teams already use Python | Cannot be imported from TypeScript, Go, .NET, or Java |
-| **Source-based Component Package (`PulumiPlugin.yaml`)** | Platform teams sharing components across 2+ languages | Requires Pulumi CLI v3.150+ and the plugin runtime installed where `pulumi` runs |
-| **Prebuilt binary / Schema-driven MLC** | Distributed public providers or compiled Go plugins | Highest control over schema, requires maintaining `schema.json` and release binaries |
+Because child resources are registered back through the engine's resource monitor, `pulumi preview`, state encryption, CrossGuard policy enforcement, and dependency tracking work identically to native resources.
 
-## Anatomy of a Python Component Package
+## `PulumiPlugin.yaml` and Schema Inference vs. Explicit `schema.json`
 
-A source-based Python component package requires just three files: `PulumiPlugin.yaml`, `requirements.txt`, and `__main__.py` (or a package module).
-
-### 1. `PulumiPlugin.yaml`
+Every component provider plugin includes a `PulumiPlugin.yaml` manifest at its root so the Pulumi engine knows which runtime host to invoke when loading the plugin:
 
 ```yaml
+# PulumiPlugin.yaml
 runtime: python
 ```
 
-### 2. Typed inputs and outputs (`__main__.py`)
+Supported runtimes include `python`, `nodejs`, and `go`.
 
-Pulumi's Python package analyzer extracts the component schema from **standard Python type hints**, `TypedDict` input structures, and `pulumi.ComponentResource` subclasses:
+### Schema-Inferred Component Packages
+
+Modern Pulumi (v3.150+) eliminates the need to author a verbose `schema.json` by hand for standard Python and TypeScript components. Instead, the Pulumi engine executes the plugin's schema-inference entrypoint (`GetSchema`) and derives the Pulumi Package Schema directly from your typed classes, `TypedDict` / interface definitions, and docstrings.
+
+In Python, `pulumi.provider.experimental.component_provider_host` inspects your `ComponentResource` subclasses and their typed `Args` definitions to generate the schema automatically at `pulumi package add` or `pulumi package gen-sdk` time.
+
+### Explicit `schema.json`
+
+Reach for an explicit `schema.json` only when you need capabilities beyond automatic inference:
+
+- Custom `language` projection overrides (for example, overriding Go module paths, C# namespaces, or Python snake_case mappings).
+- Provider-level configuration (`config` block) or standalone provider `functions` (`Call` RPC) alongside components.
+- Complex union types, discriminated enums, or custom resource `Create`/`Read`/`Update`/`Delete` lifecycle implementations.
+
+## Consuming and Generating SDKs with `pulumi package`
+
+Pulumi provides two primary CLI workflows for consuming Multi-Language Components:
+
+### `pulumi package add`
+
+`pulumi package add` fetches a component package from a local directory, a Git repository, or an OCI registry, generates typed SDK bindings directly into your project's `sdks/` directory, and records the dependency in `Pulumi.yaml`:
+
+```bash
+# Local component package during development
+pulumi package add ../my-service-component
+
+# Versioned Git repository
+pulumi package add github.com/acme-platform/pulumi-service-component@v1.2.0
+
+# OCI registry artifact
+pulumi package add oci://ghcr.io/acme-platform/pulumi-service-component:1.2.0
+```
+
+Running `pulumi package add` updates `Pulumi.yaml` with a `packages:` entry so teammates and CI runners automatically restore the plugin and SDK bindings:
+
+```yaml
+packages:
+  my-service: ../my-service-component
+```
+
+### `pulumi package gen-sdk`
+
+When distributing pre-built SDKs to internal registries (npm, PyPI, or a private Go module proxy) rather than generating them per project, use `pulumi package gen-sdk`:
+
+```bash
+pulumi package gen-sdk ../my-service-component --language typescript --out ./dist/ts
+pulumi package gen-sdk ../my-service-component --language go --out ./dist/go
+pulumi package gen-sdk ../my-service-component --language python --out ./dist/py
+```
+
+## Versioning and Distribution
+
+Treat component packages as versioned platform APIs:
+
+- **Git tags (`v1.0.0`, `v1.1.0`):** Pin consumers to semantic version tags (`github.com/org/repo@v1.2.0`). Include a lockfile (`requirements.txt` or `uv.lock` for Python; `package-lock.json` for Node.js) inside the plugin repo so the plugin runtime dependencies remain reproducible.
+- **OCI registries (`ghcr.io`, ECR, GAR):** Package the component plugin as an OCI artifact (`pulumi package publish`). OCI distribution avoids requiring consumer CI runners to hold Git SSH keys or clone full source repositories, and provides immutable digest pinning.
+
+> [!WARNING]
+> Always bump the major version when renaming component inputs, changing required fields, or altering child resource logical names. Changing a child resource's logical name inside a component alters its URN and triggers a delete-and-recreate in every consumer stack.
+
+## Handling `Input[T]` and `Output[T]` Across Language Boundaries
+
+When a consumer passes an `Output[T]` (such as a VPC ID or cluster endpoint whose value is unknown during `pulumi preview`) into a component package, the gRPC boundary preserves its `Output` status:
+
+1. **Never unwrap inputs synchronously.** Inside `Construct`, inputs declared as `pulumi.Input[str]` may arrive as `Output[str]` containing unknown values during preview. Always transform them with `.apply(...)` or `pulumi.Output.concat(...)`.
+2. **Propagate `ResourceOptions` to children.** Pass `opts=pulumi.ResourceOptions(parent=self)` to every child resource so the component tree hierarchy and explicit `provider` / `providers` mappings flow down from the consumer.
+3. **Declare outputs as `pulumi.Output[T]` attributes.** Annotate output properties on the component class and call `self.register_outputs({...})` at the end of `__init__` so the engine serializes them back to the consumer language's `Output[T]`.
 
 ```python
-"""__main__.py — Canonical Multi-Language Component Package entry point."""
-from typing import Optional, TypedDict
+from typing import TypedDict
 import pulumi
-from pulumi.provider.experimental import component_provider_host
-import pulumi_random as random
 
 
-class ServiceIdentityArgs(TypedDict):
-    service_name: pulumi.Input[str]
-    """Logical name of the microservice requesting credentials."""
-    password_length: Optional[pulumi.Input[int]]
-    """Generated token length (defaults to 24)."""
+class ServiceArgs(TypedDict):
+    name: pulumi.Input[str]
+    port: pulumi.Input[int]
 
 
-class ServiceIdentity(pulumi.ComponentResource):
-    """Provisions a deterministic service handle and secret API token."""
-
-    username: pulumi.Output[str]
-    api_token: pulumi.Output[str]
+class ServiceComponent(pulumi.ComponentResource):
+    endpoint: pulumi.Output[str]
 
     def __init__(
         self,
         name: str,
-        args: ServiceIdentityArgs,
-        opts: Optional[pulumi.ResourceOptions] = None,
+        args: ServiceArgs,
+        opts: pulumi.ResourceOptions | None = None,
     ) -> None:
-        super().__init__("acme-identity:index:ServiceIdentity", name, {}, opts)
-        child_opts = pulumi.ResourceOptions(parent=self)
+        super().__init__("acme:platform:ServiceComponent", name, {}, opts)
 
-        length = args.get("password_length") or 24
-
-        pet = random.RandomPet(
-            f"{name}-handle",
-            length=2,
-            separator="-",
-            opts=child_opts,
-        )
-        token = random.RandomPassword(
-            f"{name}-token",
-            length=length,
-            special=False,
-            opts=child_opts,
+        # Safe across language boundaries even when args["name"] is unknown at preview
+        self.endpoint = pulumi.Output.all(args["name"], args["port"]).apply(
+            lambda v: f"https://{v[0]}.internal:{v[1]}"
         )
 
-        self.username = pulumi.Output.format(
-            "{0}-{1}",
-            args["service_name"],
-            pet.id,
-        )
-        self.api_token = pulumi.Output.secret(token.result)
-
-        self.register_outputs({
-            "username": self.username,
-            "api_token": self.api_token,
-        })
-
-
-if __name__ == "__main__":
-    component_provider_host(
-        name="acme-identity",
-        components=[ServiceIdentity],
-    )
+        self.register_outputs({"endpoint": self.endpoint})
 ```
 
-> [!IMPORTANT]
-> **Cross-language type discipline**
->
-> Stick to types that map cleanly across TypeScript, Go, Python, .NET, and Java: primitives (`str`, `int`, `float`, `bool`), `list[...]`, `dict[str, ...]`, `Optional[...]`, `pulumi.Input[...]`, `pulumi.Output[...]`, and `TypedDict` structs. Avoid passing Python callables, `Any`, or custom dataclasses with methods in your public `Args` signature.
+## Runnable Local Component Package Example
 
-## Generating SDKs and consuming packages across languages
+This complete example builds a schema-inferred Python component package (`acme-config`) and consumes it from a TypeScript Pulumi project via `pulumi package add`—zero cloud credentials required.
 
-With `PulumiPlugin.yaml` and `component_provider_host` in place, consumers add your component package using Git tags or a local path:
+### 1. Create the Component Provider Plugin
 
-```bash
-# Consume a local component package inside a TypeScript, Go, or Python project
-pulumi package add ../acme-identity
+Directory layout:
 
-# Or consume a versioned Git release directly
-pulumi package add https://github.com/acme/pulumi-acme-identity.git@v1.2.0
+```text
+acme-config/
+├── PulumiPlugin.yaml
+├── pyproject.toml
+├── __main__.py
+└── config_bundle.py
 ```
 
-`pulumi package add` inspects the component's schema, generates a native SDK under `sdks/acme-identity/`, and records the package reference in `Pulumi.yaml`:
-
-```yaml
-# Consumer's Pulumi.yaml (auto-updated by pulumi package add)
-name: billing-service
-runtime: nodejs
-packages:
-  acme-identity: https://github.com/acme/pulumi-acme-identity.git@v1.2.0
-```
-
-A TypeScript team can now instantiate your Python-authored `ServiceIdentity` component with full type checking and autocomplete:
-
-```ts
-import * as pulumi from "@pulumi/pulumi";
-import * as acme from "./sdks/acme-identity";
-
-const creds = new acme.ServiceIdentity("billing", {
-    serviceName: "billing-api",
-    passwordLength: 32,
-});
-
-export const serviceUser = creds.username;
-export const apiToken = creds.apiToken;
-```
-
-Notice how Pulumi automatically translates Python's `snake_case` field names (`service_name`, `password_length`) into idiomatic TypeScript `camelCase` (`serviceName`, `passwordLength`) and Go `PascalCase` (`ServiceName`, `PasswordLength`) during SDK generation.
-
-## Versioning and release hygiene
-
-- **Semantic versioning**: Tag package releases (`v1.0.0`, `v1.1.0`) and never overwrite an existing Git tag. Adding an optional `Input` field is backwards-compatible; renaming a component type token or removing an output is a breaking major release.
-- **Inspect the inferred schema on every PR**: Run `pulumi package get-schema ./acme-identity > schema.json` in CI and diff it on pull requests so accidental signature changes show up clearly in code review.
-- **Include `requirements.txt` (or `pyproject.toml`)**: Pin provider dependencies (such as `pulumi-random>=4.16,<5`) inside the component package so consumer stacks run deterministically.
-
-## Hands-on lab: inspect schema inference and generate a multi-language SDK locally
-
-In this lab you will build the `acme-identity` Python component package locally, verify its inferred Pulumi Package Schema, and generate a native TypeScript SDK using `pulumi package gen-sdk` — all offline with zero cloud credentials.
-
-### Step 1: Create the component package directory
-
-```bash
-mkdir -p ~/pulumi-labs/14-mlc-package/acme-identity
-cd ~/pulumi-labs/14-mlc-package/acme-identity
-```
-
-Create `PulumiPlugin.yaml`:
+`acme-config/PulumiPlugin.yaml`:
 
 ```yaml
 runtime: python
 ```
 
-Create `requirements.txt`:
+`acme-config/pyproject.toml`:
 
-```text
-pulumi>=3.150,<4
-pulumi-random>=4.16,<5
+```toml
+[project]
+name = "acme-config"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "pulumi>=3.150.0,<4.0.0",
+]
 ```
 
-Install the dependencies into the package's `venv` and save the `ServiceIdentity` implementation above as `__main__.py`:
+`acme-config/config_bundle.py`:
+
+```python
+import json
+from typing import TypedDict
+import pulumi
+
+
+class ConfigBundleArgs(TypedDict):
+    environment: pulumi.Input[str]
+    service_name: pulumi.Input[str]
+    replicas: pulumi.Input[int]
+
+
+class ConfigBundle(pulumi.ComponentResource):
+    """Generates a standardized service configuration payload across languages."""
+
+    rendered_json: pulumi.Output[str]
+    config_key: pulumi.Output[str]
+
+    def __init__(
+        self,
+        name: str,
+        args: ConfigBundleArgs,
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> None:
+        super().__init__("acme-config:index:ConfigBundle", name, {}, opts)
+
+        self.config_key = pulumi.Output.concat(
+            args["environment"], "/", args["service_name"], "/config.json"
+        )
+
+        self.rendered_json = pulumi.Output.all(
+            args["environment"], args["service_name"], args["replicas"]
+        ).apply(
+            lambda v: json.dumps(
+                {
+                    "environment": v[0],
+                    "service": v[1],
+                    "replicas": v[2],
+                    "managedBy": "acme-config",
+                }
+            )
+        )
+
+        self.register_outputs(
+            {
+                "rendered_json": self.rendered_json,
+                "config_key": self.config_key,
+            }
+        )
+```
+
+`acme-config/__main__.py`:
+
+```python
+from pulumi.provider.experimental import component_provider_host
+from config_bundle import ConfigBundle
+
+if __name__ == "__main__":
+    component_provider_host(name="acme-config", components=[ConfigBundle])
+```
+
+### 2. Consume the Component from TypeScript
+
+Create a sibling TypeScript project (`consumer-ts/`) and link the local component package:
 
 ```bash
-python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+mkdir consumer-ts && cd consumer-ts
+pulumi login --local
+pulumi new typescript --yes
+pulumi package add ../acme-config
 ```
 
-### Step 2: Inspect the inferred Pulumi Package Schema
+`pulumi package add ../acme-config` inspects `acme-config`, infers its schema from `ConfigBundle` and `ConfigBundleArgs`, and generates typed TypeScript bindings under `sdks/acme-config/`.
+
+Update `consumer-ts/index.ts`:
+
+```typescript
+import * as pulumi from "@pulumi/pulumi";
+import * as acme from "@pulumi/acme-config";
+
+const bundle = new acme.ConfigBundle("orders-bundle", {
+    environment: pulumi.getStack(),
+    serviceName: "orders-api",
+    replicas: 3,
+});
+
+export const configKey = bundle.configKey;
+export const renderedJson = bundle.renderedJson;
+```
+
+Run `pulumi up --yes` in `consumer-ts/`:
 
 ```bash
-cd ~/pulumi-labs/14-mlc-package
-pulumi package get-schema ./acme-identity > schema.json
-python3 -m json.tool schema.json | head -n 45
+pulumi up --yes
+pulumi stack output configKey
+pulumi stack output renderedJson
 ```
 
-Verify that `schema.json` lists `"acme-identity:index:ServiceIdentity"` under `"resources"` with `serviceName` (required `string`), `passwordLength` (optional `integer`), and outputs `username` and `apiToken`.
-
-### Step 3: Generate a typed TypeScript SDK from the Python component
-
-```bash
-pulumi package gen-sdk ./acme-identity --language typescript --out ./generated-sdks
-ls -la ./generated-sdks/typescript/
-cat ./generated-sdks/typescript/serviceIdentity.ts
-```
-
-Observe that `serviceIdentity.ts` exposes `ServiceIdentityArgs` with camelCase properties (`serviceName: pulumi.Input<string>`, `passwordLength?: pulumi.Input<number>`) and docstrings preserved straight from your Python `TypedDict`!
-
-### Step 4: Clean up
-
-```bash
-rm -rf ~/pulumi-labs/14-mlc-package
-```
-
-## Common pitfalls
-
-| Mistake | Consequence | Fix |
-| :--- | :--- | :--- |
-| Using `Any` or untyped `dict` in `Args` | Schema analyzer fails or generates untyped `Record<string, any>` SDKs | Define explicit `TypedDict` classes with `pulumi.Input[...]` annotations |
-| Forgetting to annotate output attributes on the `ComponentResource` class | Generated SDK omits component output properties | Declare `attr: pulumi.Output[...]` class annotations and call `self.register_outputs(...)` |
-| Mutating existing Git version tags (`v1.0.0`) | Cached consumer plugins fail checksum or drift silently | Always bump semantic versions cleanly (`v1.0.1`, `v1.1.0`) |
-| Calling `super().__init__` with a mismatched package prefix | Schema validation or URN resolution errors | Match `"<pkg-name>:index:<ClassName>"` to your package's `name` in `component_provider_host` |
-
-## Summary
-
-- **Multi-Language Component Packages** let platform teams author `ComponentResource` abstractions once in Python or Go and publish native SDKs for every Pulumi language.
-- Use `PulumiPlugin.yaml`, `TypedDict` inputs, annotated `pulumi.Output[...]` properties, and `component_provider_host(...)` so Pulumi infers the package schema automatically.
-- Inspect schemas with `pulumi package get-schema` and generate or consume SDKs via `pulumi package gen-sdk` and `pulumi package add`.
-
-## Sources
-
-- [Pulumi Components & Packages](https://www.pulumi.com/docs/iac/concepts/components/)
-- [Authoring a Pulumi Component Package](https://www.pulumi.com/docs/iac/guides/building-extending/components/build-a-component/)
-- [`pulumi package` CLI Reference](https://www.pulumi.com/docs/iac/cli/commands/pulumi_package/)
+The TypeScript consumer invokes the Python `ConfigBundle` component over gRPC `Construct`, resolves `Output` inputs across the language boundary, and exports strongly typed outputs (`dev/orders-api/config.json` and the JSON payload) without any hand-written `schema.json`.

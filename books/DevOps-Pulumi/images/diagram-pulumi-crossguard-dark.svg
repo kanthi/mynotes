@@ -1,33 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 290" role="img" aria-label="CrossGuard Policy as Code flow showing a Pulumi program evaluated by the CrossGuard Policy Engine into advisory warnings, mandatory deployment blocks, or automatic remediations" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-  </defs>
-  <rect width="820" height="290" fill="#11161d" rx="8"/>
-  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">CrossGuard Policy Evaluation Pipeline</text>
-  <rect x="30" y="92" width="205" height="110" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="132.5" y="118" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Pulumi Program</text>
-  <text x="132.5" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">pulumi preview / up</text>
-  <text x="132.5" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">--policy-pack ./pack</text>
-  <text x="132.5" y="174" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Emits resource &amp; stack graph</text>
-  <rect x="290" y="80" width="235" height="134" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-  <text x="407.5" y="106" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Policy Analyzer (gRPC)</text>
-  <text x="407.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">ResourceValidationPolicy</text>
-  <text x="407.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">StackValidationPolicy</text>
-  <text x="407.5" y="164" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Remediation callbacks</text>
-  <text x="407.5" y="184" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Python, TypeScript, or OPA/Rego</text>
-  <rect x="585" y="48" width="205" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.6"/>
-  <text x="687.5" y="72" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#e6edf5">advisory</text>
-  <text x="687.5" y="90" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Prints warning; allows update</text>
-  <rect x="585" y="118" width="205" height="58" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-  <text x="687.5" y="142" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#ff7b6b">mandatory</text>
-  <text x="687.5" y="160" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Fails preview/up; blocks CI</text>
-  <rect x="585" y="188" width="205" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.6"/>
-  <text x="687.5" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#e6edf5">remediate</text>
-  <text x="687.5" y="230" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Patches props pre-create</text>
-  <line x1="235" y1="147" x2="288" y2="147" stroke="#7fa7d9" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="525" y1="115" x2="583" y2="77" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#arrow)"/>
-  <line x1="525" y1="147" x2="583" y2="147" stroke="#ff7b6b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
-  <line x1="525" y1="179" x2="583" y2="217" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#arrow)"/>
-  <text x="410" y="272" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#9fb0c3">Policies inspect desired properties and stack topology before cloud provider mutations execute</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" role="img" aria-label="CrossGuard Policy as Code pipeline evaluating Pulumi resource graph and Python/OPA policy packs into advisory, mandatory, or remediate outcomes" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="780" height="470" rx="16" fill="#1c2129"/>
+<rect width="780" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="764" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="390.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">CrossGuard Policy as Code Pipeline</text>
+<text x="390.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Validate resources and stacks at preview/up time with Python PolicyPacks or OPA Rego bundles</text>
+<path d="M 176 144 L 250 144 L 250 218 L 318 218" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="190.5" y="160.0" width="115" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="248" y="179.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">resource args</text>
+<path d="M 176 320 L 250 320 L 250 250 L 318 250" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="201.0" y="276.0" width="94" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="248" y="295.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">PolicyPack</text>
+<path d="M 458 214 L 528 214 L 528 122 L 598 122" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="488.0" y="146.0" width="80" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="528" y="165.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">advisory</text>
+<path d="M 458 234 L 598 234" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="484.5" y="218.0" width="87" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="528" y="237.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">mandatory</text>
+<path d="M 458 254 L 528 254 L 528 346 L 598 346" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="484.5" y="290.0" width="87" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="528" y="309.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">remediate</text>
+<rect x="42" y="106" width="134" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 124 L 42 115 Q 42 106 51 106 L 167 106 Q 176 106 176 115 L 176 124 Z" fill="#363d4a"/>
+<line x1="42" y1="124" x2="176" y2="124" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="115" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="115" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="115" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="140" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">preview / up</text>
+<text x="52" y="155" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">ResourceGraph</text>
+<text x="52" y="170" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">StackArgs</text>
+<text x="109.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Pulumi Program</text>
+<path d="M 109.0 291.0 L 137.0 305.0 L 109.0 319.0 L 81.0 305.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 81.0 305.0 L 109.0 319.0 L 109.0 347.0 L 81.0 333.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 137.0 305.0 L 109.0 319.0 L 109.0 347.0 L 137.0 333.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="109.0" cy="305.0" r="3.5" fill="#a78bfa"/>
+<text x="109.0" y="374" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Python / OPA Rego</text>
+<text x="109.0" y="389" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Policy Groups</text>
+<rect x="320" y="194" width="138" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="332" y="205" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="337" y1="208" x2="337" y2="214" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="342" y1="208" x2="342" y2="214" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="347" y1="208" x2="347" y2="214" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="352" y1="208" x2="352" y2="214" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="362" y="207.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="440" cy="211" r="2.3" fill="#4ade80"/>
+<rect x="332" y="223" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="337" y1="226" x2="337" y2="232" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="342" y1="226" x2="342" y2="232" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="347" y1="226" x2="347" y2="232" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="352" y1="226" x2="352" y2="232" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="362" y="225.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="440" cy="229" r="2.3" fill="#60a5fa"/>
+<rect x="332" y="241" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="337" y1="244" x2="337" y2="250" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="342" y1="244" x2="342" y2="250" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="347" y1="244" x2="347" y2="250" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="352" y1="244" x2="352" y2="250" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="362" y="243.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="440" cy="247" r="2.3" fill="#a78bfa"/>
+<text x="389.0" y="288" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Policy Engine</text>
+<text x="389.0" y="303" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">validate + remediate</text>
+<rect x="600" y="86" width="138" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 600 104 L 600 95 Q 600 86 609 86 L 729 86 Q 738 86 738 95 L 738 104 Z" fill="#363d4a"/>
+<line x1="600" y1="104" x2="738" y2="104" stroke="#475569" stroke-width="0.9"/>
+<circle cx="612" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="622" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="632" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="610" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">WARN: missing tag</text>
+<text x="610" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">continues deploy</text>
+<text x="669.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Advisory</text>
+<rect x="610" y="196" width="118" height="76" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="669.0" cy="234.0" r="22" fill="#363d4a" stroke="#6b7c90" stroke-width="1.4"/>
+<circle cx="669.0" cy="234.0" r="9" fill="#2a3140" stroke="#fbbf24" stroke-width="1.8"/>
+<line x1="678.0" y1="234.0" x2="685.0" y2="234.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="669.0" y1="243.0" x2="669.0" y2="250.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="660.0" y1="234.0" x2="653.0" y2="234.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="669.0" y1="225.0" x2="669.0" y2="218.0" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="669.0" y="288" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Mandatory Block</text>
+<text x="669.0" y="303" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Fails preview &amp; up</text>
+<path d="M 631.5 369.9 H 710.2 C 726.0 369.9 734.8 359.3 734.8 347.0 C 734.8 335.5 726.0 327.6 713.8 327.6 C 709.4 316.2 696.2 311.8 682.2 315.3 C 673.5 310.9 656.0 311.8 649.0 324.1 C 633.2 320.6 619.2 329.4 619.2 343.5 C 608.8 345.2 605.2 354.0 608.8 362.0 C 612.2 368.1 621.0 369.9 631.5 369.9 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="636.0" y="342.44" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="661.0" y="342.44" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="686.0" y="342.44" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="670.0" y="400" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Auto-Remediate</text>
+<text x="670.0" y="415" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Mutates props safely</text>
+<text x="390.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Unit-test PolicyPacks locally before enforcing them organization-wide via Pulumi Cloud Policy Groups</text>
 </svg>

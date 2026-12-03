@@ -4,125 +4,155 @@ title: Kubernetes and Helm with Pulumi
 
 # Kubernetes and Helm with Pulumi
 
-Teams often manage cloud infrastructure with Terraform or CloudFormation, then drop into bash scripts wrapping `kubectl apply`, `helm upgrade`, and `jq` to wire cluster outputs into workloads. That split forces brittle handoffs: cluster endpoints must be copied into external YAML files, `kubectl` returns before Pods actually become ready, and Helm templates remain untyped strings until runtime. **Pulumi Kubernetes (`pulumi-kubernetes`)** brings the full Kubernetes API, Helm charts, and raw YAML manifests into the same typed dependency graph as your cloud infrastructure.
+Deploying to Kubernetes with Pulumi replaces brittle template pipelines and blind `kubectl apply` loops with a typed resource graph that reconciles directly against the Kubernetes API server. Every Deployment, Service, CustomResource, and Helm chart participates in the same dependency DAG as the underlying cloud network and cluster, so Pulumi can create an EKS, GKE, or AKS cluster, wait for its control plane, wire an explicit provider from the resulting `kubeconfig`, and roll out workloads in a single `pulumi up`.
 
-![pulumi-kubernetes architecture showing Python typed resources, Helm charts, and ConfigGroup processed via Server-Side Apply and readiness await logic against the Kubernetes API server.](../../images/diagram-pulumi-kubernetes.svg)
+![pulumi-kubernetes architecture showing typed resources, Helm releases, and ConfigGroups reconciled via Server-Side Apply and readiness await logic.](../../images/diagram-pulumi-kubernetes.svg)
 
-## Why `pulumi-kubernetes` beats bash + `kubectl`
+## How `pulumi-kubernetes` Reconciles Cluster State
 
-| Capability | `kubectl` + Helm bash scripts | `pulumi-kubernetes` |
-| :--- | :--- | :--- |
-| **Schema validation** | Discovered on apply against API server | Typed Python classes checked in your IDE and linter |
-| **Cloud-to-cluster wiring** | Export env vars, `sed`/envsubst into YAML | Pass `Output[str]` (RDS host, OIDC role ARN) straight into `ConfigMap` / `Secret` |
-| **Readiness checks** | Returns immediately unless `--wait` scripted manually | Built-in **await logic** watches Deployments, Services, and Jobs until healthy |
-| **Field ownership** | Client-side last-applied annotation conflicts | Native **Server-Side Apply (SSA)** with `fieldManager` conflict handling |
-| **Rollbacks & diffs** | Separate Helm state vs raw manifests | Unified `pulumi preview --diff` across cloud and Kubernetes resources |
+The `pulumi-kubernetes` provider embeds the Kubernetes OpenAPI specification to expose strongly typed SDK classes (`core.v1.Namespace`, `apps.v1.Deployment`, `networking.k8s.io.v1.Ingress`) and communicates directly with the API server over HTTPS—no local `kubectl` binary is required for normal CRUD operations.
 
-## Server-Side Apply (SSA) and explicit `k8s.Provider`
+During `pulumi preview` and `pulumi up`, the provider compares three views of each object:
 
-Always instantiate an explicit `k8s.Provider` with `enable_server_side_apply=True` (enabled by default in `pulumi-kubernetes` v4+, and explicit here for clarity) and wire it to your cluster's `kubeconfig` output:
+1. **Desired state** computed by your Pulumi program.
+2. **Prior state** recorded in the Pulumi state backend.
+3. **Live state** fetched from the Kubernetes API server.
+
+Because the provider tracks live API server responses in Pulumi state, downstream cloud or Kubernetes resources can reference dynamically assigned fields—such as a `LoadBalancer` hostname or an auto-generated `Service` cluster IP—through standard `Output[T]` dependencies.
+
+## Server-Side Apply and Field Ownership
+
+Traditional client-side apply (`kubectl apply`) serializes the entire last-applied manifest into the `kubectl.kubernetes.io/last-applied-configuration` annotation. When another controller—such as a HorizontalPodAutoscaler modifying `spec.replicas`, a mutating admission webhook injecting sidecars, or an operator updating status and annotations—touches the same object, client-side three-way merges frequently overwrite controller-managed fields or fail with patch conflicts.
+
+Kubernetes **Server-Side Apply (SSA)** moves diffing and field ownership to the API server. Instead of sending a JSON merge patch computed on the client, `pulumi-kubernetes` sends the desired resource intent with `Content-Type: application/apply-patch+yaml` and a dedicated `fieldManager` identifier (`pulumi-kubernetes-<hash>`). Kubernetes records per-field ownership in `metadata.managedFields`.
+
+### Enabling Server-Side Apply
+
+In `pulumi-kubernetes` v4+, Server-Side Apply is enabled by default. Setting it explicitly on the provider makes the behavior clear across upgrades and mixed environments:
 
 ```python
-import pulumi
 import pulumi_kubernetes as k8s
 
-cluster_stack = pulumi.StackReference("acme/platform-eks/prod")
-
 k8s_provider = k8s.Provider(
-    "prod-k8s",
-    kubeconfig=cluster_stack.require_output("kubeconfig"),
+    "cluster-k8s",
+    kubeconfig=cluster.kubeconfig,
     enable_server_side_apply=True,
-    suppress_helm_hook_warnings=True,
 )
 ```
 
-With **Server-Side Apply**:
-- Pulumi sends only the fields your program declares, rather than overwriting annotations or status fields managed by horizontal pod autoscalers (HPA), Istio sidecar injectors, or cluster controllers.
-- Multiple controllers can co-own different fields of the same Kubernetes object without fighting over `kubectl.kubernetes.io/last-applied-configuration`.
-- To adopt and patch an existing cluster resource (such as `coredns` or `kube-proxy` ConfigMaps), declare the fields you manage under SSA without recreating the resource.
+### Resolving Field Conflicts with `patchForce`
 
-## Deploying workloads with typed resources and readiness await
+If another field manager (for example, `kubectl-client-side-apply` from an earlier manual deployment or an external controller) already owns a field that Pulumi now declares, the API server rejects the apply with a `409 Conflict`.
 
-Unlike `kubectl apply`, Pulumi waits for a `Deployment` rollout to reach `Available` and for a `LoadBalancer` `Service` to receive an external ingress address before resolving downstream outputs:
+You have two ways to resolve ownership conflicts:
+
+- **Targeted override (recommended):** Add the `pulumi.com/patchForce: "true"` annotation to the specific resource taking over ownership.
+- **Provider-wide override:** Set `enable_patch_force=True` on `k8s.Provider` during one-time migrations from client-side apply.
 
 ```python
 import pulumi
 import pulumi_kubernetes as k8s
 
-ns = k8s.core.v1.Namespace(
-    "billing-ns",
-    metadata=k8s.meta.v1.ObjectMetaArgs(name="billing"),
-    opts=pulumi.ResourceOptions(provider=k8s_provider),
-)
-
-app_labels = {"app.kubernetes.io/name": "billing-api"}
-
-deployment = k8s.apps.v1.Deployment(
-    "billing-api",
+app_deployment = k8s.apps.v1.Deployment(
+    "api-deployment",
     metadata=k8s.meta.v1.ObjectMetaArgs(
-        name="billing-api",
-        namespace=ns.metadata.name,
-        labels=app_labels,
+        name="api",
+        namespace="production",
+        annotations={
+            "pulumi.com/patchForce": "true",
+        },
     ),
     spec=k8s.apps.v1.DeploymentSpecArgs(
-        replicas=3,
-        selector=k8s.meta.v1.LabelSelectorArgs(match_labels=app_labels),
+        # Omit replicas if an HPA manages spec.replicas;
+        # SSA leaves unowned fields untouched.
+        selector=k8s.meta.v1.LabelSelectorArgs(
+            match_labels={"app": "api"},
+        ),
         template=k8s.core.v1.PodTemplateSpecArgs(
-            metadata=k8s.meta.v1.ObjectMetaArgs(labels=app_labels),
+            metadata=k8s.meta.v1.ObjectMetaArgs(
+                labels={"app": "api"},
+            ),
             spec=k8s.core.v1.PodSpecArgs(
                 containers=[
                     k8s.core.v1.ContainerArgs(
                         name="api",
-                        image="ghcr.io/acme/billing-api:1.4.2",
-                        ports=[k8s.core.v1.ContainerPortArgs(container_port=8080)],
-                        security_context=k8s.core.v1.SecurityContextArgs(
-                            run_as_non_root=True,
-                            allow_privilege_escalation=False,
-                        ),
+                        image="ghcr.io/example/api:1.4.2",
                     )
-                ]
+                ],
             ),
         ),
     ),
     opts=pulumi.ResourceOptions(provider=k8s_provider),
 )
-
-service = k8s.core.v1.Service(
-    "billing-svc",
-    metadata=k8s.meta.v1.ObjectMetaArgs(
-        name="billing-api",
-        namespace=ns.metadata.name,
-    ),
-    spec=k8s.core.v1.ServiceSpecArgs(
-        type="ClusterIP",
-        selector=app_labels,
-        ports=[k8s.core.v1.ServicePortArgs(port=80, target_port=8080)],
-    ),
-    opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[deployment]),
-)
-
-pulumi.export("service_cluster_ip", service.spec.cluster_ip)
 ```
 
 > [!TIP]
-> **Skipping await when a resource intentionally starts unready**
->
-> If you deploy a `Job` or an `Ingress` before DNS/controllers are active, add `"pulumi.com/skipAwait": "true"` under `metadata.annotations` so Pulumi registers the resource without blocking `pulumi up` until timeout.
+> Under Server-Side Apply, omit fields managed by other controllers (such as `spec.replicas` when an HPA is attached). Because Pulumi only claims ownership of fields present in its apply payload, omitted fields remain under the HPA's ownership without drift.
 
-## Deploying Helm charts: `helm.v3.Release` vs. `helm.v4.Chart`
+## The Readiness Await Engine
 
-Pulumi offers two complementary Helm models depending on whether you want **Helm-native release lifecycle** or **full Pulumi graph visibility**:
+`kubectl apply` exits as soon as the API server persists the manifest in etcd—even if the container image fails with `ImagePullBackOff` or pods crash-loop. By contrast, `pulumi-kubernetes` includes an **await engine** that watches Kubernetes events, `Pod` conditions, `EndpointSlice` readiness, and controller rollout conditions (`Available`, `Progressing`, `Ready`) before marking a resource complete.
 
-| Dimension | `k8s.helm.v3.Release` | `k8s.helm.v4.Chart` (and `v3.Chart`) |
+This matters for two reasons:
+
+1. **Fail-fast deployments:** A broken image tag or failing readiness probe fails `pulumi up` immediately instead of silently succeeding in CI.
+2. **Ordered provisioning:** A database migration `Job` or smoke test depending on a `Deployment` does not start until the `Deployment` reaches full availability.
+
+### Controlling Await Behavior with Annotations
+
+Certain resources legitimately cannot become ready during a single `pulumi up`—for example, a `Service` created before its backing workload exists, a `Job` intended to run asynchronously, or a custom resource whose operator reconciles out-of-band.
+
+| Annotation | Effect | Common Use Case |
 | :--- | :--- | :--- |
-| **Execution mechanism** | Invokes Helm SDK to install/upgrade a release | Renders templates locally (`helm template`) into Pulumi resources |
-| **`helm list` compatibility** | Visible to `helm list` & `helm rollback` in cluster | Managed purely as individual Pulumi K8s resources |
-| **Helm lifecycle hooks** | Full support (`pre-install`, `post-upgrade`) | Converted to regular manifests (hooks lose ordering) |
-| **Fine-grained diffs & `transforms`** | Diffs `values` map only | Diffs every rendered Deployment/RBAC manifest + supports `transforms` |
-| **Best fit** | Off-the-shelf add-ons (`ingress-nginx`, `cert-manager`, `argo-cd`) | Internal charts where you want per-resource CrossGuard checks & transforms |
+| `pulumi.com/skipAwait: "true"` | Marks resource ready as soon as the API server accepts it | Async `Job`, pre-provisioned `Service`, CRD/webhook bootstrap |
+| `pulumi.com/timeoutSeconds: "900"` | Overrides the default await timeout (600s for most workloads) | Large ML/JVM images or slow StatefulSet storage attachments |
+| `pulumi.com/replaceUnready: "true"` | Forces replacement if an immutable resource (e.g., `Job`) fails | Idempotent one-off migration Jobs |
 
 ```python
-ingress = k8s.helm.v3.Release(
+migration_job = k8s.batch.v1.Job(
+    "async-backfill",
+    metadata=k8s.meta.v1.ObjectMetaArgs(
+        name="async-backfill",
+        annotations={
+            "pulumi.com/skipAwait": "true",
+        },
+    ),
+    spec=k8s.batch.v1.JobSpecArgs(
+        template=k8s.core.v1.PodTemplateSpecArgs(
+            spec=k8s.core.v1.PodSpecArgs(
+                restart_policy="Never",
+                containers=[
+                    k8s.core.v1.ContainerArgs(
+                        name="backfill",
+                        image="ghcr.io/example/backfill:1.0.0",
+                    )
+                ],
+            ),
+        ),
+    ),
+    opts=pulumi.ResourceOptions(provider=k8s_provider),
+)
+```
+
+## Choosing Between `helm.v3.Release` and `helm.v4.Chart`
+
+Pulumi offers two distinct Helm integration models. Choosing the right one depends on whether you want **server-side Helm lifecycle compatibility** or **full per-resource Pulumi visibility**.
+
+| Dimension | `helm.v3.Release` | `helm.v4.Chart` |
+| :--- | :--- | :--- |
+| **Execution model** | Runs Helm SDK; stores `sh.helm.release.v1.*` Secrets in cluster | Renders templates client-side into Pulumi resources |
+| **`pulumi preview` diff** | Shows diff on `values` / `version` inputs only | Shows exact diff on every `Deployment`, `Service`, `ConfigMap`, and RBAC rule |
+| **Helm CLI compatibility** | Full (`helm list`, `helm status`, `helm history` work) | None (no Helm release Secret is written) |
+| **Helm hooks** | Executes `pre-install`, `post-upgrade`, `test` hooks natively | Converts hooks or skips them depending on chart structure |
+| **SSA & transforms** | Managed by Helm's internal applier | Full Pulumi SSA field ownership, `ResourceOptions`, and transforms |
+| **CrossGuard policy checks** | Only inspects `Release` inputs | Inspects every rendered Kubernetes manifest before apply |
+
+### Using `helm.v3.Release`
+
+Use `helm.v3.Release` when platform teams rely on `helm` CLI inspection or when third-party charts depend heavily on complex Helm lifecycle hooks (such as database upgrade hooks or cert-manager hook jobs):
+
+```python
+ingress_nginx = k8s.helm.v3.Release(
     "ingress-nginx",
     chart="ingress-nginx",
     version="4.11.3",
@@ -141,199 +171,211 @@ ingress = k8s.helm.v3.Release(
 )
 ```
 
-## Importing existing YAML with `k8s.yaml.v2.ConfigGroup`
+### Using `helm.v4.Chart`
 
-When migrating legacy manifests or third-party vendor bundles (like CRD + operator YAML files), use `k8s.yaml.v2.ConfigGroup` or `ConfigFile` rather than rewriting hundreds of lines of boilerplate by hand. Pair it with `transforms` to enforce team standards across every manifest in the bundle:
+Use `helm.v4.Chart` when you want every rendered Kubernetes object tracked in Pulumi state, audited by CrossGuard policies, and diffed resource-by-resource during `pulumi preview`:
 
 ```python
-def enforce_team_labels(args: pulumi.ResourceTransformArgs):
-    props = dict(args.props)
-    metadata = dict(props.get("metadata") or {})
-    labels = dict(metadata.get("labels") or {})
-    labels["managed-by"] = "pulumi"
-    labels["cost-center"] = "platform"
-    metadata["labels"] = labels
-    props["metadata"] = metadata
-    return pulumi.ResourceTransformResult(props=props, opts=args.opts)
-
-
-vendor_bundle = k8s.yaml.v2.ConfigGroup(
-    "metrics-bundle",
-    files=["manifests/*.yaml"],
-    opts=pulumi.ResourceOptions(
-        provider=k8s_provider,
-        transforms=[enforce_team_labels],
+metrics_server = k8s.helm.v4.Chart(
+    "metrics-server",
+    chart="metrics-server",
+    version="3.12.2",
+    namespace="kube-system",
+    repository_opts=k8s.helm.v4.RepositoryOptsArgs(
+        repo="https://kubernetes-sigs.github.io/metrics-server/",
     ),
+    values={
+        "args": ["--kubelet-preferred-address-types=InternalIP"],
+    },
+    opts=pulumi.ResourceOptions(provider=k8s_provider),
 )
 ```
 
-## Hands-on lab: render Kubernetes manifests and unit-test invariants offline
+> [!NOTE]
+> `helm.v4.Chart` replaces the older `helm.v3.Chart` API, adding first-class Server-Side Apply support, `Output`-aware `values`, and cleaner dependency propagation across rendered child resources.
 
-You do **not** need a live Kubernetes cluster (or Docker/Kind) to test `pulumi-kubernetes` programs. `k8s.Provider` supports `render_yaml_to_directory`, which emits the exact Kubernetes YAML manifests to disk, and `pulumi.runtime.Mocks` lets you assert security policies in `pytest` in milliseconds.
+## Adopting Existing Manifests with `ConfigGroup` and Transforms
 
-### Step 1: Set up the lab environment
+When migrating existing YAML directories, vendor install manifests (such as CRDs), or Kustomize output, `k8s.yaml.v2.ConfigGroup` and `k8s.yaml.ConfigGroup` let Pulumi manage raw YAML without rewriting every object into Python classes.
 
-```bash
-pulumi login --local
-mkdir -p ~/pulumi-labs/12-kubernetes && cd ~/pulumi-labs/12-kubernetes
-pulumi new python --name k8s-lab --description "Kubernetes render & mock lab" --stack dev --yes
-./venv/bin/pip install "pulumi-kubernetes>=4.18" pytest
-```
-
-### Step 2: Author `app.py` and `__main__.py`
-
-Create `app.py` containing a reusable `WorkloadComponent` that renders a `Namespace`, hardened `Deployment`, and `Service` via an explicit `k8s.Provider`:
+With `k8s.yaml.ConfigGroup`, you can attach Python `transformations` to inject standard labels, enforce namespaces, or add `skipAwait` annotations dynamically across every manifest in the bundle:
 
 ```python
-"""app.py — Reusable Kubernetes workload component."""
-import pulumi
-import pulumi_kubernetes as k8s
+def stamp_platform_metadata(obj: dict, opts: pulumi.ResourceOptions) -> None:
+    metadata = obj.setdefault("metadata", {})
+    labels = metadata.setdefault("labels", {})
+    labels["managed-by"] = "pulumi"
+    labels["platform-tier"] = "core"
+
+    # Prevent CRDs or webhooks from blocking downstream rollouts
+    if obj.get("kind") == "CustomResourceDefinition":
+        annotations = metadata.setdefault("annotations", {})
+        annotations["pulumi.com/skipAwait"] = "true"
 
 
-class WebService(pulumi.ComponentResource):
-    def __init__(
-        self,
-        name: str,
-        image: str,
-        replicas: int = 2,
-        opts: pulumi.ResourceOptions | None = None,
-    ) -> None:
-        super().__init__("acme:k8s:WebService", name, None, opts)
-        child_opts = pulumi.ResourceOptions(parent=self)
-        labels = {"app.kubernetes.io/name": name}
-
-        self.ns = k8s.core.v1.Namespace(
-            f"{name}-ns",
-            metadata=k8s.meta.v1.ObjectMetaArgs(name=name),
-            opts=child_opts,
-        )
-        self.deployment = k8s.apps.v1.Deployment(
-            f"{name}-deploy",
-            metadata=k8s.meta.v1.ObjectMetaArgs(
-                name=name,
-                namespace=name,
-                labels=labels,
-            ),
-            spec=k8s.apps.v1.DeploymentSpecArgs(
-                replicas=replicas,
-                selector=k8s.meta.v1.LabelSelectorArgs(match_labels=labels),
-                template=k8s.core.v1.PodTemplateSpecArgs(
-                    metadata=k8s.meta.v1.ObjectMetaArgs(labels=labels),
-                    spec=k8s.core.v1.PodSpecArgs(
-                        containers=[
-                            k8s.core.v1.ContainerArgs(
-                                name=name,
-                                image=image,
-                                ports=[k8s.core.v1.ContainerPortArgs(container_port=8080)],
-                                security_context=k8s.core.v1.SecurityContextArgs(
-                                    run_as_non_root=True,
-                                    allow_privilege_escalation=False,
-                                ),
-                            )
-                        ]
-                    ),
-                ),
-            ),
-            opts=child_opts,
-        )
-        self.register_outputs({"namespace": self.ns.metadata.name})
+vendor_manifests = k8s.yaml.ConfigGroup(
+    "vendor-crds",
+    files=["manifests/*.yaml"],
+    transformations=[stamp_platform_metadata],
+    opts=pulumi.ResourceOptions(provider=k8s_provider),
+)
 ```
 
-Wire `app.py` into `__main__.py` using `render_yaml_to_directory="rendered-manifests"` so `pulumi up` writes YAML locally without contacting an API server:
+For `k8s.yaml.v2.ConfigGroup`, which uses Server-Side Apply natively and supports `Output`-typed YAML inputs, use Pulumi's standard `transforms` on `ResourceOptions` to mutate resource properties uniformly across all child resources.
+
+## Explicit `k8s.Provider` After Cluster Creation
+
+Never rely on the ambient default Kubernetes provider (`~/.kube/config` or `KUBECONFIG`) in stacks that provision a cluster or target multiple clusters. If the default provider is used, Pulumi attempts to read your local workstation's kubeconfig—which either fails when no cluster exists yet or silently deploys into the wrong context.
+
+Always instantiate an explicit `k8s.Provider` wired to the cluster's `kubeconfig` output and pass it via `ResourceOptions(provider=...)`:
 
 ```python
-import pulumi
-import pulumi_kubernetes as k8s
-from app import WebService
+cluster = eks.Cluster("prod-eks", vpc_id=vpc.id, subnet_ids=private_subnet_ids)
 
-render_provider = k8s.Provider(
-    "yaml-renderer",
-    render_yaml_to_directory="rendered-manifests",
+eks_provider = k8s.Provider(
+    "prod-eks-k8s",
+    kubeconfig=cluster.kubeconfig,
     enable_server_side_apply=True,
 )
 
-svc = WebService(
-    "payments",
-    image="ghcr.io/acme/payments:2.1.0",
-    replicas=3,
-    opts=pulumi.ResourceOptions(providers=[render_provider]),
+app_ns = k8s.core.v1.Namespace(
+    "app-ns",
+    metadata=k8s.meta.v1.ObjectMetaArgs(name="payments"),
+    opts=pulumi.ResourceOptions(provider=eks_provider),
 )
 ```
 
-### Step 3: Render manifests and run unit tests
+> [!WARNING]
+> Passing `kubeconfig` as an `Output[str]` automatically establishes an implicit dependency on the cluster resource. You do not need a redundant `depends_on=[cluster]` on every Kubernetes object; passing `provider=eks_provider` orders everything cleanly.
 
-```bash
-pulumi up --yes
-ls -la rendered-manifests/1-manifest/
-cat rendered-manifests/1-manifest/*.yaml
-```
+## GitOps Handoff with `render_yaml_to_directory`
 
-Now add `test_app.py` to assert `run_as_non_root=True` and replica count in memory using `pulumi.runtime.Mocks`:
+Organizations running Argo CD or Flux often want Pulumi to synthesize typed, validated Kubernetes manifests (including outputs from cloud resources like RDS endpoints or IAM Role ARNs) while letting the GitOps controller perform the actual cluster reconciliation.
+
+Setting `render_yaml_to_directory` on `k8s.Provider` switches the provider into offline manifest-rendering mode:
 
 ```python
-import asyncio
+gitops_provider = k8s.Provider(
+    "gitops-render",
+    render_yaml_to_directory="./rendered-manifests",
+    enable_server_side_apply=True,
+)
+```
+
+During `pulumi up`, Pulumi writes ordered YAML files (`0-crd/`, `1-manifest/`) to `./rendered-manifests` instead of contacting a Kubernetes API server. CI pipelines can then commit the rendered directory to a GitOps repository without holding cluster credentials.
+
+## Lab: Dry-Run Kubernetes Manifest Synthesis
+
+This self-contained lab uses `render_yaml_to_directory` so you can run `pulumi preview` and `pulumi up` locally with no Kubernetes cluster, inspect the generated YAML, and verify `ConfigGroup` transformations and await annotations.
+
+Create a project directory with `Pulumi.yaml` and `__main__.py`:
+
+```yaml
+# Pulumi.yaml
+name: k8s-render-lab
+runtime:
+  name: python
+  options:
+    virtualenv: venv
+description: Offline Kubernetes manifest synthesis with SSA and ConfigGroup transforms
+```
+
+```python
+# __main__.py
 import pulumi
+import pulumi_kubernetes as k8s
 
-asyncio.set_event_loop(asyncio.new_event_loop())
+# 1. Explicit provider in YAML-render mode (no live cluster needed)
+render_provider = k8s.Provider(
+    "yaml-renderer",
+    render_yaml_to_directory="./rendered",
+    enable_server_side_apply=True,
+)
+
+# 2. Typed Namespace
+ns = k8s.core.v1.Namespace(
+    "checkout-ns",
+    metadata=k8s.meta.v1.ObjectMetaArgs(
+        name="checkout",
+        labels={"environment": "staging"},
+    ),
+    opts=pulumi.ResourceOptions(provider=render_provider),
+)
+
+# 3. Typed Deployment with patchForce for SSA field takeover
+deployment = k8s.apps.v1.Deployment(
+    "checkout-api",
+    metadata=k8s.meta.v1.ObjectMetaArgs(
+        name="checkout-api",
+        namespace=ns.metadata.name,
+        annotations={"pulumi.com/patchForce": "true"},
+    ),
+    spec=k8s.apps.v1.DeploymentSpecArgs(
+        selector=k8s.meta.v1.LabelSelectorArgs(
+            match_labels={"app": "checkout-api"},
+        ),
+        template=k8s.core.v1.PodTemplateSpecArgs(
+            metadata=k8s.meta.v1.ObjectMetaArgs(
+                labels={"app": "checkout-api"},
+            ),
+            spec=k8s.core.v1.PodSpecArgs(
+                containers=[
+                    k8s.core.v1.ContainerArgs(
+                        name="api",
+                        image="ghcr.io/example/checkout-api:2.1.0",
+                        ports=[k8s.core.v1.ContainerPortArgs(container_port=8080)],
+                    )
+                ],
+            ),
+        ),
+    ),
+    opts=pulumi.ResourceOptions(provider=render_provider),
+)
+
+# 4. Raw YAML ConfigGroup with Python transformation
+def inject_standard_labels(obj: dict, opts: pulumi.ResourceOptions) -> None:
+    meta = obj.setdefault("metadata", {})
+    meta["namespace"] = "checkout"
+    labels = meta.setdefault("labels", {})
+    labels["managed-by"] = "pulumi"
+    if obj.get("kind") == "Service":
+        annotations = meta.setdefault("annotations", {})
+        annotations["pulumi.com/skipAwait"] = "true"
 
 
-class K8sMocks(pulumi.runtime.Mocks):
-    def new_resource(self, args: pulumi.runtime.MockResourceArgs):
-        return [f"{args.name}-id", dict(args.inputs)]
+raw_service_yaml = """
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-api
+spec:
+  selector:
+    app: checkout-api
+  ports:
+    - port: 80
+      targetPort: 8080
+"""
 
-    def call(self, args: pulumi.runtime.MockCallArgs):
-        return {}
+service_group = k8s.yaml.ConfigGroup(
+    "checkout-svc-group",
+    yaml=[raw_service_yaml],
+    transformations=[inject_standard_labels],
+    opts=pulumi.ResourceOptions(provider=render_provider, depends_on=[ns]),
+)
 
-
-pulumi.runtime.set_mocks(K8sMocks(), preview=False)
-
-from app import WebService  # noqa: E402
-
-
-@pulumi.runtime.test
-def test_deployment_enforces_non_root_and_replicas():
-    svc = WebService("orders", image="ghcr.io/acme/orders:1.0.0", replicas=2)
-
-    def verify(spec):
-        assert spec["replicas"] == 2
-        container = spec["template"]["spec"]["containers"][0]
-        sec = container["security_context"]
-        assert sec["run_as_non_root"] is True
-        assert sec["allow_privilege_escalation"] is False
-
-    return svc.deployment.spec.apply(verify)
+pulumi.export("rendered_directory", "./rendered")
+pulumi.export("namespace_name", ns.metadata.name)
 ```
+
+Initialize the stack and run the synthesis:
 
 ```bash
-./venv/bin/python -m pytest -q test_app.py
+python3 -m venv venv
+venv/bin/pip install pulumi pulumi-kubernetes
+pulumi login --local
+pulumi stack init dev
+pulumi up --yes
+find rendered -type f | sort
 ```
 
-### Step 4: Clean up
-
-```bash
-pulumi destroy --yes
-pulumi stack rm dev --yes
-```
-
-## Common pitfalls
-
-| Mistake | Consequence | Fix |
-| :--- | :--- | :--- |
-| Using `providers=[...]` vs `provider=...` on `ComponentResource` | `provider=` (singular) does not propagate to child resources on a component | Always pass `providers=[k8s_provider]` on a `ComponentResource` |
-| Putting an `Ingress` and `Deployment` in one stack without `depends_on` or readiness | External traffic routes before pods or CRDs exist | Rely on Pulumi await logic and explicit `depends_on` for CRD -> CR ordering |
-| Managing CRD custom resources with `ConfigGroup` alongside CRD installation in race | Custom resource fails validation because CRD is not registered yet | Install CRDs in an earlier resource/stack or add `depends_on=[crd_release]` |
-| Disabling Server-Side Apply on HPA-managed Deployments | Pulumi overwrites HPA `spec.replicas` on every run | Keep `enable_server_side_apply=True` and omit or ignore `replicas` when HPA owns scaling |
-
-## Summary
-
-- `pulumi-kubernetes` unites cluster resources, Helm charts, and raw YAML into a single typed dependency graph with real readiness await checks.
-- Enable **Server-Side Apply** (`enable_server_side_apply=True`) to avoid field-ownership conflicts with cluster controllers.
-- Choose `helm.v3.Release` for Helm-native release lifecycle and hooks; choose `helm.v4.Chart` or `yaml.v2.ConfigGroup` when you need per-resource diffs, transforms, and CrossGuard checks.
-- Use `render_yaml_to_directory` and `pulumi.runtime.Mocks` to validate manifests and security contexts offline.
-
-## Sources
-
-- [Pulumi Kubernetes Provider](https://www.pulumi.com/registry/packages/kubernetes/)
-- [Server-Side Apply in Pulumi Kubernetes](https://www.pulumi.com/docs/iac/clouds/kubernetes/guides/server-side-apply/)
-- [Helm Charts & Releases](https://www.pulumi.com/docs/iac/clouds/kubernetes/guides/helm/)
-- [YAML ConfigGroup v2](https://www.pulumi.com/registry/packages/kubernetes/api-docs/yaml/v2/configgroup/)
+Inspecting the files under `rendered/1-manifest/` confirms that the `Deployment` carries `pulumi.com/patchForce: "true"`, the `Service` carries `namespace: checkout`, `managed-by: pulumi`, and `pulumi.com/skipAwait: "true"`, and all resources are ready for GitOps handoff or cluster application.

@@ -1,29 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" role="img" aria-label="Pulumi Automation API architecture showing an application, internal CLI, or HTTP service driving LocalWorkspace and Stack objects which invoke the Pulumi CLI engine and stream typed events and outputs back" color-scheme="dark">
-<rect width="820" height="320" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Pulumi Automation API Control Plane</text>
-<rect x="26" y="66" width="176" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="114" y="94" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Your App / Portal</text>
-<text x="114" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">CLI / FastAPI / Worker</text>
-<text x="114" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">inline or disk program</text>
-<rect x="242" y="58" width="214" height="96" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="349" y="86" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Automation API SDK</text>
-<text x="349" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">LocalWorkspace + Stack</text>
-<text x="349" y="124" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">set_config() / preview()</text>
-<text x="349" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">up() / refresh() / destroy()</text>
-<rect x="496" y="66" width="144" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="568" y="98" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Pulumi CLI</text>
-<text x="568" y="118" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">engine + plugins</text>
-<rect x="676" y="66" width="120" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="736" y="98" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Cloud + State</text>
-<text x="736" y="118" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">multi-stack</text>
-<rect x="180" y="206" width="460" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="410" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">UpResult: outputs[k].value, summary, on_event / on_output</text>
-<text x="410" y="250" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">structured Python/Go objects instead of brittle shell stdout parsing</text>
-<line x1="202" y1="106" x2="240" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="456" y1="106" x2="494" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="640" y1="106" x2="674" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="568" y1="146" x2="510" y2="204" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="260" y1="206" x2="150" y2="148" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="296" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">embed infrastructure orchestration directly inside software products and CI runners</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 460" role="img" aria-label="Pulumi Automation API control plane where Python application server drives LocalWorkspace and Pulumi CLI subprocess over stdio/gRPC" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="780" height="460" rx="16" fill="#1c2129"/>
+<rect width="780" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="764" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="390.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Pulumi Automation API Control Plane</text>
+<text x="390.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Embed infrastructure provisioning inside CLIs, FastAPI services, and internal developer platforms</text>
+<path d="M 182 142 L 316 142" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="188.0" y="126.0" width="122" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="249" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">inline program</text>
+<path d="M 456 142 L 592 142" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="463.0" y="126.0" width="122" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="524" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">CLI subprocess</text>
+<path d="M 652 194 L 652 296" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="605.0" y="229.0" width="94" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="652" y="248.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">provisions</text>
+<path d="M 580 342 L 182 342" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="261.5" y="326.0" width="241" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="382" y="345.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">UpResult.outputs + EngineEvents</text>
+<rect x="44" y="102" width="138" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="56" y="113" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="61" y1="116" x2="61" y2="122" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="116" x2="66" y2="122" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="71" y1="116" x2="71" y2="122" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="76" y1="116" x2="76" y2="122" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="86" y="115.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="164" cy="119" r="2.3" fill="#4ade80"/>
+<rect x="56" y="131" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="61" y1="134" x2="61" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="134" x2="66" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="71" y1="134" x2="71" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="76" y1="134" x2="76" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="86" y="133.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="164" cy="137" r="2.3" fill="#60a5fa"/>
+<rect x="56" y="149" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="61" y1="152" x2="61" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="152" x2="66" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="71" y1="152" x2="71" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="76" y1="152" x2="76" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="86" y="151.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="164" cy="155" r="2.3" fill="#60a5fa"/>
+<text x="113.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Platform API / CLI</text>
+<text x="113.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">FastAPI · Typer · Worker</text>
+<path d="M 388.0 113.0 L 416.0 127.0 L 388.0 141.0 L 360.0 127.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 360.0 127.0 L 388.0 141.0 L 388.0 169.0 L 360.0 155.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 416.0 127.0 L 388.0 141.0 L 388.0 169.0 L 416.0 155.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="388.0" cy="127.0" r="3.5" fill="#a78bfa"/>
+<text x="388.0" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">LocalWorkspace</text>
+<text x="388.0" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">create_or_select_stack</text>
+<rect x="582" y="100" width="140" height="80" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 582 118 L 582 109 Q 582 100 591 100 L 713 100 Q 722 100 722 109 L 722 118 Z" fill="#363d4a"/>
+<line x1="582" y1="118" x2="722" y2="118" stroke="#475569" stroke-width="0.9"/>
+<circle cx="594" cy="109" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="604" cy="109" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="614" cy="109" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="592" y="134" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">pulumi up --json</text>
+<text x="592" y="149" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">lock stack state</text>
+<text x="592" y="164" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">stream events</text>
+<text x="652.0" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Pulumi CLI Engine</text>
+<text x="652.0" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Managed subprocess</text>
+<path d="M 609.1 366.4 H 696.9 C 714.4 366.4 724.1 354.7 724.1 341.0 C 724.1 328.3 714.4 319.5 700.8 319.5 C 695.9 306.8 681.2 302.0 665.6 305.9 C 655.9 301.0 636.4 302.0 628.6 315.6 C 611.0 311.7 595.5 321.5 595.5 337.1 C 583.8 339.0 579.9 348.8 583.8 357.6 C 587.6 364.4 597.4 366.4 609.1 366.4 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="618.0" y="336.92" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="643.0" y="336.92" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="668.0" y="336.92" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="652.0" y="398" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Cloud + State</text>
+<text x="652.0" y="413" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Per-tenant stacks</text>
+<rect x="44" y="300" width="138" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 44 318 L 44 309 Q 44 300 53 300 L 173 300 Q 182 300 182 309 L 182 318 Z" fill="#363d4a"/>
+<line x1="44" y1="318" x2="182" y2="318" stroke="#475569" stroke-width="0.9"/>
+<circle cx="56" cy="309" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="66" cy="309" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="76" cy="309" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="54" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">res.outputs[&#x27;url&#x27;]</text>
+<text x="54" y="349" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">on_event(evt)</text>
+<text x="54" y="364" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">retry lock errors</text>
+<text x="113.0" y="394" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Structured Result</text>
+<text x="113.0" y="409" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Typed Python objects</text>
+<text x="390.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Automation API turns Pulumi from a standalone CLI into an embeddable provisioning library</text>
 </svg>

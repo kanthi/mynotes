@@ -1,32 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 285" role="img" aria-label="CI/CD and Pulumi Deployments pipeline showing Git PR previews, main branch deployments, scheduled drift detection, OIDC token exchange, and locked stack execution" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="820" height="285" fill="#ffffff" rx="8"/>
-  <text x="410" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">CI/CD Pipeline, OIDC Identity, and Pulumi Deployments</text>
-  <rect x="25" y="60" width="215" height="130" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="132.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Git &amp; Schedule Triggers</text>
-  <text x="132.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Pull Request -&gt; preview</text>
-  <text x="132.5" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Merge main   -&gt; up</text>
-  <text x="132.5" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Cron timer   -&gt; refresh</text>
-  <text x="132.5" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Concurrency lock per stack</text>
-  <rect x="302" y="60" width="215" height="130" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-  <text x="409.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Runner / Deployments</text>
-  <text x="409.5" y="112" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">GitHub Actions / GitLab CI</text>
-  <text x="409.5" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">or Pulumi Deployments</text>
-  <text x="409.5" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">OIDC JWT + Pulumi ESC</text>
-  <text x="409.5" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">--non-interactive --diff</text>
-  <rect x="580" y="60" width="215" height="130" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="687.5" y="88" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Cloud &amp; State Backend</text>
-  <text x="687.5" y="112" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Short-lived STS / IAM role</text>
-  <text x="687.5" y="132" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Locked stack checkpoint</text>
-  <text x="687.5" y="152" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">PR diff summary comment</text>
-  <text x="687.5" y="172" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Drift alerts &amp; audit log</text>
-  <line x1="240" y1="125" x2="300" y2="125" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arrow)"/>
-  <line x1="517" y1="125" x2="578" y2="125" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
-  <text x="547" y="113" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">OIDC</text>
-  <rect x="25" y="212" width="770" height="48" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.2"/>
-  <text x="410" y="233" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">Keyless Pipeline Security</text>
-  <text x="410" y="250" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#5a6b7d">Replace long-lived CI keys with signed OIDC tokens scoped to repository, branch, and stack environment</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" role="img" aria-label="CI/CD and Pulumi Deployments pipeline showing Git PR/merge triggers, CI runner with OIDC vault, locked state database, and target cloud accounts" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="780" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="780" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="764" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="390.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">CI/CD Pipelines, OIDC, and Pulumi Deployments</text>
+<text x="390.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Automate PR previews, main-branch convergence, and drift checks with short-lived OIDC credentials</text>
+<path d="M 180 144 L 316 144" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="176.5" y="128.0" width="143" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="248" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">PR / merge / cron</text>
+<path d="M 386 196 L 386 296" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="321.5" y="230.0" width="129" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="386" y="249.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">OIDC JWT -&gt; STS</text>
+<path d="M 454 144 L 588 144" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="474.0" y="128.0" width="94" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="521" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">stack lock</text>
+<path d="M 446 336 L 578 336" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="440.5" y="320.0" width="143" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="512" y="339.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">short-lived creds</text>
+<rect x="42" y="104" width="138" height="80" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 122 L 42 113 Q 42 104 51 104 L 171 104 Q 180 104 180 113 L 180 122 Z" fill="#e8eef5"/>
+<line x1="42" y1="122" x2="180" y2="122" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="113" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="113" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="113" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="138" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">PR -&gt; preview</text>
+<text x="52" y="153" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">main -&gt; up --yes</text>
+<text x="52" y="168" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">cron -&gt; refresh</text>
+<text x="111.0" y="200" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Git Events</text>
+<text x="111.0" y="215" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">GitHub / GitLab</text>
+<rect x="318" y="106" width="136" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="330" y="117" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="335" y1="120" x2="335" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="340" y1="120" x2="340" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="345" y1="120" x2="345" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="350" y1="120" x2="350" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="360" y="119.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="436" cy="123" r="2.3" fill="#22c55e"/>
+<rect x="330" y="135" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="335" y1="138" x2="335" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="340" y1="138" x2="340" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="345" y1="138" x2="345" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="350" y1="138" x2="350" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="360" y="137.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="436" cy="141" r="2.3" fill="#3b82f6"/>
+<rect x="330" y="153" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="335" y1="156" x2="335" y2="162" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="340" y1="156" x2="340" y2="162" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="345" y1="156" x2="345" y2="162" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="350" y1="156" x2="350" y2="162" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="360" y="155.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="436" cy="159" r="2.3" fill="#3b82c4"/>
+<text x="386.0" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">CI / Deployments</text>
+<text x="386.0" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Serialized runner</text>
+<rect x="328" y="298" width="116" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="386.0" cy="336.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="386.0" cy="336.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="395.0" y1="336.0" x2="402.0" y2="336.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="386.0" y1="345.0" x2="386.0" y2="352.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="377.0" y1="336.0" x2="370.0" y2="336.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="386.0" y1="327.0" x2="386.0" y2="320.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="386.0" y="390" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">OIDC + ESC</text>
+<text x="386.0" y="405" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Zero static keys</text>
+<path d="M 590 115 L 590 171 A 62.0 11 0 0 0 714 171 L 714 115 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 590 134.6 A 62.0 9.35 0 0 0 714 134.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 590 154.2 A 62.0 9.35 0 0 0 714 154.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="652.0" cy="115" rx="62.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 648.0 133 V 129 A 4 4 0 0 1 656.0 129 V 133" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="645.0" y="133" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="652.0" y="198" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Locked State</text>
+<text x="652.0" y="213" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Audit + rollback</text>
+<path d="M 615.1 362.8 H 702.9 C 720.4 362.8 730.1 351.3 730.1 338.0 C 730.1 325.6 720.4 317.0 706.8 317.0 C 701.9 304.7 687.2 299.9 671.6 303.7 C 661.9 299.0 642.4 299.9 634.6 313.2 C 617.0 309.4 601.5 319.0 601.5 334.2 C 589.8 336.1 585.9 345.6 589.8 354.2 C 593.6 360.9 603.4 362.8 615.1 362.8 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="624.0" y="333.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="649.0" y="333.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="674.0" y="333.8" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="658.0" y="394" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Target Clouds</text>
+<text x="658.0" y="409" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Dev · Staging · Prod</text>
+<text x="390.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Prefer OIDC + Pulumi ESC over static IAM keys, and enforce stack locks to serialize concurrent merges</text>
 </svg>

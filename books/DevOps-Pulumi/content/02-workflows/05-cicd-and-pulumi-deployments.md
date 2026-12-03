@@ -4,63 +4,69 @@ title: 'CI/CD Pipelines, OIDC, and Pulumi Deployments'
 
 # CI/CD Pipelines, OIDC, and Pulumi Deployments
 
-Running `pulumi up` from a laptop works during prototyping, but team-owned infrastructure needs repeatable automation: pull requests must post exact resource diffs for peer review, merges to `main` must serialize updates against locked state, long-lived static cloud keys must disappear in favor of short-lived OIDC tokens, and scheduled jobs must catch out-of-band console drift. You can implement this either in your existing CI runner (GitHub Actions or GitLab CI) or offload execution entirely to **Pulumi Deployments**.
+![CI/CD and Pulumi Deployments workflow showing PR previews, main branch deployments, scheduled drift checks, OIDC token exchange, and stack locking.](../../images/diagram-pulumi-cicd-deployments.svg)
 
-![CI/CD and Pulumi Deployments pipeline showing Git PR previews, main branch deployments, scheduled drift detection, OIDC token exchange, and locked stack execution.](../../images/diagram-pulumi-cicd-deployments.svg)
+Running `pulumi up` from a laptop works early on, but production teams need every infrastructure change to pass through pull request review, automated policy checks, and an audited pipeline. At the same time, storing static cloud keys in CI repository secrets creates a high-value target.
 
-## The standard IaC pipeline contract
+Modern Pulumi CI/CD combines **PR previews**, **serialized `main` deployments**, **OIDC federation** (zero static secrets), and **scheduled drift detection**—either on your existing GitHub Actions / GitLab CI runners or on **Pulumi Deployments** managed runners.
 
-Regardless of which CI vendor you run, production Pulumi pipelines enforce the same four rules:
+## Pull Request Previews vs. `main` Deployments
 
-| Trigger | Pulumi command | Key flags & guardrails |
-| :--- | :--- | :--- |
-| **Pull Request opened/updated** | `pulumi preview` | `--non-interactive --diff`, post summary comment on PR, run CrossGuard `--policy-pack` |
-| **Merge to `main`** | `pulumi up` | `--non-interactive --yes`, strict **concurrency group** per stack so two merges never race |
-| **Scheduled cron (nightly/hourly)** | `pulumi refresh` | `--preview-only --expect-no-changes` (exits non-zero and alerts on drift) |
-| **Ephemeral PR close** | `pulumi destroy` | `--non-interactive --yes` followed by `pulumi stack rm --yes` |
+A safe infrastructure pipeline separates *planning* from *applying*:
+
+- **On Pull Request**: Run `pulumi preview` (never `up`), post the resource diff as a PR comment, and fail if CrossGuard policies or tests fail.
+- **On Merge to `main`**: Run `pulumi up --yes`, guarded by a concurrency lock so two merges never race on the same stack.
+
+### Concurrency Locks and Ephemeral PR Stacks
+
+Pulumi backends lock a stack while `up` is in progress, causing a second concurrent job to fail with a lock error. Configure your CI platform's concurrency group per stack so queued merges wait cleanly instead of failing.
+
+For feature branches that need live integration environments, spin up **ephemeral PR stacks** (`pr-<number>`) on `pull_request` `opened`/`synchronize` and tear them down (`pulumi destroy --yes && pulumi stack rm --yes`) on `pull_request` `closed`.
+
+## Eliminating Static Keys with OIDC and ESC
+
+With OpenID Connect, your CI runner exchanges a short-lived signed JWT from GitHub or GitLab directly for a Pulumi Cloud token and/or cloud provider IAM credentials:
+
+```text
+GitHub Actions / GitLab CI
+   │  (1) Requests signed OIDC JWT
+   ▼
+CI OIDC Provider ──(2) JWT──▶ Pulumi Cloud / ESC ──(3) OIDC──▶ AWS / GCP / Azure STS
+                                      │
+                                      ▼
+                        Short-lived credentials injected into runner
+```
+
+When your stack binds a [Pulumi ESC](02-pulumi-esc.md) environment with `fn::open::aws-login`, `gcp-login`, or `azure-login`, the CI workflow only needs to authenticate to Pulumi Cloud via `pulumi/auth-actions@v1` (or `PULUMI_ACCESS_TOKEN` via OIDC); ESC handles cloud credential minting automatically.
 
 > [!IMPORTANT]
-> **Always serialize deployments per stack**
->
-> Even when your backend locks state during an update, parallel CI runs on the same stack fail with lock contention or race against each other's preview. Configure `concurrency: group: pulumi-<stack>` in GitHub Actions or `resource_group: pulumi-<stack>` in GitLab CI.
+> Restrict your cloud IAM role's OIDC trust policy to specific repository branches or environments (for example, `repo:my-org/infra:ref:refs/heads/main` for `prod` roles), so pull requests from forks cannot assume production permissions.
 
-## Keyless authentication with OIDC
+## GitHub Actions Production Template
 
-Storing static `AWS_ACCESS_KEY_ID` or GCP service-account JSON keys in CI repository secrets creates permanent credentials that are tedious to rotate and risky if leaked. Instead, configure **OpenID Connect (OIDC)** trust between your CI provider (or Pulumi Cloud) and your cloud IAM provider:
-
-1. The CI runner requests a signed, short-lived OIDC JWT from GitHub/GitLab/Pulumi Cloud containing claims (`repository`, `ref`, `environment`).
-2. The cloud provider verifies the JWT signature and claims against an IAM trust policy (for example, `repo:acme/infra:ref:refs/heads/main`).
-3. Cloud STS mints temporary credentials valid only for the duration of the job (typically 15–60 minutes).
-
-You can exchange OIDC tokens either directly inside your CI job (`aws-actions/configure-aws-credentials@v4` or `google-github-actions/auth@v2`) or centrally inside a **Pulumi ESC** environment ([Pulumi ESC](../02-workflows/02-pulumi-esc.md)) bound to your stack.
-
-## GitHub Actions: PR preview + merge deploy + drift schedule
-
-Use `pulumi/actions@v5` with `concurrency` locking, `id-token: write` for OIDC, and separate workflows (or conditional jobs) for PR previews versus `main` deployments:
+This workflow uses `pulumi/auth-actions@v1` for OIDC authentication to Pulumi Cloud and `pulumi/actions@v6` to preview on pull requests and apply on `main`.
 
 ```yaml
-# .github/workflows/infra.yml
-name: Infrastructure CI/CD
+# .github/workflows/pulumi.yml
+name: Pulumi Infrastructure
 
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
-  schedule:
-    - cron: "0 6 * * 1-5"   # Weekday 06:00 UTC drift check
 
 permissions:
-  id-token: write           # Required for AWS/GCP/Azure/Pulumi OIDC
+  id-token: write
   contents: read
-  pull-requests: write      # Required to comment preview diffs on PRs
+  pull-requests: write
 
 concurrency:
-  group: pulumi-prod-infra
-  cancel-in-progress: false # Never cancel an in-flight pulumi up!
+  group: pulumi-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  pulumi:
+  infra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,211 +76,144 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install dependencies
-        run: |
-          python -m venv venv
-          ./venv/bin/pip install -r requirements.txt
+      - run: pip install -r requirements.txt
 
-      - name: Configure short-lived AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+      - name: Authenticate to Pulumi Cloud via OIDC
+        uses: pulumi/auth-actions@v1
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: us-east-1
+          organization: my-org
+          requested-token-type: urn:pulumi:token-type:access_token:organization
 
-      - name: Preview on Pull Request
+      - name: Pulumi Preview (PR)
         if: github.event_name == 'pull_request'
-        uses: pulumi/actions@v5
+        uses: pulumi/actions@v6
         with:
           command: preview
-          stack-name: acme/core-infra/prod
-          work-dir: .
+          stack-name: my-org/platform/prod
           comment-on-pr: true
-          diff: true
-        env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Deploy on merge to main
-        if: github.event_name == 'push'
-        uses: pulumi/actions@v5
+      - name: Pulumi Up (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: pulumi/actions@v6
         with:
           command: up
-          stack-name: acme/core-infra/prod
-          work-dir: .
-        env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
-
-      - name: Scheduled drift check
-        if: github.event_name == 'schedule'
-        run: |
-          pulumi stack select acme/core-infra/prod
-          pulumi refresh --preview-only --expect-no-changes --diff
-        env:
-          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          stack-name: my-org/platform/prod
 ```
 
-> [!WARNING]
-> **Set `cancel-in-progress: false` on `up` jobs**
->
-> Canceling a running `pulumi up` mid-flight interrupts provider CRUD calls and can leave pending operations in state that require `pulumi cancel` or `pulumi refresh` to recover. Only enable `cancel-in-progress: true` on isolated `preview`-only jobs.
+Setting `cancel-in-progress: false` under `concurrency` ensures an in-flight `pulumi up` is never killed mid-apply by a subsequent commit.
 
-## GitLab CI: merge request previews and `resource_group` serialization
+## GitLab CI Production Template
 
-In GitLab CI, use `id_tokens` for OIDC federation and `resource_group` to guarantee sequential execution per stack:
+In GitLab CI, use `id_tokens` for OIDC exchange and `resource_group` to serialize stack updates across pipelines:
 
 ```yaml
 # .gitlab-ci.yml
 stages:
   - preview
   - deploy
-  - drift
 
 default:
-  image: pulumi/pulumi-python:3.136.0
+  image: pulumi/pulumi-python:latest
   before_script:
-    - python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
+    - pip install -r requirements.txt
 
 variables:
-  PULUMI_STACK: "acme/core-infra/prod"
+  PULUMI_STACK: "my-org/platform/prod"
 
-pulumi_preview:
+.pulumi_oidc:
+  id_tokens:
+    PULUMI_OIDC_TOKEN:
+      aud: https://api.pulumi.com/oidc
+  before_script:
+    - pip install -r requirements.txt
+    - |
+      export PULUMI_ACCESS_TOKEN=$(curl -sS -X POST https://api.pulumi.com/api/oauth/token \
+        -d "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+        -d "audience=urn:pulumi:org:my-org" \
+        -d "subject_token_type=urn:ietf:params:oauth:token-type:id_token" \
+        -d "subject_token=${PULUMI_OIDC_TOKEN}" \
+        -d "scope=organization" | jq -r '.access_token')
+
+preview:
+  extends: .pulumi_oidc
   stage: preview
-  id_tokens:
-    GITLAB_OIDC_TOKEN:
-      aud: https://sts.amazonaws.com
   script:
-    - pulumi stack select "$PULUMI_STACK"
-    - pulumi preview --non-interactive --diff
+    - pulumi preview --stack "$PULUMI_STACK" --non-interactive
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
-pulumi_up:
+deploy:
+  extends: .pulumi_oidc
   stage: deploy
-  resource_group: pulumi-prod-infra
-  id_tokens:
-    GITLAB_OIDC_TOKEN:
-      aud: https://sts.amazonaws.com
+  resource_group: pulumi-prod
   script:
-    - pulumi stack select "$PULUMI_STACK"
-    - pulumi up --non-interactive --yes
+    - pulumi up --stack "$PULUMI_STACK" --yes --non-interactive
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
-
-drift_check:
-  stage: drift
-  script:
-    - pulumi stack select "$PULUMI_STACK"
-    - pulumi refresh --preview-only --expect-no-changes
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
 ```
 
-If you run a DIY S3/GCS backend instead of Pulumi Cloud in GitHub Actions or GitLab CI, pass `PULUMI_BACKEND_URL` (e.g. `s3://acme-pulumi-state`) and `PULUMI_CONFIG_PASSPHRASE` (or a KMS secrets provider) as masked CI variables, and run `pulumi login "$PULUMI_BACKEND_URL"` before `pulumi stack select`.
+## Scheduled Drift Detection
 
-## Pulumi Deployments: managed execution without YAML glue
+Out-of-band console edits can go unnoticed for weeks unless you poll for drift on a schedule. Pair a `schedule` trigger with `pulumi refresh --expect-no-changes` (see [State Surgery, Import, Drift, and Terraform Conversion](04-state-surgery-import-and-drift.md)):
 
-Maintaining runner images, Python virtual environments, OIDC boilerplate, and PR bots across dozens of repositories adds operational overhead. **Pulumi Deployments** runs `preview`, `up`, `refresh`, and `destroy` inside isolated managed runners orchestrated by Pulumi Cloud:
+```yaml
+# .github/workflows/drift-check.yml
+name: Nightly Drift Detection
 
-- **Git Push-to-Deploy & Review Stacks**: Connect a repository once; PRs automatically trigger previews (or spin up ephemeral Review Stacks on PR open and destroy them on PR close), and merges to `main` deploy automatically.
-- **Native Drift Detection & Remediation**: Schedule hourly or daily drift scans directly on a stack. Choose **alert-only** (Slack/webhook notification) or **auto-remediate** (revert unauthorized console changes back to Git state automatically).
-- **OIDC + ESC Integration**: Bind a Pulumi ESC environment ([Pulumi ESC](../02-workflows/02-pulumi-esc.md)) to the stack so Deployments mints fresh cloud credentials per execution without storing static secrets in any CI system.
-- **Deployments REST API & Automation API Remote**: Trigger remote deployments programmatically via `auto.create_or_select_remote_stack(...)` when building internal developer portals.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
 
-| Capability | Self-managed CI (GitHub / GitLab) | Pulumi Deployments |
-| :--- | :--- | :--- |
-| **Backend support** | Pulumi Cloud or DIY (`s3://`, `gs://`, `azblob://`) | Pulumi Cloud (or self-hosted Agent Pools) |
-| **Runner & virtualenv setup** | Maintained by your team in YAML | Managed (customizable via executor image / pre-run hooks) |
-| **PR diff comments & Review Stacks** | Configured via actions / scripts | Built-in |
-| **Scheduled drift + auto-remediation** | Custom cron job + alerting script | Built-in schedule, notifications, and remediation policy |
-| **Private VPC / on-prem access** | Self-hosted CI runners | Customer-hosted Deployment Agent Pools |
+permissions:
+  id-token: write
+  contents: read
 
-## Hands-on lab: simulate the non-interactive CI contract locally
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
 
-In this lab you will reproduce the exact non-interactive CI workflow locally (`PULUMI_CONFIG_PASSPHRASE`, `--non-interactive`, `--diff`, JSON preview parsing, and `--expect-no-changes` drift detection) using a local filesystem backend and `pulumi_random`.
+      - uses: pulumi/auth-actions@v1
+        with:
+          organization: my-org
+          requested-token-type: urn:pulumi:token-type:access_token:organization
 
-### Step 1: Initialize a local stack with an explicit passphrase
+      - name: Detect Drift
+        run: pulumi refresh --stack my-org/platform/prod --expect-no-changes --non-interactive
+```
+
+If any live resource diverges from the stack checkpoint, the job fails and triggers your repository's failure notifications.
+
+## Pulumi Deployments
+
+**Pulumi Deployments** removes the need to maintain CI runner YAML at all. Pulumi Cloud provisions managed, ephemeral runners that watch your Git repository, execute `preview` on PRs, run `up` on merge, and execute scheduled drift checks or TTL-based stack destruction.
+
+### Key Capabilities
+
+- **Git Push-to-Deploy**: Links a stack directly to a repository branch and directory.
+- **Review Stacks**: Automatically creates ephemeral stacks for every pull request and destroys them when the PR closes.
+- **Scheduled Drift Detection & Remediation**: Periodically runs `refresh` and optionally triggers `up` to revert unauthorized manual changes automatically.
+- **Deployment Settings**: Stored alongside your stack or managed via the CLI (`pulumi deployment settings`) or REST API.
 
 ```bash
-export PULUMI_BACKEND_URL="file://$HOME/pulumi-labs/11-cicd-state"
-export PULUMI_CONFIG_PASSPHRASE="ci-lab-passphrase-change-me"
-mkdir -p "$HOME/pulumi-labs/11-cicd-state" ~/pulumi-labs/11-cicd && cd ~/pulumi-labs/11-cicd
-pulumi login "$PULUMI_BACKEND_URL"
-pulumi new python --name cicd-lab --description "Local CI simulation" --stack prod --yes
-./venv/bin/pip install pulumi-random
+# Configure deployment settings from a Git repo and branch
+pulumi deployment settings init --stack my-org/platform/prod
+pulumi deployment run up --stack my-org/platform/prod
 ```
 
-Replace `__main__.py`:
+> [!TIP]
+> Use **Pulumi Deployments** when you want turnkey GitOps, drift remediation, and Review Stacks without maintaining GitHub Actions or GitLab CI glue. Use **GitHub Actions / GitLab CI** when your pipeline must run inside a private VPC runner with access to internal package registries or private Kubernetes APIs (or use self-hosted Pulumi Deployment Agents inside your VPC).
 
-```python
-import pulumi
-import pulumi_random as random
+## Related Chapters
 
-release_id = random.RandomString(
-    "release-id",
-    length=8,
-    special=False,
-    upper=False,
-)
-
-pulumi.export("release_id", release_id.result)
-```
-
-### Step 2: Run the PR preview contract and extract a JSON diff summary
-
-CI pipelines parse `pulumi preview --json` to enforce change limits (such as blocking PRs that plan unexpected deletions) or post compact PR summaries:
-
-```bash
-pulumi preview --non-interactive --diff --json > preview.json
-python3 - << 'EOF'
-import json
-
-with open("preview.json") as f:
-    report = json.load(f)
-
-summary = report.get("changeSummary", {})
-print("Planned steps:", summary)
-if summary.get("delete", 0) > 0 or summary.get("replace", 0) > 0:
-    raise SystemExit("Blocked: destructive changes require manual approval!")
-EOF
-```
-
-### Step 3: Run the merge `up` and scheduled drift check contracts
-
-```bash
-# Merge-to-main step
-pulumi up --non-interactive --yes
-
-# Scheduled drift check step (exits 0 when state == live)
-pulumi refresh --non-interactive --preview-only --expect-no-changes
-echo "Drift check exit code: $?"
-```
-
-### Step 4: Clean up
-
-```bash
-pulumi destroy --non-interactive --yes
-pulumi stack rm prod --yes
-unset PULUMI_BACKEND_URL PULUMI_CONFIG_PASSPHRASE
-```
-
-## Common pitfalls
-
-| Mistake | Consequence | Fix |
-| :--- | :--- | :--- |
-| Running `pulumi up` without `--non-interactive` in CI | Pipeline hangs waiting for stdin prompt if auth or passphrase is missing | Always pass `--non-interactive` so missing inputs fail fast |
-| Enabling `cancel-in-progress: true` on deploy jobs | Aborts an active `up`, leaving locked or pending operations in state | Only cancel stale `preview` jobs; queue `up` jobs sequentially |
-| Using static IAM keys in repo secrets | Long-lived credential sprawl and painful key rotation | Federate GitHub/GitLab/Pulumi OIDC roles with short-lived STS tokens |
-| Granting PRs from forks access to production `up` tokens | Untrusted PR code can exfiltrate secrets or mutate prod | Run `preview` on PRs with read-only / scoped credentials; run `up` only after merge |
-
-## Summary
-
-- Standardize IaC pipelines around four stages: **PR `preview`**, **merge `up` (serialized per stack)**, **scheduled `refresh --expect-no-changes`**, and **ephemeral `destroy`**.
-- Replace static cloud credentials with **OIDC workload identity** scoped to repository, branch, and stack environment.
-- Choose **GitHub Actions / GitLab CI** when you need custom runner control or DIY backends; choose **Pulumi Deployments** for zero-maintenance PR previews, Review Stacks, and built-in drift remediation.
-
-## Sources
-
-- [Continuous Delivery with Pulumi](https://www.pulumi.com/docs/iac/packages-and-automation/continuous-delivery/)
-- [Pulumi GitHub Actions](https://www.pulumi.com/docs/iac/packages-and-automation/continuous-delivery/github-actions/)
-- [Pulumi GitLab CI](https://www.pulumi.com/docs/iac/packages-and-automation/continuous-delivery/gitlab-ci/)
-- [Pulumi Deployments](https://www.pulumi.com/docs/deployments/deployments/)
-- [Configuring OpenID Connect (OIDC)](https://www.pulumi.com/docs/deployments/deployments/oidc/)
+- [Automation API: drive pulumi up from Python](01-automation-api.md)
+- [Pulumi ESC: environments, secrets, and dynamic credentials](02-pulumi-esc.md)
+- [CrossGuard: Policy as Code in Python and OPA](03-crossguard-policy-as-code.md)
+- [State Surgery, Import, Drift, and Terraform Conversion](04-state-surgery-import-and-drift.md)

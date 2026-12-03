@@ -1,35 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="Pulumi stack deployment lifecycle showing pulumi new, pulumi preview dry-run diff, pulumi up applying changes to live infrastructure and state, pulumi refresh reconciling external drift, and pulumi destroy tearing down resources" color-scheme="dark">
-<rect width="820" height="310" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Pulumi Infrastructure Lifecycle</text>
-<rect x="24" y="72" width="132" height="68" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="90" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">pulumi new</text>
-<text x="90" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">scaffold project</text>
-<rect x="188" y="72" width="136" height="68" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="256" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">pulumi preview</text>
-<text x="256" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">dry-run diff only</text>
-<rect x="356" y="68" width="136" height="76" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="424" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">pulumi up</text>
-<text x="424" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">create / update</text>
-<text x="424" y="135" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">+ write state</text>
-<rect x="524" y="72" width="132" height="68" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="590" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">pulumi refresh</text>
-<text x="590" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">sync live drift</text>
-<rect x="684" y="72" width="116" height="68" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="1.8"/>
-<text x="742" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">pulumi destroy</text>
-<text x="742" y="120" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">reverse teardown</text>
-<rect x="230" y="198" width="380" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="420" y="223" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Stack State Checkpoint (Backend)</text>
-<text x="420" y="242" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">URNs, provider IDs, inputs, encrypted secrets, exports</text>
-<line x1="156" y1="106" x2="186" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="324" y1="106" x2="354" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="492" y1="106" x2="522" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="656" y1="106" x2="682" y2="106" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="256" y1="198" x2="256" y2="142" stroke="#7fa7d9" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#a)"/>
-<text x="225" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">reads</text>
-<line x1="424" y1="144" x2="424" y2="196" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="456" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">writes</text>
-<line x1="590" y1="140" x2="550" y2="196" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="605" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">reconciles</text>
-<text x="410" y="288" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">preview never mutates; up converges cloud to code; refresh converges state to cloud</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Pulumi infrastructure lifecycle showing CLI terminal commands interacting with the state checkpoint database and live cloud infrastructure" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Pulumi Infrastructure Lifecycle</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Every CLI operation reads or reconciles the stack checkpoint against live cloud infrastructure</text>
+<path d="M 178 136 L 336 136" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="203.0" y="120.0" width="108" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="257" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">preview / up</text>
+<path d="M 476 136 L 618 136" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="507.0" y="120.0" width="80" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="547" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">CRUD API</text>
+<path d="M 408 214 L 408 302" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="354.0" y="235.0" width="108" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="408" y="254.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">checkpoint</text>
+<text x="408" y="268.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">read / write</text>
+<path d="M 698 214 L 698 346 L 478 346" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="536.5" y="330.0" width="115" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="594" y="349.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">refresh drift</text>
+<path d="M 110 214 L 110 346 L 338 346" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="148.5" y="330.0" width="143" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="220" y="349.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">destroy (rev DAG)</text>
+<rect x="40" y="94" width="138" height="80" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 40 112 L 40 103 Q 40 94 49 94 L 169 94 Q 178 94 178 103 L 178 112 Z" fill="#363d4a"/>
+<line x1="40" y1="112" x2="178" y2="112" stroke="#475569" stroke-width="0.9"/>
+<circle cx="52" cy="103" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="103" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="103" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="128" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ pulumi preview</text>
+<text x="50" y="143" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ pulumi up</text>
+<text x="50" y="158" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ pulumi refresh</text>
+<text x="109.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Pulumi CLI</text>
+<text x="109.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">new · preview · up</text>
+<rect x="338" y="98" width="138" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="350" y="109" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="355" y1="112" x2="355" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="360" y1="112" x2="360" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="365" y1="112" x2="365" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="370" y1="112" x2="370" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="380" y="111.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="458" cy="115" r="2.3" fill="#4ade80"/>
+<rect x="350" y="127" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="355" y1="130" x2="355" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="360" y1="130" x2="360" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="365" y1="130" x2="365" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="370" y1="130" x2="370" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="380" y="129.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="458" cy="133" r="2.3" fill="#60a5fa"/>
+<rect x="350" y="145" width="114" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="355" y1="148" x2="355" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="360" y1="148" x2="360" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="365" y1="148" x2="365" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="370" y1="148" x2="370" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="380" y="147.5" width="64" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="458" cy="151" r="2.3" fill="#60a5fa"/>
+<text x="407.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Deployment Engine</text>
+<text x="407.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Computes minimal plan</text>
+<path d="M 655.5 160.4 H 744.4 C 762.2 160.4 772.1 148.7 772.1 135.0 C 772.1 122.3 762.2 113.5 748.4 113.5 C 743.4 100.8 728.6 96.0 712.8 99.9 C 703.0 95.0 683.2 96.0 675.3 109.6 C 657.5 105.7 641.7 115.5 641.7 131.1 C 629.9 133.0 625.9 142.8 629.9 151.6 C 633.8 158.4 643.7 160.4 655.5 160.4 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="665.0" y="130.92000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="690.0" y="130.92000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="715.0" y="130.92000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="699.0" y="192" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Live Cloud APIs</text>
+<text x="699.0" y="207" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Actual running state</text>
+<path d="M 340 317 L 340 375 A 67.0 11 0 0 0 474 375 L 474 317 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 340 337.3 A 67.0 9.35 0 0 0 474 337.3" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 340 357.6 A 67.0 9.35 0 0 0 474 357.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="407.0" cy="317" rx="67.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 403.0 335 V 331 A 4 4 0 0 1 411.0 331 V 335" fill="none" stroke="#fbbf24" stroke-width="1.6"/>
+<rect x="400.0" y="335" width="14" height="11" rx="2.5" fill="#3b2f1a" stroke="#fbbf24" stroke-width="1.2"/>
+<text x="407.0" y="402" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">State Checkpoint</text>
+<text x="407.0" y="417" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">URNs · IDs · ciphertext</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">preview runs read-only · up converges state · refresh reconciles out-of-band drift · destroy tears down in reverse DAG order</text>
 </svg>

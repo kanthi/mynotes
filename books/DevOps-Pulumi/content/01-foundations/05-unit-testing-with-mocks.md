@@ -4,269 +4,316 @@ title: Unit Testing Pulumi Programs with Mocks
 
 # Unit Testing Pulumi Programs with Mocks
 
-Waiting three minutes for a sandbox deployment just to discover a missing cost-allocation tag or an accidentally public SSH port slows down every pull request. Because Pulumi programs are ordinary Python, you can run fast, deterministic unit tests in memory using `pulumi.runtime.Mocks` — verifying security invariants, naming conventions, encryption flags, and resource wiring in under a second with zero cloud credentials and no Pulumi CLI daemon.
+Cloud deployments take minutes and incur cost, which makes running `pulumi up` on every code edit impractical for fast feedback. Pulumi's mock runtime replaces the real gRPC engine and cloud providers with an in-memory implementation of `pulumi.runtime.Mocks`. Your Python program executes normally, registers resources and component hierarchies, and resolves `Output[T]` graphs in milliseconds inside `pytest`.
 
-![In-memory Pulumi unit testing architecture showing pytest running a Pulumi program against a Mock Monitor implementing new_resource and call while bypassing real cloud APIs.](../../images/diagram-pulumi-mock-testing.svg)
+![In-memory Pulumi unit testing architecture where pytest drives a Pulumi program against a Mock Monitor implementing new_resource and call.](../../images/diagram-pulumi-mock-testing.svg)
 
-> [!NOTE]
-> **Verified environment**
->
-> The examples and lab in this chapter run cleanly on Python 3.12–3.14, Pulumi Python SDK `3.273.0`, `pulumi-aws` `7.52.1`, and `pytest` `9.2.0` — no Pulumi CLI or cloud credentials required.
+## How `pulumi.runtime.Mocks` works
 
-## Where unit tests fit in the testing pyramid
+Normally, the Pulumi language host sends `RegisterResource` and `Invoke` RPCs to the engine's resource monitor, which delegates to provider plugins. When you call `pulumi.runtime.set_mocks(...)`, the SDK intercepts those calls in memory and routes them to two methods on your `Mocks` subclass:
 
-| Layer | Speed | Needs cloud creds? | What it catches |
-| :--- | :--- | :---: | :--- |
-| **Unit tests (`Mocks`)** | Milliseconds | No | Program logic, tags, CIDR rules, encryption flags, naming, conditional branches |
-| **Policy as Code (CrossGuard)** | Seconds (on preview) | Optional | Org-wide guardrails enforced across every stack regardless of language |
-| **Integration tests (ephemeral stack)** | Minutes | Yes | Real cloud IAM permissions, quota limits, live API schema rejections |
+| Method | Intercepts | Returns |
+| :--- | :--- | :--- |
+| `new_resource(args: MockResourceArgs)` | Every resource instantiation (`CustomResource` or `ComponentResource`) | `(id, outputs)` tuple: simulated provider ID and resolved output dictionary |
+| `call(args: MockCallArgs)` | Every provider data-source lookup (`aws.get_caller_identity`, `get_ami`, etc.) | Output dictionary representing the data-source response |
 
-Unit tests verify that *your code* emits the right resource declarations; integration tests verify that *the cloud* accepts them. You want both, with unit tests gating every commit locally and in CI.
+`MockResourceArgs` exposes:
+- `args.typ`: Resource type token (for example, `"aws:s3/bucket:Bucket"` or `"custom:network:Vpc"`).
+- `args.name`: Logical resource name passed to the constructor.
+- `args.inputs`: Dictionary of resolved input properties after `Output` dependencies settle.
+- `args.provider`: Optional provider reference string.
+- `args.stack` and `args.project`: Current stack and project names.
 
-## Inside `pulumi.runtime.Mocks`
-
-Registering a subclass of `pulumi.runtime.Mocks` replaces the gRPC resource monitor with an in-memory Python object. Every resource constructor routes to `new_resource`, and every provider lookup (`aws.ec2.get_ami`, `aws.get_caller_identity`) routes to `call`:
+`MockCallArgs` exposes `args.token`, `args.inputs`, `args.provider`, `args.stack`, and `args.project`.
 
 ```python
+from typing import Any
 import pulumi
 
 
 class InfraMocks(pulumi.runtime.Mocks):
-    def new_resource(self, args: pulumi.runtime.MockResourceArgs) -> tuple[str, dict]:
-        # Echo inputs back as state and synthesize provider-computed attributes
-        state = dict(args.inputs)
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs) -> tuple[str | None, dict[str, Any]]:
+        outputs = dict(args.inputs)
         if args.typ == "aws:s3/bucket:Bucket":
-            state.setdefault("arn", f"arn:aws:s3:::{args.name}")
-            state.setdefault("bucket", f"{args.name}-mocked")
-        elif args.typ == "aws:ec2/instance:Instance":
-            state.setdefault("arn", f"arn:aws:ec2:us-east-1:123456789012:instance/{args.name}")
-            state.setdefault("publicIp", "203.0.113.10")
-        return f"{args.name}_id", state
+            outputs.setdefault("arn", f"arn:aws:s3:::{args.name}-mock")
+            outputs.setdefault("bucket", f"{args.name}-mock")
+        elif args.typ == "aws:ec2/vpc:Vpc":
+            outputs.setdefault("arn", f"arn:aws:ec2:us-west-2:123456789012:vpc/{args.name}-id")
+        return (f"{args.name}-id", outputs)
 
-    def call(self, args: pulumi.runtime.MockCallArgs) -> dict:
-        if args.token == "aws:ec2/getAmi:getAmi":
-            return {"id": "ami-0123456789abcdef0", "architecture": "x86_64"}
+    def call(self, args: pulumi.runtime.MockCallArgs) -> dict[str, Any]:
         if args.token == "aws:index/getCallerIdentity:getCallerIdentity":
-            return {"accountId": "123456789012", "arn": "arn:aws:iam::123456789012:role/ci"}
+            return {"accountId": "123456789012", "arn": "arn:aws:iam::123456789012:root"}
         return {}
 ```
 
-### Critical setup rule: register mocks before importing resources
+Notice that `new_resource` starts by copying `args.inputs` into `outputs`. Real providers echo input properties back as output attributes alongside server-computed fields (`id`, `arn`, `endpoint`); mirroring `args.inputs` ensures downstream resources reading `bucket.bucket` or `vpc.cidr_block` receive expected values.
 
-Pulumi registers resources at the moment the constructor executes. If your test file has `import __main__` at the top before `pulumi.runtime.set_mocks(...)`, the SDK tries to connect to a live engine RPC server and crashes immediately.
+## `set_mocks(..., preview=False)` and `@pulumi.runtime.test`
 
-Use `unittest.IsolatedAsyncioTestCase` and load your infrastructure module inside `setUp()` via `runpy.run_path("__main__.py")` (or call a factory function like `build_stack()`):
+Register your mocks before importing or constructing resources:
 
 ```python
-import runpy
-import unittest
+pulumi.runtime.set_mocks(
+    InfraMocks(),
+    project="payments-platform",
+    stack="test",
+    preview=False,
+)
+```
+
+Setting `preview=False` is critical for unit tests. When `preview=True`, the mock runtime leaves computed resource outputs unknown, causing `.apply()` assertions to be skipped. With `preview=False`, every mocked resource resolves immediately to the `(id, outputs)` returned by `new_resource`, so all `.apply()` callbacks and `Output.all()` assertions execute deterministically.
+
+Because `Output` resolution is asynchronous, `pytest` functions that inspect resource outputs must be decorated with `@pulumi.runtime.test`. This decorator runs the test inside Pulumi's async event loop and waits for every `Output` returned by the test function (or registered during the test) to settle before `pytest` marks the test as passed.
+
+```python
 import pulumi
 
 
-class BaseInfraTest(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        # preview=False makes mocked outputs resolve as known values
-        pulumi.runtime.set_mocks(InfraMocks(), preview=False)
-        self.program = runpy.run_path("__main__.py")
+@pulumi.runtime.test
+def test_bucket_naming() -> pulumi.Output[None]:
+    bucket = create_logs_bucket("audit")
+
+    def check(args: list[str]) -> None:
+        bucket_id, bucket_arn = args
+        assert bucket_id == "audit-id"
+        assert bucket_arn.startswith("arn:aws:s3:::audit")
+
+    return pulumi.Output.all(bucket.id, bucket.arn).apply(check)
 ```
 
 > [!IMPORTANT]
-> **Python 3.14+ event loop behavior**
->
-> Starting in Python 3.14, `asyncio.get_event_loop()` raises `RuntimeError` if no event loop is active on the main thread. `unittest.IsolatedAsyncioTestCase` manages a fresh event loop per test automatically. If you write plain `pytest` functions instead of a test class, call `asyncio.set_event_loop(asyncio.new_event_loop())` before `pulumi.runtime.set_mocks(...)`.
+> Always **return** the `Output` chain from `@pulumi.runtime.test` functions. If you write `pulumi.Output.all(...).apply(check)` without `return`, the test can exit before the `apply` callback runs, causing silent false-positive passes when an assertion would have failed.
 
-## Writing expressive assertions on `Output[T]`
+## Testing `ComponentResource` hierarchies
 
-Because every resource property is an asynchronous `Output`, every test method must:
-1. Be decorated with `@pulumi.runtime.test`.
-2. Perform assertions inside `.apply(...)` or `pulumi.Output.all(...).apply(...)`.
-3. **Return** the resulting `Output` so the test runner awaits it before exiting!
+A `ComponentResource` groups child resources under a common parent. To verify that a component constructs the right children and exports the expected outputs, you can either:
 
-### Combining multiple outputs in a single test
+1. Inspect the component's public attributes (`vpc.vpc_id`, `vpc.subnet_ids`) directly via `Output.all(...).apply(...)`.
+2. Record every `MockResourceArgs` inside `InfraMocks` (for example, in a `self.created_resources` list) so tests can assert across the entire graph—including internal child resources that the component does not expose as attributes.
+
+Recording resources in the mock monitor is especially useful for compliance checks:
 
 ```python
-@pulumi.runtime.test
-def test_instance_wired_to_security_group(self):
-    instance = self.program["instance"]
-    web_sg = self.program["web_sg"]
+class RecordingMocks(pulumi.runtime.Mocks):
+    def __init__(self) -> None:
+        self.resources: list[pulumi.runtime.MockResourceArgs] = []
 
-    def check(vals):
-        sg_id, attached_sgs, ami_id = vals
-        self.assertIn(sg_id, attached_sgs, "EC2 instance must attach web-sg")
-        self.assertEqual(ami_id, "ami-0123456789abcdef0")
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs) -> tuple[str | None, dict[str, Any]]:
+        self.resources.append(args)
+        return (f"{args.name}-id", dict(args.inputs))
 
-    return pulumi.Output.all(
-        web_sg.id,
-        instance.vpc_security_group_ids,
-        instance.ami,
-    ).apply(check)
+    def call(self, args: pulumi.runtime.MockCallArgs) -> dict[str, Any]:
+        return {}
 ```
 
-### Checking snake_case and camelCase keys safely
+## Verifying security and governance invariants
 
-Provider schemas store nested object keys in camelCase internally (e.g., `cidrBlocks`, `fromPort`), while Python inputs often arrive in snake_case (`cidr_blocks`, `from_port`). Supporting both keys makes tests resilient across provider upgrades.
+Mock tests excel at catching misconfigurations before any cloud API is called. Four high-value invariants to enforce in unit tests:
 
-## Hands-on lab: catch and fix a security regression with TDD
+- **No public S3 buckets**: Assert that every `BucketPublicAccessBlock` (or bucket ACL) sets `block_public_acls=True`, `block_public_policy=True`, `ignore_public_acls=True`, and `restrict_public_buckets=True`.
+- **Mandatory tags**: Assert that every taggable resource carries required keys such as `env`, `owner`, and `cost-center`.
+- **KMS encryption at rest**: Assert that storage buckets, databases, and queues specify KMS encryption rather than unencrypted defaults.
+- **CIDR bounds**: Assert that VPC and subnet CIDRs use valid RFC 1918 private ranges and never overlap.
 
-In this lab you will test an AWS stack containing an intentional security flaw (port 22 SSH open to `0.0.0.0/0`), watch the unit test fail in under a second, fix the flaw, and confirm all assertions pass.
+## Mock limitations vs ephemeral integration tests
 
-### Step 1: Create the isolated virtual environment
+Mocks test **your Python logic**, not cloud provider behavior. Understanding the boundary prevents over-reliance on unit tests:
+
+| What mocks verify | What mocks cannot verify |
+| :--- | :--- |
+| Resource counts, names, and conditional branching | Cloud API quotas, IAM permission errors, and invalid region SKUs |
+| Tagging, CIDR math, and encryption flags | Provider schema validation errors or immutable field replacement rules |
+| `Output.all()` / `Output.concat()` / JSON policy formatting | Real network reachability, DNS propagation, or Helm chart rendering |
+| `ComponentResource` wiring and exported outputs | Circular dependencies caused by live cloud side-effects |
+
+Pair fast mock unit tests (run on every commit in seconds) with **ephemeral integration tests** using the Automation API or `pulumi up` against a short-lived sandbox stack for critical modules before merging to `main`.
+
+## Complete runnable `pytest` suite
+
+The following self-contained example requires only `pulumi` and `pytest`—no cloud provider plugins—because it models resources using `pulumi.CustomResource` and `pulumi.ComponentResource`.
+
+Create a project directory and install dependencies:
 
 ```bash
-mkdir -p ~/pulumi-labs/06-unit-tests && cd ~/pulumi-labs/06-unit-tests
-python3 -m venv .venv && source .venv/bin/activate
-pip install "pulumi>=3.100,<4" "pulumi-aws>=6.0" pytest
+mkdir pulumi-mock-lab && cd pulumi-mock-lab
+python3 -m venv venv && source venv/bin/activate
+pip install pulumi pytest
 ```
 
-### Step 2: Create the infrastructure program with a flaw (`__main__.py`)
+Create `infra.py`:
 
 ```python
-import pulumi
-import pulumi_aws as aws
-
-ami = aws.ec2.get_ami(
-    most_recent=True,
-    owners=["amazon"],
-    filters=[aws.ec2.GetAmiFilterArgs(name="name", values=["al2023-ami-*-x86_64"])],
-)
-
-web_sg = aws.ec2.SecurityGroup(
-    "web-sg",
-    description="Web and admin access",
-    ingress=[
-        aws.ec2.SecurityGroupIngressArgs(
-            protocol="tcp",
-            from_port=80,
-            to_port=80,
-            cidr_blocks=["0.0.0.0/0"],
-        ),
-        aws.ec2.SecurityGroupIngressArgs(
-            protocol="tcp",
-            from_port=22,
-            to_port=22,
-            cidr_blocks=["0.0.0.0/0"],  # Intentional flaw: SSH open to the world
-        ),
-    ],
-)
-
-instance = aws.ec2.Instance(
-    "web",
-    instance_type="t3.micro",
-    ami=ami.id,
-    vpc_security_group_ids=[web_sg.id],
-    tags={"Name": "web", "team": "platform"},
-)
-
-logs_bucket = aws.s3.Bucket("logs", tags={"team": "platform"})
-
-pulumi.export("instance_id", instance.id)
-pulumi.export("bucket_arn", logs_bucket.arn)
-```
-
-### Step 3: Write the mock test suite (`test_infra.py`)
-
-```python
-import runpy
-import unittest
+import ipaddress
+from typing import Any
 import pulumi
 
 
-class InfraMocks(pulumi.runtime.Mocks):
-    def new_resource(self, args: pulumi.runtime.MockResourceArgs):
-        state = {**args.inputs, "arn": f"arn:aws:resource:::{args.name}"}
-        return [f"{args.name}_id", state]
+class Vpc(pulumi.CustomResource):
+    cidr_block: pulumi.Output[str]
+    tags: pulumi.Output[dict[str, str]]
 
-    def call(self, args: pulumi.runtime.MockCallArgs):
-        if args.token == "aws:ec2/getAmi:getAmi":
-            return {"id": "ami-0123456789abcdef0", "architecture": "x86_64"}
+    def __init__(
+        self,
+        name: str,
+        cidr_block: pulumi.Input[str],
+        tags: pulumi.Input[dict[str, str]],
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> None:
+        super().__init__(
+            "custom:network:Vpc",
+            name,
+            {"cidr_block": cidr_block, "tags": tags},
+            opts,
+        )
+
+
+class Bucket(pulumi.CustomResource):
+    acl: pulumi.Output[str]
+    kms_key_id: pulumi.Output[str]
+    tags: pulumi.Output[dict[str, str]]
+
+    def __init__(
+        self,
+        name: str,
+        acl: pulumi.Input[str],
+        kms_key_id: pulumi.Input[str],
+        tags: pulumi.Input[dict[str, str]],
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> None:
+        super().__init__(
+            "custom:storage:Bucket",
+            name,
+            {"acl": acl, "kms_key_id": kms_key_id, "tags": tags},
+            opts,
+        )
+
+
+class SecureWorkload(pulumi.ComponentResource):
+    vpc: Vpc
+    bucket: Bucket
+    summary: pulumi.Output[str]
+
+    def __init__(
+        self,
+        name: str,
+        cidr_block: str,
+        env: str,
+        kms_key_id: str,
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> None:
+        super().__init__("custom:platform:SecureWorkload", name, None, opts)
+
+        network = ipaddress.ip_network(cidr_block, strict=True)
+        if not network.is_private:
+            raise ValueError(f"CIDR {cidr_block} must be RFC 1918 private")
+
+        base_tags = {"env": env, "owner": "platform-eng", "managed-by": "pulumi"}
+        child_opts = pulumi.ResourceOptions(parent=self)
+
+        self.vpc = Vpc(f"{name}-vpc", cidr_block=cidr_block, tags=base_tags, opts=child_opts)
+        self.bucket = Bucket(
+            f"{name}-artifacts",
+            acl="private",
+            kms_key_id=kms_key_id,
+            tags=base_tags,
+            opts=child_opts,
+        )
+        self.summary = pulumi.Output.all(self.vpc.id, self.bucket.id).apply(
+            lambda ids: f"vpc={ids[0]} bucket={ids[1]}"
+        )
+        self.register_outputs({"summary": self.summary})
+```
+
+Create `test_infra.py`:
+
+```python
+import ipaddress
+from typing import Any
+import pulumi
+import pytest
+
+from infra import SecureWorkload
+
+
+class LabMocks(pulumi.runtime.Mocks):
+    def __init__(self) -> None:
+        self.created: list[pulumi.runtime.MockResourceArgs] = []
+
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs) -> tuple[str | None, dict[str, Any]]:
+        self.created.append(args)
+        return (f"{args.name}-id", dict(args.inputs))
+
+    def call(self, args: pulumi.runtime.MockCallArgs) -> dict[str, Any]:
         return {}
 
 
-class TestInfrastructure(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        pulumi.runtime.set_mocks(InfraMocks(), preview=False)
-        self.program = runpy.run_path("__main__.py")
+@pytest.fixture
+def mocks() -> LabMocks:
+    mock_impl = LabMocks()
+    pulumi.runtime.set_mocks(mock_impl, project="lab", stack="unit", preview=False)
+    return mock_impl
 
-    @pulumi.runtime.test
-    def test_required_team_tag_on_instance_and_bucket(self):
-        instance = self.program["instance"]
-        bucket = self.program["logs_bucket"]
 
-        def check(tags_pair):
-            inst_tags, bucket_tags = tags_pair
-            self.assertEqual((inst_tags or {}).get("team"), "platform")
-            self.assertEqual((bucket_tags or {}).get("team"), "platform")
+@pulumi.runtime.test
+def test_secure_workload_invariants(mocks: LabMocks) -> pulumi.Output[None]:
+    workload = SecureWorkload(
+        "payments",
+        cidr_block="10.42.0.0/16",
+        env="prod",
+        kms_key_id="arn:aws:kms:us-west-2:123456789012:key/abc-123",
+    )
 
-        return pulumi.Output.all(instance.tags, bucket.tags).apply(check)
+    def verify(args: tuple[str, dict[str, str], str, str, dict[str, str], str]) -> None:
+        cidr, vpc_tags, acl, kms_key, bucket_tags, summary = args
 
-    @pulumi.runtime.test
-    def test_ami_lookup_mocked(self):
-        return self.program["instance"].ami.apply(
-            lambda ami_id: self.assertEqual(ami_id, "ami-0123456789abcdef0")
+        # 1. CIDR bounds check
+        net = ipaddress.ip_network(cidr, strict=True)
+        assert net.is_private
+        assert net.prefixlen <= 24
+
+        # 2. Mandatory tags on all resources
+        for tag_set in (vpc_tags, bucket_tags):
+            assert {"env", "owner", "managed-by"}.issubset(tag_set.keys())
+            assert tag_set["env"] == "prod"
+
+        # 3. No public buckets + KMS encryption required
+        assert acl == "private"
+        assert kms_key.startswith("arn:aws:kms:")
+
+        # 4. Component output wiring
+        assert summary == "vpc=payments-vpc-id bucket=payments-artifacts-id"
+
+        # 5. Component hierarchy recorded by mock monitor
+        types = [r.typ for r in mocks.created]
+        assert "custom:platform:SecureWorkload" in types
+        assert "custom:network:Vpc" in types
+        assert "custom:storage:Bucket" in types
+
+    return pulumi.Output.all(
+        workload.vpc.cidr_block,
+        workload.vpc.tags,
+        workload.bucket.acl,
+        workload.bucket.kms_key_id,
+        workload.bucket.tags,
+        workload.summary,
+    ).apply(verify)
+
+
+def test_rejects_public_cidr(mocks: LabMocks) -> None:
+    with pytest.raises(ValueError, match="RFC 1918 private"):
+        SecureWorkload(
+            "bad-net",
+            cidr_block="8.8.8.0/24",
+            env="dev",
+            kms_key_id="arn:aws:kms:us-west-2:123456789012:key/abc-123",
         )
-
-    @pulumi.runtime.test
-    def test_ssh_not_open_to_world(self):
-        def check(rules):
-            for rule in rules or []:
-                fp = rule.get("from_port") or rule.get("fromPort")
-                tp = rule.get("to_port") or rule.get("toPort")
-                cidrs = rule.get("cidr_blocks") or rule.get("cidrBlocks") or []
-                if fp <= 22 <= tp:
-                    self.assertNotIn(
-                        "0.0.0.0/0",
-                        cidrs,
-                        "Port 22 (SSH) must not be open to 0.0.0.0/0",
-                    )
-
-        return self.program["web_sg"].ingress.apply(check)
 ```
 
-### Step 4: Run pytest, observe the failure, and fix it
+Run the suite:
 
 ```bash
-python -m pytest -q -p no:warnings --tb=line test_infra.py
+pytest -v
 ```
 
-Expected output (red):
-
-```text
-..F                                                                      [100%]
-=================================== FAILURES ===================================
-E   AssertionError: '0.0.0.0/0' unexpectedly found in ['0.0.0.0/0'] : Port 22 (SSH) must not be open to 0.0.0.0/0
-1 failed, 2 passed in 0.91s
-```
-
-Now change the SSH rule in `__main__.py` from `["0.0.0.0/0"]` to `["10.0.0.0/8"]` and re-run:
-
-```bash
-python -m pytest -q -p no:warnings --tb=line test_infra.py
-```
-
-Expected output (green):
-
-```text
-...                                                                      [100%]
-3 passed in 0.88s
-```
-
-## Common pitfalls
-
-| Mistake | Symptom | Fix |
-| :--- | :--- | :--- |
-| Importing `__main__` before `set_mocks()` | RPC connection error at test collection time | Call `set_mocks()` in `setUp()` and load via `runpy.run_path()` |
-| Forgetting `return` in `@pulumi.runtime.test` | Test passes silently without running `.apply()` assertions | Always `return output.apply(check)` |
-| Missing attributes in `new_resource()` state | Asserting on `bucket.arn` sees `None` | Synthesize computed outputs (`arn`, `publicIp`) in `new_resource` |
-| Expecting mocks to catch invalid AWS API args | Unit tests pass, `pulumi up` fails in AWS | Pair unit mocks with ephemeral-stack integration tests |
-
-## Summary
-
-- `pulumi.runtime.Mocks` intercepts `new_resource` and `call` in memory so tests run in milliseconds with zero cloud credentials.
-- Register mocks before loading infrastructure modules, use `unittest.IsolatedAsyncioTestCase` for Python 3.14+ event-loop safety, and always `return` the `Output` from `@pulumi.runtime.test` methods.
-- Combine unit mocks (fast logic & security guardrails) with CrossGuard policies and ephemeral integration tests for complete coverage.
-
-## Sources
-
-- [Unit Testing with Mocks](https://www.pulumi.com/docs/iac/guides/testing/unit/)
-- [Testing Strategies](https://www.pulumi.com/docs/iac/guides/testing/)
-- [Python `unittest.IsolatedAsyncioTestCase`](https://docs.python.org/3/library/unittest.html#unittest.IsolatedAsyncioTestCase)
+Both tests execute completely in memory with zero network calls and verify the component hierarchy, output resolution, and security invariants in under a second.

@@ -4,219 +4,372 @@ title: 'Automation API: drive pulumi up from Python'
 
 # Automation API: drive pulumi up from Python
 
-Running `pulumi up` from a terminal or CI YAML works well when humans trigger deployments on a fixed set of stacks. It breaks down as soon as infrastructure becomes part of your software product: an internal developer portal that provisions ephemeral preview environments per pull request, a SaaS control plane that spins up isolated tenant clusters on sign-up, or a Python CLI that orchestrates five dependent stacks in sequence. The **Pulumi Automation API** turns the Pulumi deployment engine into a typed library inside your own application.
+![Pulumi Automation API architecture where Python application code drives LocalWorkspace and Stack objects over the Pulumi CLI engine.](../../images/diagram-pulumi-automation-api.svg)
 
-![Pulumi Automation API control plane showing an application or CLI driving LocalWorkspace and Stack objects over the Pulumi CLI engine and receiving structured UpResult outputs and live event streams.](../../images/diagram-pulumi-automation-api.svg)
+Running `pulumi up` in a terminal works when an engineer operates on a single stack. Platform teams, internal developer portals, and release orchestrators need something different: they need to create, configure, preview, update, and destroy stacks programmatically from application code without shelling out to fragile subprocesses and parsing stdout with regular expressions.
 
-## CLI workflows vs. Automation API
+Pulumi's **Automation API** (`pulumi.automation`) wraps the Pulumi CLI engine behind typed Python objects—`LocalWorkspace` and `Stack`. Your Python service drives the exact same engine that powers the CLI, while receiving structured `EngineEvent` streams, typed `PreviewResult` and `UpResult` objects, and explicit exception classes when state locks collide.
 
-| Dimension | Pulumi CLI | Automation API (`pulumi.automation`) |
-| :--- | :--- | :--- |
-| **Orchestrator** | Shell scripts and CI YAML steps | Native Python, Go, TypeScript, or .NET code |
-| **Program source** | Static project files on disk | Disk projects *or* dynamic inline functions |
-| **Configuration** | Manual `pulumi config set` / YAML edits | Programmatic `stack.set_config(...)` / `set_all_config(...)` |
-| **Results & logs** | Parsing stdout text or `--json` output | Typed `UpResult`, `PreviewResult`, `OutputValue`, `on_event` callbacks |
-| **Multi-stack orchestration** | Fragile bash chaining | Loops, retries, queues, HTTP endpoints, and structured error handling |
+## Architecture: Workspace, Stack, and Engine
+
+The Automation API separates *where* a project lives and how it is configured from *which* stack instance is currently executing.
+
+```text
+Python Application (FastAPI / Typer / Worker)
+   │
+   ▼
+pulumi.automation.Stack  ──▶  LocalWorkspace (plugins, env, Pulumi.yaml)
+   │                               │
+   └────────── gRPC / CLI ─────────┴──▶ Pulumi Engine ──▶ Provider Plugins
+```
+
+- **`LocalWorkspace`**: Represents the execution environment on disk—working directory, `PULUMI_BACKEND_URL` or `PULUMI_CONFIG_PASSPHRASE` environment variables, installed provider plugins, and `Pulumi.yaml` metadata.
+- **`Stack`**: Binds a `Workspace` to a specific stack name (such as `dev` or `org/app/prod-us-east`) and exposes lifecycle methods: `preview()`, `up()`, `refresh()`, `destroy()`, `export_stack()`, `import_stack()`, and `cancel()`.
 
 > [!NOTE]
-> The Automation API still invokes the `pulumi` CLI binary under the hood. Ensure `pulumi` is installed on the host or container `PATH` (or configure `pulumi_command` on `LocalWorkspaceOptions`).
+> The Automation API still invokes the `pulumi` binary installed on `PATH` under the hood. It is not a pure-Python reimplementation of the engine; it is a strongly typed control plane over the CLI binary and its gRPC event stream.
 
-## Core abstractions: Workspace, Program, and Stack
+## Inline Programs vs. Local and Git Project Programs
 
-1. **`LocalWorkspace`**: Controls the execution environment — backend URL, environment variables, plugin installation (`install_plugin`), and working directory.
-2. **Program**: Either an **inline Python function** (`program=fn`) passed directly to `auto.create_or_select_stack(...)`, or a **disk-based Pulumi project** (`work_dir="./infra"`).
-3. **`Stack`**: Binds a workspace, project, and stack name together and exposes typed lifecycle methods: `preview()`, `up()`, `refresh()`, `destroy()`, `outputs()`, and `workspace.remove_stack()`.
+Automation API supports three ways to supply the infrastructure program that defines resources.
 
-## Driving an inline program from Python
+| Program source | Helper function | Best suited for |
+| :--- | :--- | :--- |
+| **Inline Python function** | `create_or_select_stack(stack_name, project_name, program=fn)` | Self-service APIs, dynamic topologies, test harnesses |
+| **Local directory on disk** | `create_or_select_stack(stack_name, work_dir="./infra")` | Monorepos, existing `Pulumi.yaml` projects |
+| **Remote Git repository** | `create_or_select_remote_stack(...)` or `LocalWorkspaceOptions(repo=...)` | GitOps runners pulling pinned commits or branches |
 
-Notice the exact Python import path: `from pulumi import automation as auto`. Because an inline program is a regular Python closure, it can capture runtime parameters cleanly without writing temporary YAML files.
+### Inline Programs
+
+An inline program is a standard Python callable passed directly to `create_or_select_stack`. No `Pulumi.yaml` or `Pulumi.<stack>.yaml` needs to exist in advance; `LocalWorkspace` synthesizes a temporary project configuration in memory or in `work_dir`.
 
 ```python
-"""deploy_env.py — Create, preview, update, and inspect an inline stack."""
-import sys
 import pulumi
 from pulumi import automation as auto
-import pulumi_random as random
 
 
-def make_program(service_prefix: str, password_len: int):
-    """Return an inline Pulumi program parameterized by runtime inputs."""
-    def pulumi_program() -> None:
-        pet = random.RandomPet("env-name", length=2, separator="-")
-        secret = random.RandomPassword(
-            "service-token",
-            length=password_len,
-            special=False,
+def build_infra() -> None:
+    cfg = pulumi.Config()
+    env = cfg.require("environment")
+    pulumi.export("active_environment", env)
+    pulumi.export("service_url", f"https://{env}.internal.example.net")
+
+
+stack = auto.create_or_select_stack(
+    stack_name="staging",
+    project_name="platform-app",
+    program=build_infra,
+)
+```
+
+Because `build_infra` is a closure in the same Python process, it can accept parameters via factory functions, read request payloads from an HTTP handler, and export outputs back to the caller.
+
+### Local and Git Project Programs
+
+When your infrastructure already lives in a directory with `Pulumi.yaml` and `__main__.py`, omit `program` and pass `work_dir`:
+
+```python
+from pulumi import automation as auto
+
+stack = auto.create_or_select_stack(
+    stack_name="prod",
+    work_dir="/srv/repos/network-core",
+)
+```
+
+For ephemeral CI workers or platform runners that clone a repository at a specific commit, pass `GitRepo` in `LocalWorkspaceOptions`:
+
+```python
+from pulumi import automation as auto
+
+opts = auto.LocalWorkspaceOptions(
+    repo=auto.GitRepo(
+        url="https://github.com/example-org/infra-modules.git",
+        project_path="services/cache",
+        commit_hash="a1b2c3d4e5f6",
+    )
+)
+ws = auto.LocalWorkspace(**vars(opts))
+```
+
+## Plugin Installation and Environment Isolation
+
+A fresh container or worker rarely has provider plugins cached in `~/.pulumi/plugins`. Installing them explicitly through the workspace prevents race conditions when multiple requests start concurrently.
+
+```python
+from pulumi import automation as auto
+
+ws = auto.LocalWorkspace(
+    project_settings=auto.ProjectSettings(
+        name="platform-app",
+        runtime="python",
+    ),
+    env_vars={
+        "PULUMI_BACKEND_URL": "file:///var/lib/pulumi-state",
+        "PULUMI_CONFIG_PASSPHRASE": "dev-only-passphrase",
+    },
+)
+
+ws.install_plugin("aws", "v6.60.0")
+ws.install_plugin("random", "v4.16.8")
+```
+
+For private or air-gapped plugin registries, use `install_plugin_from_server("acme", "v1.2.0", "https://artifacts.internal.example.net/pulumi")`.
+
+> [!TIP]
+> Pin `env_vars` on `LocalWorkspace` rather than mutating `os.environ` globally. Process-wide `os.environ` edits leak backend URLs and passphrases across concurrent worker threads.
+
+## Config and Secret Injection
+
+Every stack operation reads typed configuration through `ConfigValue(value=..., secret=...)`. Marking `secret=True` encrypts the value using the stack's secrets provider before writing it to `Pulumi.<stack>.yaml` or the backend state.
+
+```python
+from pulumi import automation as auto
+
+stack.set_all_config(
+    {
+        "environment": auto.ConfigValue(value="staging", secret=False),
+        "aws:region": auto.ConfigValue(value="us-west-2", secret=False),
+        "db_password": auto.ConfigValue(value="correct-horse-battery", secret=True),
+    }
+)
+```
+
+If a stack relies on an environment already managed by [Pulumi ESC](02-pulumi-esc.md), you can bind it programmatically with `stack.add_environments("org/shared-aws-dev")`.
+
+## Streaming Events and Structured Results
+
+In an interactive CLI, users watch resource diffs scroll by. In a platform API or CLI wrapper, you want both real-time progress events and a structured summary once the operation finishes.
+
+### Streaming `EngineEvent` and `on_output`
+
+Pass `on_output` for raw formatted CLI lines, and `on_event` for typed `EngineEvent` objects (`ResourcePreEvent`, `ResOutputsEvent`, `DiagnosticEvent`, `SummaryEvent`):
+
+```python
+from pulumi import automation as auto
+
+
+def handle_event(event: auto.EngineEvent) -> None:
+    if event.resource_pre_event:
+        meta = event.resource_pre_event.metadata
+        print(f"[start] {meta.op.value}: {meta.urn}")
+    elif event.res_outputs_event:
+        meta = event.res_outputs_event.metadata
+        print(f"[done]  {meta.op.value}: {meta.urn}")
+    elif event.diagnostic_event:
+        diag = event.diagnostic_event
+        if diag.severity in ("error", "warning"):
+            print(f"[{diag.severity}] {diag.message.strip()}")
+```
+
+### Inspecting `PreviewResult` and `UpResult`
+
+`stack.preview()` returns a `PreviewResult` containing `change_summary` (a dict mapping `create`, `update`, `delete`, `same` to counts). `stack.up()` returns an `UpResult` containing `summary` and `outputs`:
+
+```python
+preview = stack.preview(on_event=handle_event)
+print("Planned changes:", preview.change_summary)
+
+if preview.change_summary.get("delete", 0) > 0:
+    raise RuntimeError("Refusing automated apply that deletes resources")
+
+up_res = stack.up(on_output=print)
+print("Result:", up_res.summary.result)
+print("Resource counts:", up_res.summary.resource_changes)
+
+url_output = up_res.outputs["service_url"]
+print("Exported URL:", url_output.value, "secret?", url_output.secret)
+```
+
+For secret outputs (`url_output.secret == True`), `up_res.outputs["token"].value` contains the decrypted plaintext value in memory; avoid logging it verbatim.
+
+## Handling `ConcurrentUpdateError` and `cancel()`
+
+Two callers targeting the same stack simultaneously will collide on the backend state lock. The Automation API surfaces this as `auto.ConcurrentUpdateError`.
+
+```python
+import time
+from pulumi import automation as auto
+
+max_attempts = 3
+for attempt in range(1, max_attempts + 1):
+    try:
+        result = stack.up()
+        break
+    except auto.ConcurrentUpdateError as err:
+        if attempt == max_attempts:
+            raise RuntimeError(f"Stack remained locked after {max_attempts} tries") from err
+        print(f"Stack locked (attempt {attempt}), backing off: {err}")
+        time.sleep(2 ** attempt)
+```
+
+When a deployment hangs or a user aborts an HTTP request, `stack.cancel()` releases the active update lock on the backend so subsequent runs can proceed.
+
+> [!CAUTION]
+> Calling `stack.cancel()` forcibly clears the lock while an update might still be in flight elsewhere. After canceling, always run `stack.refresh()` before the next `up()` to reconcile any partially created resources into state.
+
+## Building Self-Service Platform APIs and CLIs
+
+The Automation API pairs naturally with **Typer** for internal platform CLIs and **FastAPI** for self-service REST endpoints.
+
+### FastAPI Endpoint Pattern
+
+In an HTTP service, keep `up()` and `destroy()` off the main event loop or dispatch them to a background worker (Celery, RQ, or `BackgroundTasks`), because a cloud deployment can take several minutes:
+
+```python
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from pydantic import BaseModel
+from pulumi import automation as auto
+
+app = FastAPI(title="Self-Service Sandbox API")
+
+
+class SandboxRequest(BaseModel):
+    owner: str
+    ttl_hours: int = 8
+
+
+def _provision_sandbox(stack_name: str, owner: str, ttl_hours: int) -> None:
+    def program() -> None:
+        import pulumi
+        cfg = pulumi.Config()
+        pulumi.export("owner", cfg.require("owner"))
+        pulumi.export("ttl_hours", cfg.require_int("ttl_hours"))
+
+    stack = auto.create_or_select_stack(
+        stack_name=stack_name,
+        project_name="sandbox-envs",
+        program=program,
+    )
+    stack.set_all_config(
+        {
+            "owner": auto.ConfigValue(value=owner),
+            "ttl_hours": auto.ConfigValue(value=str(ttl_hours)),
+        }
+    )
+    stack.up()
+
+
+@app.post("/sandboxes/{name}", status_code=202)
+def create_sandbox(name: str, req: SandboxRequest, tasks: BackgroundTasks) -> dict[str, str]:
+    if not name.isalnum():
+        raise HTTPException(status_code=400, detail="Sandbox name must be alphanumeric")
+    tasks.add_task(_provision_sandbox, f"sandbox-{name}", req.owner, req.ttl_hours)
+    return {"status": "accepted", "stack": f"sandbox-{name}"}
+```
+
+### Typer CLI Pattern
+
+A Typer wrapper turns a complex multi-stack sequence into a single audited command with opinionated guardrails:
+
+```python
+import typer
+from pulumi import automation as auto
+
+cli = typer.Typer(help="Internal platform deployment tool")
+
+
+@cli.command()
+def deploy(env: str, destroy: bool = False) -> None:
+    stack = auto.select_stack(stack_name=env, work_dir="./infra")
+    if destroy:
+        typer.echo(f"Destroying stack {env}...")
+        res = stack.destroy(on_output=typer.echo)
+        typer.echo(f"Destroy summary: {res.summary.resource_changes}")
+        return
+
+    preview = stack.preview()
+    typer.echo(f"Preview changes: {preview.change_summary}")
+    up = stack.up(on_output=typer.echo)
+    typer.echo(f"Outputs: { {k: v.value for k, v in up.outputs.items()} }")
+
+
+if __name__ == "__main__":
+    cli()
+```
+
+## Runnable Local Automation API Lab
+
+This self-contained script uses a local `file://` backend, an inline Python program, and no cloud credentials. Save it as `auto_lab.py` and run it in a virtual environment with `pulumi` installed.
+
+```python
+"""Runnable local Automation API lab using a file:// backend."""
+
+import os
+import tempfile
+import pulumi
+from pulumi import automation as auto
+
+
+def make_program(tier: str):
+    def program() -> None:
+        cfg = pulumi.Config()
+        app_name = cfg.require("app_name")
+        api_key = cfg.require_secret("api_key")
+
+        pulumi.export("tier", tier)
+        pulumi.export("endpoint", f"https://{app_name}.{tier}.local")
+        pulumi.export("masked_check", api_key.apply(lambda k: f"len={len(k)}"))
+
+    return program
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as state_dir:
+        os.makedirs(state_dir, exist_ok=True)
+        opts = auto.LocalWorkspaceOptions(
+            project_settings=auto.ProjectSettings(name="auto-lab", runtime="python"),
+            env_vars={
+                "PULUMI_BACKEND_URL": f"file://{state_dir}",
+                "PULUMI_CONFIG_PASSPHRASE": "local-lab-passphrase",
+            },
         )
-        pulumi.export("env_fqdn", pet.id.apply(lambda p: f"{service_prefix}-{p}.local"))
-        pulumi.export("service_token", secret.result)
 
-    return pulumi_program
+        stack = auto.create_or_select_stack(
+            stack_name="dev",
+            project_name="auto-lab",
+            program=make_program("dev"),
+            opts=opts,
+        )
 
+        stack.set_all_config(
+            {
+                "app_name": auto.ConfigValue(value="billing"),
+                "api_key": auto.ConfigValue(value="super-secret-token", secret=True),
+            }
+        )
 
-def deploy(stack_name: str, service_prefix: str = "app") -> dict[str, auto.OutputValue]:
-    stack = auto.create_or_select_stack(
-        stack_name=stack_name,
-        project_name="automation-demo",
-        program=make_program(service_prefix, password_len=24),
-    )
+        print("--- Running Preview ---")
+        preview = stack.preview()
+        print("Change summary:", preview.change_summary)
 
-    stack.workspace.install_plugin("random", "v4.16.0")
+        print("--- Running Up ---")
+        up_res = stack.up(on_output=lambda msg: print(f"  {msg}", end=""))
+        print("Status:", up_res.summary.result)
+        for key, out in up_res.outputs.items():
+            print(f"  output {key} = {out.value} (secret={out.secret})")
 
-    preview_res = stack.preview(on_output=sys.stdout.write)
-    print("Planned changes:", preview_res.change_summary)
-
-    up_res = stack.up(on_output=sys.stdout.write)
-    print("Update result:", up_res.summary.result)
-    return up_res.outputs
-
-
-if __name__ == "__main__":
-    outputs = deploy("dev", service_prefix="billing")
-    for k, out in outputs.items():
-        display = "[secret]" if out.secret else out.value
-        print(f"  {k} = {display}")
-```
-
-## Streaming structured engine events (`on_event`)
-
-Instead of scraping stdout strings, attach an `on_event` callback to observe every resource transition (`pre`, `outputs`, `diagnostic`, `summary`) as typed objects:
-
-```python
-from pulumi import automation as auto
-
-
-def log_resource_events(event: auto.EngineEvent) -> None:
-    if event.resource_outputs_event:
-        meta = event.resource_outputs_event.metadata
-        print(f"[EVENT] {meta.op.upper():8s} {meta.type} ({meta.urn.split('::')[-1]})")
-    elif event.diagnostic_event and event.diagnostic_event.severity == "error":
-        print(f"[ERROR] {event.diagnostic_event.message.strip()}")
-
-
-up_res = stack.up(on_event=log_resource_events)
-```
-
-## Programmatic Destroy and Stack Teardown
-
-Managing the lifecycle of short-lived environments (such as preview environments for pull requests or test fixtures) requires reliable teardown mechanisms. The Automation API exposes `stack.destroy()` and `stack.workspace.remove_stack()`.
-
-The following script demonstrates automated destruction and removal of stack resources:
-
-<!-- file: auto-destroy.py -->
-```python
-"""Tear down resources programmatically using Automation API."""
-import sys
-from pulumi import automation as auto
-
-
-def destroy_environment(stack_name: str, project_name: str):
-    """Destroy all stack resources and remove state registration."""
-    stack = auto.select_stack(
-        stack_name=stack_name,
-        project_name=project_name,
-        program=lambda: None,
-    )
-
-    print(f"Destroying resources in stack '{stack_name}'...")
-    destroy_result = stack.destroy(on_output=sys.stdout.write)
-    print(f"Destroy summary: {destroy_result.summary.result}")
-
-    print(f"Removing stack registration for '{stack_name}'...")
-    stack.workspace.remove_stack(stack_name)
-    print("Stack removed successfully.")
+        print("--- Destroying Stack ---")
+        stack.destroy()
+        stack.workspace.remove_stack("dev")
 
 
 if __name__ == "__main__":
-    destroy_environment("dev", "automation-demo")
+    main()
 ```
 
-### Key Considerations for Teardown
-
-- **`select_stack` vs `create_or_select_stack`**: Use `select_stack` when interacting with pre-existing stacks where program code is either loaded from disk or unnecessary during teardown.
-- **`stack.destroy()`**: Runs Pulumi's deletion workflow, invoking resource provider deletion hooks in reverse dependency order.
-- **`remove_stack()`**: Clears stack state entries from the backend after resources are destroyed. Attempting to call `remove_stack()` on a stack that still manages active resources raises an error.
-
-## Working with Existing Disk-Based Projects
-
-In addition to inline Python functions, `LocalWorkspace` can load standard Pulumi project directories containing existing `Pulumi.yaml` and source code files.
-
-<!-- file: local-project.py -->
-```python
-"""Drive a file-based Pulumi project using LocalWorkspace."""
-import sys
-from pulumi import automation as auto
-
-
-def run_disk_project(project_dir: str, stack_name: str):
-    """Load and deploy a standard Pulumi project from disk."""
-    stack = auto.create_or_select_stack(
-        stack_name=stack_name,
-        work_dir=project_dir,
-    )
-    stack.set_config("aws:region", auto.ConfigValue(value="us-west-2"))
-
-    print(f"Refreshing state for stack '{stack_name}'...")
-    stack.refresh(on_output=sys.stdout.write)
-
-    print("Running update...")
-    result = stack.up(on_output=sys.stdout.write)
-
-    for key, out in result.outputs.items():
-        display = "[secret]" if out.secret else out.value
-        print(f"Output: {key} = {display}")
-
-
-if __name__ == "__main__":
-    run_disk_project("./infra-project", "staging")
-```
-
-Setting `work_dir` points `LocalWorkspace` to a directory containing a valid `Pulumi.yaml` file, executing the infrastructure code defined in that project's entrypoint.
-
-## Hands-on lab: build a self-service ephemeral environment CLI
-
-In this lab you will run a self-contained Python script (`envctl.py`) that provisions and tears down isolated ephemeral stacks (`pr-101`, `pr-102`) on a local backend while streaming structured resource events.
-
-### Step 1: Set up the lab environment
+Run the lab:
 
 ```bash
-pulumi login --local
-mkdir -p ~/pulumi-labs/08-automation-api && cd ~/pulumi-labs/08-automation-api
-python3 -m venv .venv && source .venv/bin/activate
-pip install "pulumi>=3.100,<4" "pulumi-random>=4.16"
+python -m venv .venv && source .venv/bin/activate
+pip install pulumi
+python auto_lab.py
 ```
 
-### Step 2: Run the inline provisioning and teardown workflow
+The script initializes a temporary local backend, injects both plaintext and encrypted config, previews, applies, prints the structured outputs, and tears down the stack cleanly.
 
-Save the `deploy_env.py` and `auto-destroy.py` listings from earlier in this chapter into your lab directory and run:
+## Related Chapters
 
-```bash
-python deploy_env.py
-python deploy_env.py    # Confirm idempotency: 0 resources changed on second run
-python auto-destroy.py  # Destroy live resources and remove stack registration
-```
-
-Verify that the first run creates two resources (`RandomPet` and `RandomPassword`), the second run reports zero changes, and the teardown removes both the resources and the stack metadata cleanly.
-
-## Common Pitfalls
-
-| Pitfall | Cause | Solution |
-| :--- | :--- | :--- |
-| **Wrong import path** | Importing `pulumi.auto` instead of `pulumi.automation` | Always use `from pulumi import automation as auto` |
-| **Missing CLI Binary** | The Automation API invokes the underlying `pulumi` CLI binary | Ensure `pulumi` is installed on `PATH` or set `pulumi_command` |
-| **Uninstalled Plugins** | Provider plugins are not auto-installed for inline programs | Call `stack.workspace.install_plugin(name, version)` before `stack.up()` |
-| **Stale State on Removal** | Calling `remove_stack()` before `stack.destroy()` | Always destroy live resources first before unregistering the stack |
-| **Uncaptured Secrets** | Logging `OutputValue.value` unconditionally | Check `out.secret` before logging or serializing outputs |
-
-## Key takeaways
-
-- The **Automation API** exposes the Pulumi engine as a standard software library, allowing infrastructure deployments to be driven programmatically from code.
-- **`LocalWorkspace`** manages Pulumi project settings, plugin downloads, configuration values, and environment variables without shell scripts.
-- **`InlineProgram`** functions allow defining Pulumi resources directly inside application Python functions, removing the need for separate project files on disk.
-- **`Stack`** objects expose core lifecycle commands—`preview()`, `up()`, `refresh()`, and `destroy()`—and return strongly typed output objects.
-
-## Sources
-
-- [Pulumi Automation API Concept Guide](https://www.pulumi.com/docs/using-pulumi/automation-api/)
-- [Getting Started with Automation API in Python](https://www.pulumi.com/docs/using-pulumi/automation-api/getting-started-automation-api/)
-- [Pulumi Package Registry](https://www.pulumi.com/registry/packages/pulumi/)
+- [Configuration and Secrets](../01-foundations/03-configuration-and-secrets.md)
+- [Unit Testing with Mocks](../01-foundations/05-unit-testing-with-mocks.md)
+- [Pulumi ESC: environments, secrets, and dynamic credentials](02-pulumi-esc.md)

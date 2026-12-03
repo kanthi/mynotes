@@ -11,4 +11,10 @@ content/01-foundations/05-unit-testing-with-mocks.html	Unit Testing Pulumi Progr
 content/01-foundations/06-component-resources.html	Component Resources
 content/02-workflows/01-automation-api.html	Automation API: drive pulumi up from Python
 content/02-workflows/02-pulumi-esc.html	Pulumi ESC: environments, secrets, and dynamic credentials
+content/02-workflows/03-crossguard-policy-as-code.html	CrossGuard: Policy as Code in Python and OPA
+content/02-workflows/04-state-surgery-import-and-drift.html	State Surgery, Import, Drift, and Terraform Conversion
+content/02-workflows/05-cicd-and-pulumi-deployments.html	CI/CD Pipelines, OIDC, and Pulumi Deployments
+content/03-providers-and-platforms/01-kubernetes-and-helm-with-pulumi.html	Kubernetes and Helm with Pulumi
+content/03-providers-and-platforms/02-cloud-patterns-aws-gcp-azure.html	Cloud Composition Patterns across AWS, GCP, and Azure
+content/03-providers-and-platforms/03-multi-language-component-packages.html	Multi-Language Component Packages
 index.html	DevOps with Pulumi

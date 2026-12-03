@@ -4,216 +4,243 @@ title: Install the CLI, create a project, and run your first preview
 
 # Install the CLI, create a project, and run your first preview
 
-Getting productive with Pulumi starts with mastering the local loop: installing the CLI, choosing where stack state lives, scaffolding a reproducible Python virtual environment, and running `preview`, `up`, `refresh`, and `destroy` with confidence. This chapter walks through the mechanics behind each command and ends with a complete local lab that exercises drift, diffing, and teardown without touching a paid cloud account.
+Pulumi separates infrastructure authoring from execution through a client-server architecture. You write infrastructure definitions in a general-purpose programming language such as Python, and the `pulumi` CLI orchestrates a deployment engine that evaluates your program, computes diffs against stored state, and drives cloud provider plugins over gRPC.
 
-## The infrastructure lifecycle at a glance
+![Pulumi infrastructure lifecycle showing pulumi new, preview, up, refresh, and destroy interacting with the stack state checkpoint and live cloud resources.](../../images/diagram-pulumi-lifecycle.svg)
 
-Every Pulumi workflow revolves around a single durable artifact: the stack's **state checkpoint**. Commands either read that checkpoint, update it after mutating live infrastructure, or reconcile it against real-world drift.
+## Installing the CLI and language runtime
 
-![Pulumi infrastructure lifecycle showing pulumi new, pulumi preview, pulumi up, pulumi refresh, and pulumi destroy interacting with the stack state checkpoint.](../../images/diagram-pulumi-lifecycle.svg)
+The `pulumi` CLI is a standalone binary that bundles the deployment engine, state-backend clients, and plugin manager. Language SDKs (`pulumi` on PyPI) and provider SDKs (`pulumi-aws`, `pulumi-random`, and others) are installed per project inside a virtual environment rather than globally.
 
-| Command | Mutates cloud? | Mutates state? | Purpose |
-| :--- | :---: | :---: | :--- |
-| `pulumi new` | No | Initializes empty stack | Scaffolds `Pulumi.yaml`, runtime config, and entrypoint |
-| `pulumi preview` | No | No | Dry-run diff between program and last checkpoint |
-| `pulumi up` | Yes | Yes | Converges live resources to match the program |
-| `pulumi refresh` | No | Yes | Reads live provider state to capture out-of-band drift |
-| `pulumi destroy` | Yes | Yes | Deletes all managed resources in reverse DAG order |
+### Installing on Linux and macOS
 
-## Installing the Pulumi CLI
-
-The `pulumi` binary bundles the CLI, the deployment engine, and plugin management. Language SDKs (`pulumi`, `pulumi-aws`, `pulumi-random`) are installed separately inside your project's package manager (`pip`, `uv`, `npm`, `go mod`).
-
-### Linux and macOS (official installer)
+Install the CLI with the official installer or Homebrew, then verify both the binary and your Python toolchain:
 
 ```bash
+# Linux / macOS official installer
 curl -fsSL https://get.pulumi.com | sh
-export PATH="$HOME/.pulumi/bin:$PATH"
-```
 
-Add the `export PATH=...` line to `~/.bashrc` or `~/.zshrc` so new shells find the binary automatically.
-
-### Homebrew (macOS and Linux)
-
-```bash
+# macOS / Linuxbrew alternative
 brew install pulumi/tap/pulumi
-```
 
-### Verify the binary and installed plugins
-
-```bash
+# Verify CLI and environment diagnostics
 pulumi version
-pulumi plugin ls
+pulumi about
 ```
 
-`pulumi plugin ls` lists cached resource and language plugins under `~/.pulumi/plugins`. Whenever your program imports a provider package (such as `pulumi-random`), the CLI downloads the matching provider binary automatically during the first `preview` or `up`.
-
-## Choosing and authenticating a state backend
-
-Before you can create a stack, Pulumi needs a **backend** to store checkpoints and stack metadata. You select a backend with `pulumi login`.
-
-| Backend | Command | Where state lives | Locking & history | Typical use case |
-| :--- | :--- | :--- | :--- | :--- |
-| **Pulumi Cloud** | `pulumi login` | Managed Pulumi Cloud (`app.pulumi.com`) | Transactional locking, audit logs, RBAC | Production teams and CI/CD |
-| **Local filesystem** | `pulumi login --local` (or `file://~`) | `~/.pulumi/stacks` | Local file lock only | Learning, offline labs, single-dev spikes |
-| **AWS S3 / GCS / Azure Blob** | `pulumi login s3://my-state-bucket` | Your cloud object store | Object-lock / lease file | Strict self-hosted compliance |
-| **PostgreSQL** | `pulumi login postgres://...` | Self-hosted Postgres | Database transactions | Air-gapped or on-prem teams |
-
-Check which backend and identity are currently active at any time:
+For Python projects, install `uv` (version 0.4 or newer recommended) alongside Python 3.10+. Using `uv` gives Pulumi deterministic dependency resolution via `uv.lock`, isolated `.venv` environments, and fast cold starts in CI runners.
 
 ```bash
-pulumi whoami -v
+# Install uv if not already present
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv --version
+python3 --version
+```
+
+### How the engine talks to Python
+
+When you run `pulumi preview` or `pulumi up`, the CLI does not import your Python code directly. Instead, it:
+
+1. Launches `pulumi-language-python` as a local gRPC language host, pointing it at the project's virtual environment.
+2. Starts a resource monitor gRPC server inside the engine.
+3. Executes `__main__.py`; every resource constructor (`random.RandomPet(...)`) sends an asynchronous `RegisterResource` RPC to the monitor.
+4. Spawns the required provider binaries (`pulumi-resource-random`, `pulumi-resource-aws`) as separate gRPC processes to execute `Check`, `Diff`, `Create`, `Update`, `Read`, and `Delete`.
+
+> [!NOTE]
+> Because resource constructors only register intent with the engine rather than calling cloud APIs synchronously, `pulumi preview` can evaluate your entire Python program—including loops, conditionals, and helper functions—without mutating live infrastructure.
+
+## The plugin cache (`~/.pulumi/plugins`)
+
+Provider binaries and language hosts are versioned independently from the CLI and cached under `~/.pulumi/plugins/` (or `$PULUMI_HOME/plugins/` if `PULUMI_HOME` is set). When a Python package such as `pulumi-random==4.16.7` is imported at runtime, it tells the engine which plugin name and version it requires. If that binary is missing from `~/.pulumi/plugins/`, the CLI downloads it from the Pulumi plugin registry or GitHub releases on demand.
+
+Inspect and manage cached plugins directly with `pulumi plugin`:
+
+```bash
+# List installed language and resource plugins
+pulumi plugin ls
+
+# Pre-install a specific provider plugin (useful in Docker builds or CI caches)
+pulumi plugin install resource random v4.16.7
+
+# Remove unused plugin versions to reclaim disk space
+pulumi plugin rm resource random 4.15.0 --yes
+```
+
+```text
+~/.pulumi/
+├── credentials.json          # Active backend URL and auth tokens
+├── workspaces/               # Per-project local workspace metadata
+└── plugins/
+    ├── language-python-v3.145.0/
+    │   └── pulumi-language-python
+    └── resource-random-v4.16.7/
+        └── pulumi-resource-random
 ```
 
 > [!TIP]
-> **Passphrase prompt on DIY backends**
->
-> Self-managed backends (`--local`, `s3://`, `gs://`) encrypt stack secrets locally using a passphrase by default. For local labs, set `export PULUMI_CONFIG_PASSPHRASE="lab-passphrase"` in your shell so `preview` and `up` do not prompt interactively on every run. Never reuse a weak passphrase for production stacks — use KMS or Vault instead (covered in [Configuration and Secrets](03-configuration-and-secrets.md)).
+> In CI pipelines or air-gapped environments, set `PULUMI_HOME` to a persistent cache directory and run `pulumi plugin install` during image builds. Skipping on-demand downloads eliminates GitHub rate-limit failures during parallel deployments.
 
-## Anatomy of a Python Pulumi project
+## Selecting a state backend
 
-Scaffolding a Python project with `pulumi new` creates a self-contained directory:
+Every Pulumi stack persists a JSON state checkpoint recording managed resource URNs, physical provider IDs, inputs, outputs, and dependency edges. Before creating a stack, you choose which backend stores those checkpoints.
 
-```text
-demo-random/
-├── Pulumi.yaml        # Project name, runtime, toolchain, optional backend URL
-├── Pulumi.dev.yaml    # Stack-specific config & encrypted secrets for `dev`
-├── requirements.txt   # Python SDK and provider packages
-├── venv/              # Isolated Python virtual environment
-└── __main__.py        # Entrypoint executed by the Python language host
+| Backend | Login command / URL | Locking & history | Typical use case |
+| :--- | :--- | :--- | :--- |
+| Pulumi Cloud | `pulumi login` | Built-in lease locks, audit log, RBAC | Team production and managed secrets |
+| Local filesystem | `pulumi login --local` (`file://~/.pulumi`) | Local lock files, backup snapshots | Laptop labs, offline testing |
+| Project-local directory | `pulumi login file://./.pulumi-state` | Local lock files in repo/workspace | Self-contained reproducible demos |
+| Amazon S3 | `pulumi login s3://my-state-bucket` | S3 object lock files, versioning | Self-hosted AWS environments |
+| Google Cloud Storage | `pulumi login gs://my-state-bucket` | GCS object lock files, versioning | Self-hosted GCP environments |
+| Azure Blob Storage | `pulumi login azblob://my-container` | Blob lock files, versioning | Self-hosted Azure environments |
+| PostgreSQL | `pulumi login postgres://user:pass@host/db` | Database-backed state storage | On-premises or air-gapped clusters |
+
+### Non-interactive DIY backends and `PULUMI_CONFIG_PASSPHRASE`
+
+Managed Pulumi Cloud provides a default per-stack encryption service automatically. Self-managed (DIY) backends—`file://`, `s3://`, `gs://`, `azblob://`, and `postgres://`—have no external KMS unless you explicitly configure one, so they default to passphrase-based envelope encryption.
+
+In interactive terminals, Pulumi prompts you to enter a passphrase when initializing a stack. In scripts, CI pipelines, and automated labs, supply the passphrase via environment variables instead:
+
+```bash
+# Point the CLI at a local directory backend without touching ~/.pulumi/credentials.json
+export PULUMI_BACKEND_URL="file:///tmp/pulumi-state"
+
+# Supply the passphrase non-interactively
+export PULUMI_CONFIG_PASSPHRASE="correct-horse-battery-staple"
 ```
 
-### `Pulumi.yaml`
+> [!WARNING]
+> Never commit `PULUMI_CONFIG_PASSPHRASE` to source control. In CI, inject it from your runner's secret store, or use `PULUMI_CONFIG_PASSPHRASE_FILE` to read from a mounted secret file, or switch to a cloud KMS secrets provider.
+
+## Project layout and `Pulumi.yaml` with `uv`
+
+A Pulumi project is any directory containing a `Pulumi.yaml` manifest. Configuring `toolchain: uv` tells the CLI to resolve dependencies, manage `.venv`, and invoke Python through `uv` automatically.
+
+```text
+first-steps/
+├── Pulumi.yaml               # Project name, runtime, and uv toolchain options
+├── Pulumi.dev.yaml           # Stack-specific config and encryption salt
+├── pyproject.toml            # Python package metadata and Pulumi dependencies
+├── uv.lock                   # Locked dependency graph
+└── __main__.py               # Infrastructure program entrypoint
+```
+
+Create `Pulumi.yaml` with explicit `uv` toolchain settings:
 
 ```yaml
-name: demo-random
+name: first-steps
+description: Local Pulumi lifecycle lab using pulumi_random
 runtime:
   name: python
   options:
-    toolchain: pip
-    virtualenv: venv
-description: Minimal Python Pulumi project using the random provider
+    toolchain: uv
+    virtualenv: .venv
 ```
 
-Setting `options.virtualenv: venv` tells the Pulumi language host to invoke `./venv/bin/python` automatically, even if you forgot to run `source venv/bin/activate` in your terminal. You can also set `toolchain: uv` or `toolchain: poetry` if your team prefers those managers.
+Pair it with a minimal `pyproject.toml`:
 
-### `requirements.txt`
-
-```text
-pulumi>=3.100.0,<4.0.0
-pulumi-random>=4.16.0,<5.0.0
+```toml
+[project]
+name = "first-steps"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pulumi>=3.140.0,<4.0.0",
+    "pulumi-random>=4.16.0,<5.0.0",
+]
 ```
 
-### `__main__.py`
+> [!IMPORTANT]
+> When `toolchain: uv` is set in `Pulumi.yaml`, running `pulumi preview` or `pulumi up` automatically executes `uv sync` if `.venv` is missing or out of date with `pyproject.toml`.
+
+## The reconciliation loop: `preview`, `up`, `refresh`, `destroy`
+
+Pulumi reconciles three independent representations of your infrastructure:
+
+1. **Desired state**: the resource graph emitted by running `__main__.py`.
+2. **Last-known state**: the JSON checkpoint stored in your backend for the active stack.
+3. **Actual live state**: the real attributes returned by each provider's `Read` RPC.
+
+Each lifecycle command operates on a specific slice of these three representations:
+
+- **`pulumi preview`**: Runs `__main__.py` to build the desired-state DAG, compares each resource against the last-known checkpoint using provider `Diff` RPCs, and prints the planned operations (`+ create`, `~ update`, `+- replace`, `- delete`). Nothing is written to the cloud or to state.
+- **`pulumi up`**: Runs the same planning phase, asks for confirmation (unless `--yes` is passed), and executes mutations in topological order. After every individual resource operation completes, the engine writes an updated checkpoint to the backend so partial failures leave an accurate record of what exists.
+- **`pulumi refresh`**: Queries every resource's provider `Read` RPC against the live environment and updates the checkpoint to match reality. Use this after manual console edits or out-of-band changes so the next `preview` diffs against true live state rather than a stale checkpoint.
+- **`pulumi destroy`**: Walks the dependency graph in reverse topological order, deleting every resource recorded in the checkpoint and clearing the resource list from state. Run `pulumi stack rm <stack>` afterward if you also want to remove the empty stack and its history.
+
+## Replacement vs. in-place update semantics
+
+When a resource's inputs change between deployments, the provider's `Diff` RPC decides whether the change can be applied **in-place** (`~ update`) or requires **replacement** (`+- replace` or `-+ replace`).
+
+- **In-place update (`~`)**: Mutable attributes—such as tags, descriptions, or scaling counts—are patched via the provider's `Update` RPC. The physical resource ID and downstream references remain intact.
+- **Replacement (`+-` or `-+`)**: Immutable attributes—such as an AWS VPC CIDR block, a database engine version, or a `RandomString`'s `length` or `keepers`—cannot be modified on an existing object. The provider forces a new resource to be created and the old one deleted.
+
+### Controlling replacement order with `create_before_delete`
+
+By default, Pulumi uses **create-before-delete** (`+-`) for auto-named resources: it provisions the new resource, updates any downstream dependents to point at the new resource's outputs, and only then deletes the old resource. This avoids downtime for stateless compute, load-balanced targets, and generated credentials.
+
+If a resource has an explicit physical `name` (disabling auto-naming) or occupies a singleton slot where two instances cannot coexist, creating the replacement first causes a name collision error. For those cases, Pulumi defaults to **delete-before-replace** (`-+`), or you can control it explicitly via `ResourceOptions`:
 
 ```python
 import pulumi
 import pulumi_random as random
 
-# Logical name "app-token" uniquely identifies this resource in state
-token = random.RandomPassword(
-    "app-token",
-    length=24,
-    special=True,
-    override_special="_@#%",
-)
-
-# Physical names get auto-suffixed unless you override them;
-# RandomPet generates readable identifiers for dev/staging environments
-label = random.RandomPet(
-    "env-label",
+# Default behavior on auto-named resources: create replacement before deleting old
+pet = random.RandomPet(
+    "service-pet",
     length=2,
-    separator="-",
+    opts=pulumi.ResourceOptions(
+        delete_before_replace=False,  # Explicit create-before-delete
+    ),
 )
 
-pulumi.export("environment_label", label.id)
-pulumi.export("app_token", token.result)
-```
-
-Notice the distinction between the **logical name** (`"app-token"`) and the **physical resource**. Pulumi tracks resources in state by their URN, which includes the logical name. Changing `"app-token"` to `"service-token"` tells Pulumi to create a brand-new resource and delete the old one unless you attach an `Alias`.
-
-## Reading `pulumi preview` like an operator
-
-Always run `pulumi preview --diff` before applying changes to any shared environment. The diff symbols tell you the exact blast radius:
-
-| Symbol | Operation | Meaning |
-| :--- | :--- | :--- |
-| `+` | `create` | Resource exists in code, not in state — will be created |
-| `~` | `update` | Mutable property changed — updated in place with no downtime |
-| `+-` | `replace` | Immutable property changed — creates replacement and deletes old resource |
-| `-` | `delete` | Resource removed from code — will be destroyed |
-| `=` | `same` | No change detected against state |
-
-> [!WARNING]
-> **Watch for `+-` replacements on stateful resources**
->
-> Changing a database engine version, subnet CIDR, or logical resource name can trigger a replacement (`+-`). By default Pulumi creates the new resource before deleting the old one (`create-before-replace`), except when a fixed physical name would collide — in which case it deletes first. Always inspect replacements carefully in `pulumi preview --diff`.
-
-## Multi-stack workflow and safe teardown
-
-One project can drive as many isolated stacks as you need:
-
-```bash
-pulumi stack init staging          # Create and select a new stack
-pulumi stack init prod             # Create and select prod
-pulumi stack ls                    # '*' marks the currently active stack
-pulumi stack select dev            # Switch back to dev
-pulumi stack output --json         # Machine-readable exported outputs
-```
-
-When an environment is no longer needed, destroy its live resources first and only then remove the empty stack metadata:
-
-```bash
-pulumi destroy --yes               # Delete all managed resources in reverse order
-pulumi stack rm dev --yes          # Remove empty stack history and Pulumi.dev.yaml
+# Force delete-before-replace when physical uniqueness prevents overlap
+singleton_id = random.RandomId(
+    "singleton-id",
+    byte_length=8,
+    opts=pulumi.ResourceOptions(
+        delete_before_replace=True,
+    ),
+)
 ```
 
 > [!CAUTION]
-> Never pass `--force` to `pulumi stack rm` on a stack that still manages cloud resources. `--force` deletes the state record while leaving the live cloud infrastructure running and orphaned.
+> Setting `delete_before_replace=True` introduces a brief window where the resource does not exist during replacement. Conversely, `delete_before_replace=False` (`create_before_delete`) fails if you hardcode a globally unique physical `name` property on the resource.
 
-## Common pitfalls for beginners
+## Hands-on local lab: `pulumi_random` lifecycle
 
-### 1. Concatenating `Output[str]` with plain strings
+This lab runs completely locally using the `file://` backend and `pulumi_random`—no cloud account or API keys required.
 
-Resource attributes are asynchronous `Output` values, not plain Python strings:
-
-```python
-# WRONG: embeds an Output object warning instead of the actual secret value
-bad_url = "https://user:" + token.result + "@db.internal"
-
-# RIGHT: use Output.format() or .apply()
-good_url = pulumi.Output.format("https://user:{0}@db.internal", token.result)
-```
-
-### 2. Missing virtual environment packages
-
-If `pulumi preview` raises `ModuleNotFoundError: No module named 'pulumi_random'`, verify that `Pulumi.yaml` points `runtime.options.virtualenv` to the exact venv where you ran `pip install`.
-
-### 3. Editing state files by hand
-
-Never hand-edit JSON files under `~/.pulumi/stacks/` or S3. Use `pulumi state delete`, `pulumi state unprotect`, or `pulumi refresh` so Pulumi maintains referential integrity across dependencies.
-
-## Hands-on lab: complete local lifecycle (preview, up, update, replace, destroy)
-
-This lab walks you through every state transition (`+ create`, `~ update`, `+- replace`, and `- delete`) locally in under five minutes.
-
-### Step 1: Initialize the local workspace
+### 1. Create the project directory and files
 
 ```bash
-mkdir -p ~/pulumi-labs/02-getting-started && cd ~/pulumi-labs/02-getting-started
-export PULUMI_CONFIG_PASSPHRASE="local-lab-passphrase"
-pulumi login --local
-
-pulumi new python \
-  --name lifecycle-lab \
-  --description "End-to-end Pulumi lifecycle lab" \
-  --stack dev \
-  --yes
-
-./venv/bin/pip install pulumi-random
+mkdir -p /tmp/pulumi-lab-01 && cd /tmp/pulumi-lab-01
+mkdir -p /tmp/pulumi-lab-state
 ```
 
-### Step 2: Create initial resources (`+ create`)
+Write `Pulumi.yaml`:
+
+```yaml
+name: first-steps
+description: Local Pulumi lifecycle lab using pulumi_random
+runtime:
+  name: python
+  options:
+    toolchain: uv
+    virtualenv: .venv
+```
+
+Write `pyproject.toml`:
+
+```toml
+[project]
+name = "first-steps"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pulumi>=3.140.0,<4.0.0",
+    "pulumi-random>=4.16.0,<5.0.0",
+]
+```
 
 Write `__main__.py`:
 
@@ -221,72 +248,80 @@ Write `__main__.py`:
 import pulumi
 import pulumi_random as random
 
-cluster_pet = random.RandomPet("cluster", length=2, separator="-")
-db_pass = random.RandomPassword(
+# Auto-named random pet name; changes to `length` or `keepers` trigger replacement
+app_pet = random.RandomPet(
+    "app-pet",
+    length=2,
+    separator="-",
+    keepers={"generation": "v1"},
+)
+
+# Random password tied to the pet name; secretness is automatically preserved
+db_password = random.RandomPassword(
     "db-password",
     length=20,
     special=True,
-    override_special="!@#%",
+    override_special="!@#%&*",
+    keepers={"pet": app_pet.id},
 )
 
-pulumi.export("cluster_name", cluster_pet.id)
-pulumi.export("db_password", db_pass.result)
+# Random string with explicit create-before-delete semantics
+session_salt = random.RandomString(
+    "session-salt",
+    length=16,
+    special=False,
+    opts=pulumi.ResourceOptions(
+        delete_before_replace=False,
+    ),
+)
+
+pulumi.export("pet_name", app_pet.id)
+pulumi.export("session_salt", session_salt.result)
+pulumi.export("db_password", db_password.result)
 ```
 
-Preview and apply:
+### 2. Initialize the backend, stack, and dependencies
 
 ```bash
-pulumi preview --diff
+export PULUMI_BACKEND_URL="file:///tmp/pulumi-lab-state"
+export PULUMI_CONFIG_PASSPHRASE="local-lab-passphrase"
+
+uv sync
+pulumi stack init dev
+```
+
+### 3. Preview and deploy
+
+```bash
+pulumi preview
 pulumi up --yes
+```
+
+Inspect the stack outputs—notice `db_password` is masked as `[secret]` by default because `RandomPassword.result` is marked secret in the provider schema:
+
+```bash
 pulumi stack output
 pulumi stack output db_password --show-secrets
 ```
 
-Notice that `pulumi stack output` masks `db_password` as `[secret]`, while `--show-secrets` decrypts it on demand.
+### 4. Observe replacement semantics
 
-### Step 3: Trigger a replacement (`+- replace`)
-
-Edit `__main__.py` to change `length=20` to `length=32` on `db_pass`, then run:
+Edit `keepers={"generation": "v1"}` to `keepers={"generation": "v2"}` in `__main__.py` and run `pulumi preview`. Because `app_pet.id` feeds `db_password`'s `keepers`, the engine plans a cascading `+- replace` on both `app-pet` and `db-password`, while leaving `session-salt` untouched:
 
 ```bash
-pulumi preview --diff
-```
-
-Because a password's `length` is immutable, Pulumi plans `+- replace` for `db-password` while leaving `cluster` untouched (`= same`). Apply the change:
-
-```bash
+sed -i 's/"generation": "v1"/"generation": "v2"/' __main__.py
+pulumi preview
 pulumi up --yes
 ```
 
-### Step 4: Inspect a second isolated stack (`staging`)
+### 5. Refresh and destroy
+
+Run `pulumi refresh` to verify live state matches the checkpoint, then tear down the stack and clean up the temporary directories:
 
 ```bash
-pulumi stack init staging
-pulumi up --yes
-pulumi stack output cluster_name -s dev
-pulumi stack output cluster_name -s staging
+pulumi refresh --yes
+pulumi destroy --yes
+pulumi stack rm dev --yes
 ```
 
-Both stacks run the exact same `__main__.py`, yet each generates and remembers its own independent `cluster_name` and `db_password`.
-
-### Step 5: Tear down both stacks cleanly
-
-```bash
-pulumi destroy -s staging --yes && pulumi stack rm staging --yes
-pulumi destroy -s dev --yes && pulumi stack rm dev --yes
-```
-
-## Summary
-
-- The Pulumi CLI drives the deployment engine, downloads provider plugins, and reads/writes stack checkpoints in your configured backend.
-- `Pulumi.yaml` pins your project name, language runtime, and virtual environment so runs stay reproducible across machines.
-- `pulumi preview --diff` reveals creates, in-place updates, replacements, and deletes before anything touches live infrastructure.
-- Always run `pulumi destroy` before `pulumi stack rm` so you never orphan live resources.
-
-## Sources
-
-- [Pulumi Installation Guide](https://www.pulumi.com/docs/install/)
-- [Pulumi Projects](https://www.pulumi.com/docs/iac/concepts/projects/)
-- [CLI Reference: `pulumi new`](https://www.pulumi.com/docs/iac/cli/commands/pulumi_new/)
-- [CLI Reference: `pulumi preview`](https://www.pulumi.com/docs/iac/cli/commands/pulumi_preview/)
-- [CLI Reference: `pulumi up`](https://www.pulumi.com/docs/iac/cli/commands/pulumi_up/)
+Continue to [Projects, Stacks and State](02-projects-and-stacks.md) to see how multiple projects and stacks coordinate state and share outputs across boundaries.

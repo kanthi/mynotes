@@ -1,35 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" role="img" aria-label="Pulumi ESC composition showing shared base defaults, dynamic AWS OIDC login, and external secret stores merged into an app/prod environment consumed by Pulumi stacks, esc run commands, and CI/CD pipelines" color-scheme="light">
-<rect width="820" height="340" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Pulumi ESC Environment Composition</text>
-<rect x="28" y="56" width="210" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="133" y="82" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">org/base-defaults</text>
-<text x="133" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">shared tags, regions, URLs</text>
-<rect x="28" y="136" width="210" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="133" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">fn::open::aws-login</text>
-<text x="133" y="180" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">short-lived OIDC tokens</text>
-<rect x="28" y="216" width="210" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="133" y="242" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">fn::open::aws-secrets</text>
-<text x="133" y="260" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">Secrets Manager / Vault</text>
-<rect x="296" y="114" width="224" height="104" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="408" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#1f2a36">ESC: app/prod</text>
-<text x="408" y="166" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">imports + overrides</text>
-<text x="408" y="184" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">pulumiConfig + envVars</text>
-<text x="408" y="202" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">evaluated on open</text>
-<rect x="578" y="56" width="214" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="685" y="82" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Pulumi Stacks</text>
-<text x="685" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">environment: [app/prod]</text>
-<rect x="578" y="136" width="214" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="685" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">esc run -- cmd</text>
-<text x="685" y="180" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">local dev &amp; scripts</text>
-<rect x="578" y="216" width="214" height="60" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="685" y="242" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">CI / CD Runners</text>
-<text x="685" y="260" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">zero static cloud keys</text>
-<line x1="238" y1="86" x2="294" y2="142" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="238" y1="166" x2="294" y2="166" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="238" y1="246" x2="294" y2="190" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="520" y1="142" x2="576" y2="86" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="520" y1="166" x2="576" y2="166" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="520" y1="190" x2="576" y2="246" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="314" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">rotate once in ESC; every stack, CLI session, and pipeline inherits fresh values</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 470" role="img" aria-label="Pulumi ESC composition showing base defaults, dynamic OIDC vault, and secret stores merging into app/prod environment consumed by stacks and CLI" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="780" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="780" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="764" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="390.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Pulumi ESC Environment Composition</text>
+<text x="390.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Centralize hierarchical config, dynamic short-lived OIDC credentials, and external secret projections</text>
+<path d="M 176 122 L 246 122 L 246 218 L 314 218" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<rect x="208.0" y="150.0" width="76" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="246" y="169.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">imports</text>
+<path d="M 176 236 L 314 236" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="206.0" y="220.0" width="80" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="246" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">fn::open</text>
+<path d="M 176 350 L 246 350 L 246 254 L 314 254" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="208.0" y="290.0" width="76" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="246" y="309.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">secrets</text>
+<path d="M 464 218 L 532 218 L 532 122 L 600 122" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="478.0" y="150.0" width="108" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="532" y="169.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">environment:</text>
+<path d="M 464 236 L 600 236" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="494.0" y="220.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="532" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">esc run</text>
+<path d="M 464 254 L 532 254 L 532 350 L 600 350" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="481.5" y="290.0" width="101" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="532" y="309.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">REST / OIDC</text>
+<rect x="42" y="86" width="134" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 104 L 42 95 Q 42 86 51 86 L 167 86 Q 176 86 176 95 L 176 104 Z" fill="#e8eef5"/>
+<line x1="42" y1="104" x2="176" y2="104" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="95" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="95" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="95" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">region: us-east-1</text>
+<text x="52" y="135" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">tags: {org: acme}</text>
+<text x="109.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">org/base-defaults</text>
+<rect x="50" y="198" width="118" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="109.0" cy="236.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="109.0" cy="236.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="118.0" y1="236.0" x2="125.0" y2="236.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="109.0" y1="245.0" x2="109.0" y2="252.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="100.0" y1="236.0" x2="93.0" y2="236.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="109.0" y1="227.0" x2="109.0" y2="220.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="109.0" y="290" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Dynamic OIDC</text>
+<text x="109.0" y="305" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">aws / gcp / azure</text>
+<path d="M 52 323 L 52 377 A 57.0 11 0 0 0 166 377 L 166 323 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 52 341.9 A 57.0 9.35 0 0 0 166 341.9" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 52 360.8 A 57.0 9.35 0 0 0 166 360.8" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="109.0" cy="323" rx="57.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 105.0 341 V 337 A 4 4 0 0 1 113.0 337 V 341" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="102.0" y="341" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="109.0" y="404" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Secret Stores</text>
+<text x="109.0" y="419" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Vault · Secrets Mgr</text>
+<rect x="316" y="198" width="148" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="328" y="209" width="124" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="333" y1="212" x2="333" y2="218" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="338" y1="212" x2="338" y2="218" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="343" y1="212" x2="343" y2="218" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="348" y1="212" x2="348" y2="218" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="358" y="211.5" width="74" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="446" cy="215" r="2.3" fill="#22c55e"/>
+<rect x="328" y="227" width="124" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="333" y1="230" x2="333" y2="236" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="338" y1="230" x2="338" y2="236" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="343" y1="230" x2="343" y2="236" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="348" y1="230" x2="348" y2="236" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="358" y="229.5" width="74" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="446" cy="233" r="2.3" fill="#3b82f6"/>
+<rect x="328" y="245" width="124" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="333" y1="248" x2="333" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="338" y1="248" x2="338" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="343" y1="248" x2="343" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="348" y1="248" x2="348" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="358" y="247.5" width="74" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="446" cy="251" r="2.3" fill="#7c3aed"/>
+<text x="390.0" y="292" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">app/prod (ESC)</text>
+<text x="390.0" y="307" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Merged &amp; evaluated</text>
+<path d="M 633.5 143.9 H 712.2 C 728.0 143.9 736.8 133.3 736.8 121.0 C 736.8 109.5 728.0 101.6 715.8 101.6 C 711.4 90.2 698.2 85.8 684.2 89.3 C 675.5 84.9 658.0 85.8 651.0 98.1 C 635.2 94.6 621.2 103.4 621.2 117.5 C 610.8 119.2 607.2 128.0 610.8 136.0 C 614.2 142.1 623.0 143.9 633.5 143.9 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="638.0" y="116.44" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="663.0" y="116.44" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="688.0" y="116.44" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="672.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Pulumi Stacks</text>
+<text x="672.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pulumi.prod.yaml</text>
+<rect x="602" y="198" width="140" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 602 216 L 602 207 Q 602 198 611 198 L 733 198 Q 742 198 742 207 L 742 216 Z" fill="#e8eef5"/>
+<line x1="602" y1="216" x2="742" y2="216" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="614" cy="207" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="624" cy="207" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="634" cy="207" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="612" y="232" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">esc run app/prod</text>
+<text x="612" y="247" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  -- python app.py</text>
+<text x="672.0" y="288" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ESC CLI Runner</text>
+<rect x="602" y="312" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="614" y="323" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="619" y1="326" x2="619" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="624" y1="326" x2="624" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="629" y1="326" x2="629" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="634" y1="326" x2="634" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="644" y="325.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="724" cy="329" r="2.3" fill="#22c55e"/>
+<rect x="614" y="341" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="619" y1="344" x2="619" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="624" y1="344" x2="624" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="629" y1="344" x2="629" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="634" y1="344" x2="634" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="644" y="343.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="724" cy="347" r="2.3" fill="#3b82f6"/>
+<rect x="614" y="359" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="619" y1="362" x2="619" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="624" y1="362" x2="624" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="629" y1="362" x2="629" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="634" y1="362" x2="634" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="644" y="361.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="724" cy="365" r="2.3" fill="#3b82c4"/>
+<text x="672.0" y="402" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">CI/CD &amp; Apps</text>
+<text x="672.0" y="417" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Just-in-time leases</text>
+<text x="390.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">ESC eliminates static IAM keys and .env files by minting scoped, short-lived credentials at evaluation time</text>
 </svg>

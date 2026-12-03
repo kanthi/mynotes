@@ -4,241 +4,337 @@ title: Inputs, Outputs and the Dependency Graph
 
 # Inputs, Outputs and the Dependency Graph
 
-A Pulumi program reads top to bottom like ordinary Python, yet the infrastructure it describes is asynchronous and declarative. The bridge between those two worlds is the pair of generic types `Input[T]` and `Output[T]`. Every confusing moment when learning Pulumi — why `print(bucket.id)` prints an object wrapper, why `f"https://{lb.dns_name}"` produces a warning, or why a resource mysteriously disappears from `pulumi preview` — comes from treating an `Output[T]` as if it were already a resolved plain value.
+A Pulumi program does not create cloud resources imperatively as Python lines execute. Instead, executing `__main__.py` registers desired resource states with the Pulumi engine and wires their asynchronous results together into a directed acyclic graph (DAG). The types that carry values across that graph—`Input[T]` and `Output[T]`—track not just data, but also whether a value is known yet, whether it is secret, and which resource URNs produced it.
 
-![Pulumi dependency DAG showing VPC and RandomPassword created in parallel, feeding SecurityGroup and RDS Database, and combining in Output.all to export a secret connection string.](../../images/diagram-pulumi-outputs-dag.svg)
+![Pulumi Output dependency DAG showing parallel root resources feeding dependent resources and Output.all combining values into a secret export.](../../images/diagram-pulumi-outputs-dag.svg)
 
-## `Input[T]` vs. `Output[T]`
+## `Input[T]` vs `Output[T]`
 
-Every resource constructor parameter has type `pulumi.Input[T]`, which accepts **either** a plain Python value `T` or an `Output[T]` produced by another resource:
+When you instantiate a resource in Python, its constructor arguments accept `pulumi.Input[T]`, while the attributes exposed on the returned resource instance are `pulumi.Output[T]`.
+
+In `pulumi`, `Input[T]` is a type union:
 
 ```python
-import pulumi
-import pulumi_aws as aws
-import pulumi_random as random
-
-# Plain Python values satisfy Input[T] directly
-db_password = random.RandomPassword("db-password", length=24, special=False)
-
-# Passing db_password.result (Output[str]) into password (Input[str])
-# wires an automatic dependency edge in the engine's DAG
-db = aws.rds.Instance(
-    "primary-db",
-    instance_class="db.t4g.micro",
-    allocated_storage=20,
-    engine="postgres",
-    username="appuser",
-    password=db_password.result,
-)
+Input[T] = Union[T, Awaitable[T], Output[T]]
 ```
 
-Passing an `Output` into an `Input` accomplishes two things simultaneously:
-1. **Value propagation**: Once the upstream resource finishes creating, the engine substitutes its resolved value into the downstream provider call.
-2. **DAG ordering**: The engine guarantees `db-password` is created before `primary-db` on `pulumi up`, and `primary-db` is deleted before `db-password` on `pulumi destroy`. Independent resources (such as a VPC and a `RandomPassword`) run in **parallel** automatically.
+This union lets you pass a plain literal (`"us-west-2"`), a Python coroutine or `asyncio.Future`, or an `Output[str]` from an upstream resource into the same resource argument.
 
-| Term | What it represents | Known during `preview`? |
+An `Output[T]` is fundamentally different from a plain value or even a standard `Awaitable[T]`. Every `Output[T]` encapsulates four pieces of state inside the Pulumi runtime:
+
+| Field | Purpose | Example |
 | :--- | :--- | :--- |
-| **Input (`Input[T]`)** | Argument passed into a resource constructor | Yes if plain; unknown if derived from a new resource's output |
-| **Resource Output (`Output[T]`)** | Property returned by a provider after create/update | Unknown on initial create; known on subsequent updates |
-| **Stack Output (`pulumi.export`)** | Value published at stack level for CLI or `StackReference` | Resolved at the end of `up` |
+| **Value (`future`)** | The resolved `T` once the engine finishes the operation | `"10.0.1.0/24"` or `"arn:aws:s3:::logs"` |
+| **Knownness (`is_known`)** | Whether the value is available during the current phase | `False` during `preview` for computed IDs; `True` during `up` |
+| **Secretness (`is_secret`)** | Whether the value is tainted as sensitive | `True` if derived from `config.require_secret(...)` or a secret resource field |
+| **Dependencies (`resources`)** | Set of resource URNs that produced or contributed to this output | `{urn:pulumi:dev::app::aws:ec2/vpc:Vpc::main}` |
 
-## Transforming outputs without breaking the graph
+Because `Output[T]` carries dependency URNs alongside the value, passing `vpc.id` into `Subnet(..., vpc_id=vpc.id)` automatically adds an edge from `vpc` to `subnet` in the resource graph. The engine schedules `vpc` first, waits for its `id` output to resolve, and only then invokes `Create` for `subnet`. Root resources with no shared `Output` edges run in parallel.
 
-Because an `Output[T]` is an asynchronous future carrying both **dependencies** and **secret tainting**, you transform it with SDK combinators rather than raw Python operators.
+> [!NOTE]
+> `Output[T]` is a monadic container, not a `str`, `int`, or `dict`. Calling `f"https://{bucket.bucket_domain_name}"` or `json.dumps({"id": vpc.id})` directly in Python embeds the Python object representation (`<pulumi.output.Output object at 0x...>`) instead of the resolved string. Always use `Output` combinators to transform values.
 
-### Single output: `.apply()`
+## How `.apply()` works—and why it skips during `preview`
+
+To transform an `Output[T]` into an `Output[U]`, call `.apply(func)`. The callback receives the unwrapped `T` once the underlying future resolves and returns `U` (or another `Output[U]`, which Pulumi flattens automatically).
+
+Crucially, **Pulumi propagates unknown state across `.apply()`**. During `pulumi preview`, existing resources and literal inputs have known values, but computed outputs of newly created resources (such as a database endpoint, generated password, or auto-assigned ID) are **unknown**.
+
+When an `Output[T]` has `is_known == False`:
+
+1. Pulumi does **not** invoke the `.apply()` callback at all during `preview`.
+2. Instead, `.apply()` immediately returns a new `Output[U]` marked `is_known == False`.
+3. Secretness and dependency URNs still propagate to the returned `Output[U]`.
 
 ```python
 import pulumi
 
-# Runs only once lb.dns_name is known; preserves dependencies & secretness
-base_url = lb.dns_name.apply(lambda host: f"https://{host}/v1")
+# Suppose vpc.id is unknown during `pulumi preview` because the VPC does not exist yet.
+# During `preview`, the lambda never runs, and `formatted_tag` stays unknown.
+# During `up`, once the VPC is created, the lambda runs with the real ID string.
+formatted_tag = vpc.id.apply(lambda vid: f"vpc-owner-{vid}")
 ```
 
-### Multiple outputs: `Output.all()`
+This design prevents `TypeError` and `AttributeError` crashes during `preview` when callbacks expect concrete strings, lists, or dictionaries. It also means you cannot rely on `.apply()` running during `preview` to validate inputs or compute resource counts.
 
-Pass outputs positionally (receiving a `list`) or by keyword (receiving a `dict` — much easier to read when combining three or more values):
+> [!WARNING]
+> Never create Pulumi resources inside `.apply()`. Because `.apply()` is skipped when inputs are unknown, any resource instantiated inside `.apply()` will be invisible during `pulumi preview` and omitted from the preview diff. Resources can also be registered too late or with broken parent/dependency tracking. Always construct resources at the top level of the program or inside a `ComponentResource`, passing `Output[T]` values into their arguments.
+
+## Combining and transforming Outputs
+
+Pulumi provides built-in helpers so you rarely need raw `.apply()` calls for string formatting, multi-output joins, or JSON serialization.
+
+### `Output.all()` with lists, dicts, and keyword arguments
+
+`Output.all()` waits for multiple `Input[T]` values to resolve, merges their dependency URNs, and taints the combined result as secret if **any** input is secret.
+
+It supports three calling styles:
 
 ```python
 import pulumi
 
-# Keyword form avoids brittle index numbers like args[0], args[1], args[2]
-dsn = pulumi.Output.all(
-    host=db.address,
-    port=db.port,
-    pwd=db_password.result,
-).apply(
-    lambda v: f"postgres://appuser:{v['pwd']}@{v['host']}:{v['port']}/app"
+# 1. Positional arguments -> callback receives a list (or tuple) of resolved values
+endpoint_url = pulumi.Output.all(db.address, db.port, db.name).apply(
+    lambda args: f"postgres://{args[0]}:{args[1]}/{args[2]}"
+)
+
+# 2. Keyword arguments -> callback receives a dict keyed by the argument names
+conn_info = pulumi.Output.all(host=db.address, port=db.port, name=db.name).apply(
+    lambda kwargs: f"host={kwargs['host']} port={kwargs['port']} dbname={kwargs['name']}"
+)
+
+# 3. Single dict or list passed to Output.all() -> resolves to Output[dict] or Output[list]
+resolved_list = pulumi.Output.all([subnet_a.id, subnet_b.id])
+resolved_map = pulumi.Output.all({"primary": subnet_a.id, "secondary": subnet_b.id})
+```
+
+The keyword-argument form (`Output.all(host=..., port=...)`) is preferred over positional indexing because it avoids off-by-one bugs when adding or reordering inputs.
+
+### `Output.concat()` and `Output.format()`
+
+For string interpolation, `Output.concat()` and `Output.format()` replace verbose `.apply()` lambdas while preserving unknownness, secretness, and dependency tracking:
+
+```python
+import pulumi
+
+# Output.concat concatenates any mix of plain strings and Output[str]
+bucket_arn = pulumi.Output.concat("arn:aws:s3:::", bucket.id, "/*")
+
+# Output.format supports standard Python format strings
+dsn = pulumi.Output.format(
+    "postgres://{0}:{1}@{2}:5432/{3}",
+    db_user,
+    db_password,   # if db_password is secret, `dsn` is automatically marked secret
+    db.endpoint,
+    db_name,
 )
 ```
 
-### Ergonomic helpers: `format`, `concat`, `json_dumps`, and `json_loads`
+### `Output.json_dumps()` and `Output.json_loads()`
 
-Most `.apply()` lambdas exist solely to interpolate strings or serialize JSON. Built-in helpers eliminate the boilerplate and accept `Output` values nested arbitrarily deep inside dicts and lists:
+IAM policies, Kubernetes manifests, and webhook payloads often mix static structure with dynamic resource ARNs. `Output.json_dumps()` recursively traverses nested dicts and lists, waits for all embedded `Output[T]` leaves to resolve, and serializes the result to JSON. `Output.json_loads()` performs the inverse, parsing a JSON `Output[str]` into an `Output[Any]`.
 
 ```python
 import pulumi
 
-health_url = pulumi.Output.format("https://{0}/healthz", lb.dns_name)
-objects_arn = pulumi.Output.concat(bucket.arn, "/*")
-
-# Output.json_dumps resolves nested Outputs automatically
-bucket_policy = pulumi.Output.json_dumps({
+policy_json = pulumi.Output.json_dumps({
     "Version": "2012-10-17",
     "Statement": [
         {
-            "Sid": "AllowAppRead",
             "Effect": "Allow",
-            "Principal": {"AWS": app_role.arn},
-            "Action": ["s3:GetObject", "s3:ListBucket"],
-            "Resource": [bucket.arn, objects_arn],
+            "Action": ["s3:GetObject"],
+            "Resource": [pulumi.Output.concat(bucket.arn, "/*")],
         }
     ],
 })
 
-# Parse JSON outputs back into structured Outputs
-parsed_policy = pulumi.Output.json_loads(bucket_policy)
+parsed_statement_count = policy_json.apply(lambda s: s)  # or Output.json_loads(policy_json)
+decoded_policy = pulumi.Output.json_loads(policy_json)
+first_effect = decoded_policy.apply(lambda doc: doc["Statement"][0]["Effect"])
 ```
 
-### Property lifting
+If any nested `Output` inside `Output.json_dumps()` is secret, the resulting JSON string `Output[str]` is marked secret in state and CLI output.
 
-You can access nested attributes and list elements directly on an `Output` without writing `.apply()`:
+### Lifting attributes and indexing
+
+`Output[T]` supports attribute access and subscripting directly on the `Output` wrapper when `T` is a dict, list, or typed output object:
 
 ```python
-# Equivalent to cert.domain_validation_options.apply(lambda opts: opts[0].resource_record_name)
-validation_record_name = cert.domain_validation_options[0].resource_record_name
+first_subnet_id = vpc.subnet_ids[0]        # equivalent to vpc.subnet_ids.apply(lambda ids: ids[0])
+primary_cidr = vpc_info["primary_cidr"]    # equivalent to vpc_info.apply(lambda info: info["primary_cidr"])
 ```
 
-## Two golden rules that eliminate 90% of Pulumi bugs
+Lifting works cleanly for single-key lookups, while `.apply()` or `Output.all()` remains clearer for multi-step transformations.
 
-> [!CAUTION]
-> **Rule 1: Never treat an `Output` as a plain Python value**
->
-> Writing `f"https://{lb.dns_name}"`, `if output == "prod":`, or `json.dumps({"arn": bucket.arn})` evaluates the wrapper object instead of the resolved value. Always use `Output.format()`, `Output.concat()`, `Output.json_dumps()`, or `.apply()`.
+## Explicit graph and lifecycle controls in `ResourceOptions`
 
-> [!WARNING]
-> **Rule 2: Never allocate resources inside `.apply()`**
->
-> During `pulumi preview`, outputs from newly created resources are unknown, so `.apply()` callbacks **do not execute**. Any resource constructed inside `.apply()` is invisible during `preview` and then suddenly appears during `up` — breaking code review and diff trust. Drive resource counts and conditional branches from **stack configuration** (which is always known at preview time), not from another resource's output.
+Implicit data-flow edges created by passing `Output[T]` values cover most dependencies. When two resources interact out-of-band—or when you need to control diffing and replacement behavior—use `pulumi.ResourceOptions`.
 
-## Implicit edges vs. explicit `depends_on`
+### `depends_on`
 
-Prefer implicit dependencies (passing `a.id` into `b`) whenever possible. Reach for `pulumi.ResourceOptions(depends_on=[...])` only when a cloud side-effect exists with no data flowing between the two resources — for example, waiting for an IAM role policy attachment before launching an ECS task that assumes that role:
+`depends_on` adds explicit ordering edges without passing any data between resources. Common cases include waiting for an IAM role policy attachment to propagate before launching a compute workload, or ensuring an ingress controller exists before creating a `Certificate` resource.
 
 ```python
-service = aws.ecs.Service(
-    "api-service",
-    cluster=cluster.arn,
-    task_definition=task_def.arn,
+import pulumi
+
+worker = ComputeInstance(
+    "worker",
+    role_name=role.name,
     opts=pulumi.ResourceOptions(depends_on=[role_policy_attachment]),
 )
 ```
 
-## Four identities every resource carries
+`depends_on` accepts a list of `Resource` instances (or an `Output[Sequence[Resource]]`). Passing a `ComponentResource` in `depends_on` makes the dependent resource wait for **all** child resources registered under that component.
 
-| Identity | Example | When to pass it |
-| :--- | :--- | :--- |
-| **Logical name** | `"primary-db"` | First constructor argument; tracks resource in Pulumi state |
-| **Physical name** | `"primary-db-a1b2c3d"` | Auto-suffixed by Pulumi to allow zero-downtime replacement |
-| **Physical ID (`resource.id`)** | `"vpc-0a1b2c3d4e"` | Provider-assigned handle required by most cross-resource references |
-| **URN (`resource.urn`)** | `"urn:pulumi:dev::app::aws:ec2/vpc:Vpc::main"` | Globally unique Pulumi state identifier (used by `pulumi state` and `Alias`) |
+### `ignore_changes`
 
-## Troubleshooting guide
-
-| Symptom | Root cause | Fix |
-| :--- | :--- | :--- |
-| Tag or name contains `Calling __str__ on an Output[T]` | Used an `Output` in an f-string or `+` | Replace with `Output.format()` or `Output.concat()` |
-| `pulumi up` creates more resources than `pulumi preview` showed | Resources instantiated inside `.apply()` | Move resource creation to top level; branch on config |
-| `TypeError: Object of type Output is not JSON serializable` | Used stdlib `json.dumps()` instead of `Output.json_dumps()` | Switch to `pulumi.Output.json_dumps(...)` |
-| Wrong destroy order fails with "dependency violation" | Hidden cloud dependency not wired through an output | Add `opts=pulumi.ResourceOptions(depends_on=[...])` |
-
-## Hands-on lab: explore DAG parallelism, `Output.all()`, and `Output.json_dumps()` locally
-
-In this lab you will build a local resource graph with two independent branches that execute in parallel, combine their outputs using `Output.all()` and `Output.json_dumps()`, and verify secret propagation.
-
-### Step 1: Initialize the lab project
-
-```bash
-export PULUMI_CONFIG_PASSPHRASE="local-lab-passphrase"
-pulumi login --local
-
-mkdir -p ~/pulumi-labs/05-outputs-dag && cd ~/pulumi-labs/05-outputs-dag
-pulumi new python --name dag-lab --description "Inputs, Outputs, and DAG lab" --stack dev --yes
-./venv/bin/pip install pulumi-random
-```
-
-### Step 2: Write `__main__.py`
+`ignore_changes` tells Pulumi to disregard diffs on specific resource properties after initial creation. Use it when an external controller, autoscaler, or human operator mutates a field out-of-band (for example, `replicas` managed by a Kubernetes HPA, or `tags` added by a cloud governance bot):
 
 ```python
+deployment = Deployment(
+    "api",
+    replicas=3,
+    image="ghcr.io/example/api:v1.4.2",
+    opts=pulumi.ResourceOptions(ignore_changes=["replicas"]),
+)
+```
+
+During initial `Create`, `replicas=3` is still sent. On subsequent `preview` and `up` runs, Pulumi excludes `replicas` from the diff even if the live cluster scaled to `8`.
+
+### `replace_on_changes`
+
+`replace_on_changes` forces a full replace (create-before-delete or delete-before-create) whenever any listed property changes, even if the provider schema normally permits an in-place update:
+
+```python
+bootstrap_config = ConfigMap(
+    "bootstrap-config",
+    data={"version": "2"},
+    opts=pulumi.ResourceOptions(replace_on_changes=["data"]),
+)
+```
+
+You can pass `["*"]` to force replacement on any property change, or target nested paths such as `["spec.template"]`.
+
+## Avoiding side-effects inside `.apply()`
+
+Because `.apply()` runs asynchronously inside the event loop—and only when inputs are known—side-effects inside `.apply()` introduce subtle bugs:
+
+- **Skipped execution on `preview`**: Writing files, calling HTTP APIs, or mutating global lists inside `.apply()` will not execute during `preview` when upstream values are unknown, causing `preview` and `up` to diverge.
+- **Unordered execution**: Parallel branches of the DAG resolve in nondeterministic order. Mutating shared Python state inside `.apply()` causes race conditions.
+- **No rollback or state tracking**: External API calls made inside `.apply()` are invisible to `pulumi destroy` and `pulumi refresh`.
+
+If you genuinely need imperative side-effects tied to resource lifecycle (create, update, delete), model them as a `pulumi.dynamic.Resource` or use a provider resource such as `command.local.Command`. Keep `.apply()` functions pure: input values in, transformed value out.
+
+> [!TIP]
+> Treat `.apply()` callbacks like pure SQL expressions or map functions. If a callback performs I/O or mutates state outside its return value, move that work into a resource provider or post-deployment Automation API script.
+
+## Runnable local DAG lab
+
+This self-contained lab uses `pulumi.dynamic.Resource`—no cloud account or external provider binary required—to demonstrate parallel root nodes, implicit `Output` edges, `depends_on`, `Output.all()`, `Output.concat()`, `Output.json_dumps()`, and secret taint propagation.
+
+Create a new directory and initialize a local Pulumi project:
+
+```bash
+mkdir pulumi-dag-lab && cd pulumi-dag-lab
+pulumi login --local
+python3 -m venv venv && source venv/bin/activate
+pip install pulumi
+```
+
+Create `Pulumi.yaml`:
+
+```yaml
+name: pulumi-dag-lab
+runtime:
+  name: python
+  options:
+    virtualenv: venv
+description: Local Output DAG and ResourceOptions lab
+```
+
+Create `__main__.py`:
+
+```python
+import hashlib
+import json
+from typing import Any
 import pulumi
-import pulumi_random as random
+from pulumi.dynamic import CreateResult, Resource, ResourceProvider
 
-# Branch A and Branch B have no shared outputs -> created in parallel
-cluster_name = random.RandomPet("cluster-name", length=2, separator="-")
-vpc_id = random.RandomId("vpc-id", byte_length=4)
 
-# Downstream resource depends on BOTH branches via keepers
-app_secret = random.RandomPassword(
-    "app-secret",
-    length=24,
-    special=False,
-    keepers={
-        "cluster": cluster_name.id,
-        "vpc": vpc_id.hex,
+class LocalNodeProvider(ResourceProvider):
+    """In-memory dynamic provider simulating resource creation and computed IDs."""
+
+    def create(self, props: dict[str, Any]) -> CreateResult:
+        name = props["name"]
+        payload = json.dumps(props, sort_keys=True)
+        digest = hashlib.sha256(payload.encode()).hexdigest()[:12]
+        return CreateResult(
+            id_=f"{name}-{digest}",
+            outs={
+                "name": name,
+                "digest": digest,
+                "endpoint": f"https://{name}.{digest}.local",
+                "metadata": props.get("metadata", {}),
+            },
+        )
+
+
+class LocalNode(Resource):
+    name: pulumi.Output[str]
+    digest: pulumi.Output[str]
+    endpoint: pulumi.Output[str]
+    metadata: pulumi.Output[dict[str, Any]]
+
+    def __init__(
+        self,
+        resource_name: str,
+        name: pulumi.Input[str],
+        metadata: pulumi.Input[dict[str, Any]] | None = None,
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> None:
+        super().__init__(
+            LocalNodeProvider(),
+            resource_name,
+            {
+                "name": name,
+                "metadata": metadata or {},
+                "digest": None,
+                "endpoint": None,
+            },
+            opts,
+        )
+
+
+# 1. Two independent root resources (executed in parallel by the engine)
+network = LocalNode("network", name="core-net", metadata={"cidr": "10.20.0.0/16"})
+kms_key = LocalNode("kms-key", name="app-kms", metadata={"rotation": "90d"})
+
+# 2. Dependent resource wired via implicit Output edges + explicit depends_on
+app_service = LocalNode(
+    "app-service",
+    name=pulumi.Output.concat("svc-", network.digest),
+    metadata={
+        "network_id": network.id,
+        "network_endpoint": network.endpoint,
     },
+    opts=pulumi.ResourceOptions(
+        depends_on=[kms_key],
+        ignore_changes=["metadata"],
+        replace_on_changes=["name"],
+    ),
 )
 
-# 1. Output.format() for clean string assembly
-endpoint = pulumi.Output.format("https://{0}.vpc-{1}.internal", cluster_name.id, vpc_id.hex)
+# 3. Combine outputs and a secret into a JSON payload
+api_token = pulumi.Output.secret("tok_local_super_secret_991")
 
-# 2. Output.json_dumps() handles nested Outputs directly
-service_manifest = pulumi.Output.json_dumps({
-    "cluster": cluster_name.id,
-    "vpc": pulumi.Output.concat("vpc-", vpc_id.hex),
-    "endpoint": endpoint,
+service_bundle = pulumi.Output.json_dumps({
+    "service_id": app_service.id,
+    "service_endpoint": app_service.endpoint,
+    "kms_id": kms_key.id,
+    "token": api_token,
 })
 
-# 3. Output.all() with keyword arguments (tainted secret because app_secret.result is secret)
-connection_bundle = pulumi.Output.all(
-    url=endpoint,
-    token=app_secret.result,
-).apply(lambda v: f"{v['url']}?token={v['token']}")
+# 4. Keyword Output.all() summary (plain non-secret fields)
+summary = pulumi.Output.all(
+    net=network.id,
+    kms=kms_key.id,
+    svc=app_service.endpoint,
+).apply(lambda v: f"net={v['net']} kms={v['kms']} -> {v['svc']}")
 
-pulumi.export("endpoint", endpoint)
-pulumi.export("service_manifest", service_manifest)
-pulumi.export("connection_bundle", connection_bundle)
+pulumi.export("summary", summary)
+pulumi.export("service_bundle", service_bundle)
 ```
 
-### Step 3: Deploy and inspect the dependency graph
+Run `preview` first, then `up`, and inspect how `service_bundle` is masked because `api_token` tainted the `Output.json_dumps()` result:
 
 ```bash
-pulumi preview --diff
+pulumi stack init dev
+pulumi preview
 pulumi up --yes
-pulumi stack output
-pulumi stack output connection_bundle --show-secrets
+pulumi stack output summary
+pulumi stack output service_bundle --show-secrets
+pulumi destroy --yes
 ```
 
-Inspect the recorded dependencies in state to verify `app-secret` lists both `cluster-name` and `vpc-id`:
-
-```bash
-pulumi stack export | python3 -m json.tool | grep -A 6 '"dependencies"'
-```
-
-### Step 4: Clean up
-
-```bash
-pulumi destroy --yes && pulumi stack rm dev --yes
-```
-
-## Summary
-
-- `Input[T]` accepts plain values or `Output[T]`; passing an output into an input automatically wires the create/destroy DAG.
-- Use `.apply()`, `Output.all(k=...)`, `Output.format()`, `Output.concat()`, and `Output.json_dumps()` to compose outputs without losing dependency tracking or secret tainting.
-- Never coerce an `Output` to `str` outside `.apply()`, and never allocate resources inside `.apply()` callbacks.
-
-## Sources
-
-- [Inputs and Outputs](https://www.pulumi.com/docs/iac/concepts/inputs-outputs/)
-- [Accessing Outputs with `apply`](https://www.pulumi.com/docs/iac/concepts/inputs-outputs/apply/)
-- [Combining Outputs with `all`](https://www.pulumi.com/docs/iac/concepts/inputs-outputs/all/)
-- [Resource Options (`depends_on`)](https://www.pulumi.com/docs/iac/concepts/resources/options/dependson/)
+During `pulumi preview`, `app_service.name` is unknown because `network.digest` is not computed until `network` is created. During `pulumi up`, `network` and `kms-key` run first, `app-service` runs after both finish, and `service_bundle` is stored encrypted in state with `[secret]` shown in standard CLI output.
