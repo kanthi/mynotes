@@ -4,147 +4,103 @@ title: 'Troubleshooting: Release Engineering Issues'
 
 # Troubleshooting: Release Engineering Issues
 
-Release engineering connects version control, binary builders, cryptographic signing infrastructure, and global mirror networks to thousands of live machines. A single mistake in version numbering, ABI tracking, key rotation, or metadata publication can wedge upgrades across an entire fleet. This chapter provides concrete diagnostic commands and recovery drills for the five highest-impact failure modes.
+Release engineering failures rarely happen inside a single compiler invocation; they emerge at the boundaries between builders, signing infrastructure, repository metadata generators, global CDN mirrors, and client package managers. Resolving these incidents quickly without corrupting downstream systems requires isolating which stage of the publishing pipeline broke and applying atomic, verifiable remediations.
 
-## 1. Accidental Epoch Reversals and Version Skew
+## Failure Taxonomy and Diagnostic Entry Points
 
-### Symptom
-Upstream changes its versioning scheme—for example, from date-based `20250115` to semantic `2.0.0`, or from `1.10.0` to `2.0.0-rc1` followed by `2.0.0`. Users run `apt upgrade`, `dnf upgrade`, or `pacman -Syu`, and the package manager either skips the new release or warns that the installed package is "newer" than the repository version.
+| Symptom on Client / CI | Likely Root Cause | First Diagnostic Command |
+| :--- | :--- | :--- |
+| `404 Not Found` or `Hash Sum mismatch` during `apt`/`dnf` update | Non-atomic mirror sync or stale CDN cache | `curl -sI https://mirror.example.org/repo/dists/stable/Release` |
+| `EXPKEYSIG` / `GPG check FAILED` / `signature expired` | Rotated or expired release signing key | `gpg --show-keys /etc/apt/keyrings/distro.gpg` |
+| `Release file expired (invalid since ...)` | Signing cron stopped or `Valid-Until` too short | `curl -s https://.../Release \| grep -E '^(Date\|Valid-Until):'` |
+| Mass rebuild stalls on circular dependency | Bootstrap cycle in new compiler/library version | `tsort` / solver dry-run on build-requires graph |
+| Upgraded system fails to boot or segfaults in dynamic linker | Unannounced ABI break without `soname` bump | `abidiff` or `ldd -r /usr/bin/<binary>` |
 
-### Diagnosis Drill
-Always verify version ordering using the exact comparator of your target package manager before pushing metadata to a public mirror:
+## Diagnosing Signing Key and Metadata Expiration Failures
 
-```bash
-# Debian / dpkg: returns 0 if true
-dpkg --compare-versions "2.0.0" gt "20250115" && echo "newer" || echo "OLDER (downgrade!)"
-dpkg --compare-versions "2.0.0~rc1" lt "2.0.0" && echo "tilde pre-release sorts earlier"
+### Expired or Rotated Release Keys
 
-# RPM / Fedora: rpmdev-vercmp exits 11 if first > second, 12 if first < second
-rpmdev-vercmp "2.0.0-1" "20250115-1" || true
-
-# Arch Linux / libalpm: vercmp prints 1, 0, or -1
-vercmp "2.0.0-1" "20250115-1"
-```
-
-### Remedy
-1. **Pre-releases:** Use `~` in Debian/RPM (`2.0.0~rc1 < 2.0.0`) or `rc` conventions tested with `vercmp` so the final release sorts strictly higher without an epoch.
-2. **Irreversible scheme jumps:** Introduce an **`Epoch`** prefix (`1:2.0.0`). Because epochs take precedence over upstream version strings (`1:2.0.0 > 0:20250115`), upgrades resume cleanly.
-3. **Permanent commitment:** Never remove an `Epoch` once shipped—every future release of that package must retain `1:` (or increment to `2:`).
-
-## 2. Broken Shared Object Sonames (`libabigail`)
-
-### Symptom
-After a library package updates, unrelated applications crash on startup with `symbol lookup error: /usr/lib/libfoo.so.2: undefined symbol: foo_parse_v2` or corrupt memory silently because a `struct` size changed.
-
-### Root Cause
-Upstream removed a public symbol, changed a function signature, or modified an exported `struct` layout without incrementing the shared object `SONAME` (`libfoo.so.2` -> `libfoo.so.3`). The package manager sees no soname change and skips rebuilding reverse dependencies.
-
-### Diagnosis & CI Gate Drill
-Inspect the ELF `SONAME` and exported dynamic symbol table, then diff the ABI against the previous released binary package using `libabigail`:
+When a release key expires or is rotated without a transition window, every client update fails with signature verification errors. Inspect key expiration timestamps and subkey capabilities directly:
 
 ```bash
-# 1. Verify SONAME and NEEDED links on the newly built library
-readelf -d new/usr/lib/libfoo.so.2.4.0 | grep -E 'SONAME|NEEDED'
-nm -D --defined-only old/usr/lib/libfoo.so.2.3.0 > /tmp/old.syms
-nm -D --defined-only new/usr/lib/libfoo.so.2.4.0 > /tmp/new.syms
-diff -u /tmp/old.syms /tmp/new.syms || true
-
-# 2. Run libabigail ABI comparison (exits non-zero on ABI breaks)
-abidiff --hd1 old/usr/include --hd2 new/usr/include \
-    old/usr/lib/libfoo.so.2.3.0 \
-    new/usr/lib/libfoo.so.2.4.0
-
-# 3. Compare entire binary packages directly (.deb or .rpm)
-abipkgdiff --d1 old/libfoo-dbg.deb --d2 new/libfoo-dbg.deb \
-    old/libfoo.deb new/libfoo.deb
+# Inspect key expiration and signing subkeys (GPG)
+gpg --with-colons --show-keys /usr/share/keyrings/byol-archive-keyring.gpg | \
+  awk -F: '$1 == "pub" || $1 == "sub" { print $1, $2, $5, $6, $7 }'
 ```
 
-### Remedy
-- If `abidiff` reports **removed symbols** or **struct layout changes** (`exit code & 8` or `12`), reject the build from entering the stable channel.
-- Either revert/patch the ABI break upstream, or stage a **soname transition**: ship `libfoo3` (`libfoo.so.3`) alongside `libfoo2` in a staging repository, rebuild every reverse dependency against `libfoo3`, and promote the batch atomically.
+Field 2 (`e` = expired, `-` = valid), field 6 (creation epoch), and field 7 (expiration epoch) reveal whether the primary key or a signing subkey expired.
 
-## 3. Compromised or Expiring Repository Signing Keys
+**Remediation**:
+1. Never revoke an old key abruptly on the same day a new key is introduced. Sign the repository metadata with **both** the old and new keys (or ship the new key in a `keyring` package update) at least one release cycle before retiring the old key.
+2. If an expired key already broke clients in the field, extend the subkey expiration date on the offline master key, re-export the public key, and publish an updated `keyring` package signed by the valid key if possible, alongside clear out-of-band instructions with the exact fingerprint.
 
-### Symptom
-Clients reject repository metadata with `EXPKEYSIG`, `NO_PUBKEY`, or `BADSIG`, or an incident response team reports that an offline/CI signing key has been leaked or reached its expiration date.
+### Stale `Valid-Until` Timestamps
 
-### Staged Key Rotation Procedure
-Never replace a repository signing key in one sudden cutover—clients that have not downloaded the new public key will lock themselves out of future updates. Use an **overlapping dual-signature window**:
+Repository metadata carries `Date` and `Valid-Until` headers (see [Repository Structure and Metadata](../06-package-management/02-repository-structure-and-metadata.md)) to prevent freeze/replay attacks. If the signing pipeline halts over a weekend, clients reject valid mirrors.
 
 ```bash
-# 1. Generate a new Ed25519 signing keypair with an explicit expiration
-gpg --quick-generate-key "BYOL Archive Signing Key (2027) <releng@byol.local>" ed25519 sign 2y
-
-# 2. Export the updated ASCII-armored public keyring for the byol-keyring package
-gpg --armor --export releng@byol.local > byol-archive-keyring.asc
-
-# 3. During the transition window, sign Release with BOTH old and new keys
-rm -f Release.gpg InRelease
-gpg --batch --yes -u OLD_KEY_FPR -u NEW_KEY_FPR --armor --detach-sign -o Release.gpg Release
-gpg --batch --yes -u OLD_KEY_FPR -u NEW_KEY_FPR --clearsign -o InRelease Release
-
-# 4. Verify that both signatures validate independently
-gpgv --keyring ./old-keyring.gpg Release.gpg Release
-gpgv --keyring ./new-keyring.gpg Release.gpg Release
+# Verify Date vs Valid-Until on an APT Release file
+curl -fsSL https://repo.example.org/dists/stable/InRelease | grep -E '^(Date|Valid-Until):'
 ```
+
+**Remediation**: Ensure the metadata re-signing job runs independently of package uploads on a monitored schedule (e.g., every 6 hours with alerting if a run fails twice), and set `Valid-Until` to at least `7d`–`14d` for stable releases so transient builder outages do not lock out fleets.
+
+## Fixing Mirror Desynchronization and Race Conditions
+
+### Why `rsync` Causes `Hash Sum mismatch`
+
+If a repository server updates files in place while a CDN or downstream mirror is mid-sync, a client can fetch the **new** `Packages.gz` / `primary.xml.gz` index while still hitting the **old** `.deb`/`.rpm` package file (or vice versa). The result is a transient `Hash Sum mismatch` or `404` during `apt update && apt upgrade`.
+
+```text
+Broken Non-Atomic Sync:
+  1. Mirror fetches new Release (points to new Packages hash X)
+  2. Client fetches new Release, requests Packages -> gets OLD Packages (hash Y)
+  3. Client aborts: Hash Sum mismatch (expected X, got Y)
+
+Atomic Content-Addressed Sync (Acquire-By-Hash + Two-Phase):
+  1. Upload new .deb/.rpm blobs and by-hash/<sha256> metadata indices first
+  2. Atomically flip Release / InRelease / repomd.xml last (or swap symlink)
+  3. Prune unreferenced old blobs only after a grace window (e.g., 24 hours)
+```
+
+**Remediation**:
+1. Enable `by-hash` metadata layout (`Acquire-By-Hash: yes` in `Release` for APT, or `createrepo_c --unique-md-filenames` for RPM/DNF). Every index version gets a unique filename derived from its hash, eliminating in-place overwrites.
+2. Order sync scripts in two phases: push new pool packages and `by-hash` indices first, push `Release` / `InRelease` / `repomd.xml` second, and delete superseded files only after CDN TTLs expire.
 
 > [!CAUTION]
-> If a key is **actively compromised** (not merely expiring), immediately revoke the compromised key, publish the revocation certificate alongside a `byol-keyring` emergency package signed by an offline **master root key** (held in an HSM or air-gapped vault), and re-sign all repository metadata after removing the compromised key.
+> Never purge old package versions from mirrors immediately upon publishing a new point release. Long-running container builds and CI runners may have cached an index from 10 minutes earlier; keep superseded packages in `pool/` for at least 24–72 hours.
 
-## 4. Mirror Sync Desync and Metadata Hash Mismatches
+## Resolving Mass-Rebuild Dependency Cycles and Broken Upgrades
 
-### Symptom
-Users running `apt update` or `dnf makecache` intermittently fail with:
-`E: Failed to fetch .../Packages.xz  Hash Sum mismatch`
+### Breaking Circular Build Dependencies
 
-### Root Cause
-An upstream mirror sync (`rsync` running non-atomically) updated `InRelease` before finishing copying the new `Packages.xz` and `.deb`/`.rpm` files—or overwrote `Packages.xz` in place while a client was halfway through downloading an older `InRelease`.
-
-### Diagnosis Drill
-Inspect the mirror directly with `curl` to compare the hash advertised inside `InRelease` against the actual file currently served:
+During a major toolchain or language runtime upgrade (e.g., Python 3.13, Perl, or `icu`), package `A` build-depends on `B`, while `B` build-depends on `A` (often via documentation or test suites). Automated topological sorting aborts with `cycle detected`.
 
 ```bash
-# Fetch InRelease and extract the expected SHA256 for main/binary-amd64/Packages.xz
-curl -fsSL https://mirror.byol.local/dists/stable/InRelease \
-    | awk '/main\/binary-amd64\/Packages\.xz$/ {print $1, $3}'
-
-# Download the live index and compare its real SHA256
-curl -fsSL https://mirror.byol.local/dists/stable/main/binary-amd64/Packages.xz \
-    | sha256sum
+# Detect cycles in a dependency edge list (pkg_a requires pkg_b)
+tsort <<'EOF'
+python-setuptools python-wheel
+python-wheel python-flit-core
+python-flit-core python-installer
+python-installer python-flit-core
+EOF
 ```
 
-### Remedy
-1. **Content-addressed `by-hash` indexes:** Enable `Acquire-By-Hash: yes` (in `apt-ftparchive` / `reprepro`) so index files are fetched from `by-hash/SHA256/<digest>` rather than mutable filenames.
-2. **Two-phase atomic rsync (`--delay-updates`):** Always publish package pools *before* metadata indexes, and swap the top-level release directory via symlink or `rsync --delay-updates --delete-delay`:
+`tsort` exits non-zero and prints the exact cycle (`python-flit-core` <-> `python-installer`).
 
-```bash
-# Phase 1: Sync immutable pool packages first (safe while old metadata is live)
-rsync -rlptH --ignore-existing /srv/staging/pool/ /srv/mirror/pool/
+**Remediation**:
+1. Introduce **build profiles / stage1 bootstrap flags** (e.g., Debian `<!nocheck> <!nodoc>`, Arch `--nocheck`, RPM `--without tests`) to build `A` without optional test/doc dependencies first.
+2. Build `B` against `stage1-A`.
+3. Rebuild `A` cleanly with full tests and documentation enabled, then discard `stage1-A`.
 
-# Phase 2: Sync new metadata atomically at the end, deleting obsolete files last
-rsync -rlptH --delay-updates --delete-delay /srv/staging/dists/ /srv/mirror/dists/
-```
+### Emergency Rollback of a Broken Release
 
-## 5. Security Backport Regressions and Build-Environment Drift
+When a broken package slips past QA into `stable` (for example, an unannounced `soname` bump or a broken `systemd` unit), **never** delete the package and force clients to downgrade manually—most package managers refuse automatic downgrades unless `Epoch` is incremented or a higher version is published.
 
-### Symptom
-A patched package fixes a CVE locally on a maintainer's laptop, but fails in CI or breaks existing functionality on user machines because the backport silently pulled in a host library or changed build-time feature detection.
+Compare the two safe recovery paths:
 
-### Verification Drill
-Before promoting any backported security update (`pkgrel` bump or `+deb12u1`), run a three-part clean-room gate:
-
-```bash
-# 1. Verify the patch applies with zero fuzz (fuzz > 0 risks silent misapplication)
-patch -Np1 --dry-run --fuzz=0 -i patches/CVE-2026-XXXX.patch
-
-# 2. Rebuild inside a clean isolated root (e.g., systemd-nspawn / mock / sbuild)
-#    and verify runtime shared library dependencies did not expand unexpectedly
-readelf -d new_pkg/usr/bin/target-bin | grep NEEDED > /tmp/new_deps.txt
-diff -u baseline_deps.txt /tmp/new_deps.txt
-
-# 3. Execute the CVE proof-of-concept regression test against the built binary
-./tests/repro-cve-2026-xxxx.sh new_pkg/usr/bin/target-bin
-```
+1. **Forward fix (preferred)**: Revert the offending commit in dist-git, increment the package release revision (`1.4.2-3` -> `1.4.2-4`), rebuild, and push. Clients upgrade cleanly without epoch pollution.
+2. **Epoch bump (last resort)**: If an upstream version jump (`2.0.0`) must be reverted to `1.9.4`, bump `Epoch: 1` (`1:1.9.4-1` > `0:2.0.0-1`). Document the epoch permanently, because `Epoch` can never be removed once published (see [Versioning Strategies](01-versioning-strategies.md)).
 
 > [!IMPORTANT]
-> Always enforce `--fuzz=0` when applying security patches in automated build recipes. A patch that succeeds only with `--fuzz=2` may be modifying the wrong conditional block after upstream refactored nearby functions.
+> Before publishing any emergency fix, run `abidiff` against the last known-good build (see [Backporting Security Patches](06-backporting-security-patches.md)) and verify clean installation plus upgrade paths inside an ephemeral container (`systemd-nspawn` or `podman`) against a snapshot of the `stable` repo.

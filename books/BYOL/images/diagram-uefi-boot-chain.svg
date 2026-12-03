@@ -1,32 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" role="img" aria-label="Linux UEFI boot chain from hardware power-on and UEFI firmware reading the FAT32 ESP, to bootloader GRUB or systemd-boot loading vmlinuz and initramfs, mounting real rootfs via switch_root, and launching PID 1 init" color-scheme="light">
-<rect width="820" height="300" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Linux Boot Chain: Power-On to Login Shell</text>
-<rect x="24" y="68" width="128" height="76" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="88" y="96" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">1. UEFI / BIOS</text>
-<text x="88" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">POST + ACPI</text>
-<text x="88" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">reads FAT32 ESP</text>
-<rect x="178" y="68" width="134" height="76" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="245" y="96" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">2. Bootloader</text>
-<text x="245" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">GRUB / sd-boot</text>
-<text x="245" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">or UKI EFISTUB</text>
-<rect x="338" y="64" width="136" height="84" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="406" y="94" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">3. Linux Kernel</text>
-<text x="406" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">decompresses</text>
-<text x="406" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">mounts tmpfs</text>
-<rect x="500" y="68" width="136" height="76" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="568" y="96" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">4. initramfs</text>
-<text x="568" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">LUKS + NVMe mod</text>
-<text x="568" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">exec switch_root</text>
-<rect x="662" y="68" width="132" height="76" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="728" y="96" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">5. PID 1 Init</text>
-<text x="728" y="116" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">systemd / OpenRC</text>
-<text x="728" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">services -> login</text>
-<line x1="152" y1="106" x2="176" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="312" y1="106" x2="336" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="474" y1="106" x2="498" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="636" y1="106" x2="660" y2="106" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="130" y="186" width="560" height="52" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="410" y="210" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#1f2a36">Kernel Command Line: root=UUID=... rw quiet console=ttyS0 init=/sbin/init</text>
-<text x="410" y="228" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">if PID 1 exits or rootfs fails to mount, the kernel immediately halts with a panic</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Linux UEFI boot chain from hardware power-on and UEFI firmware reading the FAT32 ESP, to bootloader GRUB or systemd-boot loading vmlinuz and initramfs, mounting real rootfs via switch_root, and launching PID 1 init" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Linux UEFI Boot Chain: Power-On to PID 1</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Firmware initialization, FAT32 ESP bootloader, kernel &amp; initramfs handoff, switch_root, and userspace init</text>
+<path d="M 188 127 H 321" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="214.0" y="111.0" width="82" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="255" y="130.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">read ESP</text>
+<path d="M 478 127 H 615" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="506.0" y="111.0" width="82" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="547" y="130.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">exec EFI</text>
+<path d="M 697 210 V 236 H 116 V 267" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="318.0" y="220.0" width="176" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="406" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">load vmlinuz + initrd</text>
+<path d="M 192 311 H 321" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="216.0" y="295.0" width="82" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="257" y="314.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">unlock /</text>
+<path d="M 482 311 H 615" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="483.0" y="295.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="549" y="314.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">exec /sbin/init</text>
+<rect x="40" y="88" width="148" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="51.0" y="97.0" width="59.0" height="26.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="118.0" y="97.0" width="59.0" height="26.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="51.0" y="131.0" width="59.0" height="26.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<rect x="118.0" y="131.0" width="59.0" height="26.0" rx="4" fill="#e8eef5" stroke="#b7791f" stroke-width="1.1"/>
+<text x="114.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Power-On &amp; UEFI</text>
+<text x="114.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">POST, NVRAM BootOrder</text>
+<path d="M 326 99 L 326 155 A 76.0 11 0 0 0 478 155 L 478 99 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 326 118.6 A 76.0 9.35 0 0 0 478 118.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 326 138.2 A 76.0 9.35 0 0 0 478 138.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="402.0" cy="99" rx="76.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="402.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. FAT32 ESP</text>
+<text x="402.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/EFI/BOOT/BOOTX64.EFI</text>
+<rect x="620" y="88" width="154" height="78" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="697.0" cy="127.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 685.0 127.0 H 709.0 M 697.0 115.0 V 139.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="634" cy="100" r="2.2" fill="#22c55e"/>
+<circle cx="642" cy="100" r="2.2" fill="#3b82f6"/>
+<text x="697.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Bootloader</text>
+<text x="697.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">GRUB / systemd-boot</text>
+<path d="M 116.0 283.0 L 144.0 297.0 L 116.0 311.0 L 88.0 297.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 88.0 297.0 L 116.0 311.0 L 116.0 339.0 L 88.0 325.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 144.0 297.0 L 116.0 311.0 L 116.0 339.0 L 144.0 325.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="116.0" cy="297.0" r="3.5" fill="#7c3aed"/>
+<text x="116.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">4. Kernel + initramfs</text>
+<text x="116.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">vmlinuz + early userland</text>
+<rect x="326" y="272" width="156" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="336" y="282" width="136" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="344" cy="289" r="2.5" fill="#22c55e"/>
+<circle cx="353" cy="289" r="2.5" fill="#2f855a"/>
+<rect x="338.0" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="360.3" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="382.7" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="405.0" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="427.3" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="449.7" y="304" width="20.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="404.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">5. switch_root</text>
+<text x="404.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Mount real / &amp; pivot</text>
+<rect x="620" y="272" width="154" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="632" y="283" width="130" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="286" x2="637" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="286" x2="642" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="286" x2="647" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="286" x2="652" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="285.5" width="80" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="756" cy="289" r="2.3" fill="#22c55e"/>
+<rect x="632" y="301" width="130" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="304" x2="637" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="304" x2="642" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="304" x2="647" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="304" x2="652" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="303.5" width="80" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="756" cy="307" r="2.3" fill="#3b82f6"/>
+<rect x="632" y="319" width="130" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="322" x2="637" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="322" x2="642" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="322" x2="647" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="322" x2="652" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="321.5" width="80" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="756" cy="325" r="2.3" fill="#2f855a"/>
+<text x="697.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">6. PID 1 (init)</text>
+<text x="697.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">systemd / OpenRC / shell</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">UEFI reads the FAT32 ESP directly; initramfs prepares storage drivers before switch_root hands control to PID 1</text>
 </svg>

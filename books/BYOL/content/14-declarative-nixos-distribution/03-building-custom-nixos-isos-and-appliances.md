@@ -1,107 +1,104 @@
 # Building Custom NixOS ISOs and Appliances
 
-In [Chapter 10](../10-iso-creation-and-installation/02-embedding-bootloader-kernel-squashfs.md), you assembled a bootable hybrid ISO by manually compiling a kernel, packing an initramfs, compressing a root filesystem into SquashFS, and running `xorriso`. NixOS turns that entire image-assembly pipeline into a pure derivation: the same `flake.nix` that defines your installed system can also emit a live ISO, a cloud VM image, or a declaratively partitioned bare-metal disk image.
+Because a NixOS configuration evaluates to a complete, self-contained closure in `/nix/store`, generating bootable live ISOs, cloud VM images, and embedded appliances requires no imperative `chroot` scripts or loopback image mutations. Upstream `nixpkgs` provides image-builder modules that assemble SquashFS filesystems, EFI System Partitions, and `xorriso` ISO images as pure derivations.
 
-## Compiling a Custom Live ISO Directly from a Flake
+## Declarative Live ISOs
 
-`nixpkgs` ships reusable image-builder modules under `nixos/modules/installer/cd-dvd/`. Importing `installation-cd-minimal.nix` wires up the live stage-1 initrd, SquashFS compression of the `/nix/store` closure, UEFI and legacy BIOS bootloaders, and `xorriso` ISO mastering automatically.
+Importing `nixos/modules/installer/cd-dvd/installation-cd-minimal.nix` (or `iso-image.nix` directly for a completely custom environment without NixOS installer tooling) exposes `config.system.build.isoImage`.
 
 ```nix
-# flake.nix excerpt adding an ISO output
+# hosts/kestrel-iso/configuration.nix
+{ config, lib, pkgs, modulesPath, ... }:
+
 {
-  description = "BYOL Custom NixOS Live ISO";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
+  imports = [
+    "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
+  ];
 
-  outputs = { self, nixpkgs }:
-    let
-      system = "x86_64-linux";
-      isoSystem = nixpkgs.lib.nixosSystem {
-        inherit system;
-        modules = [
-          "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-          ./profiles/base.nix
-          ({ pkgs, lib, ... }: {
-            byol.profile.role = "minimal";
-            networking.hostName = "byol-live";
+  networking.hostName = "kestrel-live";
+  isoImage.volumeID = "KESTREL_2605_X86_64";
+  isoImage.squashfsCompression = "zstd -Xcompression-level 15";
 
-            # Fast, high-ratio SquashFS compression for smaller ISOs
-            isoImage.squashfsCompression = "zstd -Xcompression-level 15";
-            isoImage.volumeID = "BYOL_NIXOS_LIVE";
-            isoImage.isoBaseName = "byol-nixos";
+  # Pre-populate SSH keys for headless rescue or automated provisioning
+  users.users.nixos.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyForAutomatedProvisioning"
+  ];
 
-            # Pre-bake recovery and hardware inspection utilities
-            environment.systemPackages = with pkgs; [
-              btrfs-progs
-              dosfstools
-              gptfdisk
-              nvme-cli
-              parted
-            ];
+  # Include custom diagnostics and offline install dependencies
+  environment.systemPackages = with pkgs; [
+    curl
+    jq
+    nvme-cli
+    parted
+    tcpdump
+  ];
 
-            # Keep the live image lightweight by omitting local docs
-            documentation.enable = lib.mkForce false;
-          })
-        ];
-      };
-    in
-    {
-      packages.${system}.iso = isoSystem.config.system.build.isoImage;
-    };
+  # Embed an additional flake or target closure inside the ISO's /nix/store
+  # so air-gapped installs succeed without network access
+  isoImage.storeContents = [
+    pkgs.hello
+  ];
 }
 ```
 
-Running `nix build .#iso` evaluates the closure, builds the SquashFS image containing every referenced store path, packages the EFI System Partition and El Torito boot catalog, and writes the final `.iso` to `./result/iso/byol-nixos-*.iso`.
+Expose the ISO in `flake.nix` as a `nixosConfigurations` entry and build it with a single command:
 
-> [!NOTE]
-> Because `system.build.isoImage` is a standard Nix derivation, rebuilding the ISO after adding a single CLI tool reuses every unchanged store path from `/nix/store` and only regenerates the SquashFS and ISO layers.
+```bash
+# Build the bootable ISO derivation
+nix build .#nixosConfigurations.kestrel-iso.config.system.build.isoImage
 
-## Declarative Disk Partitioning with `disko`
+# Locate the resulting ISO inside ./result/iso/
+ls -lh result/iso/
+```
 
-Traditional installers separate OS configuration from disk layout: you click through a partitioner or maintain fragile `sfdisk` shell scripts before installing packages. **Disko** extends the NixOS module system so GPT tables, EFI System Partitions, Btrfs subvolumes, and `/etc/fstab` mount entries are generated from one Nix file.
+Test the generated ISO immediately in QEMU with UEFI firmware:
+
+```bash
+qemu-system-x86_64 \
+  -m 2048 \
+  -enable-kvm \
+  -bios /usr/share/edk2/x64/OVMF.4m.fd \
+  -cdrom result/iso/*.iso \
+  -nographic \
+  -serial mon:stdio
+```
+
+> [!TIP]
+> During rapid iteration, set `isoImage.squashfsCompression = "lz4";` or `"zstd -Xcompression-level 3"`. High-ratio `xz` or `zstd -19` compression can spend several minutes compressing the rootfs on every test build; reserve maximum compression for release CI.
+
+## Appliance Images with `systemd-repart` and `disko`
+
+For cloud VMs, edge appliances, and single-board computers, distributions increasingly ship pre-partitioned raw GPT disk images rather than interactive installers. NixOS supports two complementary declarative mechanisms:
+
+1. **`image.repart` (`nixos/modules/image/repart.nix`)**: Uses `systemd-repart` at build time to construct a reproducible GPT disk image with an ESP, a `dm-verity`-protected `/usr` partition, and an encrypted or auto-expanding root/state partition on first boot.
+2. **`disko` (`nix-community/disko`)**: Declares GPT partitions, LUKS encryption, LVM/ZFS/Btrfs subvolumes, and mount points in Nix, generating both the partitioning script for live installs and standalone `.raw`/`.qcow2` disk images (`config.system.build.diskoImages`).
 
 ```nix
-# disko/standard-gpt.nix
+# Minimal disko layout for an EFI appliance image
 {
-  disko.devices = {
-    disk.main = {
-      type = "disk";
-      device = "/dev/vda";
-      content = {
-        type = "gpt";
-        partitions = {
-          ESP = {
-            priority = 1;
-            name = "ESP";
-            start = "1M";
-            end = "512M";
-            type = "EF00";
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
-              mountOptions = [ "umask=0077" ];
-            };
+  disko.devices.disk.main = {
+    type = "disk";
+    device = "/dev/vda";
+    imageSize = "4G";
+    content = {
+      type = "gpt";
+      partitions = {
+        ESP = {
+          size = "512M";
+          type = "EF00";
+          content = {
+            type = "filesystem";
+            format = "vfat";
+            mountpoint = "/boot";
+            mountOptions = [ "umask=0077" ];
           };
-          root = {
-            size = "100%";
-            content = {
-              type = "btrfs";
-              extraArgs = [ "-f" ];
-              subvolumes = {
-                "@root" = {
-                  mountpoint = "/";
-                  mountOptions = [ "compress=zstd" "noatime" ];
-                };
-                "@nix" = {
-                  mountpoint = "/nix";
-                  mountOptions = [ "compress=zstd" "noatime" ];
-                };
-                "@var-log" = {
-                  mountpoint = "/var/log";
-                  mountOptions = [ "compress=zstd" "noatime" ];
-                };
-              };
-            };
+        };
+        root = {
+          size = "100%";
+          content = {
+            type = "filesystem";
+            format = "ext4";
+            mountpoint = "/";
           };
         };
       };
@@ -110,88 +107,28 @@ Traditional installers separate OS configuration from disk layout: you click thr
 }
 ```
 
-Separating `@nix` into its own Btrfs subvolume lets you take snapshots of `@root` or wipe ephemeral root state on boot without discarding the immutable `/nix/store`.
+### Multi-Format VM and Cloud Outputs
 
-## Verified Boot and Immutable Appliance Patterns
+Built-in virtualisation modules (`amazon-image.nix`, `google-compute-image.nix`, `azure-image.nix`, `proxmox-image.nix`) and `nixos-generators` convert any `nixosConfiguration` into `.qcow2`, `.vmdk`, `.vhd`, or ARM64 SD card images (`.img.zst`) with cloud-init and virtio drivers preconfigured.
 
-For edge appliances and workstations that require cryptographic boot integrity (extending the chain of trust from [Chapter 9](../09-security-foundations/03-secure-boot-and-chain-of-trust.md)), NixOS integrates cleanly with UEFI Secure Boot via **Lanzaboote** and systemd-based Unified Kernel Images (UKIs):
+## Cross-Compilation vs. Emulated and Remote Builds
 
-| Appliance Layer | Traditional BYOL Mechanism | Declarative NixOS Equivalent |
-| :--- | :--- | :--- |
-| Bootloader & UKI | Manual `ukify` + `sbsign` scripts | `lanzaboote` module signing every generation's UKI automatically |
-| Disk Layout | Imperative `parted` + `mkfs` scripts | `disko.devices` generating both partition script and `fileSystems` |
-| Root Filesystem | Mutable `/etc` and `/var` | Ephemeral `tmpfs` or rolled-back Btrfs `@root` + persistent `/nix` |
-| System Updates | `pacman`/`apt` in-place mutation | Atomic generation switch (`nixos-rebuild switch` or `systemd-sysupdate`) |
+When building `aarch64-linux` or `riscv64-linux` images from an `x86_64-linux` workstation, choose among three strategies:
 
-```nix
-# Example Lanzaboote configuration snippet for signed UKIs
-{ lib, ... }:
+1. **Remote builders (`nix.buildMachines`)**: Offload builds over SSH to native ARM64/RISC-V hardware. Fastest and avoids cross-compilation edge cases.
+2. **`binfmt_misc` QEMU user-mode emulation**: Enable `boot.binfmt.emulatedSystems = [ "aarch64-linux" ];` on the build host. Nix runs native ARM64 derivations transparently through QEMU user-mode—simple and reliable, though slower for large C++/Rust compiles.
+3. **True cross-compilation (`nixpkgs.crossSystem`)**: Set `nixpkgs.buildPlatform = "x86_64-linux"; nixpkgs.hostPlatform = "aarch64-linux";`. Produces fast builds on x86_64, though individual third-party packages may occasionally need cross-compilation fixes.
 
-{
-  boot.loader.systemd-boot.enable = lib.mkForce false;
-  boot.lanzaboote = {
-    enable = true;
-    pkiBundle = "/var/lib/sbctl";
-  };
-}
+```bash
+# Build an aarch64-linux SD/ISO image from an x86_64 host configured with binfmt_misc
+nix build .#nixosConfigurations.kestrel-arm64-iso.config.system.build.isoImage
 ```
 
 > [!WARNING]
-> Before enabling UEFI Secure Boot enforcement in firmware, enroll your custom Platform Key (PK), Key Exchange Key (KEK), and Signature Database (db) keys while firmware is in Setup Mode, and test booting a signed generation at least once.
+> Building full NixOS ISOs or disk images inside a QEMU/VM builder requires substantial `/tmp` and `/var/lib/nix` space because `mksquashfs` and `systemd-repart` stage multi-gigabyte images during the build. Ensure the build directory is backed by disk rather than a small `tmpfs`, or set `TMPDIR` for the `nix-daemon` service to a volume with at least 20 GiB free.
 
-## Generating Multiple Image Formats from One Configuration
+### Common Failure Modes
 
-Beyond live ISOs, community tooling such as `nixos-generators` (or built-in `nixpkgs` image modules) compiles the exact same NixOS configuration into target-specific formats:
-
-- **QEMU/KVM (`qcow2`)**: Import `${nixpkgs}/nixos/modules/virtualisation/qemu-vm.nix` and build `.config.system.build.vm` for instant local VM launches that share the host `/nix/store` over virtiofs.
-- **Raw Disk Image (`raw-efi`)**: Import `disko`'s image builder (`system.build.diskoImages`) to produce a pre-partitioned raw image ready to flash directly onto NVMe or SD media.
-- **OCI Container (`docker`)**: Build minimal service closures with `pkgs.dockerTools.buildLayeredImage` sharing the same pinned `pkgs` revision as your host OS.
-
-## Hands-On Lab: Build and Boot a Custom NixOS Live ISO in QEMU
-
-This lab builds the custom live ISO defined above and boots it inside QEMU to verify the SquashFS root, kernel version, and pre-installed tools.
-
-### Step 1: Build the ISO Derivation
-
-```bash
-cd /tmp/byol-nix-lab
-# Ensure flake.nix exposes packages.x86_64-linux.iso
-nix build .#iso --print-build-logs
-ls -lh result/iso/
-```
-
-### Step 2: Inspect the ISO Layout Without Booting
-
-Verify that the output is a hybrid ISO containing an El Torito boot catalog and SquashFS payload:
-
-```bash
-ISO_PATH=$(ls result/iso/*.iso | head -n 1)
-file "$ISO_PATH"
-xorriso -indev "$ISO_PATH" -toc 2>/dev/null | head -n 25
-```
-
-### Step 3: Boot the Live ISO in QEMU
-
-```bash
-qemu-system-x86_64 \
-  -m 2048 \
-  -smp 2 \
-  -cdrom "$ISO_PATH" \
-  -nographic \
-  -serial mon:stdio
-```
-
-Once the live shell appears, verify your custom profile settings inside the guest:
-
-```bash
-hostname
-uname -r
-which nvme parted gdisk
-df -h / /nix/.ro-store
-```
-
-You should see `byol-live`, your selected kernel release, all pre-baked disk tools, and the read-only SquashFS mounted under `/nix/.ro-store` overlaid with a writable tmpfs.
-
-## Next Steps
-
-Building an ISO proves the image boots once; maintaining a custom distribution over time requires automated multi-VM integration tests, binary caching, and safe fleet rollouts. Continue to [Declarative Testing and Fleet Deployment](./04-declarative-testing-and-fleet-deployment.md).
+- **Boot failure on custom kernels**: Custom `boot.kernelPackages` configurations that strip `iso9660`, `squashfs`, `overlay`, or `vfat` modules prevent the live ISO stage-1 initrd from mounting the SquashFS image. Verify `boot.initrd.supportedFilesystems` includes `"iso9660"`, `"squashfs"`, `"overlay"`, and `"vfat"`.
+- **Missing `nixos` user or passwordless `sudo` in custom ISOs**: Importing `iso-image.nix` directly (instead of `installation-cd-minimal.nix`) does not create the `nixos` user or enable serial console autologin. Explicitly define a user with SSH keys or `services.getty.autologinUser` for headless appliances.
+- **Unbootable appliance image on bare metal**: VM-oriented profiles often include only `virtio_blk` and `virtio_pci` in `boot.initrd.availableKernelModules`. For bare-metal appliances, include `ahci`, `nvme`, `xhci_pci`, `usb_storage`, and `sd_mod` in `boot.initrd.availableKernelModules`.

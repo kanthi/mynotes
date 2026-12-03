@@ -1,23 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="Hybrid live Linux ISO image layout created by xorriso combining MBR BIOS boot code, FAT32 EFI System Partition image, vmlinuz and initramfs, and compressed SquashFS rootfs mounted under an OverlayFS RAM upperdir" color-scheme="dark">
-<rect width="820" height="310" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Hybrid Live ISO Layout &amp; OverlayFS Runtime Mount</text>
-<rect x="28" y="54" width="764" height="86" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="46" y="76" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#e6edf5">Hybrid ISO9660 Image (xorriso — boots on USB, Optical, BIOS &amp; UEFI)</text>
-<rect x="46" y="88" width="132" height="38" rx="5" fill="#11161d" stroke="#7fa7d9"/>
-<text x="112" y="111" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">MBR / GPT</text>
-<rect x="190" y="88" width="160" height="38" rx="5" fill="#11161d" stroke="#7fa7d9"/>
-<text x="270" y="111" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">efiboot.img (FAT)</text>
-<rect x="362" y="88" width="180" height="38" rx="5" fill="#11161d" stroke="#7fa7d9"/>
-<text x="452" y="111" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">vmlinuz + initrd</text>
-<rect x="554" y="88" width="220" height="38" rx="5" fill="#11161d" stroke="#ff7b6b" stroke-width="1.8"/>
-<text x="664" y="111" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">rootfs.squashfs (RO)</text>
-<rect x="120" y="176" width="240" height="64" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="240" y="202" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">lowerdir: SquashFS (RO)</text>
-<text x="240" y="222" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">zstd-compressed OS image</text>
-<rect x="460" y="176" width="240" height="64" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-<text x="580" y="202" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">upperdir: tmpfs (RAM RW)</text>
-<text x="580" y="222" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">captures live writes on the fly</text>
-<line x1="664" y1="126" x2="290" y2="174" stroke="#7fa7d9" stroke-width="1.5" marker-end="url(#a)"/>
-<text x="410" y="280" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">OverlayFS merges read-only SquashFS + writable tmpfs into a live / before switch_root</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Hybrid live Linux ISO image layout created by xorriso combining MBR BIOS boot code, FAT32 EFI System Partition image, vmlinuz and initramfs, and compressed SquashFS rootfs mounted under an OverlayFS RAM upperdir" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Hybrid Live ISO &amp; OverlayFS Stack</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">xorriso hybrid image layout with dual BIOS/UEFI boot and writable RAM overlay</text>
+<path d="M 388 124 H 461" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 388 214 C 425 214, 425 130, 461 130" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 601 122 H 636" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 388 304 C 430 304, 430 144, 636 144" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<path d="M 713 200 V 294" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 388 394 H 461" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="386.0" y="378.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="424" y="397.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">loop ro</text>
+<rect x="28" y="86" width="360" height="76" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="42" y="75" width="130" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="107.0" y="89.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">SECTOR 0 / MBR</text>
+<text x="50" y="116" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">BIOS Boot Code (ISOHYBRID)</text>
+<text x="50" y="134" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">isohdpfx.bin -&gt; isolinux / GRUB</text>
+<text x="50" y="153" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Boots legacy BIOS &amp; USB dd images</text>
+<rect x="28" y="176" width="360" height="76" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="42" y="165" width="132" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="108.0" y="179.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">EL TORITO / ESP</text>
+<text x="50" y="206" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">FAT32 EFI System Partition</text>
+<text x="50" y="224" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">/EFI/BOOT/BOOTX64.EFI</text>
+<text x="50" y="243" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">UEFI firmware loads GRUB / systemd-boot</text>
+<rect x="28" y="266" width="360" height="76" rx="10" fill="#2a3140" stroke="#8b7aa8" stroke-width="1.5"/>
+<rect x="42" y="255" width="130" height="22" rx="5" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="107.0" y="269.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">ISO9660 /BOOT</text>
+<text x="50" y="296" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Kernel &amp; Initial RAM Disk</text>
+<text x="50" y="314" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">/boot/vmlinuz + /boot/initramfs.img</text>
+<text x="50" y="333" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Loads squashfs &amp; overlay kernel modules</text>
+<rect x="28" y="356" width="360" height="76" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="42" y="345" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="107.0" y="359.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">ISO9660 /LIVE</text>
+<text x="50" y="386" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Compressed Root Filesystem</text>
+<text x="50" y="404" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">/live/filesystem.squashfs (xz/zstd)</text>
+<text x="50" y="423" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Read-only immutable base OS image</text>
+<rect x="465" y="86" width="136" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="476.0" y="95.0" width="53.0" height="23.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="537.0" y="95.0" width="53.0" height="23.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="476.0" y="126.0" width="53.0" height="23.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<rect x="537.0" y="126.0" width="53.0" height="23.0" rx="4" fill="#363d4a" stroke="#fbbf24" stroke-width="1.1"/>
+<text x="533.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Firmware &amp; Boot</text>
+<text x="533.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">BIOS or UEFI</text>
+<rect x="640" y="86" width="146" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="652" y="97" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="657" y1="100" x2="657" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="100" x2="662" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="100" x2="667" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="100" x2="672" y2="106" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="682" y="99.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="103" r="2.3" fill="#4ade80"/>
+<rect x="652" y="115" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="657" y1="118" x2="657" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="118" x2="662" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="118" x2="667" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="118" x2="672" y2="124" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="682" y="117.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="121" r="2.3" fill="#60a5fa"/>
+<rect x="652" y="133" width="122" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="657" y1="136" x2="657" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="136" x2="662" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="136" x2="667" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="136" x2="672" y2="142" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="682" y="135.5" width="72" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="139" r="2.3" fill="#a78bfa"/>
+<text x="713.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">initramfs Pivot</text>
+<text x="713.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">mounts live media</text>
+<rect x="465" y="226" width="320" height="60" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="479" y="215" width="130" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="544.0" y="229.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">UPPERDIR (RW)</text>
+<text x="487" y="256" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">tmpfs in RAM</text>
+<text x="487" y="274" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">upperdir=/run/overlay/upper</text>
+<rect x="465" y="298" width="320" height="60" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="479" y="287" width="130" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="544.0" y="301.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">MERGED (/)</text>
+<text x="487" y="328" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Unified Live Root (OverlayFS)</text>
+<text x="487" y="346" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">mount -t overlay overlay /sysroot</text>
+<rect x="465" y="370" width="320" height="60" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="479" y="359" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="544.0" y="373.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">LOWERDIR (RO)</text>
+<text x="487" y="400" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">SquashFS Loop Mount</text>
+<text x="487" y="418" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">lowerdir=/run/live/rootfs</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">xorriso packs BIOS, UEFI, kernel, and SquashFS into one image; OverlayFS merges RO root with RW tmpfs</text>
 </svg>

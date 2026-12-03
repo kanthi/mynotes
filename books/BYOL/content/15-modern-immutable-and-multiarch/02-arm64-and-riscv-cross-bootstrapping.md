@@ -4,171 +4,145 @@ title: 'ARM64 and RISC-V Cross-Bootstrapping'
 
 # ARM64 and RISC-V Cross-Bootstrapping
 
-An operating system built only for `x86_64` misses cloud ARM servers, edge single-board computers (SBCs), laptops, and the rapidly growing `riscv64` ecosystem. Moving from `x86_64` to **`aarch64`** and **`riscv64`** changes three things at once: your compiler target triples and ABI flags, how firmware discovers hardware (**Device Tree** vs. **UEFI + ACPI**), and how you validate images using **QEMU** user-mode and full-system emulation.
+Building a Linux distribution for ARM64 (`aarch64`) or 64-bit RISC-V (`riscv64`) on an `x86_64` workstation or CI runner requires bridging three distinct layers: the cross-compiler and sysroot toolchain, the target ISA ABI baseline, and the platform firmware contract. While userland ELF binaries only care about the CPU instruction set and C library ABI, a bootable disk image depends on whether the board speaks Device Tree with U-Boot and OpenSBI or UEFI with ACPI.
 
 ![Cross-bootstrapping pipeline from x86_64 host toolchain to ARM64 and RISC-V target images, comparing Device Tree and U-Boot against UEFI and ACPI, validated with QEMU user-mode and full-system emulation](../../images/diagram-multiarch-cross-qemu.svg)
 
-## Architecture Triples, ISAs, and ABIs
+## Cross-Compilation Toolchains and Sysroots
 
-Every cross-toolchain encodes CPU architecture, vendor, OS, and C library ABI in its target triple (extending the pattern established in [Chapter 3](../03-the-toolchain/01-what-a-toolchain-is.md) and [Chapter 7.3](../07-package-build-pipeline/03-cross-compilation-of-packages.md)):
+In a Canadian or standard cross-build, the **build** machine (`x86_64-pc-linux-gnu`) executes the compiler to emit binaries for the **host/target** architecture (`aarch64-unknown-linux-gnu` or `riscv64-unknown-linux-gnu`). A cross-compiler alone is insufficient; it must be paired with a **sysroot** containing the target's C library (`glibc` or `musl`), kernel headers (`linux-headers`), and target-compiled shared libraries.
 
-| Architecture | Target Triple (`musl` / `glibc`) | Kernel `ARCH` | Standard ABI / ISA Baseline | Dynamic Linker Path |
-| :--- | :--- | :--- | :--- | :--- |
-| **`x86_64`** | `x86_64-byol-linux-musl` / `-gnu` | `x86_64` | `LP64`, SSE2 baseline | `/lib/ld-musl-x86_64.so.1` |
-| **`aarch64` (ARM64)** | `aarch64-byol-linux-musl` / `-gnu` | `arm64` | `LP64` (ARMv8.0-A + NEON/FP) | `/lib/ld-musl-aarch64.so.1` |
-| **`riscv64` (RISC-V 64)** | `riscv64-byol-linux-musl` / `-gnu` | `riscv` | `rv64gc` (`IMAFDC`) + `lp64d` (hardware double-float) | `/lib/ld-musl-riscv64.so.1` |
+Passing `--sysroot=/opt/sysroot/riscv64` redirects the compiler and linker away from `/usr/include` and `/usr/lib` on the `x86_64` build machine. Build systems such as Meson and CMake require explicit cross-definition files so they do not execute compiled test binaries on the build host or invoke the host's `pkg-config` database.
 
-> [!WARNING]
-> Note the naming mismatch in kernel builds: `aarch64` userspace triples map to `ARCH=arm64` in the Linux kernel Makefile, while `riscv64` triples map to `ARCH=riscv`. Passing `ARCH=aarch64` or `ARCH=riscv64` to `make` will fail immediately.
+```ini
+# meson-riscv64.ini
+[binaries]
+c = 'riscv64-linux-gnu-gcc'
+cpp = 'riscv64-linux-gnu-g++'
+ar = 'riscv64-linux-gnu-ar'
+strip = 'riscv64-linux-gnu-strip'
+pkg-config = 'riscv64-linux-gnu-pkg-config'
 
-When configuring GCC for RISC-V, pass explicit ISA and ABI flags so every library (`musl`, `glibc`, OpenSSL) agrees on floating-point calling conventions:
+[built-in options]
+c_args = ['--sysroot=/opt/sysroot/riscv64', '-march=rv64gc', '-mabi=lp64d']
+c_link_args = ['--sysroot=/opt/sysroot/riscv64']
+
+[host_machine]
+system = 'linux'
+cpu_family = 'riscv64'
+cpu = 'riscv64'
+endian = 'little'
+```
+
+Invoke Meson using the cross-file and isolated `pkg-config` environment:
 
 ```bash
-# Example configure flags for a RISC-V 64-bit general-purpose cross-GCC
-../gcc-14.1.0/configure \
-    --target=riscv64-byol-linux-musl \
-    --with-arch=rv64gc \
-    --with-abi=lp64d \
-    --with-sysroot="$SYSROOT" \
-    --enable-languages=c,c++ \
-    --disable-multilib
+export PKG_CONFIG_SYSROOT_DIR=/opt/sysroot/riscv64
+export PKG_CONFIG_LIBDIR=/opt/sysroot/riscv64/usr/lib/pkgconfig:/opt/sysroot/riscv64/usr/share/pkgconfig
+unset PKG_CONFIG_PATH
+
+meson setup build-riscv64 --cross-file meson-riscv64.ini --prefix=/usr
+meson compile -C build-riscv64
+DESTDIR=/opt/sysroot/riscv64 meson install -C build-riscv64
 ```
 
-## Hardware Discovery: Device Tree vs. ACPI/UEFI
+## Target ISA Baselines: ARM64 and RISC-V Profiles
 
-On `x86_64` PCs, BIOS/UEFI hands the kernel **ACPI** tables and a PCIe bus that enumerates devices dynamically. Embedded `aarch64` and `riscv64` boards lack standardized hardware probing for on-SoC buses (I2C, SPI, GPIO, UART, clock controllers). They use a **Device Tree (`.dtb`)** instead.
+Choosing the minimum CPU baseline is an irreversible ABI decision for binary package repositories. Targeting too old a baseline forfeits critical hardware instructions; targeting too new a baseline breaks older boards with `SIGILL`.
 
-### Device Tree Source (`.dts`) and Blobs (`.dtb`)
-
-A Device Tree is a static hierarchical hardware description compiled by `dtc` (Device Tree Compiler) from human-readable `.dts` / `.dtsi` source files into a compact binary `.dtb`:
-
-```dts
-/* Minimal board UART and memory description in a .dts file */
-/dts-v1/;
-
-/ {
-    compatible = "byol,virt-board";
-    #address-cells = <2>;
-    #size-cells = <2>;
-
-    memory@80000000 {
-        device_type = "memory";
-        reg = <0x0 0x80000000 0x0 0x40000000>; /* 1 GiB at 0x80000000 */
-    };
-
-    soc {
-        serial@10000000 {
-            compatible = "ns16550a";
-            reg = <0x0 0x10000000 0x0 0x100>;
-            clock-frequency = <3686400>;
-        };
-    };
-};
-```
-
-```bash
-# Compile .dts -> .dtb and decompile an existing .dtb back to readable source
-dtc -I dts -O dtb -o board.dtb board.dts
-dtc -I dtb -O dts -o inspected.dts /boot/dtbs/board.dtb
-```
-
-### Firmware Standards Compared: U-Boot vs. EBBR / SBBR
-
-| Boot Ecosystem | Bootloader / Firmware | Hardware Description | Typical Target Hardware |
+| Architecture | Baseline Profile | Key Extensions | Practical 2025–2026 Target |
 | :--- | :--- | :--- | :--- |
-| **Classic Embedded** | **U-Boot** (`SPL` -> `u-boot.bin`) + `extlinux.conf` or FIT image | `.dtb` loaded from `/boot/dtbs/` | Raspberry Pi, StarFive VisionFive 2, custom SoC boards |
-| **Arm EBBR (Embedded Base Boot)** | U-Boot or EDK2 implementing UEFI Boot Services | `.dtb` passed via UEFI Configuration Table | Modern SBCs running standard `systemd-boot` / GRUB |
-| **Arm SBBR / RISC-V Server** | **EDK2 UEFI** (+ TF-A / OpenSBI) | **ACPI** tables (vendor-neutral) | AWS Graviton, Ampere Altra, generic server VMs |
+| **ARM64** | `armv8-a` | NEON, FP, CRC32 (optional in 8.0) | Universal compatibility across Pi 3/4/5, cloud VMs |
+| **ARM64** | `armv8.2-a` | LSE atomics, FP16, dot-product | Cloud servers (Graviton, Ampere Altra) |
+| **RISC-V** | `rv64gc` (`RVA20`) | IMAFD + C compressed instructions, `lp64d` | Legacy SBCs (StarFive VisionFive 2) |
+| **RISC-V** | `RVA23U64` | Vector 1.0 (`V`), `Zba`/`Zbb`/`Zbs`, crypto | Modern Linux distro baseline (2025+) |
 
-> [!TIP]
-> Supporting **EBBR** (U-Boot providing a UEFI environment + `.dtb`) lets your BYOL distribution use the exact same `grub-mkimage -O arm64-efi` or `systemd-boot` EFI flow across laptops, VMs, and SBCs while still honoring board-specific Device Trees.
+> [!NOTE]
+> On ARM64, Large System Extensions (LSE) atomics introduced in ARMv8.1-A provide single-instruction atomic compare-and-swap (`cas`, `ldadd`) instead of `ldxr`/`stxr` load-linked/store-conditional loops. Compiling with `-moutline-atomics` (default in modern GCC and Clang) emits runtime feature-detection stubs that use LSE on capable silicon while remaining compatible with ARMv8.0-A CPUs.
 
-## Cross-Compiling the Linux Kernel for ARM64 and RISC-V
+## Firmware Contracts: Device Tree vs. UEFI and ACPI
 
-Unlike `x86_64` (`bzImage`), `arm64` and `riscv` kernels build an uncompressed or EFI-stub **`Image`** alongside board `.dtb` files:
+Unlike `x86_64`, where BIOS/UEFI and ACPI tables standardize hardware discovery across virtually every motherboard, ARM64 and RISC-V split into two firmware ecosystems:
+
+### Embedded SoCs: U-Boot, OpenSBI, and Device Tree
+
+Single-board computers and embedded SoCs lack standardized hardware probing for I2C, SPI, clock trees, and pin-muxing. Instead, the bootloader passes a compiled **Flattened Device Tree Blob (`.dtb`)** to the kernel at boot:
+
+- **ARM64 SoCs**: Boot ROM loads **ARM Trusted Firmware (TF-A)** (EL3) and **U-Boot** (EL2), which initializes DRAM, reads `extlinux.conf` or a FIT image, and jumps to the Linux kernel with the `.dtb` address in register `x0`.
+- **RISC-V SoCs**: Boot ROM loads **OpenSBI** in Machine mode (`M-mode`) to provide standardized Supervisor Binary Interface (SBI) ecalls (console, IPI, timer, HSM), then chains into U-Boot (`S-mode`), which loads the kernel and `.dtb`.
+
+### Server and Workstation Platforms: SystemReady, UEFI, and ACPI
+
+Server-class ARM64 (Ampere, AWS Graviton) and standardized RISC-V server platforms implement **UEFI** (`EDK2`) and **ACPI** tables. A single generic kernel image and `systemd-boot` or GRUB EFI binary boots across vendors without per-board `.dtb` files.
 
 ```bash
-# 1. Cross-compile an ARM64 kernel + Device Tree blobs
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image dtbs modules
-make ARCH=arm64 INSTALL_MOD_PATH="$SYSROOT_ARM64" modules_install
-
-# 2. Cross-compile a RISC-V 64 kernel + Device Tree blobs
-make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- defconfig
-make ARCH=riscv CROSS_COMPILE=riscv64-linux-gnu- -j"$(nproc)" Image dtbs modules
-make ARCH=riscv INSTALL_MOD_PATH="$SYSROOT_RISCV" modules_install
+# Inspect whether a running ARM64/RISC-V system booted via Device Tree or ACPI
+if [ -d /sys/firmware/devicetree/base ]; then
+    tr '\0' '\n' < /sys/firmware/devicetree/base/compatible
+elif [ -d /sys/firmware/acpi/tables ]; then
+    ls /sys/firmware/acpi/tables
+fi
 ```
 
-## Testing Cross-Built Binaries with QEMU User-Mode & `binfmt_misc`
+## Validating with QEMU User-Mode and Full-System Emulation
 
-Before booting a full VM, **`qemu-user-static`** combined with the kernel's **`binfmt_misc`** handler lets your `x86_64` build host transparently execute `aarch64` or `riscv64` ELF binaries inside a target sysroot chroot—ideal for running `ldconfig`, `apk`, or package unit tests during cross-builds.
+Cross-bootstrapped artifacts require two tiers of validation before touching physical hardware: fast user-mode chroot execution for package builds, and full-system emulation for kernel, bootloader, and `initramfs` testing.
+
+### QEMU User-Mode with `binfmt_misc`
+
+The Linux kernel's `binfmt_misc` handler intercepts foreign ELF magic headers and transparently invokes `qemu-aarch64-static` or `qemu-riscv64-static`. Register the interpreter with the **`F` (fix-binary)** flag so the kernel opens the emulator binary *at registration time* from the host namespace; without `F`, entering a target `chroot` fails unless the emulator binary is copied inside the target rootfs.
 
 ```bash
-# 1. Verify kernel binfmt_misc registration for aarch64 and riscv64
-ls /proc/sys/fs/binfmt_misc/ | grep -E 'qemu-(aarch64|riscv64)'
+# Check binfmt_misc registration flags (look for 'F' in flags)
+cat /proc/sys/fs/binfmt_misc/qemu-riscv64
 
-# 2. Compile a static test binary for aarch64 and inspect its ELF machine header
-cat <<'EOF' > /tmp/arch_check.c
-#include <stdio.h>
-#include <sys/utsname.h>
-int main(void) {
-    struct utsname u;
-    uname(&u);
-    printf("Hello from machine=%s\n", u.machine);
-    return 0;
-}
-EOF
-
-aarch64-linux-gnu-gcc -static /tmp/arch_check.c -o /tmp/arch_check_arm64
-file /tmp/arch_check_arm64
-# Expected: ELF 64-bit LSB executable, ARM aarch64, statically linked
-
-# 3. Execute directly under qemu-aarch64-static (works even without binfmt_misc)
-qemu-aarch64-static /tmp/arch_check_arm64
+# Enter a cross-bootstrapped RISC-V rootfs directly from x86_64
+sudo chroot /opt/sysroot/riscv64 /bin/sh -c "uname -m && ldconfig"
 ```
 
-For dynamically linked sysroots, bind-mount `/dev`, `/proc`, and `/sys`, copy `qemu-aarch64-static` into `$SYSROOT/usr/bin/` (when not using kernel `F`-flag `binfmt_misc`), and run `chroot "$SYSROOT" /bin/sh`.
+### Full-System Emulation (`qemu-system-*`)
 
-## Hands-On Lab: Boot `aarch64` and `riscv64` Targets in Full-System QEMU
-
-Full-system emulation tests the entire boot firmware, Device Tree/ACPI handoff, kernel `Image`, and early initramfs.
-
-### Lab A: Boot an ARM64 System with EFI Firmware (`AAVMF`)
+User-mode emulation shares the host `x86_64` kernel and cannot test kernel modules, `systemd` device units, U-Boot, OpenSBI, or `initramfs` pivot-root scripts. Boot the complete target image under `qemu-system-aarch64` or `qemu-system-riscv64`:
 
 ```bash
-# Boot an ARM64 kernel + initramfs using QEMU's Cortex-A72 virt machine + UEFI
-qemu-system-aarch64 \
-    -machine virt \
-    -cpu cortex-a72 \
-    -m 1024 \
-    -smp 2 \
-    -bios /usr/share/AAVMF/AAVMF_CODE.fd \
-    -kernel "$BYOL_ARM64/boot/Image" \
-    -initrd "$BYOL_ARM64/boot/initramfs.img" \
-    -append "console=ttyAMA0 root=/dev/ram0 rw" \
-    -nographic
-```
-
-### Lab B: Boot a RISC-V 64 System with OpenSBI + Kernel `Image`
-
-RISC-V QEMU (`-machine virt`) bundles **OpenSBI** (Supervisor Binary Interface) as its default first-stage firmware (`-bios default`), which initializes M-mode traps and passes QEMU's auto-generated Device Tree in register `a1` directly to the Linux kernel in S-mode:
-
-```bash
-# Boot a RISC-V 64 kernel + initramfs using OpenSBI and virtio serial console
+# Boot a RISC-V 64-bit disk image with OpenSBI + U-Boot or direct kernel
 qemu-system-riscv64 \
-    -machine virt \
-    -cpu rv64 \
-    -m 1024 \
-    -smp 2 \
-    -bios default \
-    -kernel "$BYOL_RISCV/boot/Image" \
-    -initrd "$BYOL_RISCV/boot/initramfs.img" \
-    -append "console=ttyS0 root=/dev/ram0 rw" \
-    -nographic
+  -machine virt \
+  -cpu rv64 \
+  -m 2G \
+  -smp 4 \
+  -nographic \
+  -bios /usr/share/opensbi/lp64/generic/firmware/fw_dynamic.bin \
+  -kernel /opt/images/riscv64/Image \
+  -initrd /opt/images/riscv64/initramfs.img \
+  -append "console=ttyS0 root=/dev/vda2 rw" \
+  -drive file=/opt/images/riscv64/rootfs.raw,format=raw,if=virtio \
+  -netdev user,id=net0,hostfwd=tcp::2222-:22 \
+  -device virtio-net-pci,netdev=net0
 ```
 
-### Debugging Cross-Boot Failures Checklist
+```bash
+# Boot an ARM64 UEFI image using EDK2 AAVMF firmware
+qemu-system-aarch64 \
+  -machine virt \
+  -cpu cortex-a72 \
+  -m 2G \
+  -smp 4 \
+  -nographic \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd \
+  -drive if=pflash,format=raw,file=/tmp/aavmf_vars.fd \
+  -drive file=/opt/images/arm64/rootfs.raw,format=raw,if=virtio
+```
 
-- **Silent serial console (`-nographic` prints nothing):** Verify `console=ttyAMA0` on ARM64 `virt` (PL011 UART) vs. `console=ttyS0` on RISC-V `virt` (NS16550 UART), and add `earlycon` to the kernel command line.
-- **`Exec format error` inside chroot:** Either `qemu-<arch>-static` is missing inside the chroot or the dynamic linker `/lib/ld-musl-<arch>.so.1` does not exist inside `$SYSROOT`.
-- **Kernel panics before mounting root:** Inspect QEMU's virtual Device Tree by passing `-machine virt,dumpdtb=/tmp/virt.dtb` and running `dtc -I dtb -O dts /tmp/virt.dtb` to verify memory ranges, UART addresses, and `chosen/bootargs`.
+## Failure-Mode Analysis
+
+- **Host Header and Library Leakage**: If `PKG_CONFIG_PATH` remains set or `--sysroot` is omitted from linker flags, the build silently links against `/usr/lib/x86_64-linux-gnu` and fails late with `file in wrong format` or embeds host paths into `RPATH`. Always verify built ELF binaries with `readelf -h` (checking `Machine: AArch64` or `RISC-V`) and `readelf -d` (checking `NEEDED` and `RUNPATH`).
+- **Missing `binfmt_misc` `F` Flag in Containers**: CI runners executing `chroot` or `systemd-nspawn` inside a container fail with `exec format error` when `qemu-*-static` was registered on the host without `F`. Ensure `systemd-binfmt` or container setup registers `flags: F` (or `FP` to preserve `argv[0]`).
+- **Silent Boot Hang After `Starting kernel ...`**: On Device Tree boards, a mismatched serial console (`ttyAMA0` on PL011 vs `ttyS0` on 8250/16550 vs `ttySIF0`) or an unaligned `.dtb` load address produces zero serial output. Enable `earlycon` in the kernel command line during bring-up so console output appears before driver probing.
+- **`qemu-user` Multithreading Deadlocks**: Certain user-space runtimes (Go, Java, Rust `tokio` under heavy futex contention) can deadlock or trigger false `SIGSEGV` under `qemu-user` due to host-to-guest signal and memory-model translation differences. Never treat `qemu-user` test failures as definitive without reproducing on `qemu-system-*` or native silicon.
+
+## Related Chapters
+
+- [What a Toolchain Is](../03-the-toolchain/01-what-a-toolchain-is.md)
+- [The Bootstrap Process](../03-the-toolchain/02-the-bootstrap-process.md)
+- [Troubleshooting Toolchain Builds](../03-the-toolchain/05-troubleshooting-toolchain-builds.md)

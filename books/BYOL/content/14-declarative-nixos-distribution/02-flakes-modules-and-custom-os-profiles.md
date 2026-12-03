@@ -1,17 +1,18 @@
 # Flakes, Modules, and Custom OS Profiles
 
-Imperative Linux distributions assemble a system by running post-install scripts in sequence, mutating `/etc` and `/usr` until the machine reaches an approximate target state. NixOS replaces that script pipeline with a pure functional evaluation model. Two mechanisms make custom distributions practical at scale: **Nix Flakes**, which pin every upstream input to a cryptographic hash, and the **NixOS Module System**, which merges dozens of independent configuration files into a single validated attribute set before a single byte is built.
+Building a custom distribution on top of NixOS means defining a reproducible entry point, composing reusable OS configuration modules, and layering custom packages or kernel patches cleanly over upstream `nixpkgs`. Flakes and the NixOS module system provide both the dependency lockfile and the typed configuration algebra to manage fleets of diverse machines from a single repository.
 
-## Pinning the Entire OS Graph with `flake.nix`
+## Flakes as the Distribution Entry Point
 
-A traditional distribution tracks dependencies across package repositories, release mirrors, and mutable branch names. A NixOS flake pins the exact Git revision and NAR hash of `nixpkgs`, custom overlays, and third-party modules inside `flake.lock`. Anyone who runs `nix build` against the same `flake.lock` evaluates the exact same Nix expressions and produces the same store derivation paths.
+A Nix flake replaces implicit channel state (`nix-channel`) with an explicit `flake.nix` manifest and a cryptographic `flake.lock` file. Every external input—`nixpkgs`, `disko`, `sops-nix`, `lanzaboote`, or your own package repositories—is pinned to an exact Git revision and NAR hash.
 
 ```nix
+# flake.nix
 {
-  description = "Custom BYOL declarative Linux distribution";
+  description = "KestrelOS declarative distribution";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -20,216 +21,200 @@ A traditional distribution tracks dependencies across package repositories, rele
 
   outputs = { self, nixpkgs, disko, ... }@inputs:
     let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
     in
     {
-      nixosConfigurations.byol-workstation = nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = { inherit inputs; };
-        modules = [
-          disko.nixosModules.disko
-          ./profiles/base.nix
-          ./profiles/kernel-hardening.nix
-          ./hosts/workstation/configuration.nix
-        ];
+      # Custom distribution overlay
+      overlays.default = import ./overlays/default.nix;
+
+      # Reusable NixOS modules exported to downstream consumers
+      nixosModules = {
+        core = import ./modules/core.nix;
+        hardened = import ./modules/hardened.nix;
       };
 
-      formatter.${system} = pkgs.nixpkgs-fmt;
-    };
-}
-```
-
-The `inputs.nixpkgs.follows = "nixpkgs"` directive is critical in multi-input distributions. Without it, each flake input evaluates its own pinned copy of `nixpkgs`, multiplying evaluation memory and compiling duplicate toolchain closures.
-
-> [!TIP]
-> Pass `specialArgs` only for values that must be available while resolving `imports` (such as `inputs`). For normal runtime configuration values, define typed module options instead so the module system can validate types and detect conflicts.
-
-## How the NixOS Module System Merges Configuration
-
-Every NixOS module is a function that receives `{ config, lib, pkgs, ... }` and returns an attribute set containing `imports`, `options`, and `config`. Under the hood, `lib.evalModules` collects every module in the import graph, evaluates all `options` declarations first, and then merges all `config` definitions using type-specific merge functions:
-
-- **Attribute sets and lists** concatenate cleanly across modules (for example, `environment.systemPackages` merges lists from every profile).
-- **Scalar types** (booleans, strings, integers) enforce uniqueness: if two modules set `networking.hostName` to different values at the same priority, evaluation fails immediately instead of silently letting the last file win.
-- **Explicit priorities** resolve intentional overrides: `lib.mkDefault` sets priority `1000` (overridable baseline), normal assignments use `100`, and `lib.mkForce` sets priority `50` (hard override).
-
-### Authoring a Typed Distribution Profile Module
-
-When building your own distribution on NixOS, encapsulate your opinionated defaults inside a dedicated namespace (such as `byol.*`) with strict option types and documentation strings.
-
-```nix
-# profiles/base.nix
-{ config, lib, pkgs, ... }:
-
-let
-  cfg = config.byol.profile;
-in
-{
-  options.byol.profile = {
-    role = lib.mkOption {
-      type = lib.types.enum [ "minimal" "server" "workstation" ];
-      default = "minimal";
-      description = "High-level distribution role selecting default packages and services.";
-    };
-
-    enableSystemdInitrd = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Use systemd inside stage-1 initrd for parallel device discovery.";
-    };
-
-    extraPackages = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = [ ];
-      description = "Additional packages appended to the system environment.";
-    };
-  };
-
-  config = {
-    # Stage-1 initrd and kernel defaults
-    boot.initrd.systemd.enable = lib.mkDefault cfg.enableSystemdInitrd;
-    boot.kernelPackages = lib.mkDefault pkgs.linuxPackages_latest;
-    boot.tmp.useTmpfs = lib.mkDefault true;
-
-    # Deterministic system package closure
-    environment.systemPackages =
-      (with pkgs; [
-        coreutils
-        iproute2
-        jq
-        lsof
-        procps
-        util-linux
-      ])
-      ++ lib.optionals (cfg.role == "workstation") (with pkgs; [
-        git
-        ripgrep
-        tmux
-      ])
-      ++ cfg.extraPackages;
-
-    # Enable flakes and clean store links automatically
-    nix.settings = {
-      experimental-features = [ "nix-command" "flakes" ];
-      auto-optimise-store = lib.mkDefault true;
-    };
-
-    system.stateVersion = "24.11";
-  };
-}
-```
-
-## Customizing the Kernel and Initrd Declaratively
-
-In Chapters 2 and 4, you configured the Linux kernel with `make menuconfig` and assembled an initramfs by hand. In NixOS, those same kernel configuration knobs live directly in the module tree, and Nix rebuilds only the kernel derivation when `structuredExtraConfig` changes.
-
-```nix
-# profiles/kernel-hardening.nix
-{ lib, pkgs, ... }:
-
-{
-  boot.kernelPatches = [
-    {
-      name = "byol-custom-kconfig";
-      patch = null;
-      structuredExtraConfig = with lib.kernel; {
-        # Enable eBPF JIT and BTF metadata for modern observability tools
-        BPF_JIT = yes;
-        DEBUG_INFO_BTF = yes;
-        # Trim legacy filesystems not needed on modern appliances
-        REISERFS_FS = no;
-        JFS_FS = no;
+      # Target machine and appliance definitions
+      nixosConfigurations = {
+        kestrel-edge = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = { inherit inputs; };
+          modules = [
+            disko.nixosModules.disko
+            self.nixosModules.core
+            self.nixosModules.hardened
+            ./hosts/kestrel-edge/configuration.nix
+          ];
+        };
       };
-    }
-  ];
 
-  # Load only required stage-1 kernel modules
-  boot.initrd.availableKernelModules = [
-    "nvme"
-    "virtio_pci"
-    "virtio_blk"
-    "ext4"
-  ];
+      # Custom packages exposed via `nix build .#<pkg>`
+      packages = forAllSystems (system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [ self.overlays.default ];
+          };
+        in
+        {
+          kestrel-cli = pkgs.kestrel-cli;
+        }
+      );
+    };
 }
 ```
 
 > [!IMPORTANT]
-> Changing `boot.kernelPatches` alters the kernel derivation hash, which means Nix cannot substitute a prebuilt kernel from `cache.nixos.org` and will compile the kernel locally (or pull it from your own binary cache). Test kernel config tweaks on a fast builder or use `boot.kernelParams` for runtime-only tuning when possible.
+> When a flake resides inside a Git repository, Nix only copies **Git-tracked** files into the store for evaluation. Creating a new `.nix` module without running `git add <file>` causes `nix build` or `nixos-rebuild` to fail with `error: getting status of '...': No such file or directory`.
 
-## Overlays: Patching Upstream Packages Without Forking
+Update locked inputs deterministically and inspect changes before rebuilding:
 
-When your distribution needs a custom compile flag or patch on an upstream package, use a **nixpkgs overlay** instead of maintaining a forked repository. An overlay is a function `final: prev:` where `prev` is the original package set and `final` is the fixed-point package set after all overlays are applied.
+```bash
+# Update a single input without touching others
+nix flake lock --update-input nixpkgs
+
+# Inspect flake outputs and verify syntax/evaluation
+nix flake check --no-build
+```
+
+## The NixOS Module System
+
+Every NixOS module is a function taking `{ config, lib, pkgs, ... }` and returning either a direct attribute set or `{ options = ...; config = ...; imports = ...; }`. Nix evaluates all imported modules simultaneously as a lazy fixed point (`lib.evalModules`), merging lists, uniting attribute sets, and resolving option priorities.
+
+### Typed Options and Priority Resolution
+
+When building custom OS profiles, declare typed options with `lib.mkOption` so invalid types or missing values fail at evaluation time rather than at boot:
 
 ```nix
-# overlays/custom-tools.nix
+# modules/core.nix
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.kestrel.core;
+in
+{
+  options.kestrel.core = {
+    enable = lib.mkEnableOption "KestrelOS baseline configuration";
+
+    telemetryEndpoint = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Optional HTTPS endpoint for host health metrics.";
+      example = "https://metrics.kestrel.internal/v1/ingest";
+    };
+
+    extraAuthorizedKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "SSH public keys granted administrative access.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    system.nixos.distroName = "KestrelOS";
+    system.nixos.distroId = "kestrel";
+
+    nix.settings = {
+      experimental-features = [ "nix-command" "flakes" ];
+      auto-optimise-store = true;
+      trusted-users = [ "root" "@wheel" ];
+    };
+
+    services.openssh = {
+      enable = true;
+      settings = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "prohibit-password";
+      };
+    };
+
+    users.users.admin = {
+      isNormalUser = true;
+      extraGroups = [ "wheel" ];
+      openssh.authorizedKeys.keys = cfg.extraAuthorizedKeys;
+    };
+  };
+}
+```
+
+Priority helpers resolve conflicts when multiple modules set the same option:
+
+| Helper | Numeric Priority | Behavior |
+| :--- | :--- | :--- |
+| `lib.mkForce` | `50` | Overrides normal assignments and `mkDefault` values. |
+| Normal assignment | `100` | Default priority; conflicting normal assignments on scalar options raise an error. |
+| `lib.mkDefault` | `1000` | Acts as a fallback default that any normal assignment overrides cleanly. |
+| `lib.mkOrder` | Configurable | Controls ordering inside lists or multi-line strings (`mkBefore` = 500, `mkAfter` = 1500). |
+
+## Composing Custom OS Profiles
+
+Structure a distribution around composable **roles** or **profiles** rather than duplicating settings across host files. A typical hierarchy separates hardware, baseline OS policy, security hardening, and workload roles:
+
+```text
+├── flake.nix
+├── overlays/
+│   └── default.nix
+├── modules/
+│   ├── core.nix          # Nix settings, branding, SSH, base packages
+│   ├── hardened.nix      # Kernel sysctls, AppArmor, auditd, firewall
+│   ├── workstation.nix   # Wayland compositor, PipeWire, fonts
+│   └── server.nix        # Unattended upgrades, Prometheus exporters
+└── hosts/
+    ├── kestrel-edge/
+    │   ├── configuration.nix
+    │   └── hardware-configuration.nix
+    └── kestrel-builder/
+        └── configuration.nix
+```
+
+A hardened profile layers kernel parameters, strict firewalling, and service sandboxing onto any host that enables it:
+
+```nix
+# modules/hardened.nix
+{ config, lib, pkgs, ... }:
+
+{
+  options.kestrel.hardened.enable = lib.mkEnableOption "KestrelOS security hardening";
+
+  config = lib.mkIf config.kestrel.hardened.enable {
+    security.apparmor.enable = true;
+    security.sudo.execWheelOnly = true;
+
+    networking.nftables.enable = true;
+    networking.firewall.enable = true;
+
+    boot.kernel.sysctl = {
+      "kernel.kptr_restrict" = 2;
+      "kernel.dmesg_restrict" = 1;
+      "kernel.unprivileged_bpf_disabled" = 1;
+      "net.ipv4.conf.all.rp_filter" = 1;
+      "net.ipv4.tcp_syncookies" = 1;
+    };
+  };
+}
+```
+
+## Overlays for Custom Packages and Patches
+
+An overlay is a function `final: prev: { ... }` that transforms `nixpkgs` without forking it. Use `prev` to reference the upstream package being overridden (avoiding infinite recursion) and `final` for runtime dependencies so downstream overrides propagate:
+
+```nix
+# overlays/default.nix
 final: prev: {
-  byol-htop = prev.htop.overrideAttrs (old: {
-    configureFlags = (old.configureFlags or [ ]) ++ [ "--enable-sensors" ];
+  kestrel-cli = final.callPackage ../pkgs/kestrel-cli { };
+
+  # Apply a custom patch or build flag to an upstream package
+  curl = prev.curl.overrideAttrs (old: {
+    configureFlags = (old.configureFlags or [ ]) ++ [ "--enable-ares" ];
   });
 }
 ```
 
-Because `overrideAttrs` derives a new package from `prev.htop`, every security update in `nixpkgs` flows into `byol-htop` automatically the next time you run `nix flake update`.
+Apply the overlay cleanly inside a NixOS configuration via `nixpkgs.overlays = [ self.overlays.default ];`.
 
-## Hands-On Lab: Validate and Inspect a Multi-Profile Flake
+### Common Failure Modes
 
-This lab builds a minimal NixOS flake with two profiles (`minimal` and `workstation`) and uses `nix eval` and `nix flake check` to verify module merging without needing root privileges or a full VM build.
-
-### Step 1: Scaffold the Flake Directory
-
-```bash
-mkdir -p /tmp/byol-nix-lab/profiles
-cd /tmp/byol-nix-lab
-```
-
-Create `profiles/base.nix` using the typed module above, then add a minimal `flake.nix` defining two host configurations:
-
-```nix
-# /tmp/byol-nix-lab/flake.nix
-{
-  description = "BYOL Module Merge Lab";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-24.11";
-
-  outputs = { self, nixpkgs }:
-    let
-      mkHost = role: nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        modules = [
-          ./profiles/base.nix
-          {
-            fileSystems."/".device = "/dev/vda1";
-            boot.loader.grub.device = "nodev";
-            byol.profile.role = role;
-            networking.hostName = "byol-${role}";
-          }
-        ];
-      };
-    in
-    {
-      nixosConfigurations = {
-        minimal = mkHost "minimal";
-        workstation = mkHost "workstation";
-      };
-    };
-}
-```
-
-### Step 2: Evaluate Merged Options Without Building
-
-```bash
-# Lock inputs and verify flake schema
-nix flake check --no-build
-
-# Inspect the resolved hostname and package count for each profile
-nix eval .#nixosConfigurations.minimal.config.networking.hostName
-nix eval .#nixosConfigurations.minimal.config.environment.systemPackages --apply builtins.length
-nix eval .#nixosConfigurations.workstation.config.environment.systemPackages --apply builtins.length
-```
-
-### Step 3: Trigger and Diagnose a Priority Conflict
-
-Add `networking.hostName = "conflict-node";` inside `profiles/base.nix` without `lib.mkDefault` and re-run `nix eval .#nixosConfigurations.minimal.config.networking.hostName`. Observe how NixOS reports the exact two file locations that defined conflicting values—then wrap the baseline in `lib.mkDefault` and confirm evaluation succeeds cleanly.
-
-## Next Steps
-
-With a pinned, modular OS definition in place, the next chapter compiles that flake directly into bootable hybrid ISOs, raw disk images, and declaratively partitioned appliances in [Building Custom NixOS ISOs and Appliances](./03-building-custom-nixos-isos-and-appliances.md).
+- **Infinite recursion (`infinite recursion encountered`)**: Occurs when `imports` depends on `config` (for example, `imports = lib.optional config.kestrel.hardened.enable ./extra.nix;`), or when an overlay references `final.pkg` instead of `prev.pkg` while defining `pkg`. Keep `imports` unconditional and gate behavior inside `config = lib.mkIf ...`.
+- **Conflicting option definitions**: Two modules setting `services.openssh.settings.PermitRootLogin` to different strings without `mkDefault`/`mkForce` will fail evaluation with `The option ... has conflicting definitions`. Use `lib.mkDefault` in shared profiles and reserve unannotated values or `lib.mkForce` for host-specific overrides.
+- **Impure evaluation errors**: Reading `/etc/hostname` or using `builtins.currentTime` fails under flake pure evaluation. Pass host identity explicitly via module options or `specialArgs`.

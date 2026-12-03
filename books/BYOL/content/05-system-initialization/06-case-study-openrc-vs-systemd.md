@@ -4,201 +4,155 @@ title: 'Case Study: Alpine’s OpenRC vs. Debian’s systemd'
 
 # Case Study: Alpine’s OpenRC vs. Debian’s systemd
 
-The choice of init system represents a major fork in distribution philosophy. Comparing Debian's adoption of `systemd` with Alpine's retention of `OpenRC` illustrates the trade-offs between a tightly integrated system platform and a composable set of POSIX utilities.
+Alpine Linux and Debian represent two distinct engineering philosophies for user-space initialization. Alpine pairs BusyBox `init` (as PID 1) with OpenRC for dependency-ordered shell-based service management on top of musl libc. Debian uses `systemd` as PID 1, combining process supervision, cgroup v2 resource isolation, socket activation, device management (`udev`), and binary logging (`journald`) into an integrated suite on top of glibc.
 
-| Architectural Dimension | Debian (`systemd`) | Alpine (`OpenRC`) |
+![Architecture comparison of systemd, OpenRC, and s6 process trees, dependency resolution, and supervision models](../../images/diagram-init-systems-architecture.svg)
+
+## PID 1 Architecture and Process Ownership
+
+The most fundamental difference between the two distributions is what PID 1 actually does once the kernel hands off control from the initramfs.
+
+### Alpine Linux: Split PID 1 and Service Manager
+
+In Alpine, `/sbin/init` is BusyBox `init`. PID 1 does **not** parse service files, manage cgroups, or track daemons. Its responsibilities are strictly minimal:
+
+1. Read `/etc/inittab` and execute `/sbin/openrc sysinit`, `/sbin/openrc boot`, and `/sbin/openrc default` in sequence.
+2. Spawn and respawn virtual/serial terminal `getty` processes.
+3. Reap orphaned zombie processes and handle shutdown signals (`SIGUSR1`, `SIGUSR2`, `SIGTERM`).
+
+Once `/sbin/openrc default` finishes starting the configured services, the `openrc` binary exits. No OpenRC daemon remains resident unless individual services opt into `supervise-daemon`.
+
+### Debian: Monolithic Resident PID 1
+
+In Debian, `/sbin/init` is a symlink to `/lib/systemd/systemd`. PID 1 remains permanently resident as the control plane for the entire userspace:
+
+- **Unified cgroup v2 ownership**: systemd mounts `/sys/fs/cgroup` and places every service into its own `.service` cgroup inside `system.slice`. Even if a daemon double-forks, the kernel's cgroup membership guarantees systemd tracks every descendant PID and can terminate the entire tree atomically.
+- **Socket and D-Bus activation**: systemd binds listening sockets (e.g., `/run/systemd/journal/socket`, SSH sockets, or D-Bus) before the backing daemon starts, buffering incoming connections in the kernel until the service is ready.
+- **Integrated core daemons**: `systemd-udevd` (hardware events), `systemd-journald` (structured logging), `systemd-logind` (user sessions and seats), and `systemd-resolved` / `systemd-networkd` (optional networking) communicate with PID 1 over private Unix sockets and D-Bus.
+
+| Dimension | Alpine (BusyBox + OpenRC) | Debian (systemd) |
 | :--- | :--- | :--- |
-| **Philosophy** | Integrated unified system platform | Composable POSIX shell + C tools |
-| **Codebase Footprint** | > 1.2 million lines of C | ~50,000 lines of C + POSIX shell |
-| **Process Tracking** | Kernel cgroups v2 (`system.slice`) | PID files, `start-stop-daemon`, or `supervise-daemon` |
-| **Logging Mechanism** | Binary structured `journald` | Plaintext logs (`syslog`, `rsyslog`, or `s6-log`) |
-| **Socket Activation** | Built-in via `.socket` units | External superservers (`inetd`) or daemon-native |
-| **Idle Resident RAM** | ~30–40 MB (`systemd` + `journald` + `udevd`) | < 3 MB (`busybox init` + `openrc`) |
-| **Desktop Integration** | Native (`systemd-logind`, D-Bus, GNOME/KDE) | Requires shims (`elogind` or `seatd`) |
+| **PID 1 binary** | `/bin/busybox` (symlinked as `/sbin/init`) | `/lib/systemd/systemd` |
+| **C library** | musl libc | glibc |
+| **Service definition** | POSIX shell scripts in `/etc/init.d/` | Declarative INI units in `/usr/lib/systemd/system/` |
+| **Process tracking** | PID files via `start-stop-daemon` (or `supervise-daemon`) | Kernel cgroup v2 hierarchy (`system.slice/*.service`) |
+| **Parallelism** | Optional (`rc_parallel="YES"` in `/etc/rc.conf`) | Default; aggressive socket/dependency parallelization |
+| **Logging** | `syslogd` / `rsyslog` or per-service log files | `systemd-journald` (binary ring/disk logs + optional syslog forward) |
+| **Idle memory footprint** | ~2–4 MB RSS (BusyBox + `mdev`/syslog) | ~15–30 MB RSS (`systemd` + `journald` + `udevd`) |
+| **Desktop seat management** | `elogind` (extracted standalone logind) | `systemd-logind` |
 
-![Linux init systems architecture comparing systemd, OpenRC, and s6](../../images/diagram-init-systems-architecture.svg)
+## Dependency Resolution and State Management
 
-## Debian: The Integrated Platform
+OpenRC and systemd both compute a directed acyclic graph (DAG) of service dependencies, but they differ sharply in when and how that graph is evaluated.
 
-Debian adopted `systemd` as its default init system in Debian 8 (Jessie) because modern desktop environments, container hosts, and enterprise workloads benefit from kernel-enforced boundaries and uniform introspection:
+### OpenRC Runlevels and `deptree`
 
-- **`systemd-logind`:** Dynamically manages user seats, virtual terminal switching, and device node ACLs (`uaccess` udev tags) so unprivileged desktop users can open `/dev/dri/card0` or audio devices without adding every user to static `video` and `audio` groups.
-- **Structured Journaling (`journald`):** Captures stdout/stderr, kernel `kmsg`, and syslog in an indexed binary journal tagged with `_PID`, `_UID`, `_SYSTEMD_UNIT`, and `_SYSTEMD_CGROUP`. Unprivileged services cannot spoof another unit's metadata.
-- **Declarative Sandboxing:** Unit directives such as `ProtectSystem=strict`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, and `MemoryMax=256M` configure Linux namespaces, seccomp-bpf filters, and cgroup v2 resource limits directly in the service definition.
+OpenRC groups services into named runlevels (`sysinit`, `boot`, `default`, `shutdown`) represented by symlinks in `/etc/runlevels/<runlevel>/`. Every init script defines a `depend()` function declaring ordering and requirements (`need`, `use`, `want`, `before`, `after`, `provide`).
 
-## Alpine: The Lean Container & Appliance Champion
+OpenRC caches the resolved graph in `/run/openrc/deptree` by sourcing `/etc/init.d/*` scripts whenever timestamps change. Runtime state is tracked via empty marker files in `/run/openrc/started/`, `/run/openrc/starting/`, and `/run/openrc/crashed/`. For a detailed breakdown of OpenRC's dependency keywords and `rc_parallel` behavior, see [OpenRC Dependency Management](03-openrc-dependency-management.md).
 
-Alpine retained `OpenRC` (paired with BusyBox `init` as PID 1) because its primary targets are musl-based containers, embedded appliances, and network routers:
+### systemd Units and Targets
 
-- **Minimal Attack Surface & Footprint:** A container base image running a single microservice rarely needs D-Bus, dynamic seat management, or udev hardware rulesets. OpenRC adds almost zero memory or binary overhead.
-- **Zero `glibc` Dependency:** OpenRC compiles cleanly against `musl-libc` using standard POSIX shell (`/bin/sh`), whereas `systemd` historically relies on `glibc`-specific extensions (`nsswitch`, `glob`, `printf` specifiers) and requires heavy patching to run on `musl`.
-- **Transparent Execution:** An administrator can open `/etc/init.d/chronyd` and read the exact shell hooks, command flags, and pre-start checks without tracing C source code.
+Debian's systemd replaces runlevels with `.target` units (`sysinit.target`, `basic.target`, `multi-user.target`, `graphical.target`). Dependencies (`Requires=`, `Wants=`, `BindsTo=`) are decoupled from ordering (`After=`, `Before=`).
 
-## Side-by-Side Service Comparison: `byol-api`
+Because unit files are declarative INI files rather than executable shell scripts, systemd parses the entire unit graph in C without spawning subshells. This eliminates shell startup overhead and makes static validation (`systemd-analyze verify`) and critical-path profiling (`systemd-analyze critical-chain`) fast and deterministic. See [Deep Dive: systemd](02-deep-dive-systemd.md) for unit lifecycle internals.
 
-Consider how a distribution packages the exact same HTTP API daemon (`/usr/bin/byol-api`) under both init systems—including unprivileged execution, crash recovery, and resource bounds.
+## Side-by-Side Service Definition
 
-### Debian `systemd` Unit + Socket Activation
+Consider running a custom Go telemetry exporter (`/usr/local/bin/metrics-agent`) as an unprivileged user `metrics`, listening on port 9100, with automatic restart on failure and restricted filesystem access.
 
-```ini
-# /etc/systemd/system/byol-api.socket
-[Unit]
-Description=BYOL API Listening Socket
+### Alpine OpenRC (`/etc/init.d/metrics-agent`)
 
-[Socket]
-ListenStream=127.0.0.1:8080
-NoDelay=true
+Using OpenRC's `supervise-daemon` avoids fragile PID-file polling and provides automatic crash restarts:
 
-[Install]
-WantedBy=sockets.target
+```sh
+#!/sbin/openrc-run
+
+name="metrics-agent"
+description="Host telemetry exporter"
+
+command="/usr/local/bin/metrics-agent"
+command_args="--listen=:9100"
+command_user="metrics:metrics"
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=10
+output_log="/var/log/metrics-agent.log"
+error_log="/var/log/metrics-agent.err"
+
+depend() {
+    need net
+    after firewall
+}
 ```
 
+Enable and start the service on Alpine:
+
+```bash
+chmod 0755 /etc/init.d/metrics-agent
+rc-update add metrics-agent default
+rc-service metrics-agent start
+rc-status
+```
+
+### Debian systemd (`/etc/systemd/system/metrics-agent.service`)
+
+systemd expresses the same service declaratively and adds kernel-enforced sandboxing (namespaces, capabilities, seccomp) directly in the unit:
+
 ```ini
-# /etc/systemd/system/byol-api.service
 [Unit]
-Description=BYOL Local API Service
-Requires=byol-api.socket
+Description=Host telemetry exporter
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=notify
-ExecStart=/usr/bin/byol-api --listen-fd
-ExecReload=/bin/kill -HUP $MAINPID
+Type=simple
+User=metrics
+Group=metrics
+ExecStart=/usr/local/bin/metrics-agent --listen=:9100
 Restart=on-failure
-RestartSec=3s
+RestartSec=5s
 
-# Kernel-enforced cgroup & namespace hardening
-DynamicUser=yes
-StateDirectory=byol-api
+# Kernel-enforced sandboxing
+NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-NoNewPrivileges=yes
 CapabilityBoundingSet=
-MemoryMax=256M
-CPUQuota=50%
+MemoryMax=128M
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Notice two capabilities unique to `systemd`: `byol-api.socket` binds `127.0.0.1:8080` *before* the daemon starts, queuing incoming TCP connections in the kernel, and `DynamicUser=yes` allocates a transient UID/GID without modifying `/etc/passwd`.
-
-### Alpine `OpenRC` Service Script + Configuration
-
-In OpenRC, configuration parameters live separately in `/etc/conf.d/byol-api` so package upgrades can replace `/etc/init.d/byol-api` cleanly while preserving admin tuning:
+Enable, start, and inspect the service on Debian:
 
 ```bash
-# /etc/conf.d/byol-api
-BYOL_API_OPTS="--listen 127.0.0.1:8080 --workers 2"
-BYOL_API_USER="byol:byol"
+systemctl daemon-reload
+systemctl enable --now metrics-agent.service
+systemctl status metrics-agent.service
+journalctl -u metrics-agent.service -n 50 --no-pager
 ```
 
-```bash
-#!/sbin/openrc-run
-# /etc/init.d/byol-api
+> [!IMPORTANT]
+> In OpenRC, `supervise-daemon` provides process supervision and basic respawn limits, whereas `start-stop-daemon` (the historical default) does not restart crashed processes. Neither provides cgroup memory limits or mount-namespace sandboxing without external wrappers like `cgroups` scripts or `bwrap`.
 
-name="byol-api"
-description="BYOL Local API Service"
-command="/usr/bin/byol-api"
-command_args="${BYOL_API_OPTS}"
-command_user="${BYOL_API_USER:-byol:byol}"
-command_background="yes"
-pidfile="/run/${RC_SVCNAME}.pid"
+## Operational Trade-Offs and Failure Modes
 
-# Use OpenRC's built-in process supervisor for crash restarts
-supervisor="supervise-daemon"
-respawn_delay=3
-respawn_max=5
+Choosing between an OpenRC-style split architecture and systemd depends on target constraints:
 
-output_log="/var/log/${RC_SVCNAME}.log"
-error_log="/var/log/${RC_SVCNAME}.err"
+- **Container and minimal VM footprints**: Alpine's BusyBox + OpenRC stack boots in tens of milliseconds when needed and adds negligible RAM overhead, making it well suited to resource-constrained appliances, edge nodes, and custom embedded builds.
+- **Fleet standardization and security hardening**: Debian's systemd provides uniform unit semantics, per-service cgroup v2 resource caps, structured journald metadata (`_SYSTEMD_UNIT`, `_PID`, `_UID`), and declarative sandboxing across thousands of packages without requiring each maintainer to write custom shell boilerplate.
 
-depend() {
-    need net
-    use logger
-    after firewall
-}
+### Characteristic Failure Modes
 
-start_pre() {
-    checkpath --directory --owner "${command_user}" --mode 0750 /var/lib/byol-api
-}
-```
-
-> [!NOTE]
-> Classic OpenRC scripts used `start-stop-daemon` without automatic restarts; modern OpenRC adds `supervisor="supervise-daemon"`, which keeps a lightweight C supervisor attached to restart crashed daemons without relying on PID files alone.
-
-## Operational & Debugging Drills
-
-When a service fails to start during boot or a daemon silently exits, each init system exposes a distinct set of diagnostic commands.
-
-### Inspecting Boot Ordering and Dependency Graphs
-
-```bash
-# --- Debian / systemd ---
-# 1. Measure total boot latency and inspect the critical startup chain
-systemd-analyze time
-systemd-analyze critical-chain byol-api.service
-
-# 2. Print all reverse and forward dependencies of a unit
-systemctl list-dependencies byol-api.service --all
-
-# 3. Audit the security sandboxing exposure of every running service
-systemd-analyze security byol-api.service
-```
-
-```bash
-# --- Alpine / OpenRC ---
-# 1. Show all runlevels and current service states (started, stopped, crashed)
-rc-status -a
-
-# 2. Print the resolved dependency cache and verify why a service is ordered
-rc-status --servicelist
-cat /run/openrc/deptree | grep -A 6 'byol-api'
-
-# 3. Trace every shell line executed during service startup
-rc-service --debug byol-api start
-```
-
-### Process Trees, Resource Accounting, and Crash Triage
-
-```bash
-# --- Debian / systemd ---
-# View the cgroup hierarchy and live memory/CPU consumption per service
-systemd-cgls /system.slice/byol-api.service
-systemd-cgtop -n 1
-
-# Stream structured logs for only this service since last boot
-journalctl -u byol-api.service -b -n 50 --no-pager
-
-# Check exact exit status, cgroup OOM kills, and effective directives
-systemctl show byol-api.service -p ActiveState -p SubState -p ExecMainStatus -p MemoryCurrent
-```
-
-```bash
-# --- Alpine / OpenRC ---
-# Inspect the running process tree under supervise-daemon
-pgrep -af byol-api
-pstree -p "$(cat /run/byol-api.pid)" 2>/dev/null || ps -ef | grep '[b]yol-api'
-
-# Check crashed services (started by OpenRC, but process disappeared)
-rc-status --crashed
-
-# Inspect plaintext logs and reset a crashed service state before retrying
-tail -n 50 /var/log/byol-api.err
-rc-service byol-api zap
-rc-service byol-api start
-```
+| Failure Scenario | Alpine (OpenRC) Behavior | Debian (systemd) Behavior |
+| :--- | :--- | :--- |
+| **Daemon crashes silently** | With `start-stop-daemon`, service remains marked `started` until checked; `rc-status` reports `crashed` only after status probe. Requires `rc-service <svc> zap` to clear stale state. | cgroup empties immediately; systemd marks unit `failed`, logs exit status/signal to `journald`, and applies `Restart=` policy. |
+| **PID file corruption / reuse** | `start-stop-daemon` may signal an unrelated process if a stale PID file matches a newly recycled PID (unless `--exec` matches). | Immune to PID reuse; `SIGTERM`/`SIGKILL` targets every PID in the unit's cgroup. |
+| **Dependency ordering cycle** | `rc` detects loop during `deptree` generation and drops or warns on the cyclic edge; boot continues with degraded ordering. | systemd logs `Found ordering cycle on ...` and deletes one job from the transaction to break the cycle, potentially skipping a critical mount or service. |
+| **Slow storage / network mount** | Blocks sequential boot until mount or DHCP command times out; easy to inspect by reading `/etc/init.d/` shell scripts. | `A start job is running for ...` blocks target completion for `DefaultTimeoutStartSec` (90s) unless `nofail` or `x-systemd.device-timeout=` is set. |
+| **Broken shell syntax in service** | A typo or unquoted variable in `/etc/init.d/<svc>` can abort service startup or fail silently if `set -e` is omitted. | `systemd-analyze verify` catches invalid unit keys and missing binaries before reload. |
 
 > [!TIP]
-> On OpenRC, if a daemon dies outside OpenRC's knowledge (for instance via `kill -9`), `rc-status` marks it `crashed` and refuses to `start` until you clear the stale state directory under `/run/openrc/started/` using `rc-service <name> zap`.
-
-## Decision Matrix for BYOL Builders
-
-| Target Distribution Profile | Recommended Init | Key Rationale |
-| :--- | :--- | :--- |
-| **Desktop Workstation (GNOME, KDE, Sway + portals)** | `systemd` (or `OpenRC` + `seatd` for Sway) | GNOME and KDE depend directly on `logind` and user D-Bus units; `seatd` covers wlroots compositors cleanly |
-| **Enterprise Server / Kubernetes Host** | `systemd` | `cgroups v2` delegation, `journald` audit trails, `.timer` units, and `systemd-networkd` |
-| **Ultra-lean musl Container / Appliance (< 20 MB)** | `OpenRC` or `s6` / BusyBox `init` | Compiles natively on `musl`, zero D-Bus/udev requirement, minimal memory overhead |
-| **Embedded Router / Rescue Live Environment** | BusyBox `init` + `OpenRC` | Single static BusyBox binary + readable shell scripts easy to inspect in an emergency shell |
+> When building a custom distribution from scratch, start with BusyBox or OpenRC if your primary goal is understanding every line executed during boot. Adopt systemd (or a dedicated supervisor like `s6`) when you need guaranteed process-tree containment, cgroup resource accounting, and declarative service sandboxing.

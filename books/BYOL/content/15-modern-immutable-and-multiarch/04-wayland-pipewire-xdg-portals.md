@@ -4,135 +4,110 @@ title: 'Wayland, PipeWire, and XDG Portals: The Modern Minimal Desktop Stack'
 
 # Wayland, PipeWire, and XDG Portals: The Modern Minimal Desktop Stack
 
-In [Chapter 8.1](../08-desktop-environments/01-x11-vs-wayland.md) and [Chapter 8.4](../08-desktop-environments/04-building-minimal-desktop-from-source.md), we saw how **Wayland** replaces the monolithic `Xorg` server with a compositor speaking directly to kernel DRM/KMS. Turning a bare Wayland compositor into a fully functional, secure desktop—with unprivileged GPU/input access, unified low-latency audio/video routing, screen sharing, and sandboxed file pickers—requires three supporting subsystems: **seat management (`seatd` or `systemd-logind`)**, **PipeWire + WirePlumber**, and **`xdg-desktop-portal`**.
+The legacy X11 display architecture places a monolithic, often root-privileged `Xorg` server between applications and hardware, exposing every client to global keylogging, unrestricted screen scraping, and synthetic input injection. A modern minimal Linux desktop replaces that shared bus with three cleanly separated layers: a **Wayland compositor** that isolates clients and drives DRM/KMS directly, a **session hardware broker** (`seatd` or `systemd-logind`) that grants unprivileged access to GPUs and input devices, and **PipeWire with `xdg-desktop-portal`** to mediate audio, video, and cross-sandbox permissions.
 
 ![Modern Wayland-native desktop stack connecting unprivileged clients to a Wayland compositor, seatd or logind hardware broker, PipeWire with WirePlumber media graph, and xdg-desktop-portal permissions](../../images/diagram-wayland-pipewire-portals.svg)
 
-## Layer 1: Seat Management (`seatd` vs. `systemd-logind`)
+## Wayland Compositor Architecture
 
-A Wayland compositor does not—and should not—run as `root`. Yet opening `/dev/dri/card0` (to set display modes via KMS) and `/dev/input/event*` (to read keyboard/mouse events via `libinput`) requires privileged file descriptors, plus a coordinator that revokes access when the user switches virtual terminals (`Ctrl+Alt+F2`).
+In Wayland, the display server, window manager, and compositor are unified into a single process (such as Sway, Hyprland, Labwc, GNOME Mutter, or KDE KWin). Clients render into private shared-memory (`wl_shm`) or GPU DMA-BUF (`zwp_linux_dmabuf_v1`) buffers and notify the compositor over a Unix domain socket at `${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}`.
 
-That coordinator is the **seat daemon**, accessed uniformly by compositors through **`libseat`**:
+Because the compositor owns the scene graph:
+- **Client Isolation**: Applications cannot read other windows' pixel buffers or intercept global keystrokes unless explicitly permitted.
+- **Tearing-Free Presentation**: Frame presentation synchronizes directly with kernel DRM/KMS vertical blanking (`vblank`) and explicit sync (`linux-drm-syncobj-v1`).
+- **Zero-Copy Buffer Sharing**: Hardware-accelerated clients pass DMA-BUF file descriptors directly to the compositor, which scans them out to the display controller without copying pixels through system RAM.
 
-| Seat Backend | Init Compatibility | Footprint & Dependencies | Best Fit |
+## Hardware Privilege Brokering: `seatd` vs. `systemd-logind`
+
+A Wayland compositor needs open file descriptors to `/dev/dri/card0` (DRM master for modesetting) and `/dev/input/event*` (`libinput` keyboard/pointer events). Running the compositor as `root` or `setuid` is unnecessary when a **seat manager** brokers those descriptors over D-Bus or a Unix socket:
+
+| Seat Broker | Init Dependency | Socket / Transport | Best Fit |
 | :--- | :--- | :--- | :--- |
-| **`seatd`** | Any (`OpenRC`, `runit`, `s6`, `systemd`) | Tiny single-purpose C daemon (~150 KB) | Minimal/musl distributions (Alpine, Void, BYOL Capstone) |
-| **`systemd-logind`** | `systemd` (or `elogind` shim) | Part of `systemd`, integrated with D-Bus & PAM | Full-featured desktop distros (Debian, Fedora, Arch) |
+| **`systemd-logind`** | `systemd` (or `elogind` on OpenRC) | D-Bus (`org.freedesktop.login1`) | Standard desktop and `systemd`-based distros |
+| **`seatd`** | Init-agnostic (runit, s6, OpenRC, systemd) | `/run/seatd.sock` via `libseat` | Minimalist, Alpine/musl, embedded kiosks |
 
-### Configuring `seatd` on a Minimal Distribution
+Both brokers implement `libseat` (`wlroots`-based compositors link `libseat` directly), allowing the compositor to drop root privileges completely while still switching virtual terminals (`VT1`–`VT7`) and revoking device access when switching sessions.
 
 ```bash
-# 1. Create the 'seat' group and add the desktop user
-sudo groupadd -f seat
-sudo usermod -aG seat byoluser
+# Minimal seatd setup on an init-agnostic distribution
+sudo groupadd -r seat
+sudo usermod -aG seat,video,input alice
 
-# 2. Start seatd daemon (via OpenRC/runit/systemd, or directly for testing)
+# Start seatd daemon (or enable via systemd/OpenRC/runit)
 sudo seatd -g seat &
-
-# 3. Launch a wlroots compositor (e.g., sway or cage) using libseat
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-mkdir -p "$XDG_RUNTIME_DIR" && chmod 0700 "$XDG_RUNTIME_DIR"
-seatd-launch sway
 ```
 
-> [!NOTE]
-> `seatd-launch` spawns a temporary private `seatd` instance for a single session if no system-wide `seatd` service is running—invaluable for rescue images or testing a freshly built desktop stack from a TTY.
+## PipeWire and WirePlumber: The Unified Media Graph
 
-## Layer 2: D-Bus User Session, PipeWire, and WirePlumber
+PipeWire replaces both PulseAudio (desktop audio) and JACK (pro-audio low-latency routing) while also serving as the transport for Wayland screen casting and `libcamera` video streams. It operates as an unprivileged user daemon communicating over `${XDG_RUNTIME_DIR}/pipewire-0`.
 
-Legacy Linux audio fragmented across **ALSA** (hardware), **PulseAudio** (desktop mixing), **JACK** (pro-audio low-latency routing), and **V4L2** (webcams). **PipeWire** unifies all four into a single zero-copy multimedia graph using shared memory (`memfd`) and GPU `DMA-BUF` descriptors, while **WirePlumber** acts as its Lua-scriptable policy and session manager.
+**WirePlumber** runs alongside PipeWire as the session and policy manager. While PipeWire moves audio/video buffers through a real-time lock-free ringbuffer graph, WirePlumber decides *which* nodes connect to *which* sinks, handles Bluetooth A2DP/HFP profile switching, and restores per-application volume levels.
 
-### Why PipeWire Is Mandatory on Wayland
+For screen sharing, the compositor exports its frame buffer as a DMA-BUF stream into PipeWire; the receiving browser or recording tool consumes that PipeWire node without ever gaining direct access to the display server.
 
-Under X11, OBS Studio or a browser could scrape pixels straight from the X server. Under Wayland, clients cannot read each other's surfaces. Instead, the compositor hands the screen frame as a `DMA-BUF` stream into **PipeWire**, and PipeWire streams it directly to the authorized client without copying pixels through CPU memory.
+```bash
+# Inspect active PipeWire nodes, streams, and WirePlumber routing state
+wpctl status
 
-### Minimal Session Startup Script (No `systemd --user` Required)
+# Verify PipeWire compatibility layers (PulseAudio and JACK sockets)
+pactl info | grep "Server Name"
+```
 
-On `systemd` distributions, `pipewire.socket`, `wireplumber.service`, and `xdg-desktop-portal.service` start as user units. On minimal `OpenRC`, `runit`, or BusyBox systems, start a **`dbus-run-session`** wrapper from your compositor's startup script (`~/.config/sway/config` or `/usr/local/bin/start-byol-desktop`):
+## `xdg-desktop-portal`: Mediated Permissions over D-Bus
+
+Because Wayland clients cannot open arbitrary screen captures or bypass sandbox boundaries (`Flatpak`, `bubblewrap`), privileged desktop interactions are routed through **`xdg-desktop-portal`** over the D-Bus session bus:
+
+1. An application invokes `org.freedesktop.portal.ScreenCast` or `org.freedesktop.portal.FileChooser` on D-Bus.
+2. `xdg-desktop-portal` delegates the request to a compositor-specific backend (`xdg-desktop-portal-wlr`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, or `xdg-desktop-portal-kde`).
+3. The backend displays a native, trusted UI prompt asking the user to select a monitor, window, or file.
+4. Only after user consent does the portal return a scoped PipeWire node ID or an open file descriptor to the requesting application.
+
+### Minimal Working Session Startup
+
+When assembling a minimal Wayland desktop without a heavy display manager, the compositor must export `WAYLAND_DISPLAY` and `XDG_CURRENT_DESKTOP` into the D-Bus and `systemd --user` activation environments *before* `xdg-desktop-portal` or PipeWire starts:
 
 ```bash
 #!/bin/sh
-# /usr/local/bin/start-byol-desktop — Wayland + PipeWire + Portals without systemd --user
-set -eu
+# ~/.config/wayland/start-session.sh
 
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-mkdir -p "$XDG_RUNTIME_DIR" && chmod 0700 "$XDG_RUNTIME_DIR"
-
-export XDG_CURRENT_DESKTOP=sway
 export XDG_SESSION_TYPE=wayland
-export MOZ_ENABLE_WAYLAND=1
+export XDG_CURRENT_DESKTOP=sway
 
-exec dbus-run-session -- sh -c '
-    pipewire &
-    pipewire-pulse &
-    wireplumber &
-    exec sway
-'
+# Ensure a D-Bus session bus exists if not launched by systemd/PAM
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+exec sway
 ```
 
-## Layer 3: `xdg-desktop-portal` Permission Mediation
+Inside the compositor configuration (for example, `~/.config/sway/config`), propagate environment variables to user services and restart portals so they bind to the active Wayland socket:
 
-**`xdg-desktop-portal`** sits on the user D-Bus session (`org.freedesktop.portal.Desktop`) and exposes safe, user-prompted APIs to both native Wayland apps and Flatpak/containerized sandboxes:
-
-- **`ScreenCast` & `Screenshot`:** Delegated to a compositor-specific backend (`xdg-desktop-portal-wlr` for `wlroots`/Sway, `xdg-desktop-portal-gnome` for Mutter, `xdg-desktop-portal-kde` for KWin).
-- **`FileChooser` & `Settings`:** Delegated to a toolkit backend (`xdg-desktop-portal-gtk` or `xdg-desktop-portal-termfilechooser`).
-
-Modern `xdg-desktop-portal` (>= 1.17) requires explicit backend routing in `/etc/xdg/xdg-desktop-portal/portals.conf` or `~/.config/xdg-desktop-portal/portals.conf`:
-
-```ini
-# /etc/xdg/xdg-desktop-portal/sway-portals.conf
-[preferred]
-default=gtk
-org.freedesktop.impl.portal.ScreenCast=wlr
-org.freedesktop.impl.portal.Screenshot=wlr
-```
-
-> [!WARNING]
-> If `XDG_CURRENT_DESKTOP` is unset or `dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP` is omitted after the compositor starts, `xdg-desktop-portal-wlr` will fail to find `$WAYLAND_DISPLAY` and screen sharing in browsers (Firefox/Chromium) will silently hang.
-
-Ensure your Sway config pushes the Wayland environment into D-Bus right at startup:
-
-```ini
-# Inside /etc/sway/config
+```text
+exec systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
-exec /usr/libexec/xdg-desktop-portal -r &
-exec /usr/libexec/xdg-desktop-portal-wlr -r &
+exec systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-wlr.service
 ```
 
-## Hands-On Lab: Inspect and Debug the Wayland, PipeWire, and Portal Stack
+> [!TIP]
+> On distributions using `xdg-desktop-portal` 1.18+, configure `/etc/xdg/xdg-desktop-portal/portals.conf` (or `~/.config/xdg-desktop-portal/portals.conf`) to explicitly map each interface to the intended backend:
+> ```ini
+> [preferred]
+> default=gtk
+> org.freedesktop.impl.portal.ScreenCast=wlr
+> org.freedesktop.impl.portal.Screenshot=wlr
+> ```
+> Without an explicit `portals.conf`, having multiple backends installed causes non-deterministic portal selection or silent failures.
 
-Run these commands inside an active Wayland session (or adapt them in a nested `sway`/`weston` test session) to verify every layer of the stack:
+## Failure-Mode Analysis
 
-```bash
-# 1. Verify Wayland socket and libseat / seatd status
-echo "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset} XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset}"
-ls -la "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-0}"
-pgrep -a 'seatd|sway|dbus' || true
+- **`EACCES` on `/dev/dri/card0` or `/dev/input/event*`**: If the compositor fails at startup with `Failed to open any DRM device` or `libseat: No backend was able to open a seat`, check that either `systemd-logind` (`pam_systemd.so` in PAM) is active for the login TTY or `seatd` is running and the user belongs to the `seat` group.
+- **Black Screen or Hanging Screen Share in Browsers**: Almost always caused by `xdg-desktop-portal` starting via D-Bus activation *before* `WAYLAND_DISPLAY` was imported into `dbus-update-activation-environment`, or by missing `pipewire` / `wireplumber` user services. Check `systemctl --user status xdg-desktop-portal xdg-desktop-portal-wlr pipewire wireplumber`.
+- **Audio Crackling and PipeWire XRUNs**: PipeWire threads require real-time scheduling priority (`SCHED_FIFO` / `SCHED_RR`) to meet low-latency audio deadlines. If `rtkit-daemon` is not installed or PAM `limits.conf` lacks `@audio - rtprio 95` and `@audio - memlock unlimited`, PipeWire falls back to normal CFS scheduling and drops frames under CPU load.
+- **Legacy X11 Applications Failing to Launch**: Applications that have not migrated to native Wayland require `Xwayland` (`xwayland` binary) enabled in the compositor. When `Xwayland` is omitted for a pure Wayland build, set `GDK_BACKEND=wayland`, `QT_QPA_PLATFORM=wayland`, and `MOZ_ENABLE_WAYLAND=1` globally so dual-backend toolkits do not probe for an X11 `DISPLAY` socket.
 
-# 2. Inspect PipeWire audio/video graph, sample rates, and active streams
-wpctl status
-pw-top -b -n 1 | head -n 20
+## Related Chapters
 
-# 3. Verify PipeWire JSON graph nodes (audio sinks + video/screencast nodes)
-pw-dump | python3 -c '
-import json, sys
-nodes = [o for o in json.load(sys.stdin) if o.get("type") == "PipeWire:Interface:Node"]
-for n in nodes:
-    p = n.get("info", {}).get("props", {})
-    print(f"{n[\"id\"]:>4}  {p.get(\"media.class\", \"-\"):<24} {p.get(\"node.name\", \"-\")}")
-'
-
-# 4. Verify xdg-desktop-portal D-Bus registration and active ScreenCast interface
-busctl --user list | grep -E 'freedesktop\.portal|pipewire'
-busctl --user introspect org.freedesktop.portal.Desktop \
-    /org/freedesktop/portal/desktop org.freedesktop.portal.ScreenCast | head -n 15
-```
-
-### Rapid Troubleshooting Reference
-
-| Symptom | Most Likely Culprit | Fix |
-| :--- | :--- | :--- |
-| Compositor exits with `failed to open /dev/dri/card0` | User not in `seat` group or `seatd` not running | `usermod -aG seat $USER` and start `seatd` |
-| No audio in legacy apps (`aplay` / Firefox) | `pipewire-pulse` or `wireplumber` not running | Start `pipewire-pulse` + `wireplumber` in session script |
-| Browser screen-share shows blank list or hangs | Missing `portals.conf` or `WAYLAND_DISPLAY` missing in D-Bus env | Run `dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP` and restart `xdg-desktop-portal-wlr` |
-| Screencast captures black frames | Wrong `xdg-desktop-portal` backend picked first | Pin `org.freedesktop.impl.portal.ScreenCast=wlr` in `portals.conf` |
+- [Essential Components](../01-anatomy-of-a-linux-system/03-essential-components.md)
+- [Deep Dive: systemd](../05-system-initialization/02-deep-dive-systemd.md)
+- [s6 and runit Minimalist Init](../05-system-initialization/04-s6-and-runit-minimalist-init.md)

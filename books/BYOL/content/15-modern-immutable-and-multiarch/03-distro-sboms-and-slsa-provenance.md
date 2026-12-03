@@ -4,193 +4,146 @@ title: 'Distribution SBOMs, SLSA Provenance, and Signing Key Lifecycle'
 
 # Distribution SBOMs, SLSA Provenance, and Signing Key Lifecycle
 
-When an upstream library discloses a critical vulnerability (such as an `xz-utils` backdoor or an OpenSSL memory bug), distribution maintainers and downstream enterprises must answer three questions within minutes: *What exact components are inside every shipped image?* (**SBOMs**), *How and where was every binary compiled?* (**SLSA Provenance**), and *Can we rotate compromised signing keys without breaking live fleets?* (**Key Lifecycle**).
+A distribution binary is only as trustworthy as the verifiable chain connecting upstream source tarballs to the bits executed on target hardware. Modern supply-chain security replaces implicit trust in build servers with three interlocking mechanisms: **bit-for-bit reproducible builds**, **machine-readable Software Bills of Materials (SBOMs)**, and **cryptographically signed SLSA v1.0 provenance** backed by rotatable signing keys.
 
 ![Distribution supply-chain pipeline combining SOURCE_DATE_EPOCH deterministic builds, SPDX and CycloneDX SBOM generation, SLSA v1.0 provenance attestations, and overlapping key rotation verification](../../images/diagram-sbom-slsa-provenance.svg)
 
-## Distro-Wide SBOMs: SPDX vs. CycloneDX
+## Deterministic Builds as the Verification Foundation
 
-A **Software Bill of Materials (SBOM)** is a machine-readable inventory of packages, source tarballs, licenses, cryptographic hashes, and dependency edges shipped inside a distribution release or OCI image. Two open standards dominate Linux distribution tooling:
+If two builds of the exact same source commit produce different SHA-256 digests, neither an SBOM nor a provenance attestation can prove that a binary is free of injected backdoors. Determinism requires eliminating four common sources of non-reproducibility:
 
-| Dimension | SPDX (`2.3` / `3.0`) | CycloneDX (`1.5` / `1.6`) |
-| :--- | :--- | :--- |
-| **Governing Body** | Linux Foundation (ISO/IEC 5962) | OWASP |
-| **Primary Strength** | Deep license/copyright provenance, file-level digests | Rich vulnerability/VEX linking, dependency graphs, service inventories |
-| **Package Identifier** | `PackageURL` (`purl`) + `SPDXID` | `bom-ref` + `purl` (`pkg:deb/...`, `pkg:apk/...`, `pkg:rpm/...`) |
-| **Distro Tooling** | `syft`, `spdx-tools`, Yocto `create-spdx`, `bom` | `syft`, `cdxgen`, `trivy`, `grype` |
+1. **Timestamps**: Set `SOURCE_DATE_EPOCH` to the Git commit timestamp. Compilers (`gcc`, `clang`), archivers (`ar`, `tar`), and compression tools (`gzip -n`, `zstd`) honor this environment variable instead of reading wall-clock time.
+2. **Build Directory Paths**: Remap temporary build paths embedded in DWARF debug symbols and `__FILE__` macros using `-ffile-prefix-map=${PWD}=/build/src`.
+3. **Filesystem Ordering**: `readdir()` order varies across filesystems and runs. Always pass `--sort=name` and `--numeric-owner` when creating tarballs or package archives.
+4. **Embedded Archive Metadata**: Normalize `.a` static archives, `.jar`/`.zip` timestamps, and `py_compile` headers with `strip-nondeterminism`.
 
-Every SBOM component should carry a standardized **Package URL (`purl`)** so vulnerability scanners match distro-patched versions accurately instead of raising false positives against unpatched upstream versions:
+```bash
+export SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct)
+export CFLAGS="-O2 -ffile-prefix-map=${PWD}=/usr/src/pkg"
+export CXXFLAGS="${CFLAGS}"
 
-```text
-pkg:deb/byol/openssl@3.4.0-1+byol1?arch=amd64&distro=byol-1.0
-pkg:apk/byol/musl@1.2.5-r0?arch=aarch64
-pkg:oci/byol-edge@sha256:4a7b...9c12?repository_url=ghcr.io/org/byol-edge
+# Build and pack a deterministic tarball
+make -j"$(nproc)"
+make DESTDIR="${PWD}/pkgroot" install
+
+tar --sort=name \
+    --mtime="@${SOURCE_DATE_EPOCH}" \
+    --owner=0 --group=0 --numeric-owner \
+    -cf - -C pkgroot . | zstd -19 -T0 > pkg-1.2.0.tar.zst
 ```
 
-## SLSA v1.0 Build Provenance
+Verify determinism by building in a second directory path (`/tmp/build-b`) and comparing outputs with `diffoscope`:
 
-An SBOM tells you *what* the artifact claims to contain; **SLSA (Supply-chain Levels for Software Artifacts)** provenance proves *how* it was produced. A SLSA v1.0 provenance statement uses the **in-toto** envelope format and binds a specific output digest to:
+```bash
+diffoscope /tmp/build-a/pkg-1.2.0.tar.zst /tmp/build-b/pkg-1.2.0.tar.zst
+```
 
-- **`buildDefinition.buildType`:** The build system schema (e.g., Koji, `dpkg-buildpackage`, or an isolated CI runner).
-- **`buildDefinition.externalParameters`:** Exact source repository URI, Git commit SHA, and recipe inputs.
-- **`buildDefinition.resolvedDependencies`:** Digests of the compiler, base container image, and source tarballs fetched before network access was disabled.
-- **`runDetails.builder.id`:** The trusted, isolated builder identity that emitted and signed the attestation.
+## Distribution-Level SBOMs: SPDX and CycloneDX
+
+An SBOM inventories every software component, version, license, and dependency relationship shipped inside a package or root filesystem image. Distributions standardize on two formats:
+
+| Feature | SPDX (ISO/IEC 5962, v2.3 / v3.0) | CycloneDX (OWASP, v1.5 / v1.6) |
+| :--- | :--- | :--- |
+| **Primary Strength** | License compliance, legal & distro-level auditing | Vulnerability management, VEX, cryptographic/ML BOMs |
+| **Package Identifier** | Package URL (`purl`) + CPE | Package URL (`purl`) + CPE + `bom-ref` |
+| **Distro Adoption** | Linux kernel, Yocto/OpenEmbedded, Debian/Ubuntu | Container registries, OCI `bootc` images, Chainguard/Wolfi |
+
+Every component entry should carry a canonical **Package URL (`purl`)** such as `pkg:deb/debian/openssl@3.0.13-1~deb12u1?arch=amd64` or `pkg:oci/edge-os@sha256:9f86d081...?repository_url=ghcr.io/org/edge-os`.
+
+Generate an SPDX JSON SBOM directly from a rootfs directory or OCI image using `syft`:
+
+```bash
+# Generate an SPDX 2.3 JSON SBOM for a built OCI bootable image
+syft ghcr.io/org/edge-os:2026.04 -o spdx-json=edge-os-2026.04.spdx.json
+
+# Generate a CycloneDX 1.5 JSON SBOM from an unpacked target rootfs
+syft dir:/opt/rootfs/arm64 -o cyclonedx-json=rootfs-arm64.cdx.json
+```
+
+> [!WARNING]
+> Generating an SBOM *only* from the final stripped rootfs misses statically linked dependencies (Go modules, Rust crates, vendored C libraries) if debug/build metadata was stripped or `go.mod`/`Cargo.lock` was excluded. Generate per-package SBOMs during the build stage while lockfiles and symbol tables are intact, then aggregate them into the final image SBOM.
+
+## SLSA v1.0 Provenance Attestations
+
+While an SBOM describes *what* is inside an artifact, **SLSA (Supply-chain Levels for Software Artifacts) v1.0 Provenance** describes *how, where, and from what inputs* it was built. SLSA v1.0 wraps provenance inside an `in-toto` Statement:
 
 ```json
 {
   "_type": "https://in-toto.io/Statement/v1",
   "subject": [
     {
-      "name": "byol-core-1.0.0-x86_64.tar.zst",
-      "digest": { "sha256": "REPLACE_WITH_ACTUAL_ARTIFACT_SHA256" }
+      "name": "ghcr.io/org/edge-os",
+      "digest": { "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
     }
   ],
   "predicateType": "https://slsa.dev/provenance/v1",
   "predicate": {
     "buildDefinition": {
-      "buildType": "https://byol.local/build/isolated-chroot/v1",
+      "buildType": "https://slsa.dev/container-based-build/v1",
       "externalParameters": {
-        "sourceRepo": "https://git.byol.local/core/byol-core.git",
-        "commit": "8f3c19d2b0a4e7f1c5d6e8a9b0c1d2e3f4a5b6c7",
-        "sourceDateEpoch": "1735689600"
+        "source": "https://github.com/org/edge-os.git",
+        "ref": "refs/tags/v2026.04"
       },
       "resolvedDependencies": [
         {
-          "uri": "pkg:generic/musl@1.2.5",
-          "digest": { "sha256": "a9a118bbea4d3945f41b22d2a781dc6f1c3d18d89249d3a05a061623a6f332b5" }
+          "uri": "git+https://github.com/org/edge-os.git@refs/tags/v2026.04",
+          "digest": { "gitCommit": "a1b2c3d4e5f6789012345678901234567890abcd" }
         }
       ]
     },
     "runDetails": {
-      "builder": { "id": "https://build.byol.local/runners/nspawn-worker-01" }
+      "builder": {
+        "id": "https://github.com/org/builders/actions/runs/987654321"
+      }
     }
   }
 }
 ```
 
-### SLSA Levels for Distribution Pipelines
+### Signing and Verifying Attestations with `cosign`
 
-- **SLSA Build L1:** Provenance file exists alongside the binary package or ISO.
-- **SLSA Build L2:** Provenance is generated by a hosted build service (not a developer's laptop) and signed with a key only the build platform holds.
-- **SLSA Build L3:** Builds run in **isolated, ephemeral environments** with no shared state or ambient network access during compilation, preventing cross-build poisoning.
-
-## Package Signing Key Rotation Lifecycle
-
-Cryptographic keys expire, personnel change, and CI tokens can leak. A distribution must design key rotation **before** an emergency happens:
-
-1. **Separate Root Key from Online Signing Key:** Keep an offline **Master Root Key** (air-gapped or hardware security module) that signs only the `byol-keyring` package and subkey delegations. Use short-lived **Archive Signing Keys** (1–2 year lifetime) in CI.
-2. **Staged Dual-Signing Overlap:** When rotating from Key `K1` to Key `K2`, distribute `K2` inside a `byol-keyring` update signed by `K1`, then dual-sign repository metadata (`Release.gpg` / `.sig` / `cosign` signatures) with **both `K1` and `K2`** for at least one full support window before retiring `K1`.
-3. **OCI & File Signatures with `cosign`:** For `bootc` images, SBOMs, and SLSA attestations, sign and attach predicates directly to OCI registries or standalone bundles:
+Attach the SBOM and SLSA provenance to an OCI artifact using Sigstore `cosign` (either keyless OIDC with Fulcio/Rekor transparency logs, or a KMS-backed key for air-gapped environments):
 
 ```bash
-# Sign an artifact blob and verify with an explicit public key
-cosign sign-blob --key byol-releng.key \
-    --output-signature byol-core.tar.zst.sig \
-    byol-core-1.0.0-x86_64.tar.zst
+IMAGE="ghcr.io/org/edge-os@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
-cosign verify-blob --key byol-releng.pub \
-    --signature byol-core.tar.zst.sig \
-    byol-core-1.0.0-x86_64.tar.zst
+# Attach and sign the SLSA provenance predicate
+cosign attest --predicate provenance.json --type slsaprovenance1 "$IMAGE"
+
+# Attach and sign the SPDX SBOM
+cosign attest --predicate edge-os-2026.04.spdx.json --type spdxjson "$IMAGE"
+
+# Verify provenance on a deployment runner before promoting to production
+cosign verify-attestation \
+  --type slsaprovenance1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/org/edge-os/\.github/workflows/release\.yml@refs/tags/v' \
+  "$IMAGE"
 ```
 
-## Hands-On Lab: `SOURCE_DATE_EPOCH` Determinism + SBOM & Provenance Verification
+## Signing Key Lifecycle and Overlapping Rotation
 
-This self-contained lab builds a minimal package in two separate directories at different wall-clock times, enforces bit-for-bit reproducibility with `SOURCE_DATE_EPOCH` (building on [Chapter 7.4](../07-package-build-pipeline/04-reproducible-builds-and-determinism.md)), emits a CycloneDX SBOM + SLSA v1.0 provenance JSON, and verifies every digest automatically.
+Static, long-lived signing keys turn any CI compromise into a catastrophic fleet-wide trust failure. Production distributions separate keys by blast radius and enforce overlapping rotation:
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
+1. **Offline Root Key**: Stored in an HSM or air-gapped smartcard. Used *only* to sign intermediate/release subkeys or TUF root metadata (`root.json`). Never mounted in CI.
+2. **Online Release Subkeys (Time-Bounded)**: Valid for 6–12 months, stored in cloud KMS or isolated signing enclaves, used to sign package repositories (`Release.gpg`, `repomd.xml.asc`) and OCI images.
+3. **Overlapping Key Rotation**: Never perform a "flag-day" swap where key `N` is revoked on the same day key `N+1` starts signing. Instead:
+   - **Phase 1 (Pre-distribution)**: Ship public key `N+1` in a keyring package update signed by key `N` weeks or months ahead of rotation.
+   - **Phase 2 (Dual-signing / Grace Window)**: Sign new releases with key `N+1` while keeping key `N` trusted on clients so delayed or offline nodes can still upgrade through the transition.
+   - **Phase 3 (Decommission)**: Remove key `N` from the keyring only after telemetry confirms the fleet has converged past the transition release.
 
-LAB=/tmp/byol-supplychain-lab
-rm -rf "$LAB"
-mkdir -p "$LAB"/{src,build-a,build-b,attest}
+> [!IMPORTANT]
+> For edge devices that may remain offline for months, **never** expire a keyring trust anchor before a node has a verified path to fetch key `N+1`. If a key expires while a device is offline, package managers (`apt`, `dnf`, `apk`) will refuse to verify the keyring update itself, requiring manual out-of-band intervention.
 
-# 1. Create a deterministic C tool (uses __DATE__ / __TIME__ which GCC clamps via SOURCE_DATE_EPOCH)
-cat <<'EOF' > "$LAB/src/byol-hello.c"
-#include <stdio.h>
-int main(void) {
-    printf("byol-hello 1.0 (built %s %s)\n", __DATE__, __TIME__);
-    return 0;
-}
-EOF
+## Failure-Mode Analysis
 
-# Pin SOURCE_DATE_EPOCH (2025-01-01T00:00:00Z)
-export SOURCE_DATE_EPOCH=1735689600
+- **Hidden Non-Determinism from Kernel/CPU Probing**: Build scripts that run `uname -m`, probe `nproc` into generated headers, or embed `$(date)` in `os-release` break bit-for-bit reproducibility even when `SOURCE_DATE_EPOCH` is set. Run two-path builds in isolated containers with different hostnames and kernel versions to catch leaks early.
+- **Unpinned Base Images in `Containerfile`**: Writing `FROM quay.io/fedora/fedora-bootc:41` without an immutable `@sha256:...` digest means rebuilding the exact same Git commit tomorrow produces a different OS image and invalidates SLSA `resolvedDependencies` guarantees. Always pin base images by digest.
+- **Keyless OIDC / Rekor Outages Blocking Air-Gapped Releases**: Public Sigstore instances (`fulcio.sigstore.dev`, `rekor.sigstore.dev`) require outbound internet access and leak workflow metadata into public transparency logs. Enterprise and air-gapped distributions should deploy private Sigstore instances or use hardware-backed KMS keys (`cosign sign --key awskms:///...`).
+- **Missing Revocation Strategy**: Shipping a compromised subkey without a CRL, OCSP, or TUF root-version bump leaves clients trusting malicious signatures until expiration. Test key revocation and emergency rotation in staging before an incident occurs.
 
-build_pkg() {
-    local work="$1"
-    local out_tar="$2"
-    mkdir -p "$work/rootfs/usr/bin"
-    # -ffile-prefix-map strips build directory paths from DWARF debug info & __FILE__
-    gcc -O2 -ffile-prefix-map="$work=." "$LAB/src/byol-hello.c" -o "$work/rootfs/usr/bin/byol-hello"
-    # Deterministic tar: sorted entries, fixed mtime, zeroed uid/gid, reproducible gzip header
-    tar --sort=name \
-        --mtime="@${SOURCE_DATE_EPOCH}" \
-        --owner=0 --group=0 --numeric-owner \
-        -C "$work/rootfs" -cf - . | gzip -n > "$out_tar"
-}
+## Related Chapters
 
-# 2. Run two independent builds separated by a 2-second sleep
-build_pkg "$LAB/build-a" "$LAB/attest/pkg-a.tar.gz"
-sleep 2
-build_pkg "$LAB/build-b" "$LAB/attest/pkg-b.tar.gz"
-
-# 3. Verify bit-for-bit identical SHA256 hashes
-HASH_A=$(sha256sum "$LAB/attest/pkg-a.tar.gz" | awk '{print $1}')
-HASH_B=$(sha256sum "$LAB/attest/pkg-b.tar.gz" | awk '{print $1}')
-echo "Build A SHA256: $HASH_A"
-echo "Build B SHA256: $HASH_B"
-if [ "$HASH_A" != "$HASH_B" ]; then
-    echo "ERROR: Builds diverged! Inspect differences with: diffoscope $LAB/attest/pkg-a.tar.gz $LAB/attest/pkg-b.tar.gz"
-    exit 1
-fi
-
-# 4. Generate minimal CycloneDX SBOM and SLSA v1.0 provenance bound to HASH_A
-python3 - <<PYEOF
-import json, pathlib
-
-digest = "$HASH_A"
-sbom = {
-    "bomFormat": "CycloneDX",
-    "specVersion": "1.5",
-    "version": 1,
-    "metadata": {
-        "component": {
-            "type": "application",
-            "name": "byol-hello",
-            "version": "1.0.0",
-            "purl": "pkg:generic/byol-hello@1.0.0",
-            "hashes": [{"alg": "SHA-256", "content": digest}],
-        }
-    },
-    "components": [
-        {
-            "type": "library",
-            "name": "libc",
-            "version": "system",
-            "purl": "pkg:generic/libc@system"
-        }
-    ]
-}
-prov = {
-    "_type": "https://in-toto.io/Statement/v1",
-    "subject": [{"name": "pkg-a.tar.gz", "digest": {"sha256": digest}}],
-    "predicateType": "https://slsa.dev/provenance/v1",
-    "predicate": {
-        "buildDefinition": {
-            "buildType": "https://byol.local/build/repro-lab/v1",
-            "externalParameters": {"sourceDateEpoch": "$SOURCE_DATE_EPOCH"}
-        },
-        "runDetails": {"builder": {"id": "https://byol.local/builders/local-lab"}}
-    }
-}
-
-out = pathlib.Path("$LAB/attest")
-(out / "byol-hello.cdx.json").write_text(json.dumps(sbom, indent=2) + "\n")
-(out / "byol-hello.slsa.json").write_text(json.dumps(prov, indent=2) + "\n")
-print("Wrote CycloneDX SBOM and SLSA v1.0 provenance for", digest)
-PYEOF
-```
-
-> [!TIP]
-> Whenever two builds fail to match (`HASH_A != HASH_B`), run `diffoscope pkg-a.tar.gz pkg-b.tar.gz` to pinpoint whether the mismatch came from a timestamp in a gzip header, unsorted directory traversal, embedded build paths in `.rodata`/DWARF, or non-deterministic linker sections.
+- [Package Build Pipeline: Specifying Sources and Patches](../07-package-build-pipeline/01-specifying-sources-and-patches.md)
+- [Immutable & Atomic Distributions: OSTree, bootc, and systemd-sysupdate](01-immutable-atomic-ostree-bootc.md)
+- [Troubleshooting Repository Package Managers](../06-package-management/06-troubleshooting-repository-package-managers.md)

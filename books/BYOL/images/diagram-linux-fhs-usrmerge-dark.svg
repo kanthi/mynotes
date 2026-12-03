@@ -1,36 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="Modern Linux Filesystem Hierarchy Standard with usr-merge showing /bin, /sbin, and /lib symlinked into /usr alongside /etc config, /var mutable state, /proc and /sys virtual filesystems, and /boot ESP" color-scheme="dark">
-<rect width="820" height="330" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Modern Linux Root Filesystem (FHS + /usr-merge)</text>
-<rect x="330" y="48" width="160" height="44" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="410" y="75" text-anchor="middle" font-family="ui-monospace,monospace" font-size="14" font-weight="700" fill="#e6edf5">/ (root)</text>
-<rect x="26" y="132" width="178" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="115" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/usr (read-only OS)</text>
-<text x="42" y="178" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/usr/bin   (&lt;- /bin)</text>
-<text x="42" y="198" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/usr/sbin  (&lt;- /sbin)</text>
-<text x="42" y="218" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/usr/lib   (&lt;- /lib)</text>
-<text x="42" y="238" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/usr/share (arch-indep)</text>
-<rect x="224" y="132" width="172" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="310" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/etc &amp; /var</text>
-<text x="240" y="178" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/etc  host config</text>
-<text x="240" y="198" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/var/log  logs</text>
-<text x="240" y="218" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/var/lib  pkg db</text>
-<text x="240" y="238" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/home  user data</text>
-<rect x="416" y="132" width="186" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="509" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Kernel Virtual FS</text>
-<text x="432" y="178" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/proc  procfs (PIDs)</text>
-<text x="432" y="198" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/sys   sysfs (hw/kobj)</text>
-<text x="432" y="218" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/dev   devtmpfs nodes</text>
-<text x="432" y="238" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">/run   tmpfs runtime</text>
-<rect x="622" y="132" width="172" height="122" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="708" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/boot &amp; /efi</text>
-<text x="638" y="178" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">vmlinuz (kernel)</text>
-<text x="638" y="198" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">initramfs.img</text>
-<text x="638" y="218" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">EFI/BOOT/*.efi</text>
-<text x="638" y="238" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">FAT32 ESP partition</text>
-<line x1="360" y1="92" x2="135" y2="130" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="390" y1="92" x2="315" y2="130" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="430" y1="92" x2="500" y2="130" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="460" y1="92" x2="690" y2="130" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="294" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">isolating vendor binaries in /usr enables atomic snapshots, dm-verity, and immutable roots</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Modern Linux Filesystem Hierarchy Standard with usr-merge showing /bin, /sbin, and /lib symlinked into /usr alongside /etc config, /var mutable state, /proc and /sys virtual filesystems, and /boot ESP" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Modern Linux FHS with /usr-merge</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Root symlinks unified into /usr alongside config (/etc), state (/var), virtual (/proc, /sys), and /boot</text>
+<path d="M 350 186 H 120 V 194" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 410 186 V 194" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 470 186 H 700 V 194" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 210 237 H 291" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="212.0" y="221.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="250" y="240.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">symlink</text>
+<path d="M 365 186 H 228 V 370 H 194" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 382 186 H 228 V 322 H 320 V 330" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 438 186 H 578 V 322 H 520 V 330" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 455 186 H 578 V 370 H 632" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 342 87 L 342 133 A 68.0 11 0 0 0 478 133 L 478 87 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 342 103.1 A 68.0 9.35 0 0 0 478 103.1" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 342 119.19999999999999 A 68.0 9.35 0 0 0 478 119.19999999999999" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="410.0" cy="87" rx="68.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="410.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/ (Root Filesystem)</text>
+<text x="410.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">FHS 3.0 + usr-merge</text>
+<rect x="30" y="198" width="180" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 30 216 L 30 207 Q 30 198 39 198 L 201 198 Q 210 198 210 207 L 210 216 Z" fill="#363d4a"/>
+<line x1="30" y1="216" x2="210" y2="216" stroke="#475569" stroke-width="0.9"/>
+<circle cx="42" cy="207" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="207" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="207" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="232" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/bin  -&gt; /usr/bin</text>
+<text x="40" y="247" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/sbin -&gt; /usr/sbin</text>
+<text x="40" y="262" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/lib  -&gt; /usr/lib</text>
+<text x="120.0" y="292" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Root Symlinks</text>
+<text x="120.0" y="307" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">usr-merge compat</text>
+<rect x="295" y="198" width="230" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="307" y="209" width="206" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="212" x2="312" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="212" x2="317" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="212" x2="322" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="212" x2="327" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="211.5" width="156" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="507" cy="215" r="2.3" fill="#4ade80"/>
+<rect x="307" y="227" width="206" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="230" x2="312" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="230" x2="317" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="230" x2="322" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="230" x2="327" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="229.5" width="156" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="507" cy="233" r="2.3" fill="#60a5fa"/>
+<rect x="307" y="245" width="206" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="312" y1="248" x2="312" y2="254" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="248" x2="317" y2="254" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="248" x2="322" y2="254" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="327" y1="248" x2="327" y2="254" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="337" y="247.5" width="156" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="507" cy="251" r="2.3" fill="#60a5fa"/>
+<text x="410.0" y="292" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/usr (Read-Only Shareable)</text>
+<text x="410.0" y="307" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">/usr/bin /sbin /lib /share</text>
+<rect x="610" y="198" width="180" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="621.0" y="207.0" width="75.0" height="26.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="704.0" y="207.0" width="75.0" height="26.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="621.0" y="241.0" width="75.0" height="26.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<rect x="704.0" y="241.0" width="75.0" height="26.0" rx="4" fill="#363d4a" stroke="#a78bfa" stroke-width="1.1"/>
+<text x="700.0" y="292" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/proc, /sys, /dev</text>
+<text x="700.0" y="307" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">kernel virtual VFS</text>
+<rect x="50" y="334" width="140" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="120.0" cy="370.0" r="22" fill="#363d4a" stroke="#6b7c90" stroke-width="1.4"/>
+<circle cx="120.0" cy="370.0" r="9" fill="#2a3140" stroke="#fbbf24" stroke-width="1.8"/>
+<line x1="129.0" y1="370.0" x2="136.0" y2="370.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="120.0" y1="379.0" x2="120.0" y2="386.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="111.0" y1="370.0" x2="104.0" y2="370.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="120.0" y1="361.0" x2="120.0" y2="354.0" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="120.0" y="422" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/etc</text>
+<text x="120.0" y="437" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">host-local config</text>
+<path d="M 245 345 L 245 395 A 75.0 11 0 0 0 395 395 L 395 345 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 245 362.5 A 75.0 9.35 0 0 0 395 362.5" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 245 380.0 A 75.0 9.35 0 0 0 395 380.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="320.0" cy="345" rx="75.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="320.0" y="422" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/var &amp; /tmp</text>
+<text x="320.0" y="437" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">mutable state &amp; logs</text>
+<path d="M 520.0 342.0 L 548.0 356.0 L 520.0 370.0 L 492.0 356.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 492.0 356.0 L 520.0 370.0 L 520.0 398.0 L 492.0 384.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 548.0 356.0 L 520.0 370.0 L 520.0 398.0 L 548.0 384.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="520.0" cy="356.0" r="3.5" fill="#fbbf24"/>
+<text x="520.0" y="422" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/boot &amp; /efi</text>
+<text x="520.0" y="437" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">vmlinuz, initrd, ESP</text>
+<rect x="636" y="334" width="150" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 636 352 L 636 343 Q 636 334 645 334 L 777 334 Q 786 334 786 343 L 786 352 Z" fill="#363d4a"/>
+<line x1="636" y1="352" x2="786" y2="352" stroke="#475569" stroke-width="0.9"/>
+<circle cx="648" cy="343" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="658" cy="343" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="668" cy="343" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="646" y="368" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/home/&lt;user&gt;</text>
+<text x="646" y="383" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/root</text>
+<text x="646" y="398" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">/opt (3rd-party)</text>
+<text x="711.0" y="422" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/home &amp; /opt</text>
+<text x="711.0" y="437" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">user &amp; add-on data</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">usr-merge keeps all OS binaries and libraries in /usr so /usr can be mounted read-only or snapshotted atomically</text>
 </svg>

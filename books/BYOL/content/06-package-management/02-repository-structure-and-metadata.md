@@ -4,82 +4,147 @@ title: Repository Structure and Metadata
 
 # Repository Structure and Metadata
 
-A package manager cannot download thousands of individual packages just to discover what software exists or resolve dependencies. Instead, it queries a centralized index file called **repository metadata**.
+A package repository decouples immutable package artifacts from mutable, cryptographically signed index metadata. Rather than downloading hundreds of individual `.deb`, `.rpm`, or `.apk` headers to resolve dependencies, a package manager fetches a compact signed index, verifies its authenticity against pinned public keys, solves the dependency graph locally (see [Dependency Resolution Algorithms](03-dependency-resolution-algorithms.md)), and then fetches only the required package archives—verifying each archive's cryptographic hash against the signed index before extraction.
 
-```
-+-----------------------------------------------------------+
-|               HTTP / HTTPS Web Server (Nginx)             |
-|                                                           |
-|  /repo/x86_64/                                            |
-|  ├── repodata.json (or Packages.gz / core.db.tar.gz)      |
-|  ├── repodata.json.sig (GPG / minisign detached signature)|
-|  ├── curl-8.5.0-1-x86_64.pkg                              |
-|  ├── openssl-3.2.1-1-x86_64.pkg                           |
-|  └── zlib-1.3.1-1-x86_64.pkg                              |
-+-----------------------------------------------------------+
-                              |
-                     HTTPS GET repodata.json
-                              |
-                              v
-+-----------------------------------------------------------+
-|                   Client Package Manager                  |
-|                                                           |
-| 1. Verifies GPG signature against trusted distribution key|
-| 2. Parses local cache of repository metadata              |
-| 3. Computes dependency graph & presents transaction plan  |
-| 4. Downloads only required package binaries               |
-+-----------------------------------------------------------+
-```
+## Repository Architecture Across Ecosystems
 
-## Repository Metadata Schemas
+Every major Linux package manager follows the same two-tier structure—a signed root manifest referencing compressed package indexes, which in turn list per-package checksums—but the exact directory layouts and signature models differ.
 
-### 1. Debian (`Packages.gz` and `Release`)
-In a Debian repository, the `Packages` file contains the concatenated `control` stanzas of every package in the pool, along with SHA256 checksums, package file sizes, and filesystem paths. The `Release` file contains the cryptographic hashes of the `Packages` files and is signed with the distribution maintainer's private GPG key (`Release.gpg` or in-line `InRelease`).
+### APT (Debian and Ubuntu)
 
-### 2. Arch Linux (`core.db.tar.gz`)
-In Arch repositories, `core.db.tar.gz` is a tarball containing one directory per package. Inside each directory are two files: `desc` (package description, version, size, dependencies) and `depends` (exact dependency version requirements). When `pacman -Sy` runs, it simply downloads this small archive and uncompresses it into `/var/lib/pacman/sync/core/`.
+An APT repository splits metadata (`dists/`) from package archives (`pool/`), allowing multiple releases (`bookworm`, `trixie`, `noble`) to share identical `.deb` files without duplication:
 
-### 3. Modern JSON Metadata (Custom Distro Approach)
-For our custom BYOL distribution, we can design a clean, modern metadata format using standard JSON:
-
-```json
-{
-  "repository": "byol-core",
-  "version": 1,
-  "updated_at": "2026-10-29T12:00:00Z",
-  "packages": {
-    "curl": {
-      "version": "8.5.0",
-      "release": 1,
-      "arch": "x86_64",
-      "filename": "curl-8.5.0-1-x86_64.byol",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "size": 492100,
-      "depends": ["glibc>=2.38", "openssl>=3.0.0", "zlib>=1.3.0"]
-    },
-    "openssl": {
-      "version": "3.2.1",
-      "release": 1,
-      "arch": "x86_64",
-      "filename": "openssl-3.2.1-1-x86_64.byol",
-      "sha256": "4a5e1e...39f1",
-      "size": 3410290,
-      "depends": ["glibc>=2.38"]
-    }
-  }
-}
+```text
+repo/
+├── dists/
+│   └── trixie/
+│       ├── InRelease                 # Clearsigned PGP manifest (hashes of all index files)
+│       ├── Release                   # Unsigned manifest (paired with Release.gpg)
+│       ├── Release.gpg               # Detached PGP signature of Release
+│       └── main/
+│           └── binary-amd64/
+│               ├── Packages.xz       # Package metadata stanzas + SHA256 of .deb files
+│               ├── Release           # Component architecture metadata
+│               └── by-hash/
+│                   └── SHA256/
+│                       └── <sha256>  # Immutable content-addressed copy of Packages.xz
+└── pool/
+    └── main/
+        └── c/
+            └── curl/
+                └── curl_8.11.0-1_amd64.deb
 ```
 
-## Cryptographic Signing of Metadata
+Key properties of the APT layout:
 
-Never distribute packages over plain HTTP without cryptographic authentication. If an attacker performs a Man-In-The-Middle (MITM) attack or compromises a mirror server, they could tamper with package payloads.
+- **Trust chain**: `apt` verifies `InRelease` (or `Release` + `Release.gpg`) against keys in `/etc/apt/trusted.gpg.d/` or `Signed-By:` keyrings in `/etc/apt/sources.list.d/*.sources` (DEP-822 format). `InRelease` contains SHA-256 digests of `main/binary-amd64/Packages.xz`, and `Packages.xz` contains the `SHA256:` field of every `.deb` in `pool/`.
+- **Anti-rollback**: `InRelease` includes `Date:` and `Valid-Until:` timestamps; `apt` rejects expired manifests to prevent freeze attacks where a malicious mirror serves stale, vulnerable packages.
+- **`Acquire-By-Hash`**: When `Acquire-By-Hash: yes` is set in `InRelease`, `apt` fetches `by-hash/SHA256/<digest>` instead of the mutable `Packages.xz` path, eliminating race conditions during mirror updates.
 
-Signing workflow:
+### RPM / DNF (`repomd`)
+
+RPM repositories place metadata inside a `repodata/` directory alongside `Packages/` (or flat `.rpm` files):
+
+```text
+repo/
+├── repodata/
+│   ├── repomd.xml                    # XML root manifest listing metadata files and SHA-256 hashes
+│   ├── repomd.xml.asc                # Detached PGP signature of repomd.xml
+│   ├── <hash>-primary.xml.zst        # Package names, EVR, Provides/Requires, checksums, locations
+│   ├── <hash>-filelists.xml.zst      # Every file path owned by every package (large)
+│   ├── <hash>-other.xml.zst          # Changelogs
+│   └── <hash>-updateinfo.xml.zst     # Security advisories (RHSA/CVE mappings)
+└── Packages/
+    └── c/
+        └── curl-8.11.0-1.fc41.x86_64.rpm
+```
+
+Key properties of `repomd`:
+
+- **Content-hashed filenames**: Every metadata file (`<sha256>-primary.xml.zst`) includes its own digest in its filename, making CDN caching trivial and preventing stale reads when `repomd.xml` updates.
+- **Dual signature model**: DNF verifies `repomd.xml.asc` (`repo_gpgcheck=1`) for index authenticity *and* verifies the PGP signature embedded inside each `.rpm` header (`gpgcheck=1`).
+- **`filelists` metadata bloat**: In large repositories like Fedora, `filelists.xml.zst` can exceed hundreds of megabytes. DNF5 (2024–2026 default in Fedora) defers downloading `filelists` unless a query explicitly requests a file-path dependency outside standard `/bin`, `/sbin`, `/usr/bin`, `/etc` prefixes.
+
+### Pacman (Arch Linux)
+
+Pacman keeps repository metadata in a single compressed tar archive named after the repository (such as `core.db` or `extra.db`):
+
+```text
+core/os/x86_64/
+├── core.db -> core.db.tar.zst        # Symlink to database archive
+├── core.db.tar.zst                   # Tar of <pkgname>-<pkgver>/desc metadata directories
+├── core.db.tar.zst.sig               # Detached PGP signature
+├── core.files -> core.files.tar.zst  # Optional file-list database for `pacman -F`
+├── curl-8.11.0-1-x86_64.pkg.tar.zst
+└── curl-8.11.0-1-x86_64.pkg.tar.zst.sig
+```
+
+Inside `core.db.tar.zst`, each package has a directory `<pkgname>-<pkgver>/desc` containing `%FILENAME%`, `%NAME%`, `%VERSION%`, `%SHA256SUM%`, `%PGPSIG%`, and `%DEPENDS%`.
+
+### APK (Alpine Linux)
+
+Alpine stores per-architecture indexes in `<branch>/<repo>/<arch>/APKINDEX.tar.gz` (APKv2) or `APKINDEX.adb` (APKv3):
+
+```text
+v3.21/main/x86_64/
+├── APKINDEX.tar.gz                   # Signed tarball containing DESCRIPTION + APKINDEX
+├── busybox-1.37.0-r0.apk
+└── musl-1.2.5-r8.apk
+```
+
+The `APKINDEX` file inside `APKINDEX.tar.gz` uses ultra-compact single-letter keys separated by blank lines—designed to parse in milliseconds on constrained hardware:
+
+```text
+C:Q1b2c3d4e5f6g7h8i9j0k1l2m3n4o=
+P:curl
+V:8.11.0-r0
+A:x86_64
+S:148290
+I:327680
+T:URL retrieval utility and library
+U:https://curl.se/
+L:curl
+D:ca-certificates libcurl=8.11.0-r0
+p:cmd:curl=8.11.0-r0
+```
+
+Here `C:` is the base64-encoded checksum of the `.apk` control stream, `P:` is package name, `V:` is version, `S:`/`I:` are archive and installed sizes, `D:` is runtime dependencies, and `p:` is virtual provisions.
+
+## Inspecting and Verifying Repository Metadata
+
+You can fetch and verify an APT or APK index manually using standard CLI tools to debug mirror or signature issues without modifying `/etc/apt` or `/etc/apk`:
+
 ```bash
-# Generate detached cryptographic signature using minisign or gpg:
-$ minisign -Sm repodata.json -s /etc/byol/keys/distro.key
+# Inspect an APT InRelease manifest and check its Valid-Until and SHA256 entries
+curl -fsSL https://deb.debian.org/debian/dists/bookworm/InRelease | head -n 40
 
-# Client verifies signature before trusting metadata:
-$ minisign -Vm repodata.json -p /etc/byol/keys/distro.pub
-Signature and comment signature verified
+# Download and inspect Alpine's compact APKINDEX entries for a package
+curl -fsSL https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz \
+  | tar -zxO APKINDEX \
+  | awk -v RS='' '/^P:busybox\n/ || /\nP:busybox\n/'
 ```
+
+To build and sign your own repository for a custom distribution, see [Creating a Custom Repository](04-creating-a-custom-repository.md).
+
+## Mirror Synchronization and Atomicity
+
+Naive `rsync` mirroring of a repository root breaks live clients because `InRelease` (or `repomd.xml`) and `Packages.xz` reference specific file hashes. If a mirror updates `InRelease` before uploading the new `Packages.xz` and `.deb` files, clients experience `404 Not Found` or `Hash Sum mismatch`.
+
+Production mirrors prevent this with a **two-stage sync**:
+
+1. **Stage 1 (Add new artifacts)**: Sync `pool/`, `by-hash/`, and new `<hash>-*.xml.zst` files first without deleting old files or overwriting `InRelease` / `repomd.xml`.
+2. **Stage 2 (Atomic index flip)**: Sync `InRelease`, `Release`, `repomd.xml`, and `core.db` second, then run `--delete-after` to prune superseded files once caches expire.
+
+> [!IMPORTANT]
+> Content-addressed filenames (`by-hash/SHA256/<digest>` in APT and `<hash>-primary.xml.zst` in `repomd`) are essential when serving repositories behind CDNs. Without them, a CDN edge node serving a cached `InRelease` alongside a freshly fetched `Packages.xz` causes persistent checksum failures until TTL expiration.
+
+## Common Repository Failure Modes
+
+| Symptom | Root Cause | Remediation |
+| :--- | :--- | :--- |
+| **`Hash Sum mismatch` (APT)** | Mirror synced out of order, transparent HTTP proxy corrupted compressed stream, or CDN cached mismatched `InRelease` and `Packages`. | Enable `Acquire-By-Hash` on the repo, purge CDN cache, or run `apt-get update -o Acquire::CompressionTypes::Order::=gz`. |
+| **`Release file is not valid yet` / `expired`** | System clock drift (especially on RTC-less embedded boards like Raspberry Pi) or unmaintained mirror past `Valid-Until`. | Sync clock via NTP/chrony before `apt-get update`, or switch to an active mirror. |
+| **PGP key / algorithm rejection (`NO_PUBKEY` or SHA-1 deprecated)** | Modern `apt` (2.9+ / Sequoia-PGP) and `rpm` 4.19+ reject SHA-1 self-signatures and RSA keys < 2048 bits by default in 2025–2026. | Re-sign repository metadata with Ed25519 or RSA-4096 using SHA-256/SHA-512 (`gpg` or `sq`). |
+| **`404` on `pool/` during `apt-get install`** | Local client cache (`apt-get update`) is stale and references an older package version already garbage-collected from the rolling mirror. | Run `apt-get update` immediately before `install`, or increase mirror retention window for superseded versions. |
+
+See [Troubleshooting: Repository and Package Managers](06-troubleshooting-repository-package-managers.md) for step-by-step recovery commands when a live system's package database or mirror state is broken.

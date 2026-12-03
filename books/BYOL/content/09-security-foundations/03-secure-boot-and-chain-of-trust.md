@@ -4,100 +4,123 @@ title: Secure Boot and the Chain of Trust
 
 # Secure Boot and the Chain of Trust
 
-**UEFI Secure Boot** establishes a hardware-rooted cryptographic chain of trust, ensuring that only cryptographically signed, untampered software can execute during the boot process.
-
-```text
-+-----------------------------------------------------------+
-|                   The Secure Boot Chain                   |
-|                                                           |
-| 1. Motherboard Firmware ROM                               |
-|    - Contains Platform Key (PK) & Key Exchange Key (KEK)  |
-|    - Signature Database (db): Microsoft Corporation UEFI CA|
-|         |                                                 |
-|         v (Validates signature on shim)                   |
-| 2. First-Stage Shim (shimx64.efi)                         |
-|    - Signed by Microsoft 3rd Party UEFI CA                |
-|    - Contains custom distribution certificate (Vendor CA) |
-|         |                                                 |
-|         v (Validates signature on GRUB)                   |
-| 3. Second-Stage Bootloader (grubx64.efi)                  |
-|    - Signed by distribution vendor key                    |
-|         |                                                 |
-|         v (Validates signature on Linux Kernel)           |
-| 4. Linux Kernel Image (vmlinuz)                           |
-|    - Signed by distribution vendor key                    |
-|         |                                                 |
-|         v (Enforces Kernel Lockdown Mode)                 |
-| 5. Running Operating System                               |
-+-----------------------------------------------------------+
-```
-
-## The "Shim" Architecture
-
-Virtually all consumer PC motherboards ship with only one pre-installed certificate authority in their NVRAM `db`: **Microsoft Corporation UEFI CA 2011**.
-
-Because having every custom Linux build independently certified by Microsoft is impractical, the Linux foundation engineered the **Shim** architecture:
-- Red Hat / Canonical submit a tiny EFI binary called `shimx64.efi` to Microsoft once for signing.
-- `shimx64.efi` embeds the distribution's own public certificate.
-- When the motherboard boots, the firmware verifies `shimx64.efi` using Microsoft's key.
-- `shimx64.efi` launches, then verifies `grubx64.efi` and the Linux kernel using the distribution's embedded key!
-- It also supports **MOK (Machine Owner Key)**: users can enroll their own custom private keys into NVRAM via an interactive blue screen at boot time.
+Full disk encryption protects data at rest on a stolen drive, but it cannot detect an attacker who modifies the unencrypted EFI System Partition (ESP), bootloader, kernel, or initramfs while the machine is unattended. UEFI Secure Boot closes this gap by requiring cryptographic signature verification at every handoff from firmware to kernel, while TPM 2.0 Measured Boot records cryptographic hashes of each component so secrets are only released to an untampered boot chain.
 
 ![UEFI Secure Boot, TPM2 measured boot, and LUKS2 chain of trust](../../images/diagram-secure-boot-luks-chain.svg)
 
-## Signing Kernel and Bootloader Binaries
+## The UEFI Secure Boot Key Hierarchy
 
-To sign your custom BYOL kernel for Secure Boot:
+UEFI firmware stores four non-volatile signature databases in authenticated EFI variables (`NVRAM`). Updates to a lower variable must be signed by the private key of the variable above it:
 
-```bash
-# 1. Generate an X.509 code-signing key and certificate:
-$ openssl req -new -x509 -newkey rsa:2048 -keyout byol-sb.key \
-    -out byol-sb.crt -nodes -days 3650 -subj "/CN=BYOL Secure Boot Key/"
+| Variable | Role | Who Controls It |
+| :--- | :--- | :--- |
+| **Platform Key (`PK`)** | Root of trust; authorizes updates to `KEK` and `PK` itself | Hardware vendor (default) or distribution/owner |
+| **Key Exchange Key (`KEK`)** | Authorizes updates to `db` and `dbx` | OEM / OS vendor |
+| **Signature Database (`db`)** | Allow-list of X.509 certificates and Authenticode SHA-256 hashes for EFI binaries | OS vendor / distribution |
+| **Forbidden Database (`dbx`)** | Deny-list of revoked certificates, binary hashes, and SBAT generations | UEFI forum / LVFS (`fwupd`) |
 
-# 2. Convert to DER format:
-$ openssl x509 -in byol-sb.crt -outform DER -out byol-sb.der
+When Secure Boot is enabled in `User Mode`, the UEFI firmware refuses to execute any `.efi` binary whose Authenticode signature does not chain to `db` or whose hash/SBAT generation appears in `dbx`.
 
-# 3. Sign the kernel binary using sbsigntool:
-$ sbsign --key byol-sb.key --cert byol-sb.crt \
-    --output /boot/vmlinuz-signed arch/x86/boot/bzImage
+### Why `shim` Exists on Commodity Hardware
 
-# 4. Verify the signature:
-$ sbverify --cert byol-sb.crt /boot/vmlinuz-signed
-Signature verification OK
-```
+Most x86_64 PCs ship with Microsoft's `KEK` and `db` certificates pre-enrolled. Rather than requiring every Linux distribution to pay Microsoft to sign every kernel release, distributions ship a tiny first-stage loader called **`shim`** (`shimx64.efi`), signed once by Microsoft's UEFI CA. `shim` embeds the distribution's own signing certificate plus a **Machine Owner Key (`MOK`)** database (`MokListRT`), and uses those keys to verify `GRUB2`, `systemd-boot`, and the Linux kernel.
 
-## Unified Kernel Images (UKIs) and TPM2 Measured Boot
+## Unified Kernel Images (UKIs) vs. Traditional Boot
 
-Signing `vmlinuz` alone leaves a critical gap: an attacker with physical access to an unencrypted `/boot` partition can still tamper with the `initramfs` image or append `init=/bin/sh` to the kernel command line. **Unified Kernel Images (UKIs)** close this gap by bundling the EFI stub, `vmlinuz`, `initramfs`, and `/proc/cmdline` into a single PE/COFF `.efi` binary signed with one signature:
+In a traditional Linux boot, the bootloader verifies `vmlinuz` (the kernel) via Secure Boot, **but the initramfs (`initrd.img`) and kernel command line are loaded unsigned**. An attacker with physical access to the unencrypted `/boot` or ESP can inject a malicious script into the initramfs or append `init=/bin/sh` to bypass authentication while keeping a valid kernel signature.
+
+A **Unified Kernel Image (UKI)** eliminates this gap by packaging the UEFI stub (`systemd-stub`), Linux kernel, compressed initramfs, kernel command line, OS release metadata, and optional device-tree blobs into a **single PE/COFF `.efi` executable**. Signing that single `.efi` binary with the distribution's `db` key protects the kernel, initramfs, and command line atomically.
 
 ```bash
-# Assemble and sign a Unified Kernel Image with systemd-ukify
+# Build and sign a Unified Kernel Image using systemd-ukify
 ukify build \
-  --linux=/boot/vmlinuz-6.12 \
-  --initrd=/boot/initramfs-6.12.img \
-  --cmdline="root=UUID=a1b2c3d4-e5f6-4789-90ab-cdef12345678 ro quiet" \
-  --secureboot-private-key=byol-sb.key \
-  --secureboot-certificate=byol-sb.crt \
-  --output=/boot/efi/EFI/Linux/byol-6.12.efi
+  --linux=/usr/lib/modules/$(uname -r)/vmlinuz \
+  --initrd=/boot/initramfs-$(uname -r).img \
+  --cmdline="root=UUID=1111-2222 rw quiet lockdown=integrity" \
+  --os-release=@/etc/os-release \
+  --secureboot-private-key=/etc/kernel/db.key \
+  --secureboot-certificate=/etc/kernel/db.crt \
+  --output=/efi/EFI/Linux/byol-$(uname -r).efi
 ```
 
-When paired with a **TPM 2.0** chip, firmware and the bootloader extend cryptographic hashes of each boot stage into Platform Configuration Registers (PCR 0–7). `systemd-cryptenroll` can then bind your LUKS2 root volume key to PCR 7 (Secure Boot policy state), automatically unlocking the disk only when the exact verified boot chain executes.
-
-## Hands-On Lab: Inspect Secure Boot State and EFI Signatures
-
-Run these read-only checks on any UEFI Linux system to inspect Secure Boot enforcement and enrolled certificate databases:
+Verify the PE Authenticode signature before rebooting:
 
 ```bash
-# 1. Check whether UEFI Secure Boot is currently enabled
-mokutil --sb-state 2>/dev/null || bootctl status | grep -E 'Secure Boot|Firmware'
-
-# 2. List enrolled Secure Boot signature databases (PK, KEK, db)
-efi-readvar -v PK 2>/dev/null | head -n 10
-efi-readvar -v db 2>/dev/null | grep -E 'Subject:|CN=' | head -n 10
-
-# 3. Inspect PE/COFF signatures on installed EFI binaries
-sbverify --list /boot/efi/EFI/BOOT/BOOTX64.EFI 2>/dev/null || true
+sbverify --cert /etc/kernel/db.crt /efi/EFI/Linux/byol-$(uname -r).efi
 ```
 
 > [!IMPORTANT]
-> Never store your Secure Boot private signing key (`byol-sb.key`) on an unencrypted `/boot` partition. Keep signing keys offline or in a hardware security module (HSM) and sign UKIs in a dedicated release build step.
+> When using a UKI, `systemd-boot` does not need to parse external `cmdline` files from an untrusted ESP—`systemd-stub` enforces the embedded `.cmdline` section whenever Secure Boot is active, ignoring command-line overrides from the boot menu.
+
+## Measured Boot and TPM 2.0 PCRs
+
+Secure Boot **enforces** code integrity (rejecting unsigned binaries). Measured Boot **records** what actually ran into the Trusted Platform Module (TPM 2.0) **Platform Configuration Registers (PCRs)** using an irreversible cryptographic extend operation:
+
+$$\text{PCR}_{\text{new}} = \text{SHA256}(\text{PCR}_{\text{old}} \parallel \text{SHA256}(\text{artifact}))$$
+
+Because `extend` is one-way, software cannot forge a prior PCR state without resetting the hardware platform.
+
+| PCR | Measured Component | Typical Consumer |
+| :--- | :--- | :--- |
+| **PCR 0–3** | UEFI firmware, platform config, option ROMs | Firmware integrity attestation |
+| **PCR 4** | Boot manager (`systemd-boot`, `shim`, UKI PE hash) | Detects bootloader/UKI replacement |
+| **PCR 7** | Secure Boot state (`PK`, `KEK`, `db`, `dbx`, and signing cert used) | Primary binding target for LUKS auto-unlock |
+| **PCR 9** | Linux kernel measuring loaded initramfs/credentials | Detects initrd tampering on non-UKI boots |
+| **PCR 11** | `systemd-stub` UKI sections + `systemd-pcrphase` (`enter-initrd`, `leave-initrd`, `sysinit`, `ready`) | Prevents post-initrd secret replay |
+
+Inspect live PCR values and `systemd` TPM2 measurements:
+
+```bash
+# Read SHA-256 PCR bank from TPM 2.0
+tpm2_pcrread sha256:0,4,7,9,11
+
+# Inspect systemd's view of PCRs and event log
+systemd-analyze pcrs
+bootctl status
+```
+
+> [!TIP]
+> Binding LUKS keys solely to `PCR 7` survives kernel upgrades without re-enrolling keys, as long as the Secure Boot `db` certificate remains unchanged. Pairing `PCR 7` with a signed PCR policy (`PCR 11` via `systemd-measure`) additionally ensures the secret is only unlocked during the initrd phase of a kernel signed by your distribution's PCR key.
+
+## Enrolling Custom Keys for a Custom Distribution
+
+For appliances, homelabs, or custom distributions where you control the hardware, replacing the default Microsoft keys with your own `PK`, `KEK`, and `db` keys removes third-party bootloaders from your trust root entirely.
+
+```bash
+# 1. Generate custom Secure Boot keys (or use `sbctl create-keys`)
+sbctl create-keys
+
+# 2. Check current Secure Boot and Setup Mode state
+sbctl status
+
+# 3. Enroll your custom keys (requires firmware to be in Setup Mode)
+#    Use --microsoft only if dual-booting or relying on Microsoft-signed option ROMs
+sbctl enroll-keys --microsoft
+
+# 4. Sign the bootloader and UKI, then verify
+sbctl sign -s /efi/EFI/systemd/systemd-bootx64.efi
+sbctl sign -s /efi/EFI/Linux/byol-linux.efi
+sbctl verify
+```
+
+> [!CAUTION]
+> Some laptops rely on Option ROMs or firmware drivers inside GPUs and Thunderbolt docks signed by the Microsoft Third-Party UEFI CA (`KEK`/`db`). Removing Microsoft's certificates without testing on target hardware—or omitting `--microsoft` in `sbctl enroll-keys`—can leave internal displays black during UEFI POST. Always test key enrollment in OVMF/QEMU or verify Option ROM signatures before deploying to fleet hardware.
+
+## Kernel Lockdown and Module Signing
+
+When Secure Boot is active, the Linux kernel automatically enters **Kernel Lockdown** (`integrity` mode, visible in `/sys/kernel/security/lockdown`). Lockdown blocks `root` from modifying the running kernel via `/dev/mem`, unsigned `kexec_load`, hibernation to unencrypted swap, and loading unsigned kernel modules (`.ko`).
+
+If your distribution ships out-of-tree modules (such as NVIDIA or OpenZFS via DKMS), sign every module during the build or DKMS hook using a key enrolled in `MOK` or `db`:
+
+```bash
+# Sign an out-of-tree kernel module with the kernel's sign-file helper
+/usr/lib/modules/$(uname -r)/build/scripts/sign-file sha256 \
+  /etc/kernel/mok.key /etc/kernel/mok.crt \
+  /usr/lib/modules/$(uname -r)/extra/custom_mod.ko
+```
+
+## Common Failure Modes
+
+- **SBAT / `dbx` Revocation Loops**: Firmware or Windows updates push `dbx` / SBAT revocations that block older `shim` binaries on live ISOs. Always rebuild installation media with an up-to-date `shim` carrying the latest SBAT metadata (`mokutil --list-sbat-revocations`).
+- **PCR 7 Drift After `fwupd` Updates**: Updating `dbx` or toggling a BIOS setting alters `PCR 7`, causing TPM-sealed LUKS volumes to fall back to the recovery passphrase. Re-enroll the TPM slot after verified firmware updates (`systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto ...`).
+- **Unsigned Kernel Module Fails with `ENOKEY`**: `modprobe` returns `Required key not available` when `CONFIG_MODULE_SIG_FORCE=y` or Kernel Lockdown is active. Verify the module carries a valid PKCS#7 signature (`modinfo -F signer <module>.ko`) matching a key in the kernel's `.builtin_trusted_keys` or `.platform` keyring (`keyctl list %:.platform`).

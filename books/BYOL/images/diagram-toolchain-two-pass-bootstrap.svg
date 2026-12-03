@@ -1,33 +1,121 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 310" role="img" aria-label="Two-pass cross-toolchain bootstrap showing Pass 1 Binutils and freestanding GCC building Linux headers and target libc, followed by Pass 2 full GCC and libstdc++ isolated from the host OS" color-scheme="light">
-<rect width="820" height="310" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Two-Pass Cross-Toolchain Bootstrap (Breaking Host Contamination)</text>
-<rect x="24" y="64" width="136" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="92" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">1. Binutils Pass 1</text>
-<text x="92" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">cross as / ld</text>
-<text x="92" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">--with-sysroot</text>
-<rect x="184" y="64" width="138" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="253" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">2. GCC Pass 1</text>
-<text x="253" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">C-only, no libc</text>
-<text x="253" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">--without-headers</text>
-<rect x="346" y="60" width="146" height="82" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="419" y="88" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">3. Headers + libc</text>
-<text x="419" y="108" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">Linux UAPI headers</text>
-<text x="419" y="126" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#c0392b">glibc / musl -> sysroot</text>
-<rect x="516" y="64" width="134" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="583" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">4. GCC Pass 2</text>
-<text x="583" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">C + C++ + libstdc++</text>
-<text x="583" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">linked to new libc</text>
-<rect x="674" y="64" width="122" height="74" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="735" y="92" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="700" fill="#1f2a36">5. Clean Chroot</text>
-<text x="735" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">zero host /lib</text>
-<text x="735" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#5a6b7d">self-hosted OS</text>
-<line x1="160" y1="101" x2="182" y2="101" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="322" y1="101" x2="344" y2="101" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="492" y1="101" x2="514" y2="101" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="650" y1="101" x2="672" y2="101" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<rect x="130" y="188" width="560" height="58" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="410" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#1f2a36">Sanity Gate: readelf -l a.out | grep 'program interpreter'</text>
-<text x="410" y="232" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#5a6b7d">must resolve to your target dynamic linker (ld-linux / ld-musl), never the host's /lib64</text>
-<text x="410" y="282" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">bootstrap breaks the circular dependency between compiler and C library cleanly</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Two-pass cross-toolchain bootstrap showing Pass 1 Binutils and freestanding GCC building Linux headers and target libc, followed by Pass 2 full GCC and libstdc++ isolated from the host OS" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Two-Pass Cross-Toolchain Bootstrap Pipeline</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Breaking circular host dependencies: Pass 1 freestanding tools build target libc, then Pass 2 compiles full GCC</text>
+<path d="M 182 127 H 243" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="175.0" y="111.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="213" y="130.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">build</text>
+<path d="M 382 127 H 449" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="378.0" y="111.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="416" y="130.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">cross</text>
+<path d="M 588 127 H 649" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="581.0" y="111.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="619" y="130.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">headers</text>
+<path d="M 722 210 V 236 H 141 V 267" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="376.5" y="220.0" width="111" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="432" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">sysroot libc</text>
+<path d="M 218 312 H 327" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="235.0" y="296.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="273" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">link</text>
+<path d="M 488 312 H 599" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="506.0" y="296.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="544" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">compile</text>
+<rect x="30" y="88" width="152" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 106 L 30 97 Q 30 88 39 88 L 173 88 Q 182 88 182 97 L 182 106 Z" fill="#e8eef5"/>
+<line x1="30" y1="106" x2="182" y2="106" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="97" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="97" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="97" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="122" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Host GCC / Binutils</text>
+<text x="40" y="137" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">TARGET=x86_64-lfs</text>
+<text x="40" y="152" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">--sysroot=$LFS</text>
+<text x="106.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Host Build Env</text>
+<text x="106.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Isolated $LFS/tools</text>
+<path d="M 315.0 99.0 L 343.0 113.0 L 315.0 127.0 L 287.0 113.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 287.0 113.0 L 315.0 127.0 L 315.0 155.0 L 287.0 141.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 343.0 113.0 L 315.0 127.0 L 315.0 155.0 L 343.0 141.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="315.0" cy="113.0" r="3.5" fill="#b7791f"/>
+<text x="315.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Pass 1: Binutils + GCC</text>
+<text x="315.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Freestanding (-nostdlib)</text>
+<path d="M 454 99 L 454 155 A 67.0 11 0 0 0 588 155 L 588 99 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 454 118.6 A 67.0 9.35 0 0 0 588 118.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 454 138.2 A 67.0 9.35 0 0 0 588 138.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="521.0" cy="99" rx="67.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="521.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Linux API Headers</text>
+<text x="521.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">make headers_install</text>
+<rect x="654" y="88" width="136" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="666" y="99" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="671" y1="102" x2="671" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="676" y1="102" x2="676" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="681" y1="102" x2="681" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="686" y1="102" x2="686" y2="108" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="696" y="101.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="772" cy="105" r="2.3" fill="#22c55e"/>
+<rect x="666" y="117" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="671" y1="120" x2="671" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="676" y1="120" x2="676" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="681" y1="120" x2="681" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="686" y1="120" x2="686" y2="126" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="696" y="119.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="772" cy="123" r="2.3" fill="#3b82f6"/>
+<rect x="666" y="135" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="671" y1="138" x2="671" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="676" y1="138" x2="676" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="681" y1="138" x2="681" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="686" y1="138" x2="686" y2="144" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="696" y="137.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="772" cy="141" r="2.3" fill="#3b82c4"/>
+<text x="722.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Target C Library</text>
+<text x="722.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">glibc / musl + libgcc</text>
+<path d="M 141.0 284.0 L 169.0 298.0 L 141.0 312.0 L 113.0 298.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 113.0 298.0 L 141.0 312.0 L 141.0 340.0 L 113.0 326.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 169.0 298.0 L 141.0 312.0 L 141.0 340.0 L 169.0 326.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="141.0" cy="298.0" r="3.5" fill="#7c3aed"/>
+<text x="141.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Pass 2: Full Binutils</text>
+<text x="141.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">With target sysroot</text>
+<rect x="332" y="272" width="156" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="343.0" y="281.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#2f855a" stroke-width="1.1"/>
+<rect x="414.0" y="281.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#2f855a" stroke-width="1.1"/>
+<rect x="343.0" y="316.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#2f855a" stroke-width="1.1"/>
+<rect x="414.0" y="316.0" width="63.0" height="27.0" rx="4" fill="#e8eef5" stroke="#2f855a" stroke-width="1.1"/>
+<text x="410.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Pass 2: Full GCC</text>
+<text x="410.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">C, C++ &amp; libstdc++</text>
+<rect x="604" y="272" width="166" height="80" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="616" y="283" width="142" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="621" y1="286" x2="621" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="626" y1="286" x2="626" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="631" y1="286" x2="631" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="636" y1="286" x2="636" y2="292" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="646" y="285.5" width="92" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="752" cy="289" r="2.3" fill="#22c55e"/>
+<rect x="616" y="301" width="142" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="621" y1="304" x2="621" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="626" y1="304" x2="626" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="631" y1="304" x2="631" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="636" y1="304" x2="636" y2="310" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="646" y="303.5" width="92" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="752" cy="307" r="2.3" fill="#3b82f6"/>
+<rect x="616" y="319" width="142" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="621" y1="322" x2="621" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="626" y1="322" x2="626" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="631" y1="322" x2="631" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="636" y1="322" x2="636" y2="328" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="646" y="321.5" width="92" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="752" cy="325" r="2.3" fill="#2f855a"/>
+<text x="687.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Clean Target Rootfs</text>
+<text x="687.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Zero host-OS leakage</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Pass 1 avoids host glibc linkage; Pass 2 rebuilds GCC against the new target libc for a self-contained toolchain</text>
 </svg>

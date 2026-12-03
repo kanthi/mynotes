@@ -4,29 +4,55 @@ title: Intro
 
 # Intro
 
-Modern Linux distributions extend far beyond mutable `x86_64` package trees. Production edge gateways, cloud-native appliance fleets, multi-architecture silicon (`aarch64` and `riscv64`), regulated supply chains, and sandboxed Wayland desktops each solve a concrete operational failure mode of classic distributions. This part bridges the source-built capstone distribution from [Chapter 13](../13-capstone-project/01-defining-goals-and-components.md) and the functional NixOS model from [Chapter 14](../14-declarative-nixos-distribution/01-functional-store-and-generations.md) with today's industry-standard immutable, multi-architecture, verifiable, and Wayland-native architectures.
+Modern Linux distributions increasingly treat the operating system as an immutable, cryptographically verifiable artifact rather than a mutable collection of files updated in place. Production fleets in 2025–2026 combine atomic image-based delivery (`OSTree`, `bootc`, `systemd-sysupdate`), multi-architecture cross-bootstrapping (`aarch64` and `riscv64`), automated supply-chain attestations (SBOMs and SLSA v1.0 provenance), and a privilege-isolated desktop stack built on Wayland, PipeWire, and XDG portals.
+
+> [!NOTE]
+> The technologies in this part complement both traditional package-based distributions and declarative NixOS builds. You can adopt `bootc` or `systemd-sysupdate` for atomic delivery, `SOURCE_DATE_EPOCH` with SPDX/SLSA for supply-chain integrity, and `seatd` + PipeWire for minimal graphical appliances independently.
 
 ## Chapters in This Part
 
-| Chapter | Focus | Core Technologies |
+| Chapter | Focus | Key Technologies |
 | :--- | :--- | :--- |
-| [15.1 Immutable & Atomic Systems](01-immutable-atomic-ostree-bootc.md) | Atomic image upgrades, read-only rootfs, cryptographic block verification | `ostree`, `bootc`, OCI OS images, `systemd-sysupdate`, `dm-verity`, UKIs |
-| [15.2 ARM64 & RISC-V Cross-Bootstrapping](02-arm64-and-riscv-cross-bootstrapping.md) | Multi-architecture toolchains, firmware interfaces, emulated validation | `aarch64`, `riscv64`, Device Tree (`.dtb`), U-Boot vs. UEFI/ACPI, QEMU |
-| [15.3 Distro SBOMs & SLSA Provenance](03-distro-sboms-and-slsa-provenance.md) | Supply-chain transparency, build attestations, key rotation, determinism | SPDX, CycloneDX, SLSA v1.0, `cosign`/`gpg`, `SOURCE_DATE_EPOCH` |
-| [15.4 Wayland, PipeWire & XDG Portals](04-wayland-pipewire-xdg-portals.md) | Modern minimal graphical stack without X11 or PulseAudio | `wlroots`/Sway, `seatd`/`logind`, PipeWire + WirePlumber, `xdg-desktop-portal` |
+| [Immutable & Atomic Distributions](01-immutable-atomic-ostree-bootc.md) | Atomic OS delivery, A/B slots, read-only `/usr`, and `/etc` state merging | `OSTree`, `composefs`, `bootc`, `systemd-sysupdate`, `dm-verity` |
+| [ARM64 and RISC-V Cross-Bootstrapping](02-arm64-and-riscv-cross-bootstrapping.md) | Cross-toolchains, sysroots, firmware contracts, and QEMU validation | `aarch64`, `riscv64`, U-Boot, OpenSBI, Device Tree, UEFI/ACPI |
+| [Distribution SBOMs, SLSA Provenance, and Signing Key Lifecycle](03-distro-sboms-and-slsa-provenance.md) | Bit-for-bit determinism, dependency inventories, and verifiable attestations | `SOURCE_DATE_EPOCH`, `diffoscope`, SPDX, CycloneDX, SLSA v1.0, Sigstore |
+| [Wayland, PipeWire, and XDG Portals](04-wayland-pipewire-xdg-portals.md) | Rootless compositing, hardware privilege brokering, and sandboxed media | Wayland, DRM/KMS, `seatd`, `systemd-logind`, PipeWire, WirePlumber |
 
-## Choosing the Right Architecture Track
+## Choosing an Atomic Update Architecture
 
-| Distribution Goal | Start With | Key Trade-off |
-| :--- | :--- | :--- |
-| **Fleet Appliances & Edge Nodes** | [15.1 Immutable & Atomic Systems](01-immutable-atomic-ostree-bootc.md) | Sacrifices live `/usr` package edits for atomic A/B rollback and `dm-verity` integrity |
-| **SBCs, Embedded Boards & Cloud ARM** | [15.2 ARM64 & RISC-V Cross-Bootstrapping](02-arm64-and-riscv-cross-bootstrapping.md) | Requires managing SoC Device Trees or SBBR/EBBR firmware alongside cross-compilers |
-| **Enterprise / Regulated Releases** | [15.3 Distro SBOMs & SLSA Provenance](03-distro-sboms-and-slsa-provenance.md) | Adds build isolation and attestation metadata in exchange for verifiable provenance |
-| **Lean Modern Desktop Workstation** | [15.4 Wayland, PipeWire & XDG Portals](04-wayland-pipewire-xdg-portals.md) | Drops Xorg legacy globals for isolated buffers, zero-copy screencasts, and portal permissions |
+Selecting an immutable update mechanism depends on whether your target systems favor OCI container workflows, content-addressed filesystem trees, or strict A/B partition verification:
 
-## Related Chapters
+| Criterion | `OSTree` + `composefs` | `bootc` (OCI Images) | `systemd-sysupdate` (A/B Partitions) |
+| :--- | :--- | :--- | :--- |
+| **Distribution Format** | OSTree commit repository | Standard OCI container registry | Raw GPT partition images + UKI |
+| **Update Granularity** | File-level static deltas | OCI layer deltas | Block-level partition / compressed image |
+| **Local Customization** | 3-way `/etc` merge + layering | Containerfile (`FROM ...`) derivations | Stateless `/etc` (`tmpfiles.d`, `sysusers.d`) + sysexts |
+| **Root-of-Trust** | GPG/Ed25519 + `fs-verity` | `cosign`/Sigstore + `fs-verity` | `dm-verity` Merkle root + Secure Boot UKI + TPM2 |
+| **Primary Use Case** | Edge appliances, IoT, Fedora Silverblue | Cloud-native servers, GitOps OS fleets | Embedded devices, confidential computing VMs |
 
-- [Filesystem Hierarchy Standard](../01-anatomy-of-a-linux-system/02-filesystem-hierarchy-standard.md) — usr-merge and read-only `/usr` foundations
-- [Cross-Compilation of Packages](../07-package-build-pipeline/03-cross-compilation-of-packages.md) and [Reproducible Builds and Determinism](../07-package-build-pipeline/04-reproducible-builds-and-determinism.md) — per-package determinism primitives
-- [Secure Boot and the Chain of Trust](../09-security-foundations/03-secure-boot-and-chain-of-trust.md) — Unified Kernel Images (`ukify`) and TPM 2.0 measured boot
-- [Building a Minimal Desktop from Source Components](../08-desktop-environments/04-building-minimal-desktop-from-source.md) — compiling `wlroots` and Sway
+## End-to-End Verification Checklist
+
+Before shipping a modern multi-arch, immutable distribution image, validate all four pillars locally:
+
+```bash
+# 1. Verify cross-compiled ELF target architecture and dynamic linker
+file /opt/sysroot/riscv64/bin/busybox
+
+# 2. Confirm deterministic build outputs across two clean workspaces
+diffoscope /tmp/build-a/rootfs.tar.zst /tmp/build-b/rootfs.tar.zst
+
+# 3. Inspect OCI/bootc image signature and SBOM attestation (if published)
+cosign verify --key cosign.pub ghcr.io/example/my-distro:latest
+
+# 4. Boot-test the target disk image under QEMU (ARM64 UEFI example)
+qemu-system-aarch64 \
+    -machine virt -cpu cortex-a72 -m 2048 -nographic \
+    -bios /usr/share/AAVMF/AAVMF_CODE.fd \
+    -drive file=my-distro-arm64.raw,format=raw,if=virtio
+```
+
+### Integration Failure Modes
+
+- **Mutable `/var` drift across atomic rollbacks**: Rolling back `/usr` to an earlier deployment does not downgrade database schemas or state files stored in `/var`. Version data migrations in systemd service units and keep `/var` forward-compatible.
+- **Unverified firmware/kernel handoff on `aarch64`/`riscv64`**: A valid cross-compiled userland still fails to boot if the kernel lacks the board's Device Tree blob (`.dtb`) or `virtio`/`nvme` drivers built in (`=y`) rather than as unbundled modules.
+- **Non-deterministic SBOM timestamps or unpinned build paths**: Generating an SPDX or CycloneDX document after the build without pinning `SOURCE_DATE_EPOCH` and stripping `-ffile-prefix-map` breaks reproducibility checks even when compiled binaries match.

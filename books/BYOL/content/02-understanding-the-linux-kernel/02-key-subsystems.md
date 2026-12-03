@@ -4,50 +4,112 @@ title: 'Key Subsystems: Process Management, Memory, VFS, Networking'
 
 # Key Subsystems: Process Management, Memory, VFS, Networking
 
-The Linux kernel is comprised of millions of lines of C and assembly code, cleanly organized into several primary subsystems.
+Inside the monolithic kernel boundary, four core subsystems mediate every workload: process management and scheduling, virtual memory management, the Virtual File System (VFS), and the networking stack. Understanding their data structures and runtime behavior is essential when tuning kernel parameters, debugging performance regressions, or choosing `Kconfig` options for a custom distribution.
 
+## Process Management and Scheduling
+
+In Linux, processes and threads share the same underlying kernel representation: **`struct task_struct`**. There is no separate kernel thread-control block; both `fork()` and `pthread_create()` invoke the `clone()` (or `clone3()`) syscall with different resource-sharing flags.
+
+| `clone()` Flag | Effect | Process (`fork`) | Thread (`pthread_create`) | Container (`unshare`/runtime) |
+| :--- | :--- | :--- | :--- | :--- |
+| `CLONE_VM` | Share virtual memory (`mm_struct`) | Off (Copy-on-Write) | On | Off |
+| `CLONE_FILES` | Share open file descriptor table | Off | On | Off |
+| `CLONE_THREAD` | Same Thread Group ID (`TGID` = PID) | Off | On | Off |
+| `CLONE_NEWPID` | Isolate PID namespace | Off | Off | On |
+
+### The EEVDF Scheduler and `sched_ext`
+
+Starting in Linux 6.6, the **EEVDF (Earliest Eligible Virtual Deadline First)** scheduler replaced the Completely Fair Scheduler (CFS) for `SCHED_NORMAL` tasks. Like CFS, EEVDF tracks each task's weighted CPU consumption (`vruntime`), but adds a **virtual deadline** (`vruntime + slice / weight`) and tracks **lag** (whether a task has received less or more CPU than its fair share). Latency-sensitive tasks can request smaller time slices (`sched_setattr`) and receive earlier virtual deadlines without starving throughput-oriented batch jobs.
+
+Linux 6.12 introduced **`sched_ext` (`CONFIG_SCHED_CLASS_EXT`)**, allowing distributions and operators to load custom CPU schedulers written in eBPF safely at runtime—useful for gaming, low-latency audio, or specialized multi-tenant server workloads.
+
+### Preemption Models and `PREEMPT_RT`
+
+Kernel preemption controls when a higher-priority task can interrupt a thread currently executing in Ring 0:
+
+- `PREEMPT_NONE`: Maximizes server throughput; kernel code runs until it blocks or explicitly calls `schedule()`.
+- `PREEMPT_VOLUNTARY`: Adds explicit preemption points (`cond_resched()`) to reduce desktop/interactive stalls.
+- `PREEMPT_DYNAMIC`: Allows selecting `none`, `voluntary`, or `full` at boot via `preempt=` on the kernel command line—the standard choice for general-purpose distributions.
+- `PREEMPT_RT`: Merged into mainline Linux 6.12 for `x86_64`, `aarch64`, and `riscv`, converting most spinlocks into sleeping `rt_mutex` locks for deterministic real-time latency.
+
+```bash
+# Inspect scheduler preemption mode and per-process context switches
+cat /sys/kernel/debug/sched/preempt 2>/dev/null || dmesg | grep -i preempt
+grep -E 'voluntary_ctxt_switches|nonvoluntary_ctxt_switches' /proc/self/status
 ```
-+-------------------------------------------------------------+
-|                      System Call Interface                  |
-+--------------+--------------+---------------+---------------+
-| Process Mgmt | Memory Mgmt  |      VFS      | Network Stack |
-| (CFS / EEVDF | (Paging,     | (Inodes,      | (Socket, TCP/ |
-|  cgroups)    |  Page Cache) |  Superblocks) |  IP, nftables)|
-+--------------+--------------+---------------+---------------+
-|                      Architecture Layer                     |
-|                 (x86_64, aarch64, riscv64)                  |
-+-------------------------------------------------------------+
-|                      Hardware / Silicon                     |
-+-------------------------------------------------------------+
+
+## Memory Management
+
+Every userspace process sees a private linear virtual address space (`mm_struct`), divided into **Virtual Memory Areas (`vm_area_struct` / VMAs)**—text, data, heap, `mmap` regions, and stack—indexed in a **Maple Tree** (introduced in Linux 6.1 for lockless RCU reads and faster lookup than red-black trees).
+
+### Page Tables, TLB, and Demand Paging
+
+On `x86_64`, the hardware MMU translates virtual addresses to physical page frames (4 KiB standard, 2 MiB / 1 GiB hugepages) through 4-level (or 5-level, 57-bit) page tables: `PGD -> P4D -> PUD -> PMD -> PTE`. The CPU caches recent translations in the **TLB (Translation Lookaside Buffer)**.
+
+Linux uses **demand paging** and **Copy-on-Write (CoW)**:
+- `malloc()` or `mmap()` only reserves a VMA; physical pages are allocated lazily when first touched via a minor page fault.
+- `fork()` marks parent and child pages read-only; the first write triggers a CoW fault that duplicates only the modified 4 KiB page.
+
+### Physical Page and Slab Allocators
+
+- **Buddy Allocator**: Manages physical page frames in power-of-two blocks (`order 0` = 4 KiB up to `order 10` = 4 MiB) across NUMA nodes and memory zones (`DMA`, `DMA32`, `NORMAL`).
+- **SLUB Allocator**: Carves Buddy pages into fixed-size caches for frequent kernel objects (`task_struct`, `inode`, `dentry`, `sk_buff`). Since Linux 6.8 removed the legacy `SLAB` allocator and `SLOB` was removed earlier, **SLUB is the sole kernel slab allocator**.
+
+### Page Cache, MGLRU, and OOM Control
+
+Free RAM is not wasted: Linux uses available memory as the **Page Cache** to buffer disk reads and dirty writes (flushed asynchronously by `pdflush`/`bdi` writeback threads). Under memory pressure, **MGLRU (Multi-Gen LRU)** classifies pages by recency across multiple generations to evict cold pages while protecting active working sets.
+
+When both page cache and swap (or compressed `zram`) are exhausted, the **OOM killer** terminates processes based on `oom_score` and `oom_score_adj`. In modern `systemd` distributions, `systemd-oomd` monitors **PSI (Pressure Stall Information)** in `/proc/pressure/memory` and cgroup `memory.high` thresholds to act before the kernel OOM killer freezes the system.
+
+```bash
+# Inspect slab caches, memory pressure (PSI), and current process VMAs
+head -n 15 /proc/slabinfo
+cat /proc/pressure/memory
+head -n 20 /proc/self/maps
 ```
 
-## 1. Process Management & Scheduling
+## The Virtual File System (VFS)
 
-Every thread in Linux is represented by a kernel structure called `struct task_struct` (defined in `<linux/sched.h>`). It contains process state, priority, open file descriptors, signal masks, memory descriptors (`mm_struct`), and namespace mappings.
+Linux supports dozens of filesystems (`ext4`, `xfs`, `btrfs`, `overlayfs`, `tmpfs`, `procfs`, `nfs`) behind a single POSIX syscall interface (`openat`, `read`, `write`, `statx`). The VFS achieves this through four primary abstractions:
 
-- **The Scheduler (EEVDF):** Starting with Linux 6.6, the kernel default scheduler is the Earliest Eligible Virtual Deadline First (EEVDF) scheduler, replacing the Completely Fair Scheduler (CFS). EEVDF allocates CPU time slices based on virtual runtime and eligibility deadlines, guaranteeing low latency for interactive audio and desktop tasks while maintaining fair throughput for batch computation.
-- **Control Groups (cgroups v2):** Hierarchically accounts for and throttles resource consumption (CPU shares, memory caps, I/O limits, PID limits) for groups of processes. Crucial for systemd service isolation and container runtimes.
+1. **`super_block`**: Represents a mounted filesystem instance, its block size, and mount flags (`ro`, `noatime`).
+2. **`inode`**: Represents a file or directory's metadata (permissions, owner, size, timestamps, data block pointers)—distinct from its filename.
+3. **`dentry` (Directory Entry)**: Maps a filename component to an `inode` and caches path lookups in the **dcache** so repeated `open()` calls avoid disk reads.
+4. **`file`**: Represents an open file descriptor in a process, holding the current file offset (`f_pos`) and access mode.
 
-## 2. Memory Management (MM)
+### `io_uring` Asynchronous I/O
 
-Linux implements a virtual memory system with demand paging:
-- **Virtual Address Spaces:** Every 64-bit userspace process enjoys a private virtual address space (typically 128 TB on x86_64 48-bit paging).
-- **Page Tables:** Hardware MMU (Memory Management Unit) translates virtual addresses to physical RAM pages (usually 4 KB, or HugePages of 2 MB / 1 GB).
-- **The Page Cache:** The kernel uses all unused physical RAM as a buffer cache for disk reads and writes. Dirty pages are written back to storage asynchronously by kernel flush threads.
-- **The OOM Killer (Out-of-Memory):** If system memory and swap are exhausted, the kernel's Out-Of-Memory Killer evaluates process badness scores and sends `SIGKILL` to reclaim memory.
+Traditional synchronous I/O issues one syscall per `read()` or `write()`. **`io_uring`** establishes two lockless ring buffers shared between Ring 3 and Ring 0—a Submission Queue (SQ) and a Completion Queue (CQ). Applications batch hundreds of file or socket operations into the SQ and reap completions from the CQ with minimal or zero syscalls (`IORING_SETUP_SQPOLL`), dramatically cutting syscall and Meltdown/Spectre mitigation overhead on NVMe arrays and high-concurrency servers.
 
-## 3. The Virtual Filesystem (VFS)
+## The Networking Stack
 
-The Virtual Filesystem (VFS) provides a standardized object-oriented abstraction over heterogeneous storage formats (ext4, XFS, Btrfs, NFS, FAT32):
-- **Superblock:** Describes an entire mounted filesystem instance.
-- **Inode:** Represents a unique file or directory object on disk, storing metadata (size, permissions, timestamps, block pointers) independent of the file's name.
-- **Dentry (Directory Entry):** Caches the mapping between human-readable path strings (`/usr/bin/python3`) and underlying inode numbers in memory.
-- **File:** Represents an active file descriptor held by an open process, tracking the current byte read/write offset.
+Network packets traverse the kernel inside **`struct sk_buff` (`skb`)**, a metadata wrapper holding pointers to protocol headers (Ethernet, IP, TCP/UDP) so layers can push or strip headers without copying payload bytes.
 
-## 4. The Network Stack
+### Interrupt Mitigation and XDP
 
-The Linux networking stack processes packets through an event-driven subsystem:
-- **Socket Interface:** POSIX API (`socket()`, `bind()`, `listen()`, `accept()`, `send()`, `recv()`).
-- **Protocol Engines:** TCP, UDP, ICMP, SCTP, and raw sockets.
-- **Netfilter / nftables:** In-kernel packet filtering, stateful connection tracking (`conntrack`), and NAT (Network Address Translation).
-- **eBPF (Extended Berkeley Packet Filter):** In-kernel virtual machine executing sandboxed bytecode at line rate on network hooks (XDP - eXpress Data Path).
+At multi-gigabit line rates, raising a hardware IRQ per packet saturates the CPU. Linux drivers use **NAPI (New API)**: the first packet raises an IRQ, disables further RX interrupts, and schedules a `NET_RX_SOFTIRQ` poll loop that drains batches of packets up to a budget before re-enabling interrupts.
+
+For DDoS mitigation, load balancing, and high-speed packet forwarding, **XDP (eXpress Data Path)** attaches an eBPF program directly inside the NIC driver's RX ring *before* the kernel allocates an `sk_buff`. XDP can drop (`XDP_DROP`), bounce (`XDP_TX`), or redirect (`XDP_REDIRECT`) tens of millions of packets per second per core.
+
+### Netfilter, `nftables`, and Network Namespaces
+
+Packets passing through the IP layer traverse five **Netfilter** hooks (`PREROUTING`, `INPUT`, `FORWARD`, `OUTPUT`, `POSTROUTING`), evaluated by **`nftables`** (the modern replacement for legacy `iptables`). Every network interface, routing table, and `nftables` ruleset is scoped to a **network namespace (`netns`)**, linked to the host via virtual Ethernet (`veth`) pairs or bridges—the foundation of container networking.
+
+```bash
+# Inspect active socket memory/congestion state and network namespaces
+ss -tin state established | head -n 15
+ip netns list
+```
+
+## Common Failure Modes
+
+| Subsystem | Symptom | Root Cause | Mitigation |
+| :--- | :--- | :--- | :--- |
+| **Scheduler** | Interactive UI or SSH freezes during builds | `PREEMPT_NONE` with CPU-bound tasks or cgroup starvation | Use `PREEMPT_DYNAMIC` (`preempt=full`) and set `CPUWeight` in `systemd` slices |
+| **Memory** | System stalls for minutes before OOM kill | Thrashing on slow disk swap or missing `memory.high` limits | Enable `zram`, `CONFIG_LRU_GEN=y` (MGLRU), `CONFIG_PSI=y`, and `systemd-oomd` |
+| **VFS** | `ENOSPC` despite `df` showing free gigabytes | Exhausted `inode` table (`df -i`) or unlinked open files held by a daemon | Check `df -i` and `lsof +L1`; restart or rotate the holding process |
+| **Networking** | Packet drops under load (`softnet_stat` drops) | `NET_RX_SOFTIRQ` budget exhausted or single-queue RSS bottleneck | Enable multi-queue RSS/RPS, tune `net.core.netdev_budget`, or offload to XDP |
+
+## Next Steps
+
+Each subsystem described here is compiled, omitted, or tuned through `Kconfig` options in the kernel's `.config` file. The next chapter covers how to construct, merge, and maintain a production `.config` in [Kernel Configuration and the .config Workflow](03-kernel-configuration-and-dotconfig.md).

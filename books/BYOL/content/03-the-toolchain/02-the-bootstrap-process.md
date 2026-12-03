@@ -4,117 +4,197 @@ title: 'The Bootstrap Process: Pass One and Pass Two'
 
 # The Bootstrap Process: Pass One and Pass Two
 
-Bootstrapping a new distribution presents a circular dependency problem:
-- To build the C library (`glibc`), you need a C compiler (`gcc`).
-- To build a functional C compiler (`gcc`), you need the C library headers and startup objects (`libc.so`, `crt1.o`).
+Building a self-contained Linux toolchain from scratch presents a circular dependency: GCC requires a C library (`glibc` or `musl`) and startup objects (`crt1.o`) to build its full runtime (`libgcc_s.so` and `libstdc++`), while the C library requires a working C compiler targeting the new system to compile itself. Breaking this cycle cleanly—without leaking host headers, host libraries, or host dynamic linker paths into the target system—requires a **two-pass cross-compilation bootstrap**.
 
-```text
-                    The Circular Bootstrap Paradox
-                     +---------------------------+
-                     |  GCC needs libc headers   |
-                     +-------------+-------------+
-                                   |
-                                   v
-                     +---------------------------+
-                     |  libc needs GCC compiler  |
-                     +---------------------------+
-```
+![Two-pass cross-compilation toolchain bootstrap pipeline showing Pass 1 cross-tools, target libc, and Pass 2 native toolchain](../../images/diagram-toolchain-two-pass-bootstrap.svg)
 
-To break this loop without poisoning the target distribution with host binaries, distro builders employ a **multi-pass bootstrap process**.
+## Why a Synthetic Cross-Triplet Breaks Host Contamination
 
-## Pass 1: The Bare-Metal Cross-Compiler
+Even when your build machine (`x86_64`) and target machine (`x86_64`) share the same CPU architecture, configuring the bootstrap toolchain with the identical triplet (`x86_64-pc-linux-gnu`) tricks Autotools and GCC into assuming a native build. A native build skips cross-compilation guards, runs compiled test binaries on the host, and defaults to searching `/usr/include` and `/usr/lib`.
 
-In Pass 1, we compile a stripped-down, static cross-compiler that runs on the host system:
-
-1. **Install Linux API Headers:** Extract kernel headers directly into `$SYSROOT/usr/include`.
-   ```bash
-   $ make mrproper
-   $ make headers_install INSTALL_HDR_PATH=$SYSROOT/usr
-   ```
-2. **Build Cross-Binutils (Pass 1):** Configured with `--target=$TARGET` and `--with-sysroot=$SYSROOT`.
-   ```bash
-   $ ../binutils/configure \
-       --prefix=$TOOLS \
-       --with-sysroot=$SYSROOT \
-       --target=$TARGET \
-       --disable-nls \
-       --disable-werror
-   $ make && make install
-   ```
-3. **Build GCC (Pass 1 - Static / Inhibit libc):** Configure GCC with `--without-headers`, `--with-newlib`, and `--disable-shared`. This builds a bare C-only compiler without thread support or dynamic linking capabilities:
-   ```bash
-   $ ../gcc/configure \
-       --target=$TARGET \
-       --prefix=$TOOLS \
-       --with-glibc-version=2.39 \
-       --with-sysroot=$SYSROOT \
-       --without-headers \
-       --disable-nls \
-       --disable-shared \
-       --disable-threads \
-       --enable-languages=c
-   $ make all-gcc all-target-libgcc && make install-gcc install-target-libgcc
-   ```
-
-## The Intermediate Bridge: Compiling the Target C Library
-
-Now that we possess `$TOOLS/bin/$TARGET-gcc` (a compiler capable of emitting target machine code without needing a pre-existing target libc), we compile `glibc` or `musl`:
+By changing the vendor field to a synthetic name—such as `x86_64-lfs-linux-gnu` or `x86_64-byol-linux-gnu`—`--build` (`x86_64-pc-linux-gnu`) and `--target` (`x86_64-byol-linux-gnu`) differ. Every `configure` script immediately enters cross-compilation mode, honors `--with-sysroot`, and refuses to probe host system directories.
 
 ```bash
-$ CC="$TARGET-gcc" ../glibc/configure \
-    --prefix=/usr \
-    --host=$TARGET \
-    --build=$(../glibc/scripts/config.guess) \
-    --enable-kernel=4.19 \
-    --with-headers=$SYSROOT/usr/include \
-    libc_cv_slibdir=/usr/lib
-$ make && make DESTDIR=$SYSROOT install
+export TARGET="x86_64-byol-linux-gnu"
+export SYSROOT="/opt/byol/rootfs"
+export TOOLS="/opt/byol/cross-tools"
+export PATH="${TOOLS}/bin:${PATH}"
 ```
 
-![Two-pass cross-compilation toolchain bootstrap pipeline](../../images/diagram-toolchain-two-pass-bootstrap.svg)
+## Pass 1: Building the Cross-Toolchain and Target C Library
 
-## Pass 2: The Full Cross-Compiler and Native Chroot Tools
+Pass 1 runs on the build host (`--build=$MACHTYPE --host=$MACHTYPE`) and outputs target binaries (`--target=$TARGET`) into `$SYSROOT`.
 
-With the target C library now safely installed inside `$SYSROOT/usr/lib` and `$SYSROOT/usr/include`:
+### Step 1: Cross-Binutils (Pass 1)
 
-1. **Rebuild GCC (Pass 2):** Build a full compiler targeting `$TARGET` with C++ support, thread support (`pthreads`), and shared library support enabled.
-2. **Compile Core Utilities for Target:** Using the Pass 2 cross-compiler, build Bash, Coreutils, Sed, Grep, Gawk, and Make, installing them into `$SYSROOT`.
-3. **The Pivot (Entering Chroot):** Mount host `/dev`, `/proc`, and `/sys` into `$SYSROOT` and switch into the target rootfs using `chroot`:
-   ```bash
-   # chroot $SYSROOT /usr/bin/bash
-   ```
-From this point forward, every package is compiled natively from *inside* the clean environment. The host system's tools are severed.
-
-## Understanding the GNU Triplet (`BUILD`, `HOST`, `TARGET`)
-
-Cross-compilation flags frequently trip up first-time distribution builders because `configure` scripts distinguish three separate machines:
-
-| Flag | Meaning | Example (x86_64 Laptop Building ARM64 Distro) |
-| :--- | :--- | :--- |
-| `--build` | Machine currently running `make` | `x86_64-pc-linux-gnu` |
-| `--host` | Machine where the compiled binary will execute | `x86_64-pc-linux-gnu` (Pass 1) / `aarch64-byol-linux-gnu` (Target pkgs) |
-| `--target` | Machine architecture that a compiler/assembler emits code for | `aarch64-byol-linux-gnu` (only meaningful for compilers & binutils) |
-
-## Hands-On Lab: Verify Zero Host-Library Contamination
-
-After completing Pass 1 and compiling your target C library, always run a sanity check binary through your cross-compiler and inspect its dynamic linker path with `readelf`:
+Binutils has no dependency on the target C library. Building it first provides `${TARGET}-as`, `${TARGET}-ld`, and `${TARGET}-ar` configured to treat `$SYSROOT` as the root of all library searches:
 
 ```bash
-# 1. Compile a trivial C program using the new cross-compiler
-echo 'int main(void) { return 0; }' > /tmp/dummy.c
-"$TARGET-gcc" /tmp/dummy.c -o /tmp/dummy
+../binutils-2.43/configure \
+  --prefix="${TOOLS}" \
+  --with-sysroot="${SYSROOT}" \
+  --target="${TARGET}" \
+  --disable-nls \
+  --enable-gprofng=no \
+  --disable-werror \
+  --enable-default-hash-style=gnu
 
-# 2. Verify the ELF interpreter points strictly to the target dynamic linker
-readelf -l /tmp/dummy | grep 'Requesting program interpreter'
-# Expected output on x86_64 glibc:
-#   [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+make -j"$(nproc)" && make install
+```
 
-# 3. Verify no host /usr/include or host /lib paths leaked into linker search paths
-"$TARGET-gcc" -v -Wl,--verbose /tmp/dummy.c -o /tmp/dummy 2>&1 \
-  | grep -E 'attempt to open|SEARCH_DIR' | head -n 10
+### Step 2: Linux Kernel UAPI Headers
 
-rm -f /tmp/dummy /tmp/dummy.c
+Before compiling either GCC's target libraries or `glibc`, install the sanitized kernel headers into `$SYSROOT/usr/include`:
+
+```bash
+make mrproper
+make ARCH=x86_64 headers
+find usr/include -type f ! -name '*.h' -delete
+cp -rv usr/include "${SYSROOT}/usr/"
+```
+
+### Step 3: Cross-GCC Stage 1 (C-Only, Headerless)
+
+Stage 1 GCC disables every feature that requires a target C library: threads, shared libraries, `libatomic`, `libgomp`, and C++. Passing `--with-newlib` and `--without-headers` tells GCC not to expect `<stdio.h>` or `<stdlib.h>` when building a minimal static `libgcc.a`:
+
+```bash
+../gcc-14.2.0/configure \
+  --target="${TARGET}" \
+  --prefix="${TOOLS}" \
+  --with-glibc-version=2.40 \
+  --with-sysroot="${SYSROOT}" \
+  --with-newlib \
+  --without-headers \
+  --enable-default-pie \
+  --enable-default-ssp \
+  --disable-nls \
+  --disable-shared \
+  --disable-multilib \
+  --disable-threads \
+  --disable-libatomic \
+  --disable-libgomp \
+  --disable-libquadmath \
+  --disable-libssp \
+  --disable-libvtv \
+  --disable-libstdcxx \
+  --enable-languages=c,c++
+
+make -j"$(nproc)" && make install
 ```
 
 > [!WARNING]
-> If `readelf -l` shows a host-specific path or if `SEARCH_DIR` references `/usr/lib/x86_64-linux-gnu` outside `$SYSROOT`, stop immediately and inspect your `--with-sysroot` flag. Host leakage rarely fails during Pass 1—it surfaces hours later as cryptic `chroot` symbol crashes.
+> Because Stage 1 GCC was built without target headers, its internal `include-fixed/limits.h` lacks `MB_LEN_MAX` and other libc limits. After installing GCC Stage 1, generate the complete `limits.h` in GCC's internal include directory using `cat gcc/limitx.h gcc/glimits.h gcc/limity.h > "$(${TARGET}-gcc -print-libgcc-file-name | xargs dirname)/include/limits.h"`—otherwise Pass 2 builds fail with `limits.h: No such file or directory` or `MB_LEN_MAX undeclared`.
+
+### Step 4: Target C Library (`glibc`)
+
+With `${TARGET}-gcc` and kernel headers in place, compile the target C library and install it into `$SYSROOT`. Passing `libc_cv_slibdir=/usr/lib` enforces a modern merged-`/usr` layout (where `/lib` and `/lib64` are symlinks to `/usr/lib`):
+
+```bash
+../glibc-2.40/configure \
+  --prefix=/usr \
+  --host="${TARGET}" \
+  --build="$(../glibc-2.40/scripts/config.guess)" \
+  --enable-kernel=4.19 \
+  --with-headers="${SYSROOT}/usr/include" \
+  libc_cv_slibdir=/usr/lib
+
+make -j"$(nproc)"
+make DESTDIR="${SYSROOT}" install
+```
+
+### Step 5: Target `libstdc++`
+
+Now that `$SYSROOT` contains a complete `glibc` and `crt*.o`, compile `libstdc++` from the GCC source tree using the Pass 1 cross-compiler. This is required before Pass 2 because modern GCC (`gcc-14`) is written in C++ and links against `libstdc++`.
+
+```bash
+../gcc-14.2.0/libstdc++-v3/configure \
+  --host="${TARGET}" \
+  --build="$(../gcc-14.2.0/config.guess)" \
+  --prefix=/usr \
+  --disable-multilib \
+  --disable-nls \
+  --disable-libstdcxx-pch \
+  --with-gxx-include-dir="/usr/${TARGET}/include/c++/14.2.0"
+
+make -j"$(nproc)"
+make DESTDIR="${SYSROOT}" install
+```
+
+## Pass 2: Building the Native Target Toolchain
+
+Pass 1 produced a **cross-compiler** (`x86_64-pc-linux-gnu` -> `x86_64-byol-linux-gnu`) residing in `$TOOLS`. That compiler cannot run inside a chroot or on the target machine because it is linked against the *host's* `glibc`. Pass 2 uses the Pass 1 cross-compiler to build **target-native** `binutils` and `gcc` (`--host=$TARGET --target=$TARGET`) installed into `$SYSROOT/usr`.
+
+### Binutils and GCC (Pass 2)
+
+```bash
+# Binutils Pass 2: runs on TARGET, targets TARGET
+../binutils-2.43/configure \
+  --prefix=/usr \
+  --build="$(../binutils-2.43/config.guess)" \
+  --host="${TARGET}" \
+  --disable-nls \
+  --enable-shared \
+  --enable-gprofng=no \
+  --disable-werror \
+  --enable-64-bit-bfd \
+  --enable-default-hash-style=gnu
+
+make -j"$(nproc)"
+make DESTDIR="${SYSROOT}" install
+```
+
+GCC Pass 2 enables full C/C++ support, threads (`--enable-threads=posix`), and shared `libgcc_s.so` (`--enable-shared`), because `glibc` and `libstdc++` now exist inside `$SYSROOT`:
+
+```bash
+../gcc-14.2.0/configure \
+  --build="$(../gcc-14.2.0/config.guess)" \
+  --host="${TARGET}" \
+  --target="${TARGET}" \
+  --prefix=/usr \
+  --with-build-sysroot="${SYSROOT}" \
+  --enable-default-pie \
+  --enable-default-ssp \
+  --disable-nls \
+  --disable-multilib \
+  --disable-libatomic \
+  --disable-libgomp \
+  --disable-libquadmath \
+  --disable-libsanitizer \
+  --disable-libssp \
+  --disable-libvtv \
+  --enable-languages=c,c++
+
+make -j"$(nproc)"
+make DESTDIR="${SYSROOT}" install
+ln -sv gcc "${SYSROOT}/usr/bin/cc"
+```
+
+Note `--with-build-sysroot="${SYSROOT}"`: while the resulting `gcc` binary will look at `/` once booted or `chroot`ed into `$SYSROOT`, during its own compilation on the build host it must look inside `$SYSROOT` to build `libgcc` and `libstdc++`.
+
+## Verifying the Bootstrap and Catching Leaks
+
+Before building any distribution packages, run a sanity check against the Pass 1 cross-toolchain and again inside the `$SYSROOT` chroot with the Pass 2 native compiler:
+
+```bash
+echo 'int main(void) { return 0; }' | "${TARGET}-gcc" -x c - -o /tmp/a.out
+readelf -l /tmp/a.out | grep 'Requesting program interpreter'
+```
+
+Expected output on x86_64:
+
+```text
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+```
+
+And verify header and library resolution with `-Wl,--verbose`:
+
+```bash
+echo 'int main(void) { return 0; }' | "${TARGET}-gcc" -x c - -Wl,--verbose -o /tmp/a.out 2>&1 | \
+  grep -E 'succeeded|SEARCH_DIR'
+```
+
+### Common Bootstrap Failure Modes
+
+- **Build fails with `cannot find -lgcc_s` during `glibc` build**: `glibc` expects `libgcc_s.so`, which Stage 1 GCC did not build (`--disable-shared`). Either ensure `glibc` is configured without forcing `libgcc_s` early, or symlink `libgcc.a` / pass `libc_cv_forced_unwind=yes` depending on the `glibc` version.
+- **`libtool` `.la` files pointing to `$SYSROOT/usr/lib`**: Libtool archive files (`.la`) installed during Pass 1 or Pass 2 embed host build paths. Delete all `*.la` files in `$SYSROOT/usr/lib` (`find "${SYSROOT}/usr/lib" -name '*.la' -delete`) before building user-space packages.
+- **Host `/usr/include` leaked into Pass 2**: Check `echo '#include <stdio.h>' | chroot "${SYSROOT}" /usr/bin/gcc -E -H - 2>&1 | head -n 5`. Every resolved path must begin with `/usr/include` inside the chroot, never `/opt/byol` or host paths.

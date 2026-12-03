@@ -1,23 +1,139 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="Linux monolithic kernel architecture showing user space applications calling glibc or musl over the syscall boundary into kernel space scheduler, memory manager, VFS, network stack, and loadable device drivers above hardware" color-scheme="dark">
-<rect width="820" height="330" fill="#11161d"/>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Linux Monolithic Kernel &amp; Syscall Boundary</text>
-<rect x="28" y="48" width="764" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="410" y="72" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">User Space (Ring 3 / EL0): Shells, Daemons, Containers, glibc / musl</text>
-<text x="410" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">syscall / svc #0 -> read(), write(), openat(), mmap(), clone3(), io_uring_enter()</text>
-<line x1="28" y1="122" x2="792" y2="122" stroke="#ff7b6b" stroke-width="2" stroke-dasharray="6,4"/>
-<text x="410" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">PRIVILEGE BOUNDARY (Ring 3 -> Ring 0)</text>
-<rect x="28" y="148" width="764" height="92" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-<text x="410" y="170" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Kernel Space (Ring 0 / EL1) — Single Address Space + Loadable Modules (.ko)</text>
-<rect x="44" y="182" width="136" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-<text x="112" y="209" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Scheduler (EEVDF)</text>
-<rect x="192" y="182" width="136" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-<text x="260" y="209" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Memory (MM/Slab)</text>
-<rect x="340" y="182" width="136" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-<text x="408" y="209" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">VFS + ext4/btrfs</text>
-<rect x="488" y="182" width="136" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-<text x="556" y="209" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Net Stack / eBPF</text>
-<rect x="636" y="182" width="140" height="44" rx="6" fill="#11161d" stroke="#7fa7d9"/>
-<text x="706" y="209" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Device Drivers</text>
-<rect x="28" y="256" width="764" height="44" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="410" y="283" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">Hardware: CPU Cores, MMU, NVMe, NICs, GPUs, ACPI / Device Tree</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Linux monolithic kernel architecture showing user space applications calling glibc or musl over the syscall boundary into kernel space scheduler, memory manager, VFS, network stack, and loadable device drivers above hardware" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Linux Monolithic Kernel Architecture</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Ring 3 user space crosses the syscall boundary into Ring 0 kernel subsystems and hardware</text>
+<path d="M 222 117 H 264" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 578 117 H 536" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 28 198 H 792" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="246.5" y="182.0" width="327" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="410" y="201.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SYSCALL / TRAP BOUNDARY (Ring 3 -&gt; Ring 0)</text>
+<path d="M 400 154 V 180" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 400 216 V 232" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 99 350 L 180 362" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 259 350 L 230 362" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 422 350 L 415 362" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 579 350 L 595 362" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 728 350 L 635 362" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="36" y="80" width="186" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 36 98 L 36 89 Q 36 80 45 80 L 213 80 Q 222 80 222 89 L 222 98 Z" fill="#363d4a"/>
+<line x1="36" y1="98" x2="222" y2="98" stroke="#475569" stroke-width="0.9"/>
+<circle cx="48" cy="89" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="89" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="89" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="114" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ ./app</text>
+<text x="46" y="129" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">open() read() fork()</text>
+<text x="46" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">socket() mmap()</text>
+<text x="129.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">User Applications</text>
+<text x="129.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Ring 3 unprivileged</text>
+<rect x="268" y="80" width="264" height="74" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="282" y="69" width="154" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="359.0" y="83.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">C STANDARD LIBRARY</text>
+<text x="290" y="110" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">glibc / musl libc</text>
+<text x="290" y="128" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">POSIX wrappers + vDSO</text>
+<text x="290" y="147" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Issues syscall / sysenter trap</text>
+<rect x="578" y="80" width="206" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="590" y="91" width="182" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="595" y1="94" x2="595" y2="100" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="600" y1="94" x2="600" y2="100" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="605" y1="94" x2="605" y2="100" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="610" y1="94" x2="610" y2="100" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="620" y="93.5" width="132" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="97" r="2.3" fill="#4ade80"/>
+<rect x="590" y="109" width="182" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="595" y1="112" x2="595" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="600" y1="112" x2="600" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="605" y1="112" x2="605" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="610" y1="112" x2="610" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="620" y="111.5" width="132" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="115" r="2.3" fill="#60a5fa"/>
+<rect x="590" y="127" width="182" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="595" y1="130" x2="595" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="600" y1="130" x2="600" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="605" y1="130" x2="605" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="610" y1="130" x2="610" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="620" y="129.5" width="132" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="133" r="2.3" fill="#9aa8b8"/>
+<text x="681.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">System Daemons</text>
+<text x="681.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">systemd, udevd, dbus</text>
+<rect x="28" y="236" width="142" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="39.0" y="245.0" width="56.0" height="23.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="103.0" y="245.0" width="56.0" height="23.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="39.0" y="276.0" width="56.0" height="23.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="103.0" y="276.0" width="56.0" height="23.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<text x="99.0" y="324" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Scheduler</text>
+<text x="99.0" y="339" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">EEVDF / CFS</text>
+<path d="M 192 247 L 192 297 A 67.0 11 0 0 0 326 297 L 326 247 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 192 264.5 A 67.0 9.35 0 0 0 326 264.5" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 192 282.0 A 67.0 9.35 0 0 0 326 282.0" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="259.0" cy="247" rx="67.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="259.0" y="324" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Memory Mgr</text>
+<text x="259.0" y="339" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">MMU / page cache</text>
+<rect x="348" y="236" width="148" height="72" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="362" y="225" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="427.0" y="239.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">VFS</text>
+<text x="370" y="266" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Virtual FS</text>
+<text x="370" y="284" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">ext4, btrfs, proc</text>
+<rect x="518" y="236" width="122" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="579.0" cy="272.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 567.0 272.0 H 591.0 M 579.0 260.0 V 284.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="532" cy="248" r="2.2" fill="#4ade80"/>
+<circle cx="540" cy="248" r="2.2" fill="#60a5fa"/>
+<text x="579.0" y="324" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Net Stack</text>
+<text x="579.0" y="339" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">TCP/IP, Netfilter</text>
+<rect x="662" y="236" width="132" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="672" y="246" width="112" height="14" rx="3" fill="#363d4a"/>
+<circle cx="680" cy="253" r="2.5" fill="#4ade80"/>
+<circle cx="689" cy="253" r="2.5" fill="#fbbf24"/>
+<rect x="674.0" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="692.3" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="710.7" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="729.0" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="747.3" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="765.7" y="268" width="16.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="728.0" y="324" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Device Drivers</text>
+<text x="728.0" y="339" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">.ko modules</text>
+<rect x="140" y="366" width="160" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="151.0" y="376.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="186.5" y="376.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="222.0" y="376.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="257.5" y="376.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="151.0" y="397.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="186.5" y="397.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="222.0" y="397.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="257.5" y="397.0" width="31.0" height="17.0" rx="2.5" fill="#363d4a" stroke="#60a5fa" stroke-width="1"/>
+<rect x="151" y="417" width="138" height="7" rx="2" fill="#60a5fa" opacity="0.35"/>
+<text x="220.0" y="448" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">CPU &amp; MMU / RAM</text>
+<text x="220.0" y="463" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">x86_64 / ARM64</text>
+<path d="M 350 377 L 350 421 A 65.0 11 0 0 0 480 421 L 480 377 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 350 392.4 A 65.0 9.35 0 0 0 480 392.4" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 350 407.8 A 65.0 9.35 0 0 0 480 407.8" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="415.0" cy="377" rx="65.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="415.0" y="448" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">NVMe / Block</text>
+<text x="415.0" y="463" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">PCIe storage</text>
+<rect x="530" y="366" width="150" height="66" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="540" y="376" width="130" height="14" rx="3" fill="#363d4a"/>
+<circle cx="548" cy="383" r="2.5" fill="#4ade80"/>
+<circle cx="557" cy="383" r="2.5" fill="#4ade80"/>
+<rect x="542.0" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="563.3" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="584.7" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="606.0" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="627.3" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="648.7" y="398" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="605.0" y="448" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">NIC &amp; Peripherals</text>
+<text x="605.0" y="463" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">DMA / IRQ</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">All kernel subsystems share one Ring 0 address space; loadable .ko modules extend drivers at runtime</text>
 </svg>

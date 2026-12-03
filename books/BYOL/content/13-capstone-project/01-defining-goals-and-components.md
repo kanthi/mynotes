@@ -4,120 +4,71 @@ title: Defining Goals and Choosing Components
 
 # Defining Goals and Choosing Components
 
-Welcome to the **Capstone Project**. Across Chapters 1 through 12, we analyzed the theory, architecture, and engineering trade-offs of every Linux subsystem. In this chapter, we synthesize those lessons into a complete, self-contained, bootable operating system built from source: **BYOL Linux 1.0**.
+Building a bootable Linux distribution from source succeeds or fails at the specification stage. Before compiling a single line of C, every architectural boundary—target CPU ABI, C standard library, kernel feature set, userspace footprint, and boot media format—must be locked into a coherent contract. Changing the C library or target tuple mid-build invalidates every compiled object in the sysroot.
 
-```text
-+-----------------------------------------------------------------------+
-|                       BYOL Capstone Architecture                      |
-|                                                                       |
-|  Operating System Name:     BYOL Linux 1.0                            |
-|  Target Triplet:            x86_64-byol-linux-musl                    |
-|  C Standard Library:        musl-libc 1.2.5 (lean, static-friendly)   |
-|  Core Utilities:            BusyBox 1.36.1 + selected GNU tools       |
-|  Linux Kernel:              6.10.2 Longterm (bzImage + modules)       |
-|  Init & Service Manager:    BusyBox PID 1 + OpenRC / custom rcS       |
-|  Early Boot & Storage:      Custom cpio initramfs + SquashFS + tmpfs  |
-|  Package Manager:           byol-pkg (JSON manifest + zstd tarballs)  |
-|  Bootloaders & Media:       Hybrid BIOS (i386-pc) + UEFI (x86_64-efi) |
-|  Verification Harness:      QEMU / KVM serial + smoke-test suite      |
-+-----------------------------------------------------------------------+
-```
+## Architectural Scope and Design Constraints
 
-## Architectural Design Principles
+The capstone distribution targets a **minimalist, reproducible, live-bootable `x86_64` system** capable of booting on both modern UEFI firmware and legacy BIOS hardware (via QEMU/KVM or bare metal).
 
-To keep the capstone rigorous, inspectable, and reproducible on a standard workstation, every design decision follows three rules:
+Lock these five engineering constraints upfront:
+1. **Architecture**: `x86_64` (64-bit little-endian). Cross-compiled from the host using an explicit target tuple (`x86_64-byol-linux-musl`) so host libraries can never leak into target binaries.
+2. **Storage & Boot Medium**: A hybrid ISO 9660 image containing a Linux kernel, an early-userspace `initramfs`, and a compressed `SquashFS` root filesystem mounted read-only with a writable `OverlayFS` upper layer in RAM.
+3. **Footprint**: Under 100 MB compressed ISO, booting to an interactive root shell in under 3 seconds under KVM.
+4. **Init & Userspace**: Single-binary multi-call `BusyBox` providing POSIX utilities, `ash` shell, `mdev` device management, and `/sbin/init`.
+5. **No Host Contamination**: Every target binary is compiled against headers and libraries inside an isolated `$SYSROOT`, never `/usr/include` or `/lib` on the host machine.
 
-1. **Fast, Self-Contained Compilation:** Choosing `musl-libc` and BusyBox keeps the bootstrap toolchain and core userland under ~180 MB and lets the full build finish in 30–45 minutes on an 8-core host.
-2. **Zero Host Contamination:** The final target rootfs (`$SYSROOT`) contains no binaries linked against the host's `/lib/x86_64-linux-gnu/libc.so.6`. Every ELF executable references `/lib/ld-musl-x86_64.so.1`.
-3. **Deterministic, Scriptable Output:** Every step—from cross-compiler bootstrap to `xorriso` ISO mastering—is driven by environment variables and clean directory boundaries so the entire OS can be rebuilt unattended in CI.
+## Component Selection Matrix
 
-## Component Bill of Materials (BOM)
+Each layer of the stack involves deliberate trade-offs between complexity, binary size, and ecosystem compatibility.
 
-Each layer of BYOL Linux maps directly to a verified upstream source tarball and a dedicated build stage in the chapters that follow:
-
-| Layer | Component | Pinned Version | Target Role | Build Chapter |
+| Layer | Chosen Component | Version | Rejected Alternative | Rationale |
 | :--- | :--- | :--- | :--- | :--- |
-| **Toolchain** | Binutils | `2.42` | Cross-assembler (`as`), linker (`ld`), ELF tools | [13.3](./03-cross-compilation-toolchain-setup.md) |
-| **Toolchain** | GCC (+ GMP/MPFR/MPC) | `14.1.0` | Two-pass `x86_64-byol-linux-musl-gcc` compiler | [13.3](./03-cross-compilation-toolchain-setup.md) |
-| **C Runtime** | `musl-libc` | `1.2.5` | Target `libc.so` + dynamic linker `/lib/ld-musl-x86_64.so.1` | [13.3](./03-cross-compilation-toolchain-setup.md) |
-| **Kernel** | Linux Kernel | `6.10.2` | Monolithic kernel (`vmlinuz`) + `usr/include` headers | [13.4](./04-kernel-and-initramfs-construction.md) |
-| **Userland** | BusyBox | `1.36.1` | Core POSIX utilities, `ash` shell, `mdev`, `init` | [13.5](./05-core-packages-into-target-rootfs.md) |
-| **Packaging** | `zstd` + `byol-pkg` | `1.5.6` + custom | Compressed `.tar.zst` package archives & SHA256 registry | [13.5](./05-core-packages-into-target-rootfs.md) |
-| **Bootloader** | GRUB 2 | `2.12` | Dual El Torito BIOS (`bios.img`) & UEFI (`BOOTX64.EFI`) | [13.6](./06-bootloader-configuration.md) |
-| **Media** | `squashfs-tools` + `xorriso` | Host tools | Read-only `rootfs.squashfs` + hybrid bootable ISO | [13.7](./07-iso-creation-and-testing.md) |
+| **C Library** | `musl-libc` | `1.2.5` | `glibc` | Single-step cross-build, clean static linking, small (~600 KB) footprint, strict POSIX compliance |
+| **Compiler** | `gcc` | `14.1.0` | `clang`/`llvm` | Standard two-pass bootstrap with `libgcc`; universal upstream kernel and BusyBox support |
+| **Binary Utilities** | `binutils` | `2.42` | `lld` + `llvm-ar` | Predictable `--with-sysroot` behavior during Pass 1/Pass 2 cross-compilation |
+| **Kernel** | `linux` | `6.10.2` | Distribution-patched kernels | Clean upstream `defconfig` baseline with `CONFIG_OVERLAY_FS` and `CONFIG_SQUASHFS` |
+| **Core Userspace** | `busybox` | `1.36.1` | GNU Coreutils + `util-linux` + `bash` | Consolidates 300+ utilities and `init` into one binary; eliminates dozens of separate build recipes |
+| **Bootloader** | `GRUB 2` | `2.12` | `systemd-boot` | Supports both UEFI (`x86_64-efi`) and legacy BIOS (`i386-pc`) inside a single `xorriso` hybrid ISO |
 
-## Target Filesystem & Boot Layout
+### Why `musl-libc` Over `glibc` for a From-Scratch Build
 
-Before compiling a single package, lock down the exact layout of both the live ISO media and the booted runtime filesystem tree:
+As detailed in [glibc vs musl](../03-the-toolchain/03-glibc-vs-musl.md), `glibc` requires complex multi-stage header bootstrapping, relies heavily on GNU-specific extensions, and dynamically loads NSS (`libnss_*.so`) modules at runtime even in static binaries. `musl-libc` compiles cleanly in a single pass once a freestanding Pass 1 `gcc` exists, produces deterministic static or dynamic binaries, and ships a unified `libc.so` that also acts as the dynamic linker (`/lib/ld-musl-x86_64.so.1`).
+
+> [!NOTE]
+> Selecting `musl` means proprietary prebuilt `glibc` binaries (such as closed-source GPU drivers or commercial agents) will not execute natively without a compatibility layer. For a clean-room source distribution, this trade-off eliminates entire classes of ABI drift.
+
+## Target Tuple and Filesystem Contract
+
+Every build script in the remaining capstone chapters relies on a fixed directory layout and environment contract:
 
 ```text
-byol-1.0-x86_64.iso (Hybrid GPT/MBR + El Torito)
-├── boot/
-│   ├── vmlinuz                     # Compiled Linux 6.10.2 bzImage
-│   ├── initramfs.img               # gzip/zstd cpio early userspace
-│   └── grub/
-│       ├── grub.cfg                # Dual-entry live + rescue menu
-│       └── bios.img                # i386-pc El Torito stage
-├── EFI/
-│   └── boot/
-│       └── efiboot.img             # 10 MB FAT16 ESP -> /EFI/BOOT/BOOTX64.EFI
-└── byol/
-    └── rootfs.squashfs             # Compressed target $SYSROOT
+$BYOL_ROOT/
+├── sources/     # Verified upstream tarballs and checksum manifests
+├── build/       # Ephemeral unpacked source and out-of-tree build directories
+├── tools/       # Host-executable cross-compiler ($TOOLS/bin/$TARGET-gcc)
+├── sysroot/     # Target root filesystem (headers, musl, BusyBox, /etc)
+└── iso/         # Staged kernel, initramfs, rootfs.squashfs, and GRUB config
 ```
 
-At runtime, the custom `initramfs` mounts `rootfs.squashfs` read-only at `/mnt/ro`, mounts a writable `tmpfs` at `/mnt/rw`, combines them with `overlayfs` at `/newroot`, and hands execution off via `switch_root /newroot /sbin/init`.
-
-## Host Prerequisite Verification (`version-check.sh`)
-
-Run this pre-flight check on your build host before starting [Chapter 13.2](./02-setting-up-build-environment.md). Missing `bison`, `texinfo`, or `xorriso` mid-build is the most common cause of stalled toolchain passes:
-
-```bash
-#!/usr/bin/env bash
-# version-check.sh — Verify host build toolchain and QEMU/KVM readiness
-set -euo pipefail
-
-required_cmds=(
-  bash gcc g++ ld make bison flex m4 texinfo patch
-  tar xz bzip2 gzip python3 mksquashfs xorriso
-  grub-mkstandalone qemu-system-x86_64
-)
-
-echo "=== Host Tool Check ==="
-missing=0
-for cmd in "${required_cmds[@]}"; do
-  if command -v "$cmd" >/dev/null 2>&1; then
-    ver="$("$cmd" --version 2>&1 | head -n 1 || true)"
-    printf "  [OK] %-20s %s\n" "$cmd" "$ver"
-  else
-    printf "  [MISSING] %s\n" "$cmd"
-    missing=1
-  fi
-done
-
-echo "=== Disk & Kernel Virtualization Check ==="
-df -h "$HOME" | tail -n 1
-if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-  echo "  [OK] /dev/kvm accessible for hardware-accelerated QEMU tests"
-else
-  echo "  [WARN] /dev/kvm not accessible; QEMU will fall back to TCG emulation"
-fi
-
-[ "$missing" -eq 0 ] || { echo "Install missing host tools before continuing."; exit 1; }
-```
-
-## Capstone Acceptance Criteria
-
-Your capstone distribution is complete when all five automated verification gates pass inside QEMU:
-
-| Gate | Test Condition | Expected Result |
+| Variable | Value | Purpose |
 | :--- | :--- | :--- |
-| **1. Dual Firmware Boot** | Boot ISO in QEMU under SeaBIOS and OVMF (UEFI) | Kernel loads `initramfs.img` and mounts `rootfs.squashfs` |
-| **2. Zero Host Leakage** | Run `readelf -l /bin/busybox` inside target | Program interpreter is `/lib/ld-musl-x86_64.so.1` |
-| **3. PID 1 & OverlayFS** | Inspect `mount` and `ps` after login | `/` is `overlay` over `squashfs` + `tmpfs`; `init` runs as PID 1 |
-| **4. Package Verification** | Run `byol-pkg install` / `byol-pkg verify` | Package installs into writable overlay and passes SHA256 check |
-| **5. Clean Serial Shutdown** | Issue `poweroff` inside QEMU serial console | Filesystems sync/unmount cleanly and QEMU exits with status `0` |
+| `BYOL_ROOT` | `/opt/byol` (or `$HOME/byol`) | Top-level workspace owned by the build user |
+| `TARGET` | `x86_64-byol-linux-musl` | Cross-compilation triplet (`arch-vendor-os-abi`) |
+| `TOOLS` | `$BYOL_ROOT/tools` | Prefix for cross-binutils and cross-GCC |
+| `SYSROOT` | `$BYOL_ROOT/sysroot` | Target `/` staging directory passed via `--with-sysroot` |
 
-> [!TIP]
-> Keep a copy of `version-check.sh` and your acceptance test script inside `$BYOL_ROOT/scripts/` so you can re-run the entire validation suite automatically after every kernel or userland change.
+Using a custom vendor field (`byol`) in `x86_64-byol-linux-musl` is deliberate: because it differs from the host tuple (`x86_64-pc-linux-gnu`), Autotools and GCC treat every build as a true cross-compile rather than accidentally falling back to host execution tests or host `/usr/include` paths.
 
-Let us begin by establishing the isolated build workspace in [Setting Up the Build Environment](./02-setting-up-build-environment.md).
+## Failure-Mode Analysis
+
+### Scope Creep into Desktop or Multi-Package Managers
+
+- **Mechanism**: Adding a full package manager (`apt`/`pacman`), `systemd`, `glibc`, and X11/Wayland during the initial bootstrap multiplies the dependency graph from ~8 tarballs to 150+ packages, obscuring core toolchain and boot-chain mechanics.
+- **Mitigation**: Complete the minimal `musl` + `BusyBox` + `SquashFS` bootable ISO first as a working baseline, then layer package management or additional services onto a known-good kernel and toolchain.
+
+### Host-Target Tuple Collision
+
+- **Mechanism**: Setting `TARGET=x86_64-linux-gnu` on an `x86_64` host tricks configure scripts into assuming `build == host`, causing `configure` to run compiled target binaries on the host or probe host `/usr/lib` for libraries.
+- **Mitigation**: Always keep the distinct `-byol-linux-musl` tuple and pass `--build`, `--host`, and `--target` explicitly where Autotools requires them (see [Cross-Compilation Toolchain Setup](03-cross-compilation-toolchain-setup.md)).
+
+Proceed next to [Setting Up the Build Environment](02-setting-up-build-environment.md) to provision the isolated workspace, verify host tools, and fetch cryptographically verified source tarballs.

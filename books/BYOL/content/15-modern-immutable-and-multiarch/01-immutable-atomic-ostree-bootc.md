@@ -4,151 +4,152 @@ title: 'Immutable & Atomic Distributions: OSTree, bootc, and systemd-sysupdate'
 
 # Immutable & Atomic Distributions: OSTree, bootc, and systemd-sysupdate
 
-Traditional package managers (`apt`, `dnf`, `pacman`) mutate `/usr` in place: a power loss mid-upgrade or a broken post-install script can leave `libc.so.6` half-replaced and the system unbootable. **Immutable and atomic distributions** eliminate in-place mutation by separating the read-only OS image from mutable machine state (`/etc` and `/var`), staging complete OS releases alongside the running system, and switching between them atomically at reboot.
+Mutable package managers (`apt`, `dnf`, `pacman`) mutate `/usr` and `/etc` in place file by file. A power loss mid-transaction, a partial mirror sync, or an incompatible shared library replacement leaves the operating system in a half-upgraded state where neither the old nor the new userland can boot cleanly. Immutable and atomic distributions eliminate this failure class: the root filesystem is deployed as an indivisible, read-only artifact, updates stage into an inactive slot while the system stays online, and switching versions is an atomic pointer or partition flip at reboot.
 
 ![Immutable Linux update pipelines comparing OSTree and bootc OCI image deployment with systemd-sysupdate A/B partitions protected by dm-verity and signed Unified Kernel Images](../../images/diagram-immutable-ostree-ab.svg)
 
-## Two Dominant Immutable Architectures
+## Three Architectural Models for Atomic Updates
 
-| Dimension | Object-Tree Model (`ostree` / `bootc`) | Block A/B Image Model (`systemd-sysupdate` + `dm-verity`) |
-| :--- | :--- | :--- |
-| **Update Unit** | Content-addressed filesystem objects or OCI container layers | Raw partition images (`usr`/`root` slots + UKI on ESP) |
-| **Storage Efficiency** | High — hardlinks deduplicate identical files across deployments | Fixed dual-slot overhead (two root partitions) |
-| **Integrity Enforcement** | Read-only bind mount on `/usr` + optional `fs-verity` / composefs | Cryptographic kernel block-level Merkle tree (`dm-verity`) |
-| **Customization** | Derive a new OCI image with `Containerfile` or layer `systemd-sysext` | Bake immutable image variants or attach signed `systemd-sysext` |
-| **Examples** | Fedora Silverblue/CoreOS, Endless OS, RHEL Image Mode (`bootc`) | SteamOS, ChromeOS, ParticleOS / systemd Image-Based Linux |
+Modern Linux distributions converge on three primary mechanisms for atomic OS delivery, each trading off update granularity, cryptographic root-of-trust, and tooling compatibility:
 
-## OSTree: "Git for Operating System Binaries"
+| Mechanism | Unit of Atomicity | Storage & Filesystem | `/etc` Handling | Integrity Model |
+| :--- | :--- | :--- | :--- | :--- |
+| **OSTree** | Content-addressed filesystem tree | Single partition (`/ostree/repo`), hardlinks or `composefs` | 3-way merge from `/usr/etc` | GPG/Ed25519 commit signatures + `fs-verity` (`composefs`) |
+| **bootc** | OCI container image layers | `ostree-rs-ext` + `composefs` on single partition | 3-way merge / container layer diff | Sigstore/cosign OCI signatures + `fs-verity` |
+| **systemd-sysupdate** | Raw partition / UKI / DDI images | A/B GPT partitions (`systemd-repart`) | Stateless `/etc` (`tmpfiles.d`, `sysusers.d`) | `dm-verity` Merkle tree + Secure Boot UKI + TPM2 PCRs |
 
-**OSTree** stores complete Linux root filesystem trees inside a content-addressed object repository at `/ostree/repo`, keyed by SHA256 hashes of file contents and metadata:
+## OSTree: Git for Operating System Trees
 
-- **Hardlink Checkouts:** Deploying a commit checks out files into `/ostree/deploy/<osname>/deploy/<commit>.0/` using hardlinks into `/ostree/repo/objects/`, so keeping two or three bootable OS versions consumes space only for changed files.
-- **Read-Only `/usr`, Writable `/var`, 3-Way `/etc`:** At boot, `ostree-prepare-root` mounts `/usr` read-only, leaves `/var` persistent and writable across upgrades, and performs a **3-way merge** on `/etc` (comparing *previous default* vs. *admin-edited `/etc`* vs. *new release default*).
-- **Boot Loader Specification (BLS):** Each deployment writes a separate entry in `/boot/loader/entries/` pointing to its own kernel, initramfs, and `ostree=/ostree/boot.1/...` kernel argument.
+OSTree stores complete filesystem trees in a content-addressed object repository at `/ostree/repo`, using SHA-256 digests of file contents and metadata. Every OS version is an immutable commit.
 
-## `bootc`: Bootable OCI Container Images
+### Deployment Layout and 3-Way `/etc` Merge
 
-Modern OSTree-based distributions increasingly deliver OS updates as standard **OCI container images** via **`bootc`** (Bootable Containers), unifying server/desktop OS engineering with container CI/CD pipelines:
+When OSTree deploys a commit, it creates a checkout under `/ostree/deploy/<osname>/deploy/<checksum>.<serial>/` and generates a Boot Loader Specification (BLS) entry in `/boot/loader/entries/` pointing the kernel `ostree=` parameter to that exact deployment.
+
+To keep `/usr` immutable without losing local configuration:
+- `/usr` is mounted read-only (or backed by `composefs`, which mounts an immutable `erofs` metadata image backed by `overlayfs` pointing to `/ostree/repo/objects` with `fs-verity` verification).
+- `/var` is bind-mounted from a single persistent directory shared across deployments, preserving databases, logs, and container storage.
+- `/etc` is mutable per deployment. On upgrade, OSTree performs a **3-way merge** between the previous default `/usr/etc`, the previous live `/etc`, and the new `/usr/etc`, preserving local edits while adopting upstream defaults.
+
+```bash
+# Inspect staged and active OSTree deployments
+ostree admin status
+
+# Pin the current working deployment so garbage collection never prunes it
+ostree admin pin 0
+
+# Stage an upgrade from a remote repository without rebooting
+ostree admin upgrade --os=custom-linux
+```
+
+## `bootc`: Bootable OCI Containers
+
+While OSTree requires specialized build pipelines (`rpm-ostree`, `ostree commit`), `bootc` standardizes the build input as a standard OCI container image. The same `Containerfile` workflow, registry mirroring, and vulnerability scanning used for application workloads now produces bootable bare-metal and cloud hosts.
+
+A `bootc` image places a standard Linux kernel, `initramfs`, and `systemd` userland inside a container image, tagged with `containers.bootc="1"`. At runtime, `bootc` pulls OCI layers from a registry, unpacks them into the underlying OSTree/composefs store, updates the bootloader, and stages the next boot.
 
 ```dockerfile
-# Containerfile — Build a custom bootable BYOL image on top of a bootc base
 FROM quay.io/fedora/fedora-bootc:41
 
-# Install packages directly into the immutable OS image layer
+# Install system packages into the immutable image at build time
 RUN dnf -y install \
-        nginx \
-        wireguard-tools \
-        jq \
+    wireguard-tools \
+    nftables \
+    prometheus-node-exporter \
     && dnf clean all
 
 # Configure services declaratively inside the image
-COPY etc/nginx/byol.conf /etc/nginx/conf.d/byol.conf
-RUN systemctl enable nginx.service
+COPY etc/nftables/main.nft /etc/nftables/main.nft
+RUN systemctl enable nftables.service prometheus-node-exporter.service
 
-# Validate that the image satisfies bootc kernel/initramfs/ostree invariants
+# Validate that /var and /etc comply with bootc immutability rules
 RUN bootc container lint
 ```
 
-Once pushed to an OCI registry (`ghcr.io/org/byol-edge:1.2`), target nodes switch or upgrade with a single transactional command:
+Build, push, and deploy the image to a target host:
 
 ```bash
-# Switch a running bootc host to a new signed OCI image tag
-sudo bootc switch ghcr.io/org/byol-edge:1.2
+# Build and push the OCI bootable image
+podman build -t ghcr.io/org/edge-os:2026.04 .
+podman push ghcr.io/org/edge-os:2026.04
 
-# Stage an update in the background without rebooting yet
-sudo bootc upgrade
-
-# Inspect staged vs. booted deployments or revert to the previous slot
-sudo bootc status
-sudo bootc rollback
+# On an existing bootc host, switch to or upgrade the image atomically
+sudo bootc switch ghcr.io/org/edge-os:2026.04
+sudo bootc upgrade --apply
 ```
 
 > [!IMPORTANT]
-> Inside a `bootc` container build, `/var` is treated as *initial state templates only* (populated via `systemd-tmpfiles` at boot). Never store runtime application data in `/var` during `Containerfile` builds expecting an upgrade to overwrite existing `/var` data on live hosts.
+> Always run `bootc container lint` at the end of a `Containerfile`. Writing runtime state into `/var` during `RUN` steps (for example, initializing a database or creating files in `/var/lib/`) breaks atomic updates because `/var` on a live host is persistent and never overwritten by new image layers. Move runtime directory creation to `systemd-tmpfiles` (`/usr/lib/tmpfiles.d/*.conf`) and user creation to `systemd-sysusers` (`/usr/lib/sysusers.d/*.conf`).
 
-## `systemd-sysupdate`, `dm-verity`, and Unified Kernel Images
+## `systemd-sysupdate`: A/B Partitions, `dm-verity`, and UKIs
 
-For embedded appliances and zero-trust servers where even individual files on disk must be cryptographically verified on every read, **`systemd-sysupdate`** pairs **A/B root partitions** with **`dm-verity`** and signed **Unified Kernel Images (UKIs)** (introduced in [Chapter 9.3](../09-security-foundations/03-secure-boot-and-chain-of-trust.md)).
+For appliances, embedded systems, and confidential-computing VMs that require strict cryptographic attestation from firmware to userspace, OSTree's mutable `/etc` and file-level object store leave too much surface area. `systemd-sysupdate` implements pure **A/B image-based updates** built on three primitives:
 
-### How A/B + `dm-verity` Works
+1. **Discoverable Partitions Specification (DPS)**: `systemd-repart` provisions fixed A/B root slots (`root-x86-64`) alongside matching `dm-verity` hash-tree partitions (`root-x86-64-verity`) and PKCS#7 signature partitions (`root-x86-64-verity-sig`) using standardized GPT type UUIDs.
+2. **Unified Kernel Images (UKIs)**: The kernel, `initramfs`, kernel command line, and OS release metadata are bundled into a single PE binary signed for UEFI Secure Boot, placed in `/EFI/Linux/` on the ESP.
+3. **Boot Counting (`systemd-bless-boot`)**: Each UKI filename carries a try counter suffix, such as `myos_2026.04+3-0.efi`. `systemd-boot` decrements the counter on each boot attempt (`+2-1`, `+1-2`). Only after userspace reaches `boot-complete.target` does `systemd-bless-boot.service` rename the file to `myos_2026.04.efi`. If the new slot panics or hangs before reaching `boot-complete.target` three times, `systemd-boot` automatically falls back to the previous known-good slot.
 
-1. **Discoverable GPT Partition Layout:** The disk contains an EFI System Partition (ESP), two alternating root or `/usr` partitions (`RootA`, `RootB`), two matching `dm-verity` hash partitions (`RootVerityA`, `RootVerityB`), and one persistent encrypted `/var` partition.
-2. **Transfer Policy (`/usr/lib/sysupdate.d/`):** Declarative drop-ins tell `systemd-sysupdate` how to stream compressed raw partition images and signed UKIs from an HTTPS server directly into the **inactive** slot:
+### Configuring `systemd-sysupdate`
+
+Transfer definitions in `/usr/lib/sysupdate.d/` map remote versioned artifacts to local partitions or ESP files:
 
 ```ini
-# /usr/lib/sysupdate.d/50-root.transfer
+# /usr/lib/sysupdate.d/10-uki.conf
 [Transfer]
 ProtectVersion=%A
 
 [Source]
 Type=url-file
-Path=https://updates.byol.local/releases/
-MatchPattern=byol_@v.root-x86_64.raw.xz
+Path=https://updates.example.net/images/
+MatchPattern=myos_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=myos_@v+@l-@d.efi \
+             myos_@v.efi
+Mode=0644
+TriesLeft=3
+TriesDone=0
+InstancesMax=2
+```
+
+```ini
+# /usr/lib/sysupdate.d/20-root-x86_64.conf
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://updates.example.net/images/
+MatchPattern=myos_@v.root-x86-64.raw.xz
 
 [Target]
 Type=partition
 Path=auto
-MatchPattern=byol_@v
-MatchPartitionType=root-x86-64
+MatchPattern=myos_@v
+InstancesMax=2
 ReadOnly=1
 ```
 
-3. **Kernel-Enforced Verification:** When `systemd-boot` boots the newly installed UKI (say `byol_2.0.0+3-0.efi`, using boot counting `+3-0`), the initramfs embeds the expected `roothash=<sha256>` in the kernel command line. The `dm-verity` kernel target checks every 4 KiB block read against the Merkle tree—any offline disk tampering immediately returns `-EIO` rather than executing modified binaries.
-4. **Automatic Fallback:** If the new slot crashes before `systemd-bless-boot.service` marks the boot successful, `systemd-boot` decrements the boot counter and automatically falls back to Slot A on the next reset.
-
-## Hands-On Lab: Build a Local OSTree Repo and a `dm-verity` Verified Root Image
-
-You can test both immutable mechanisms on any Linux workstation without dedicated hardware using a local directory and a loopback SquashFS/ext4 image.
-
-### Part A: Commit, Diff, and Roll Back an OSTree Repository
+Trigger an atomic A/B update check and apply:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-LAB=/tmp/byol-ostree-lab
-rm -rf "$LAB"
-mkdir -p "$LAB"/{repo,tree/usr/bin,tree/usr/lib,tree/etc}
-
-# 1. Initialize a bare archive OSTree repository
-ostree --repo="$LAB/repo" init --mode=archive
-
-# 2. Populate v1.0 of a minimal /usr + /etc tree and commit it
-printf '#!/bin/sh\necho "BYOL v1.0"\n' > "$LAB/tree/usr/bin/byol-ver"
-chmod +x "$LAB/tree/usr/bin/byol-ver"
-echo "NAME=BYOL" > "$LAB/tree/etc/os-release"
-
-ostree --repo="$LAB/repo" commit -b byol/x86_64/stable -s "Release 1.0" "$LAB/tree"
-
-# 3. Modify the binary for v1.1 and commit again
-printf '#!/bin/sh\necho "BYOL v1.1"\n' > "$LAB/tree/usr/bin/byol-ver"
-ostree --repo="$LAB/repo" commit -b byol/x86_64/stable -s "Release 1.1" "$LAB/tree"
-
-# 4. Inspect commit history and binary file delta between v1.0 and v1.1
-ostree --repo="$LAB/repo" log byol/x86_64/stable
-ostree --repo="$LAB/repo" diff byol/x86_64/stable^ byol/x86_64/stable
+# Verify manifest signatures (SHA256SUMS + SHA256SUMS.gpg) and stage slot B
+sudo /usr/lib/systemd/systemd-sysupdate list
+sudo /usr/lib/systemd/systemd-sysupdate update
 ```
 
-### Part B: Format and Verify a `dm-verity` Block Image
+## Failure-Mode Analysis
 
-```bash
-# Create a 16 MB ext4 rootfs image and attach a cryptographic dm-verity hash tree
-dd if=/dev/zero of="$LAB/rootfs.img" bs=1M count=16 status=none
-mkfs.ext4 -q -d "$LAB/tree" "$LAB/rootfs.img"
+- **`/etc` 3-Way Merge Conflicts in OSTree/`bootc`**: If an operator modifies `/etc/sshd_config` locally and an upstream image changes the exact same lines, the 3-way merge can silently keep the stale local file or drop a new security directive. Treat `/etc` as read-only in production by shipping drop-in files under `/usr/lib/` (such as `/usr/lib/systemd/system.conf.d/` or `/usr/lib/sysctl.d/`) rather than editing `/etc`.
+- **`/var` State Schema Drift Across Rollbacks**: Rolling back an OS image from `v2` to `v1` does not roll back persistent databases in `/var/lib/`. If `v2` migrated an SQLite or PostgreSQL schema on first boot, `v1` may crash on rollback. Gate stateful migrations behind explicit backup hooks or store application data in separate versioned volumes.
+- **`dm-verity` Root Hash Mismatch**: Modifying even a single bit on a `dm-verity`-protected root partition causes the kernel device-mapper to return `EIO` and trigger a panic or emergency halt. Ensure no daemon writes to `/` or `/usr` directly; redirect all ephemeral writes to `tmpfs` or `/var` via `systemd-tmpfiles`.
+- **Boot Counting Stuck in Fallback Loop**: If a broken health check prevents `boot-complete.target` from completing, `systemd-bless-boot` never marks the new UKI as good, and after `TriesLeft` reaches `0`, the host reverts to the old slot on the next reboot. Always verify `systemctl status systemd-bless-boot.service` and `bootctl list` in staging before deploying to production fleets.
 
-# Generate the Merkle tree in rootfs.verity and print the trusted Root Hash
-veritysetup format "$LAB/rootfs.img" "$LAB/rootfs.verity" | tee "$LAB/verity.txt"
-ROOT_HASH=$(awk '/Root hash:/ {print $3}' "$LAB/verity.txt")
-echo "Trusted Root Hash: $ROOT_HASH"
+## Related Chapters
 
-# Verify integrity (exits 0 while untampered)
-veritysetup verify "$LAB/rootfs.img" "$LAB/rootfs.verity" "$ROOT_HASH"
-
-# Simulate a 1-byte disk corruption and confirm veritysetup catches it
-printf '\xFF' | dd of="$LAB/rootfs.img" bs=1 seek=4096 conv=notrunc status=none
-veritysetup verify "$LAB/rootfs.img" "$LAB/rootfs.verity" "$ROOT_HASH" \
-    && echo "UNEXPECTED PASS" || echo "Tampering detected cleanly (exit $?)"
-```
-
-> [!TIP]
-> On a system with `CAP_SYS_ADMIN` (for example inside a test VM), run `sudo veritysetup open "$LAB/rootfs.img" byol-ro "$LAB/rootfs.verity" "$ROOT_HASH"` and mount `/dev/mapper/byol-ro` read-only to observe the kernel enforcing `dm-verity` directly at read time.
+- [BIOS, UEFI, and the EFI System Partition](../04-boot-process-and-bootloaders/02-bios-uefi-and-esp.md)
+- [GRUB, systemd-boot, and Bootloaders](../04-boot-process-and-bootloaders/03-grub-systemd-boot-and-bootloaders.md)
+- [Distribution SBOMs, SLSA Provenance, and Signing Key Lifecycle](03-distro-sboms-and-slsa-provenance.md)

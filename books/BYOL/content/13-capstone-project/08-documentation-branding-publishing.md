@@ -4,192 +4,203 @@ title: Documentation, Branding, and Publishing
 
 # Documentation, Branding, and Publishing
 
-By the end of the previous chapter, `byol-1.0-x86_64.iso` boots in QEMU. A file that boots on your machine is not yet a release. Before anyone else can use it, three more things have to be true. The system must **identify itself** in a standard way, so tools and scripts can tell what they are running on. It must **look like itself** where a person meets it: the console banner, the login message, the logo. And the people who download it need a way to **verify** that the file they got is the one you built and that you are who built it.
+Shipping a custom Linux distribution requires more than a bootable ISO. Every downstream tool—package managers, installers, telemetry agents, configuration management systems, and firmware updaters—identifies the operating system through standardized metadata files, while users rely on cryptographic verification chains to confirm that the image they downloaded matches the bits your build pipeline produced.
 
-This chapter does those three things for the capstone, then covers the documentation a first release needs.
+## System Identity and `/etc/os-release`
 
-## 1. Identity: `os-release`
+Modern Linux distributions identify themselves through `/usr/lib/os-release`, with `/etc/os-release` maintained as a relative symlink (`ln -sf ../usr/lib/os-release /etc/os-release`). Defining identity in `/usr/lib/os-release` ensures that stateless systems, image-based updates, and container rootfs exports retain OS metadata even when `/etc` is reset or overlaid.
 
-The [os-release specification](https://www.freedesktop.org/software/systemd/man/latest/os-release.html) defines one file that every modern tool consults: `hostnamectl`, package managers, installers, bug-report helpers, container tooling and the `\S` escape in util-linux `agetty`. Two details matter for a from-scratch distribution:
+The file uses shell-compatible `KEY=VALUE` pairs without arbitrary code execution. Values containing spaces or special characters must be double-quoted.
 
-- **Location.** The vendor file is `/usr/lib/os-release`. `/etc/os-release` should be a *relative* symlink to it, `../usr/lib/os-release`, so the link still resolves inside a chroot or initramfs. Applications read `/etc/os-release` first, fall back to `/usr/lib/os-release`, and don't merge the two.
-- **Format.** Newline-separated `KEY=value` assignments that a Bourne shell can source but that use no shell features: no variable expansion and no command substitution. Values with spaces or special characters must be quoted.
+```ini
+# /usr/lib/os-release
+NAME="Kestrel Linux"
+PRETTY_NAME="Kestrel Linux 2026.04 (Merlin)"
+ID=kestrel
+ID_LIKE="debian"
+VERSION="2026.04 (Merlin)"
+VERSION_ID="2026.04"
+VERSION_CODENAME=merlin
+BUILD_ID="20260415.1"
+IMAGE_ID="kestrel-minimal-x86_64"
+IMAGE_VERSION="2026.04.1"
+ANSI_COLOR="0;36"
+HOME_URL="https://kestrellinux.example.org/"
+DOCUMENTATION_URL="https://docs.kestrellinux.example.org/"
+SUPPORT_URL="https://kestrellinux.example.org/support"
+BUG_REPORT_URL="https://bugs.kestrellinux.example.org/"
+PRIVACY_POLICY_URL="https://kestrellinux.example.org/privacy"
+LOGO=kestrel-logo
+CPE_NAME="cpe:/o:kestrellinux:kestrel:2026.04"
+DEFAULT_HOSTNAME="kestrel"
+```
 
-The capstone's file, installed into the target root:
+Key fields govern specific ecosystem behaviors:
+
+| Field | Consumer | Purpose |
+| :--- | :--- | :--- |
+| `ID` | `systemd`, `calamares`, `ansible` | Lowercase alphanumeric identifier with no spaces; used in `/boot/efi/EFI/<ID>/` and conditional unit directives (`ConditionOS=`). |
+| `ID_LIKE` | Package helpers, third-party installers | Space-separated list of closely related upstream distributions (`debian`, `fedora`, `arch`) for fallback compatibility checks. |
+| `BUILD_ID` | Crash reporters, fleet telemetry | Unique identifier of the exact CI build or snapshot that generated the rootfs. |
+| `IMAGE_ID` / `IMAGE_VERSION` | `systemd-sysupdate`, A/B updaters | Identifies the specific image artifact variant (`minimal`, `workstation`, `server`) independently of the base OS release. |
+| `CPE_NAME` | Vulnerability scanners (`trivy`, `grype`) | Common Platform Enumeration URI used to match installed packages against CVE databases. |
+
+> [!IMPORTANT]
+> Never leave `ID=lfs` or the upstream base distro's `ID` unmodified if you distribute your own kernel or package repositories. Tools like `grub-install`, `os-prober`, and `fwupd` use `ID` to namespace EFI System Partition directories and firmware capsule paths.
+
+### Console, Bootloader, and Plymouth Branding
+
+Consistent branding spans from firmware handoff to the login prompt:
+
+1. **Login banners**: `/etc/issue` (local TTYs) and `/etc/issue.net` (network logins) support escape sequences such as `\n` (nodename), `\r` (kernel release), and `\l` (TTY line). Keep `/etc/motd` concise or generate dynamic status lines via `/etc/update-motd.d/` scripts.
+2. **Bootloader entries**: In [Bootloader Configuration](06-bootloader-configuration.md), set `GRUB_DISTRIBUTOR="Kestrel Linux"` in `/etc/default/grub` or configure `title Kestrel Linux 2026.04` in systemd-boot loader entries (`/boot/loader/entries/*.conf`).
+3. **Graphical boot splash (Plymouth)**: Place custom vector/PNG assets and a `.plymouth` / `.script` theme under `/usr/share/plymouth/themes/kestrel/`, set it as default with `plymouth-set-default-theme -R kestrel`, and rebuild the initramfs so the splash assets are embedded before the root filesystem mounts.
 
 ```bash
-install -d "$BYOL_ROOT/rootfs/usr/lib" "$BYOL_ROOT/rootfs/etc"
-cat > "$BYOL_ROOT/rootfs/usr/lib/os-release" <<'EOF'
-NAME="BYOL Linux"
-ID=byol
-VERSION="1.0"
-VERSION_ID=1.0
-VERSION_CODENAME=first-light
-PRETTY_NAME="BYOL Linux 1.0"
-ANSI_COLOR="0;34"
-HOME_URL="https://example.org/byol/"
-BUG_REPORT_URL="https://example.org/byol/issues"
-EOF
-ln -sf ../usr/lib/os-release "$BYOL_ROOT/rootfs/etc/os-release"
+# Verify os-release syntax and branding assets inside the target rootfs
+systemd-analyze --root=/mnt/target verify /usr/lib/os-release 2>/dev/null || true
+grep -E '^(NAME|ID|VERSION_ID|BUILD_ID)=' /mnt/target/etc/os-release
+test -L /mnt/target/etc/os-release && echo "Symlink OK"
 ```
 
-Replace the `example.org` URLs with your project's real ones. Choose the fields carefully:
+## Release Documentation and Change Logs
 
-- **`ID` and `VERSION_ID`** are what scripts match on. They are restricted to lowercase letters, digits and `._-`, and `VERSION_ID` should not change format between releases.
-- **`ID_LIKE` is deliberately absent.** It lists distributions yours is *derived from* in packaging and interfaces. Scripts use it to decide, for example, "treat this like Debian and use `apt`". BYOL is built from source with its own package format, so claiming `ID_LIKE=alpine` because it also uses musl would send third-party scripts down the wrong path. Leaving a field out is correct; a wrong value is worse.
-- **Optional fields worth adding later** include `SUPPORT_END=` (an ISO 8601 date after which no fixes ship), `LOGO=` (an icon name from the freedesktop.org Icon Theme Specification, not a path) and `BUILD_ID=` (which image the system was installed from).
+Users and downstream integrators need deterministic documentation alongside every release artifact. Ship a minimal, machine-readable and human-readable documentation set at the root of your release repository and inside `/usr/share/doc/<distro-id>/`:
 
-Because the format is shell-compatible, the simplest check is to source it in a subshell. This was run for this chapter against the file above:
+- **`RELEASE_NOTES.md`**: Highlights new kernel versions, toolchain upgrades (GCC/LLVM, glibc/musl), breaking configuration changes, known hardware errata, and upgrade paths from the previous release.
+- **`CHANGELOG.md`**: Structured chronological record following Keep a Changelog conventions (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), referencing exact package versions and CVE identifiers.
+- **`MANIFEST.txt` and SBOM**: Exact list of installed packages, versions, and source commits, plus a Software Bill of Materials (SPDX or CycloneDX JSON) as detailed in [Distro SBOMs and SLSA Provenance](../15-modern-immutable-and-multiarch/03-distro-sboms-and-slsa-provenance.md).
+- **`CHECKSUMS` and signatures**: Cryptographic digests and detached signatures covering every downloadable file.
 
-```text
-$ ( . ./os-release; printf '%s | id=%s | version_id=%s\n' "$PRETTY_NAME" "$ID" "$VERSION_ID" )
-BYOL Linux 1.0 | id=byol | version_id=1.0
-```
+## Cryptographic Release Signing and Trust Chain
 
-Parsers that don't run a shell, like the ones in Python's `platform.freedesktop_os_release()` or systemd, see the same values, as long as you have stayed inside the spec's restricted syntax.
+Hosting `SHA256SUMS` on the same web server or mirror as the ISO image does not protect against a compromised mirror or CDN: an attacker who can replace `kestrel-2026.04-x86_64.iso` can also replace `SHA256SUMS`. Integrity requires a detached cryptographic signature created by a release signing key whose fingerprint the user obtains through an independent, out-of-band channel.
 
-## 2. Branding: console banner, MOTD and logo
+![The release trust chain showing an out-of-band fingerprint authenticating a release signing key, which verifies the signature on SHA256SUMS, which in turn verifies the ISO image checksum.](../../images/diagram-concept-release-trust-chain.svg)
 
-### `/etc/issue`
+### OpenPGP Release Signing Workflow
 
-The getty program prints `/etc/issue` before the login prompt and expands backslash escapes in it. With util-linux [agetty(8)](https://man7.org/linux/man-pages/man8/agetty.8.html), `\S` inserts `PRETTY_NAME` from os-release (and `\S{VARIABLE}` any other field), `\l` the tty, `\m` the architecture and `\r` the kernel release. Using `\S` means the banner can't drift from os-release when you bump the version:
-
-```text
-BYOL Linux
-\S \r on \m (\l)
-
-```
-
-The capstone's userland is a hybrid of BusyBox and GNU tools. BusyBox's `getty` understands a smaller set of escapes than util-linux `agetty`. If your inittab uses BusyBox `getty`, test the banner in QEMU, and write the name literally if `\S` comes out unexpanded. Keep ASCII art to a few lines: on an 80×25 console, a large logo pushes kernel messages and the prompt off screen.
-
-`/etc/issue.net` is shown by some remote login daemons before authentication. Don't put version numbers there; it tells an attacker exactly what to target.
-
-### `/etc/motd`
-
-The message of the day appears after login. Use it for what an administrator needs on day one: where the documentation lives, how to report bugs, and the support status. Generate it from os-release at build time, so it can't contradict it.
-
-### The logo
-
-A distribution logo appears in boot menus, installers and documentation, at sizes from 16 px to full screen, often in one colour. Design it for those constraints: check that it still reads as a 16 px monochrome shape before you finalise it. Ship it under the icon name you set in `LOGO=`, for example as `/usr/share/icons/hicolor/scalable/apps/byol-logo.svg`, and choose a name that doesn't collide with an existing distribution's trademarked marks.
-
-## 3. Publishing: checksums, signatures and the trust chain
-
-![The release trust chain. A fingerprint the user got out of band authenticates the release key. The key verifies the signature on SHA256SUMS, and SHA256SUMS verifies the image.](../../images/diagram-concept-release-trust-chain.svg)
-
-A checksum file on its own proves only that the download wasn't corrupted. Anyone who can replace the image on a mirror can replace `SHA256SUMS` next to it. The signature binds the checksums to a key, and the key is worth something only if users can check its fingerprint through a channel the attacker doesn't control. That might be your project website over HTTPS, a signed Git tag, printed documentation, or a fingerprint you read out at a conference talk.
-
-### A rehearsal with a lab key
-
-Everything in this section was run for the chapter with GnuPG 2.4.7, in a throwaway `GNUPGHOME`, against a **stand-in** 1 MiB file named like the capstone image. Use the same commands on the real ISO from the previous chapter. The lab key below was created only for this rehearsal; never publish a passphrase-less key.
-
-Create the release key. For a real project, create it on an offline machine, protect it with a passphrase or a hardware token, and keep a revocation certificate:
+Production distributions keep the primary certification key offline (for example, on a hardware security token or air-gapped machine) and use a time-bounded signing subkey in the release environment. Using Sequoia-PGP (`sq`) or GnuPG (`gpg`), generate a checksum manifest and sign it:
 
 ```bash
-export GNUPGHOME=$(mktemp -d)
-gpg --quick-gen-key 'BYOL Release Signing (lab key) <release@example.org>' ed25519 sign 2y
+#!/usr/bin/env bash
+set -euo pipefail
+
+RELEASE_DIR="dist/2026.04"
+KEY_ID="${RELEASE_GPG_KEY_ID:?Set RELEASE_GPG_KEY_ID}"
+
+cd "${RELEASE_DIR}"
+
+# Generate SHA-256 digests for all release artifacts
+sha256sum kestrel-*.iso kestrel-*.tar.zst kestrel-*.spdx.json > SHA256SUMS
+
+# Create an armored detached signature (compatible with gpg --verify and sq verify)
+gpg --batch --yes --armor --detach-sign \
+    --local-user "${KEY_ID}" \
+    --output SHA256SUMS.asc \
+    SHA256SUMS
+
+# Export the public key in minimal binary/armored form for distribution
+gpg --armor --export "${KEY_ID}" > KEYS.asc
 ```
 
-Then checksum, sign and export:
+> [!WARNING]
+> Never store an unencrypted signing key in CI environment variables without hardware-backed protection or short-lived OIDC credentials. If a CI runner is compromised, an attacker with the long-lived private key can mint valid signatures for malicious ISOs until the key is revoked.
+
+### Modern Sigstore and Minisign Verification
+
+Alongside OpenPGP—which remains standard for `apt`, `dnf`, and `pacman`—2025–2026 release pipelines commonly attach Sigstore (`cosign`) bundles or `minisign` signatures. `cosign` eliminates long-lived signing keys in CI by binding ephemeral keys to OIDC workload identities (GitHub Actions, GitLab CI) and recording the signature in the Rekor transparency log:
+
+```bash
+# Sign SHA256SUMS using Sigstore keyless OIDC in CI
+cosign sign-blob \
+  --yes \
+  --bundle SHA256SUMS.sigstore.json \
+  SHA256SUMS
+
+# End-user verification against the exact CI workflow identity
+cosign verify-blob \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/kestrellinux/build/.github/workflows/release.yml@refs/tags/v2026.04" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  SHA256SUMS
+
+# Verify the ISO matches the signed manifest
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+### End-User Verification Instructions
+
+Publish the verification commands directly on your download page alongside the primary key fingerprint (and publish that same fingerprint in DNS TXT records, social profiles, or release announcements):
+
+```bash
+# 1. Import the release key and verify its fingerprint matches out-of-band records
+gpg --import KEYS.asc
+gpg --fingerprint "security@kestrellinux.example.org"
+
+# 2. Verify the detached signature on SHA256SUMS
+gpg --verify SHA256SUMS.asc SHA256SUMS
+
+# 3. Verify the downloaded ISO against SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+## Publishing Artifacts and Mirror Layout
+
+Structure your release storage with immutable, versioned paths so automated downloaders, `zsync` delta updaters, and container/VM image pullers never encounter half-uploaded files:
 
 ```text
-$ sha256sum byol-1.0-x86_64.iso > SHA256SUMS
-$ cat SHA256SUMS
-5ae9782017a68037004b2bf806c77d324db4d915ed3725d84eb3121b2ad16061  byol-1.0-x86_64.iso
-$ gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
-$ gpg --armor --export release@example.org > byol-release-key.asc
-$ ls -1
-SHA256SUMS
-SHA256SUMS.asc
-byol-1.0-x86_64.iso
-byol-release-key.asc
+releases/
+└── 2026.04/
+    ├── x86_64/
+    │   ├── kestrel-2026.04-minimal-x86_64.iso
+    │   ├── kestrel-2026.04-minimal-x86_64.iso.zsync
+    │   ├── kestrel-2026.04-rootfs-x86_64.tar.zst
+    │   └── kestrel-2026.04-x86_64.spdx.json
+    ├── aarch64/
+    │   └── kestrel-2026.04-minimal-aarch64.iso
+    ├── KEYS.asc
+    ├── RELEASE_NOTES.md
+    ├── SHA256SUMS
+    ├── SHA256SUMS.asc
+    └── SHA256SUMS.sigstore.json
 ```
 
-On the user's side, in a fresh keyring, import the key, **check its fingerprint against the one published out of band**, verify the signature, and only then check the image:
+### Publishing to OCI Registries and GitHub Releases
 
-```text
-$ gpg --import byol-release-key.asc
-$ gpg --verify SHA256SUMS.asc SHA256SUMS
-gpg: Signature made Sat Oct 31 09:04:25 2026 IST
-gpg:                using EDDSA key 5466B65EDEBC04236681C2A28E6AF98A41AE2FF6
-gpg: Good signature from "BYOL Release Signing (lab key) <release@example.org>" [unknown]
-gpg: WARNING: This key is not certified with a trusted signature!
-gpg:          There is no indication that the signature belongs to the owner.
-Primary key fingerprint: 5466 B65E DEBC 0423 6681  C2A2 8E6A F98A 41AE 2FF6
-$ sha256sum -c SHA256SUMS
-byol-1.0-x86_64.iso: OK
+In addition to HTTP mirrors and BitTorrent/Metalink, publishing rootfs tarballs and bootable disk images as OCI artifacts with `oras` allows Kubernetes, Podman, and `bootc` workflows to pull OS images through existing container mirrors:
+
+```bash
+# Push rootfs and ISO artifacts to an OCI registry with explicit media types
+oras push ghcr.io/kestrellinux/kestrel:2026.04-x86_64 \
+  --artifact-type application/vnd.kestrellinux.release.v1 \
+  kestrel-2026.04-minimal-x86_64.iso:application/x-iso9660-image \
+  kestrel-2026.04-rootfs-x86_64.tar.zst:application/zstd \
+  SHA256SUMS:text/plain \
+  SHA256SUMS.sigstore.json:application/vnd.dev.sigstore.bundle.v0.3+json
 ```
 
-The warning is GnuPG being honest. It has confirmed that the signature matches *this key*, but nothing in the keyring says who owns the key. The user resolves that by comparing the printed fingerprint with the published one. Your download page should say exactly that and show the fingerprint in full.
+### Automated Post-Publish Smoke Check
 
-Both kinds of tampering are caught, and both commands exit non-zero, which is what scripts and CI should test:
+Run a verification script from a clean network namespace after every release upload to confirm that mirrors serve valid headers, signatures verify, and `os-release` inside the published ISO matches the release tag:
 
-```text
-$ printf 'X' | dd of=byol-1.0-x86_64.iso bs=1 seek=4096 conv=notrunc status=none   # corrupt the image
-$ sha256sum -c SHA256SUMS; echo "exit=$?"
-byol-1.0-x86_64.iso: FAILED
-sha256sum: WARNING: 1 computed checksum did NOT match
-exit=1
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-$ sed -i 's/^./0/' SHA256SUMS                                                        # edit the checksum file
-$ gpg --verify SHA256SUMS.asc SHA256SUMS; echo "exit=$?"
-gpg: Signature made Sat Oct 31 09:04:25 2026 IST
-gpg:                using EDDSA key 5466B65EDEBC04236681C2A28E6AF98A41AE2FF6
-gpg: BAD signature from "BYOL Release Signing (lab key) <release@example.org>" [unknown]
-exit=1
+BASE_URL="https://mirrors.kestrellinux.example.org/releases/2026.04"
+TMPDIR="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR"' EXIT
+
+curl -fsSL "${BASE_URL}/KEYS.asc" -o "${TMPDIR}/KEYS.asc"
+curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMPDIR}/SHA256SUMS"
+curl -fsSL "${BASE_URL}/SHA256SUMS.asc" -o "${TMPDIR}/SHA256SUMS.asc"
+
+GNUPGHOME="${TMPDIR}/gnupg"
+mkdir -p "${GNUPGHOME}" && chmod 700 "${GNUPGHOME}"
+export GNUPGHOME
+
+gpg --batch --import "${TMPDIR}/KEYS.asc"
+gpg --batch --verify "${TMPDIR}/SHA256SUMS.asc" "${TMPDIR}/SHA256SUMS"
+echo "Published manifest signature verified."
 ```
-
-For automated verification, such as an installer that fetches updates, the GnuPG manual recommends `gpgv` with a keyring containing only your release key, so that the trust database plays no part. `gpgv` wasn't installed on the box used for this rehearsal, so its output isn't shown.
-
-### Release hygiene
-
-- **Sign the checksum file, not each artifact.** One signature covers every architecture and format in the release, and users verify once.
-- **Publish the signing key's fingerprint** on the website, in the README, and in a signed Git tag (`git tag -s v1.0`), and keep it stable across releases. A key rotation is itself an announcement, signed with the old key.
-- **Make the image reproducible** (see *Reproducible Builds and Determinism* in the package build pipeline part) so third parties can rebuild it and confirm the hash you signed.
-- **Version the filenames** (`byol-1.0-x86_64.iso`) and never replace a published file under the same name. Fix problems in `1.0.1`.
-- **Mirrors carry signatures with them.** Because verification depends on your key rather than on the mirror, a mirror only needs to copy files faithfully; it doesn't have to be trusted.
-
-## 4. Documentation for a first release
-
-A first release needs less documentation than it seems, but these pieces must exist and agree with each other:
-
-| Document | Contents |
-|---|---|
-| Release notes | what's in 1.0, known issues, the kernel, libc and init versions, hardware tested, and the support end date matching `SUPPORT_END=` if set |
-| Install guide | verifying the download (the commands above, with your fingerprint), writing the image, first boot, and first login |
-| Build guide | how to reproduce the image from source: the toolchain chapters condensed into commands, pinned source hashes, and the expected final hash |
-| Security contact | where to report vulnerabilities privately, and the signing key's fingerprint |
-| Licence inventory | the licence of every component shipped, plus the source offer the GPL-licensed parts (kernel, GNU tools) require |
-
-The last row is not optional. Distributing binaries of GPL software obliges you to provide the corresponding source. For a from-scratch distribution, publishing the exact source tarballs and patches you built from, next to the image, is the simplest way to comply.
-
-## Checklist before announcing
-
-1. `/usr/lib/os-release` exists, `/etc/os-release` is a relative symlink to it, and it sources cleanly.
-2. The banner and MOTD render correctly on the QEMU console, and `issue.net` has no version number.
-3. `SHA256SUMS` and `SHA256SUMS.asc` verify in a **fresh** keyring, and the fingerprint on the website matches.
-4. Tampering tests fail as shown above.
-5. Release notes, install guide, build guide, security contact and licence inventory are published, and their version numbers agree.
-
-## Practice
-
-1. Add `SUPPORT_END=` and `BUILD_ID=` to the capstone's os-release, generate `/etc/motd` from it in the build script, and confirm both by sourcing the file in a subshell.
-2. Boot the ISO in QEMU with your `/etc/issue`. Which escapes did your getty expand? Fix the ones that didn't.
-3. Repeat the signing rehearsal on the real ISO. Then, in a second fresh `GNUPGHOME`, import the key, compare the fingerprint, and verify it. Write the exact steps into the install guide.
-
-> [!TIP]
-> **Recall**
->
-> - Where does the vendor os-release live, and why must the `/etc` link be relative?
-> - Why is a missing `ID_LIKE` better than a wrong one?
-> - What does `sha256sum -c` prove on its own, and what does the signature add?
-> - What does GnuPG's "not certified with a trusted signature" warning mean, and how does a user resolve it?
-
-
-## Sources
-
-- [os-release(5)](https://www.freedesktop.org/software/systemd/man/latest/os-release.html), freedesktop.org/systemd
-- [agetty(8)](https://man7.org/linux/man-pages/man8/agetty.8.html), util-linux, for `/etc/issue` escapes
-- [The GNU Privacy Handbook](https://www.gnupg.org/gph/en/manual.html) and the [GnuPG manual](https://www.gnupg.org/documentation/manuals/gnupg/), covering key generation, `--verify` and `gpgv`
-- [GNU coreutils: sha2 utilities](https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html) (`sha256sum -c`)
-- [Reproducible Builds](https://reproducible-builds.org/), on publishing hashes others can rebuild
-- [GNU GPL v2 §3](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html#section3), on the source distribution obligation

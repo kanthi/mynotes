@@ -4,78 +4,59 @@ unnumbered: true
 
 # BYOL
 
-### A Complete Step-by-Step Guide to Designing, Building, and Publishing a Custom Linux Operating System
+Building a Linux distribution from scratch means assembling an operating system from its foundational layers: a monolithic kernel, a C library and compiler toolchain, an early userspace `initramfs`, an init supervision tree, a package manager or image-based update engine, and a cryptographic trust chain from source tarball to booted hardware. Modern distribution engineering in 2025–2026 spans both classical mutable package repositories (`dpkg`, `rpm`, `apk`) and atomic, immutable, or declarative paradigms (`OSTree`, `bootc`, `systemd-sysupdate`, and NixOS).
 
-::: {.content-visible when-format="html"}
-![Linux Architecture](https://img.shields.io/badge/Linux-Kernel%206.x-FCC624?style=flat&logo=linux&logoColor=black)
-![Toolchain](https://img.shields.io/badge/Toolchain-GCC%20%7C%20Clang%20%7C%20musl%20%7C%20glibc-blue?style=flat)
-![Init Systems](https://img.shields.io/badge/Init-systemd%20%7C%20OpenRC%20%7C%20s6-brightgreen?style=flat)
-![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20rpm%20%7C%20apk%20%7C%20pacman-orange?style=flat)
-:::
+> [!IMPORTANT]
+> Every stage in a distribution build depends on strict isolation from the host operating system. Host header leakage, unpinned timestamps, or missing sysroot boundaries silently produce binaries that run on the build machine and segfault or fail verification on target hardware.
 
+## System Architecture and Book Map
 
-A systematic, production-grade guide to engineering a Linux operating system from bare source code to a bootable, modern, reproducible distribution.
+A production Linux distribution is organized as a dependency-ordered stack. Each part of this book isolates one layer of that stack, progressing from first-principles anatomy to automated fleet-scale release engineering:
 
----
+| Layer | Core Topics | Entry Point |
+| :--- | :--- | :--- |
+| **Foundations & Layout** | Distribution boundaries, FHS, `/usr`-merge, layout comparison | [What "From Scratch" Really Means](content/00-introduction/01-what-from-scratch-really-means.md) |
+| **System Anatomy** | Kernel/userspace split, essential binaries, distro filesystem layouts | [What Makes a Distribution](content/01-anatomy-of-a-linux-system/01-what-makes-a-distribution.md) |
+| **Linux Kernel** | Monolithic subsystems, `.config` tuning, panic triage | [Monolithic Architecture](content/02-understanding-the-linux-kernel/01-monolithic-architecture.md) |
+| **Compiler Toolchain** | Cross-bootstrapping, `glibc` vs. `musl`, Alpine `musl` case study | [What a Toolchain Is](content/03-the-toolchain/01-what-a-toolchain-is.md) |
+| **Boot Chain** | UEFI, ESP, GRUB, `systemd-boot`, custom `initramfs` | [Power-On to Shell](content/04-boot-process-and-bootloaders/01-power-on-to-shell.md) |
+| **System Initialization** | `systemd`, OpenRC, `s6`, `runit`, BusyBox `init` | [History of Init Systems](content/05-system-initialization/01-history-of-init-systems.md) |
+| **Package Management** | `.deb`/`.rpm`/`.apk` formats, metadata, SAT/CDCL dependency solvers | [Packaging Formats Compared](content/06-package-management/01-packaging-formats-compared.md) |
+| **Build Pipeline** | Patches, Autotools/Meson/CMake, cross-builds, reproducibility | [Specifying Sources and Patches](content/07-package-build-pipeline/01-specifying-sources-and-patches.md) |
+| **Desktop Stack** | Wayland vs. X11, display managers, minimal compositors, theming | [X11 vs. Wayland](content/08-desktop-environments/01-x11-vs-wayland.md) |
+| **Security Foundations** | Capabilities, namespaces, SELinux/AppArmor, Secure Boot, LUKS2, `nftables` | [Permissions, Capabilities, Namespaces, and Cgroups](content/09-security-foundations/01-permissions-capabilities-namespaces-cgroups.md) |
+| **ISO & Installation** | Hybrid `xorriso` ISOs, SquashFS, Anaconda, Calamares, PXE/netboot | [Bootable ISOs with xorriso](content/10-iso-creation-and-installation/01-bootable-isos-with-xorriso.md) |
+| **Build Infrastructure** | `systemd-nspawn`, CI runners, Debian `buildd`, Fedora Koji | [Containers and nspawn Build Environments](content/11-automation-cicd-build-infrastructure/01-containers-and-nspawn-build-environments.md) |
+| **Release Engineering** | Versioning, Debian/Arch/Fedora cadences, CVE backporting | [Versioning Strategies](content/12-maintenance-and-release-engineering/01-versioning-strategies.md) |
+| **Capstone Distribution** | End-to-end cross-compiled distro from toolchain to bootable ISO | [Defining Goals and Components](content/13-capstone-project/01-defining-goals-and-components.md) |
+| **Declarative NixOS** | Content-addressed `/nix/store`, flakes, custom OS profiles, fleet deploy | [Functional Store and Generations](content/14-declarative-nixos-distribution/01-functional-store-and-generations.md) |
+| **Immutable & Multi-Arch** | `OSTree`, `bootc`, `aarch64`/`riscv64`, SBOMs, SLSA v1.0, Wayland/PipeWire | [Modern Immutable and Multi-Arch Intro](content/15-modern-immutable-and-multiarch/index.md) |
 
-## Welcome to BYOL
+## Verifying Build Host Readiness
 
-Building an operating system distribution is one of the most intellectually rewarding journeys in computer systems engineering. Most developers interact with Linux through curated abstractions: package managers like `apt` or `pacman`, container runtimes like Docker, or system services managed by `systemctl`. While these tools offer immense productivity, they often obscure the foundational machinery that powers the platform:
+Before bootstrapping a toolchain or assembling root filesystem images, verify that your build host provides unprivileged namespace isolation, `binfmt_misc` emulation (for cross-architecture chroots), and ISO/filesystem tooling:
 
-- How does the CPU transition from firmware (UEFI) through the bootloader into a running kernel?
-- What separates a working system from a catastrophic kernel panic during early userspace?
-- How does a C standard library like `glibc` or `musl` interact with kernel system calls?
-- How do dependency solvers mathematically resolve conflicts across thousands of packages?
-- What exact sequence transforms a tree of compiled binaries into an ISO image that boots on physical silicon?
+```bash
+# Check kernel unprivileged user namespace support (required for rootless builds)
+sysctl kernel.unprivileged_userns_clone 2>/dev/null || cat /proc/sys/user/max_user_namespaces
 
-**BYOL** (Build Your Own Linux) lifts the hood. It treats Linux not as a static appliance, but as an orchestrated synthesis of independent open-source subsystems: the Linux kernel, the C runtime, core utility suites, init systems, package managers, network stacks, desktop protocols, and cryptographic trust chains.
+# Verify core toolchain, container, and image-creation utilities
+for cmd in gcc ld make meson cmake xorriso mksquashfs qemu-system-x86_64 diffoscope; do
+    command -v "$cmd" >/dev/null && printf "OK: %s\n" "$cmd" || printf "MISSING: %s\n" "$cmd"
+done
 
----
+# Inspect registered QEMU binfmt_misc handlers for ARM64 and RISC-V
+ls -1 /proc/sys/fs/binfmt_misc/ 2>/dev/null | grep -E 'qemu-(aarch64|riscv64)' || echo "No multi-arch binfmt_misc handlers active"
+```
 
-## The Trajectory of This Book
+### Common Host Environment Failure Modes
 
-This curriculum spans 15 rigorous chapters, combining a from-scratch Capstone Project, a declarative NixOS distribution track, and modern immutable, multi-architecture, and supply-chain engineering:
+- **Zero `max_user_namespaces` or disabled unprivileged `userns`**: Rootless container builders (`buildah`, `bwrap`, `nix`) fail immediately with `EPERM`. Enable user namespaces or run builds inside an unprivileged `systemd-nspawn` worker.
+- **Host `PKG_CONFIG_PATH` or `LD_LIBRARY_PATH` contamination**: Inherited environment variables cause cross-builds to link against `/usr/lib/x86_64-linux-gnu` instead of the target sysroot. Always sanitize the build environment with `env -i` or a dedicated build container.
+- **Missing `binfmt_misc` static registration**: Executing target binaries inside a foreign-architecture `chroot` fails with `Exec format error` unless `qemu-aarch64-static` or `qemu-riscv64-static` is registered with the `F` (fix-binary) flag.
 
-1. **Foundations & Architecture (Chapters 1–2):** Explore what truly defines a distribution, deconstruct the Filesystem Hierarchy Standard (FHS) and its modern variants (e.g., usr-merge, immutable root filesystems), dissect the monolithic Linux kernel architecture, and master the `.config` workflow.
-2. **The Toolchain & Boot Stack (Chapters 3–4):** Build a cross-compilation compiler stack from scratch (binutils, GCC/Clang, glibc vs. musl) using a two-pass bootstrap, trace the boot sequence from reset vector to login prompt, configure bootloaders (GRUB, systemd-boot), and construct custom early-userspace initramfs archives.
-3. **Userspace Initialization & Packaging (Chapters 5–7):** Implement and compare modern init systems (`systemd`, `OpenRC`, `s6`, `runit`, `BusyBox`), design custom package formats and binary repositories, analyze dependency graph SAT-solving algorithms, and establish reproducible build pipelines.
-4. **User Experience, Security & Mastering (Chapters 8–10):** Stand up modern display stacks (X11 vs. Wayland compositor architecture), harden the system with Linux namespaces, cgroups, SELinux/AppArmor, LUKS full-disk encryption, nftables, and eBPF, and master bootable hybrid ISOs using `xorriso` and SquashFS.
-5. **Infrastructure & Release Engineering (Chapters 11–12):** Deploy automated containerized build environments (`systemd-nspawn`, Docker), examine carrier-grade build networks (Debian `buildd`, Fedora `Koji`), establish rolling vs. LTS release policies, and manage CVE backporting workflows.
-6. **The Capstone Project (Chapter 13):** Integrate every component into an end-to-end production distribution: build the toolchain, cross-compile the kernel, assemble the rootfs, package essential utilities, configure the bootloader, generate a bootable ISO, and verify execution inside QEMU/KVM virtualized test harnesses.
-7. **Declarative Distributions with NixOS (Chapter 14):** Contrast imperative assembly with functional, content-addressed OS engineering—building custom NixOS profiles with Flakes and the Module System, compiling live ISOs and `disko`-partitioned appliances, running multi-VM `runNixOSTest` suites, and rolling out atomic generations across fleets.
-8. **Modern Immutable, Multi-Arch & Wayland Stack (Chapter 15):** Engineer immutable and atomic OS updates (`ostree`, `bootc`, `systemd-sysupdate` A/B + `dm-verity` UKIs), cross-bootstrap ARM64 (`aarch64`) and RISC-V (`riscv64`) with Device Tree/UEFI and QEMU, automate distro-wide SBOMs (SPDX/CycloneDX) and SLSA v1.0 provenance, and integrate a modern Wayland-native desktop with `seatd`/`logind`, PipeWire, WirePlumber, and `xdg-desktop-portal`.
+## Navigating the Tracks
 
----
-
-## Who This Book Is For
-
-- **Systems Engineers & Platform Architects:** Professionals looking to master the Linux userspace and kernel boundaries to build customized appliances, embedded systems, edge gateways, or specialized container bases.
-- **Security Researchers & Hardening Specialists:** Engineers tasked with building minimal attack-surface operating environments, verifiable supply chains, or tamper-proof appliances.
-- **DevOps, SRE, & Infrastructure Engineers:** Technologists who want to understand the mechanics underlying container engines, base images, boot sequences, and distribution packaging.
-- **Curious Programmers:** Any developer eager to master Linux at the deepest level by creating an operating system from source code.
-
----
-
-## Lab Environment & Prerequisites
-
-To follow the hands-on labs and capstone project, you will need:
-
-- A host Linux environment (Debian/Ubuntu, Arch Linux, or Fedora on `x86_64` or `aarch64`).
-- Standard development utilities: `gcc`, `g++`, `make`, `bison`, `flex`, `texinfo`, `patch`, `git`, `python3`, `meson`, `ninja`, and `xorriso`.
-- Virtualization tools: `qemu-system-x86_64` (with KVM acceleration enabled), plus `qemu-system-aarch64`, `qemu-system-riscv64`, and `qemu-user-static` for multi-architecture verification.
-- Disk space: At least 40 GB of free storage for toolchain compilation passes, kernel builds, package caches, and SquashFS ISO generation.
-
----
-
-## Formats
-
-This book is published as part of the library portal:
-
-- **HTML** — responsive interactive reading experience with syntax highlighting and light/dark theme toggle.
-- **PDF** / **EPUB** — complete typeset document for offline review and reference.
-
----
-
-## Acknowledgments
-
-Special thanks to the architects and maintainers of the Linux kernel, the GNU and LLVM projects, the musl libc project, Alpine Linux, Arch Linux, Debian, Fedora, and the Linux From Scratch (LFS) initiative. Their transparent, open documentation and engineering discipline make understanding and building operating systems accessible to all.
+- **Core Systems Track**: Work sequentially from [What "From Scratch" Really Means](content/00-introduction/01-what-from-scratch-really-means.md) through the [Capstone Project](content/13-capstone-project/01-defining-goals-and-components.md) to build and boot a complete custom Linux ISO.
+- **Declarative & Atomic Track**: Jump directly to [Declarative NixOS Distribution](content/14-declarative-nixos-distribution/01-functional-store-and-generations.md) and [Modern Immutable and Multi-Arch](content/15-modern-immutable-and-multiarch/index.md) when designing appliance fleets, `bootc` OCI-native OS images, or SLSA-attested release pipelines.
+- **Diagnostics & References**: Use the troubleshooting chapter at the end of each part alongside [Conclusion: The Road Ahead](content/99-afterword/01-conclusion-the-road-ahead.md) and [References](content/99-afterword/02-references.md) for upstream specifications and kernel/toolchain debugging playbooks.

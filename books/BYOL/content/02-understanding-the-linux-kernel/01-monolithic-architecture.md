@@ -4,84 +4,96 @@ title: Monolithic Architecture with Modular Extensions
 
 # Monolithic Architecture with Modular Extensions
 
-Operating system kernels generally fall into two classic design philosophies: **microkernels** and **monolithic kernels**.
+The Linux kernel is a **monolithic kernel**: the process scheduler, virtual memory manager, Virtual File System (VFS), networking stack, and device drivers all execute inside a single privileged address space (Ring 0 on `x86_64`, EL1 on `aarch64`). Unlike a pure static monolith, however, Linux supports **Loadable Kernel Modules (LKMs)**—relocatable ELF objects that can be linked into and unlinked from the running kernel on demand—alongside modern safe extension mechanisms like **eBPF** and **FUSE**.
 
-```text
-+-----------------------------------------------------------+
-|              Microkernel Architecture (e.g. seL4)         |
-|  Userspace: [ File System ]  [ Network Stack ]  [ Drivers]|
-|                   IPC Message Passing                     |
-|  Kernel Space: [ Low-level Memory & Task Scheduling Only ]|
-+-----------------------------------------------------------+
+![Architecture of the Linux monolithic kernel showing Ring 3 userspace, the syscall boundary, Ring 0 core subsystems, and loadable kernel modules](../../images/diagram-linux-kernel-subsystems.svg)
 
-+-----------------------------------------------------------+
-|             Monolithic Architecture (Linux Kernel)        |
-|  Userspace: [ Application ]                               |
-|                   POSIX System Calls (Ring 3 -> Ring 0)   |
-|  Kernel Space:                                            |
-|   [ VFS ] [ TCP/IP Stack ] [ Memory Management ]          |
-|   [ Process Scheduler ] [ Device Drivers & Loadable Mod ] |
-+-----------------------------------------------------------+
+## Monolithic vs. Microkernel vs. Hybrid Designs
+
+Operating system kernels differ primarily in how much functionality runs in hardware-enforced supervisor mode versus unprivileged user mode:
+
+| Architecture | Examples | Privilege Boundary | Performance Profile | Fault Isolation |
+| :--- | :--- | :--- | :--- | :--- |
+| **Monolithic + LKM** | Linux, FreeBSD | Core OS + drivers in Ring 0; apps in Ring 3 | Zero-copy shared memory; direct C function calls between subsystems | A bug in any driver can panic the entire kernel |
+| **Microkernel** | seL4, QNX, MINIX 3 | Only IPC, basic scheduling, and minimal MMU in Ring 0; drivers/FS in Ring 3 | IPC message-passing and context-switch overhead on driver/FS calls | Driver crashes are isolated and restartable in userspace |
+| **Hybrid** | Windows NT, XNU (macOS) | Core + many drivers in Ring 0; some subsystems/servers in Ring 3 | Low overhead for Ring 0 paths; IPC where servers live in userspace | Mixed; Ring 0 drivers still cause system crashes (BSOD/panic) |
+
+Linux chose the monolithic model for throughput and simplicity: when a `read()` syscall traverses the VFS, checks the page cache, submits a block I/O request, and wakes a driver interrupt handler, every layer operates on shared kernel structures (`struct folio`, `struct bio`, `struct sk_buff`) without copying buffers across address spaces or scheduling IPC servers.
+
+## The Ring 3 to Ring 0 Boundary
+
+Userspace processes execute in unprivileged mode (Ring 3 on `x86_64`, EL0 on `aarch64`), where hardware MMU page tables prevent direct access to kernel memory or hardware I/O ports. Crossing into the kernel happens through three controlled mechanisms:
+
+1. **System Calls (`syscall` / `svc #0`)**: A userspace library (`glibc` or `musl`) places the syscall number in a register (`rax` on `x86_64`, `x8` on `aarch64`) and executes the trap instruction. The CPU switches privilege levels, jumps to the kernel's syscall entry point (`entry_SYSCALL_64`), validates pointers with `copy_from_user()`/`copy_to_user()`, and dispatches to the kernel handler.
+2. **Hardware Interrupts & Exceptions**: Timer ticks, NVMe completion interrupts, NIC RX interrupts, and page faults preempt the CPU and enter Ring 0 interrupt handlers.
+3. **Zero-Trap Fast Paths (`vDSO`)**: For high-frequency read-only calls like `clock_gettime()`, `gettimeofday()`, and `getcpu()`, the kernel maps a read-only shared object—the **virtual Dynamic Shared Object (`vDSO`)**—directly into every process's address space, eliminating the `syscall` privilege-switch cost entirely.
+
+You can observe the `vDSO` mapped into any process:
+
+```bash
+grep -E 'vdso|vvar' /proc/self/maps
 ```
-
-## Why Linux is Monolithic
-
-In a pure microkernel, device drivers, filesystems, and network stacks run as isolated userspace server processes. While this isolates faults (a driver crash won't crash the entire kernel), passing data across user-kernel boundaries requires expensive context switches and inter-process communication (IPC) overhead.
-
-Linux is a **monolithic kernel**:
-- All core operating system services—process scheduling, memory allocation, virtual filesystems, network protocols, and hardware device drivers—execute within a single unified address space in supervisor mode (**Ring 0** on x86).
-- System calls (`syscall`) transition the CPU from user mode (**Ring 3**) directly into kernel mode with minimal overhead.
-- Direct pointer dereferencing within kernel space makes Linux extraordinarily fast and responsive.
 
 ## Loadable Kernel Modules (LKMs)
 
-A purely static monolithic kernel would require recompiling and rebooting the entire operating system every time a new USB device, network card, or filesystem was attached.
+A distribution kernel must boot on thousands of hardware combinations without compiling every driver into `vmlinuz`. LKMs solve this by compiling drivers and filesystems as `.ko` (Kernel Object) files stored under `/lib/modules/$(uname -r)/`.
 
-To achieve flexibility without sacrificing bare-metal speed, Linux introduced **Loadable Kernel Modules (LKMs)**:
-- Code compiled into `.ko` (Kernel Object) ELF binaries.
-- Dynamically inserted into the running kernel using `init_module` or `finit_module` syscalls (`insmod` or `modprobe`).
-- Linked into kernel memory at runtime, running with full Ring 0 privileges.
+### How `.ko` Linking Works
 
-```bash
-# Listing currently loaded modules in the running kernel:
-$ lsmod | head -n 5
-Module                  Size  Used by
-overlay               151552  0
-ext4                 1052672  1
-crc32c_generic         16384  0
-ahci                   45056  2
-```
+Unlike userspace `.so` shared libraries, a `.ko` file is an ELF relocatable object (`ET_REL`), not a dynamically linked shared object. When `modprobe` loads a module:
 
-![Linux monolithic kernel subsystems and Ring 3 to Ring 0 boundary](../../images/diagram-linux-kernel-subsystems.svg)
+1. `modprobe` reads `/lib/modules/$(uname -r)/modules.dep.bin` (generated by `depmod`) to resolve module dependencies in topological order.
+2. It issues the `finit_module()` syscall, passing a file descriptor for each `.ko` (optionally compressed with `.zst` or `.xz`).
+3. The kernel's module loader allocates executable kernel memory, resolves undefined symbols against the kernel's exported symbol table, applies ELF relocations, verifies signatures if enabled, and invokes the module's `module_init()` function.
 
-## Built-In (`=y`) vs. Modular (`=m`) Drivers
+### Symbol Visibility: `EXPORT_SYMBOL` vs. `EXPORT_SYMBOL_GPL`
 
-When configuring a custom kernel for your distribution, you will constantly choose between:
-- **`=y` (Built-in):** The code is compiled directly into the executable kernel image (`vmlinuz`). It is permanently resident in RAM from boot time.
-- **`=m` (Module):** The code is compiled into a standalone `/lib/modules/<version>/.../*.ko` file on disk. It is loaded on demand when the hardware is discovered by `udev`.
+Kernel functions are not automatically visible to modules. Authors must explicitly export them:
+- `EXPORT_SYMBOL(fn)`: Available to any kernel module regardless of license.
+- `EXPORT_SYMBOL_GPL(fn)`: Available only to modules that declare a GPL-compatible `MODULE_LICENSE("GPL")`. Proprietary out-of-tree modules cannot link against GPL-only symbols.
 
-### The Golden Rule for Distribution Builders
-
-If a driver is strictly necessary to mount the root filesystem (e.g., your SATA/NVMe controller driver, your root filesystem driver like `ext4` or `btrfs`), it **must** either be compiled as built-in (`=y`) or included inside the **initramfs**. If it is compiled as `=m` and left on the root disk, the kernel cannot read the disk to load the driver needed to read the disk!
-
-## How Module Dependency Resolution Works (`depmod` and `modprobe`)
-
-Unlike `insmod`, which inserts a single `.ko` file blindly and fails if a required symbol is missing, `modprobe` consults `/lib/modules/$(uname -r)/modules.dep`—a precomputed dependency graph generated by `depmod` when a kernel package is installed. When `udev` receives a hardware `uevent` containing a PCI or USB modalias (for example, `pci:v00008086d0000100E...`), it matches that alias against `modules.alias` and invokes `modprobe` to load the exact dependency chain in topological order.
-
-## Hands-On Lab: Inspect Kernel Modules, Symbols, and Syscalls
-
-Use these commands on a Linux host or VM to inspect how modular drivers wire into the monolithic kernel:
+You can inspect a module's metadata, license, dependencies, and signature without loading it:
 
 ```bash
-# 1. Inspect metadata, dependencies, and firmware requirements of the ext4 module
-modinfo ext4 | grep -E '^(filename|depends|vermagic|alias):'
-
-# 2. View the kernel's exported symbol table for VFS mount functions
-grep -E ' (do_mount|vfs_read|vfs_write)$' /proc/kallsyms 2>/dev/null | head -n 5
-
-# 3. Trace Ring 3 -> Ring 0 system calls made by a simple ls command
-strace -c ls /tmp >/dev/null
+modinfo nvme
 ```
 
-> [!NOTE]
-> `vermagic` in `modinfo` encodes the exact kernel release, SMP setting, and preemption model. A `.ko` module compiled for one kernel version will be rejected by `finit_module` on a different kernel unless `CONFIG_MODVERSIONS` matches every exported ABI checksum.
+### Module Signing and Kernel Lockdown
+
+Because an LKM runs with full Ring 0 privileges, loading an untrusted `.ko` is equivalent to arbitrary kernel code execution. Production distributions enforce two layers of protection:
+
+- **Module Signing (`CONFIG_MODULE_SIG`)**: The distribution build system signs every `.ko` with an ephemeral or distribution private key and embeds the public X.509 key inside the kernel image. With `CONFIG_MODULE_SIG_FORCE=y` (or `module.sig_enforce=1` on the kernel command line), the kernel rejects unsigned or tampered modules.
+- **Kernel Lockdown (`CONFIG_SECURITY_LOCKDOWN_LSM`)**: When UEFI Secure Boot is active, distributions enable `lockdown=integrity` (or `confidentiality`), blocking unsigned module loads, `/dev/mem` writes, and `kexec` of unsigned kernels so even `root` cannot subvert Ring 0.
+
+```bash
+# Check currently loaded modules, taint flags, and lockdown state
+lsmod | head -n 15
+cat /proc/sys/kernel/tainted
+cat /sys/kernel/security/lockdown 2>/dev/null || echo "lockdown not enabled"
+```
+
+## Modern Extensibility Beyond C Modules
+
+Writing raw Ring 0 C modules carries a high maintenance burden because the Linux kernel has **no stable internal ABI or API**—internal structs change between releases, breaking out-of-tree `.ko` drivers. Modern Linux distributions increasingly push extensibility into two safer boundaries:
+
+### eBPF (Extended Berkeley Packet Filter)
+
+eBPF lets userspace load small bytecode programs into the kernel for networking (XDP, `tc`), observability (`kprobes`, `tracepoints`), security (`LSM` hooks), and even custom CPU scheduling (`sched_ext`, merged in Linux 6.12). Before execution, the **in-kernel eBPF verifier** proves that the program terminates, has no out-of-bounds memory accesses, and cannot crash Ring 0, after which a JIT compiler translates it to native machine code. Combined with **BTF (BPF Type Format)** and **CO-RE (Compile Once – Run Everywhere)**, eBPF programs adapt across kernel versions without recompiling `.ko` modules.
+
+### Userspace Drivers via `FUSE` and `io_uring`
+
+Filesystems (`FUSE`), block/storage targets (`ublk` over `io_uring`), and USB/HID device handlers can run in Ring 3 userspace while maintaining high throughput. If a `FUSE` or `ublk` daemon crashes, the kernel tears down the file descriptor cleanly rather than panicking the host.
+
+## Common Failure Modes
+
+| Symptom | Root Cause | Diagnosis & Fix |
+| :--- | :--- | :--- |
+| `modprobe: ERROR: could not insert '...': Exec format error` | `vermagic` mismatch—the `.ko` was compiled against different kernel headers or config (`PREEMPT`, `SMP`, GCC/Clang version) | Rebuild the module against the exact `/lib/modules/$(uname -r)/build` tree |
+| `Required key not available` on `modprobe` | `module.sig_enforce=1` or Secure Boot lockdown active, and the module is unsigned or signed by an untrusted key | Sign the module and enroll the MOK (Machine Owner Key) via `mokutil`, or use an in-tree driver |
+| `rmmod: ERROR: Module foo is in use` | Non-zero module reference count (`Used by > 0` in `lsmod`) due to an active mount, network interface, or dependent module | Unmount filesystems, bring down interfaces, and unload dependent modules first |
+| Kernel tainted (`Tainted: P O E`) | `P`: proprietary license, `O`: out-of-tree module, `E`: unsigned module | Inspect `dmesg` for tainting module names; upstream bug reports usually require reproducing without `P`/`O` taint |
+| Out-of-tree DKMS build breaks on kernel upgrade | Internal kernel API changed in new release | Prefer mainline in-tree drivers or eBPF/CO-RE where possible; pin kernel or update DKMS package |
+
+## Next Steps
+
+Having established the Ring 3 / Ring 0 boundary and how modules extend the monolith, the next chapter examines the four core subsystems inside Ring 0: [Key Subsystems: Process Management, Memory, VFS, Networking](02-key-subsystems.md).

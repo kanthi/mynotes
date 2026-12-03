@@ -84,6 +84,15 @@ content/13-capstone-project/06-bootloader-configuration.html	Bootloader Configur
 content/13-capstone-project/07-iso-creation-and-testing.html	ISO Creation and Testing
 content/13-capstone-project/08-documentation-branding-publishing.html	Documentation, Branding, and Publishing
 content/13-capstone-project/09-troubleshooting-capstone-project-issues.html	Troubleshooting: Capstone Project Issues
+content/14-declarative-nixos-distribution/01-functional-store-and-generations.html	Functional Package Store and Atomic Generations
+content/14-declarative-nixos-distribution/02-flakes-modules-and-custom-os-profiles.html	Flakes, Modules, and Custom OS Profiles
+content/14-declarative-nixos-distribution/03-building-custom-nixos-isos-and-appliances.html	Building Custom NixOS ISOs and Appliances
+content/14-declarative-nixos-distribution/04-declarative-testing-and-fleet-deployment.html	Declarative Testing and Fleet Deployment
+content/15-modern-immutable-and-multiarch/01-immutable-atomic-ostree-bootc.html	Immutable & Atomic Distributions: OSTree, bootc, and systemd-sysupdate
+content/15-modern-immutable-and-multiarch/02-arm64-and-riscv-cross-bootstrapping.html	ARM64 and RISC-V Cross-Bootstrapping
+content/15-modern-immutable-and-multiarch/03-distro-sboms-and-slsa-provenance.html	Distribution SBOMs, SLSA Provenance, and Signing Key Lifecycle
+content/15-modern-immutable-and-multiarch/04-wayland-pipewire-xdg-portals.html	Wayland, PipeWire, and XDG Portals: The Modern Minimal Desktop Stack
+content/15-modern-immutable-and-multiarch/index.html	Intro
 content/99-afterword/01-conclusion-the-road-ahead.html	Conclusion: The Road Ahead
 content/99-afterword/02-references.html	References
 index.html	BYOL

@@ -1,26 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 330" role="img" aria-label="NixOS declarative store and generation architecture showing flake.nix and flake.lock evaluating into immutable /nix/store/hash-name derivations, linked into versioned system generations with atomic rollback via /run/current-system" color-scheme="dark">
-<rect width="820" height="330" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="410" y="28" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">NixOS Functional Store &amp; Atomic System Generations</text>
-<rect x="26" y="60" width="176" height="84" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="114" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">flake.nix + .lock</text>
-<text x="114" y="108" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">pinned nixpkgs rev</text>
-<text x="114" y="126" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">+ custom OS modules</text>
-<rect x="244" y="54" width="252" height="106" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="370" y="80" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/nix/store (Immutable RO)</text>
-<text x="260" y="102" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">/nix/store/a1b2...-linux-6.12</text>
-<text x="260" y="120" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">/nix/store/c3d4...-glibc-2.40</text>
-<text x="260" y="138" font-family="ui-monospace,monospace" font-size="10" fill="#9fb0c3">/nix/store/e5f6...-nixos-sys-42</text>
-<rect x="542" y="56" width="250" height="46" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="667" y="84" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">system-41-link (previous)</text>
-<rect x="542" y="114" width="250" height="46" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-<text x="667" y="142" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" font-weight="700" fill="#ff7b6b">system-42-link (active)</text>
-<rect x="220" y="206" width="440" height="58" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="440" y="230" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="#e6edf5">/run/current-system -> symlink flip (atomic)</text>
-<text x="440" y="250" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11" fill="#9fb0c3">boot menu lists every generation; rollback flips symlink back with zero re-install</text>
-<line x1="202" y1="102" x2="242" y2="102" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="496" y1="90" x2="540" y2="80" stroke="#7fa7d9" stroke-width="1.5" marker-end="url(#a)"/>
-<line x1="496" y1="126" x2="540" y2="136" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="667" y1="160" x2="580" y2="204" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="410" y="300" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">entire OS closure (kernel, initrd, systemd units, /etc, packages) is one pure derivation</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="NixOS declarative store and generation architecture showing flake.nix and flake.lock evaluating into immutable /nix/store/hash-name derivations, linked into versioned system generations with atomic rollback via /run/current-system" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">NixOS Functional Store &amp; Atomic Generations</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Evaluating flake.nix + flake.lock into immutable /nix/store paths and switching /run/current-system atomically</text>
+<path d="M 118 218 V 262" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="80.0" y="224.0" width="76" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="118" y="243.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">eval</text>
+<path d="M 186 307 H 236 V 132 H 303" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="198.0" y="204.0" width="76" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="236" y="223.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">realise</text>
+<path d="M 396 218 V 252" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="358.0" y="219.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="396" y="238.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">link</text>
+<path d="M 526 296 H 574 V 133 H 613" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="536.0" y="199.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="574" y="218.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">switch</text>
+<path d="M 701 216 V 262" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="663.0" y="223.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="701" y="242.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">repoint</text>
+<path d="M 642 307 H 531" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="548.0" y="291.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="586" y="310.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">gen-41</text>
+<rect x="34" y="92" width="168" height="84" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 110 L 34 101 Q 34 92 43 92 L 193 92 Q 202 92 202 101 L 202 110 Z" fill="#363d4a"/>
+<line x1="34" y1="110" x2="202" y2="110" stroke="#475569" stroke-width="0.9"/>
+<circle cx="46" cy="101" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="101" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="101" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="126" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">flake.nix</text>
+<text x="44" y="141" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">flake.lock (pinned)</text>
+<text x="44" y="156" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">nixos-rebuild switch</text>
+<text x="118.0" y="192" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Declarative Inputs</text>
+<text x="118.0" y="207" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Pure evaluation</text>
+<path d="M 118.0 279.0 L 146.0 293.0 L 118.0 307.0 L 90.0 293.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 90.0 293.0 L 118.0 307.0 L 118.0 335.0 L 90.0 321.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 146.0 293.0 L 118.0 307.0 L 118.0 335.0 L 146.0 321.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="118.0" cy="293.0" r="3.5" fill="#a78bfa"/>
+<text x="118.0" y="364" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Derivation (.drv)</text>
+<text x="118.0" y="379" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Build recipe &amp; inputs</text>
+<path d="M 308 99 L 308 165 A 88.0 11 0 0 0 484 165 L 484 99 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 308 122.1 A 88.0 9.35 0 0 0 484 122.1" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 308 145.2 A 88.0 9.35 0 0 0 484 145.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="396.0" cy="99" rx="88.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="396.0" y="192" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/nix/store/&lt;hash&gt;-pkg</text>
+<text x="396.0" y="207" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Immutable content-addressed</text>
+<rect x="266" y="256" width="260" height="114" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="280" y="245" width="161" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="360.5" y="259.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">GENERATION SYMLINKS</text>
+<text x="288" y="286" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">/nix/var/nix/profiles/system</text>
+<text x="288" y="304" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">system-41-link  |  system-42-link</text>
+<text x="288" y="323" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Each generation is a symlink tree</text>
+<text x="288" y="338" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Old generations preserved for rollback</text>
+<rect x="618" y="92" width="166" height="82" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="630" y="103" width="142" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="635" y1="106" x2="635" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="640" y1="106" x2="640" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="645" y1="106" x2="645" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="650" y1="106" x2="650" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="660" y="105.5" width="92" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="109" r="2.3" fill="#4ade80"/>
+<rect x="630" y="121" width="142" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="635" y1="124" x2="635" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="640" y1="124" x2="640" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="645" y1="124" x2="645" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="650" y1="124" x2="650" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="660" y="123.5" width="92" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="127" r="2.3" fill="#60a5fa"/>
+<rect x="630" y="139" width="142" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="635" y1="142" x2="635" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="640" y1="142" x2="640" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="645" y1="142" x2="645" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="650" y1="142" x2="650" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="660" y="141.5" width="92" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="145" r="2.3" fill="#4ade80"/>
+<text x="701.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">/run/current-system</text>
+<text x="701.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Active atomic symlink</text>
+<rect x="642" y="268" width="118" height="78" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="701.0" cy="307.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 689.0 307.0 H 713.0 M 701.0 295.0 V 319.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="656" cy="280" r="2.2" fill="#4ade80"/>
+<circle cx="664" cy="280" r="2.2" fill="#60a5fa"/>
+<text x="701.0" y="362" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Atomic Rollback</text>
+<text x="701.0" y="377" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">--rollback / boot menu</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Immutable /nix/store paths prevent dependency conflicts; switching generations updates symlinks without mutating files in place</text>
 </svg>
