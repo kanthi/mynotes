@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 246" role="img" aria-label="Mojo pointer safety ladder from stack values through OwnedPointer and ArcPointer to UnsafePointer" style="color-scheme:dark">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f85149"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/></marker>
+  </defs>
+  <rect width="860" height="246" fill="#0d1117" rx="8"/>
+  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf3">The Mojo Pointer Ladder: Reach for the Safest Rung That Solves the Problem</text>
+  <rect x="24" y="54" width="180" height="114" rx="8" fill="#122117" stroke="#3fb950" stroke-width="1.8"/>
+  <text x="114.0" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">1. Stack Values</text>
+  <text x="114.0" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Default in Mojo</text>
+  <text x="114.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Zero heap cost</text>
+  <text x="114.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Move / borrow checked</text>
+  <text x="114.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">90% of your code</text>
+  <rect x="232" y="54" width="186" height="114" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
+  <text x="325.0" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">2. OwnedPointer[T]</text>
+  <text x="325.0" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Single heap owner</text>
+  <text x="325.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Recursive types / boxes</text>
+  <text x="325.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Auto-freed on __del__</text>
+  <text x="325.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Safe, non-null</text>
+  <rect x="446" y="54" width="186" height="114" rx="8" fill="#271f10" stroke="#d29922" stroke-width="1.8"/>
+  <text x="539.0" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">3. ArcPointer[T]</text>
+  <text x="539.0" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Atomic ref-counted</text>
+  <text x="539.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Shared across tasks</text>
+  <text x="539.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Thread-safe clone/drop</text>
+  <text x="539.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Freed when count == 0</text>
+  <rect x="660" y="54" width="176" height="114" rx="8" fill="#2a1618" stroke="#f85149" stroke-width="1.8"/>
+  <text x="748.0" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">4. UnsafePointer</text>
+  <text x="748.0" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Raw address / C FFI</text>
+  <text x="748.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Custom allocators / GPU</text>
+  <text x="748.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Manual alignment &amp; free</text>
+  <text x="748.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Wrap in safe structs!</text>
+  <line x1="204" y1="110" x2="230" y2="110" stroke="#58a6ff" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="418" y1="110" x2="444" y2="110" stroke="#d29922" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <line x1="632" y1="110" x2="658" y2="110" stroke="#f85149" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <rect x="24" y="194" width="812" height="32" rx="6" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
+  <text x="430.0" y="214" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf3">In Mojo 1.2+, Pointer unifies safe and unsafe_* operations (UnsafePointer remains as a compatibility alias)</text>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 248" role="img" aria-label="Mojo interoperability architecture bridging CPython ecosystem and native C ABI shared libraries" style="color-scheme:light">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
+  </defs>
+  <rect width="860" height="248" fill="#ffffff" rx="8"/>
+  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Mojo Interoperability: Bridging Python Productivity and Native C ABI</text>
+  <rect x="24" y="52" width="235" height="118" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
+  <text x="141.5" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Python Ecosystem</text>
+  <text x="141.5" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">NumPy / PyTorch / FastAPI</text>
+  <text x="141.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Imports Mojo .so extension</text>
+  <text x="141.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">via PythonModuleBuilder</text>
+  <text x="141.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Orchestration &amp; gluing</text>
+  <rect x="310" y="52" width="240" height="118" rx="8" fill="#fff8e8" stroke="#b7791f" stroke-width="1.8"/>
+  <text x="430.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Mojo Core Engine</text>
+  <text x="430.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Python.import_module('numpy')</text>
+  <text x="430.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Zero-copy buffer / DLPack</text>
+  <text x="430.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SIMD + GPU hot kernels</text>
+  <text x="430.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Typed safe structs &amp; traits</text>
+  <rect x="602" y="52" width="234" height="118" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
+  <text x="719.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Native C Libraries (.so/.dylib)</text>
+  <text x="719.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">external_call['symbol', Ret]</text>
+  <text x="719.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">OwnedDLHandle dynamic load</text>
+  <text x="719.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">libc / OpenSSL / BLAS / SQLite</text>
+  <text x="719.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">C ABI structs &amp; raw pointers</text>
+  <line x1="259" y1="92" x2="308" y2="92" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="283.5" y="85.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3b5b85">call Mojo</text>
+  <line x1="308" y1="130" x2="259" y2="130" stroke="#b7791f" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <text x="283.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#b7791f">PythonObj</text>
+  <line x1="550" y1="110" x2="600" y2="110" stroke="#2e7d32" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="575.0" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#2e7d32">C FFI</text>
+  <rect x="24" y="196" width="812" height="32" rx="6" fill="#fdf3f2" stroke="#c0392b" stroke-width="1.2"/>
+  <text x="430.0" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">Golden rule: cross the Python/Mojo boundary once per batch/tensor, never inside a tight per-element inner loop</text>
+</svg>
