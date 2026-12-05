@@ -13,6 +13,7 @@ My notes and training material, written as books with [Octavo](https://github.co
 | Go | `books/Go` |
 | Linux | `books/Linux` |
 | Maths | `books/Maths` |
+| Mojo | `books/Mojo` |
 | Networking | `books/Networking` |
 | NixOS | `books/NixOS` |
 | OpenTofu | `books/OpenTofu` |
