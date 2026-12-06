@@ -1,25 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" role="img" aria-label="The access ISP sends the request directly to the map network across the exchange. The map network returns the reply through transit." color-scheme="dark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="The access ISP sends the request directly to the map network across the exchange. The map network returns the reply through transit." color-scheme="dark">
 <defs>
-<marker id="forward" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#83bff0"/></marker>
-<marker id="reply" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#d4a9ed"/></marker>
-<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#344454" stroke-width=".65"/></pattern>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
 </defs>
-<rect width="760" height="322" rx="12" fill="#182332"/><rect width="760" height="322" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif">
-<text x="27" y="37" text-anchor="start" font-size="22" font-weight="650" fill="#e3edf6">Two routes for one TCP connection</text>
-<rect x="28" y="97" width="206" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="131.0" y="125" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">Access ISP</text>
-<text x="131.0" y="148" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">AS 64496</text>
-<rect x="526" y="97" width="206" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="629.0" y="125" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">Map network</text>
-<text x="629.0" y="148" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">AS 64498</text>
-<path d="M234 130H523" stroke="#83bff0" stroke-width="2.6" fill="none" marker-end="url(#forward)"/>
-<text x="380" y="98" text-anchor="middle" font-size="16" font-weight="650" fill="#83bff0">Request to 203.0.113.80</text>
-<text x="380" y="153" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">Across the exchange</text>
-<rect x="280" y="218" width="200" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="380.0" y="246" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">Transit provider</text>
-<text x="380.0" y="269" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">AS 64497</text>
-<path d="M629 166V252H484" stroke="#d4a9ed" stroke-width="2.6" fill="none" marker-end="url(#reply)"/>
-<path d="M280 252H131V169" stroke="#d4a9ed" stroke-width="2.6" fill="none" marker-end="url(#reply)"/>
-<text x="380" y="310" text-anchor="middle" font-size="16" font-weight="600" fill="#d4a9ed">Reply to the gateway’s public address, 198.51.100.27</text>
-</g></svg>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Asymmetric Internet Path: Request via IX, Reply via Transit</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Access ISP (AS 64496) peers at an IX with Map Network (AS 64498); return uses Transit (AS 64497)</text>
+<path d="M 220 202 H 275 V 122 H 340" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="217.0" y="106.0" width="96" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="265" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. Request</text>
+<path d="M 480 122 H 555 V 202 H 615" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="495.0" y="106.0" width="140" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="565" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Direct across IX</text>
+<path d="M 615 236 H 555 V 325 H 490" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="524.0" y="309.0" width="82" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="565" y="328.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">2. Reply</text>
+<path d="M 330 325 H 275 V 236 H 220" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="171.0" y="309.0" width="168" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="255" y="328.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Via Transit AS 64497</text>
+<path d="M 84.4 243.0 H 182.8 C 202.5 243.0 213.4 231.0 213.4 217.0 C 213.4 204.0 202.5 195.0 187.2 195.0 C 181.7 182.0 165.3 177.0 147.8 181.0 C 136.9 176.0 115.0 177.0 106.2 191.0 C 86.6 187.0 69.1 197.0 69.1 213.0 C 55.9 215.0 51.6 225.0 55.9 234.0 C 60.3 241.0 71.2 243.0 84.4 243.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="98.5" y="213.04000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="123.5" y="213.04000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="148.5" y="213.04000000000002" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="132.5" y="275" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Access ISP (AS 64496)</text>
+<text x="132.5" y="290" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">198.51.100.0/24</text>
+<rect x="340" y="90" width="140" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="350" y="100" width="120" height="14" rx="3" fill="#363d4a"/>
+<circle cx="358" cy="107" r="2.5" fill="#4ade80"/>
+<circle cx="367" cy="107" r="2.5" fill="#4ade80"/>
+<rect x="352.0" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="371.7" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="391.3" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="430.7" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="450.3" y="122" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Internet Exchange</text>
+<text x="410.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Direct peering</text>
+<path d="M 366.0 349.8 H 456.0 C 474.0 349.8 484.0 338.3 484.0 325.0 C 484.0 312.6 474.0 304.0 460.0 304.0 C 455.0 291.7 440.0 286.9 424.0 290.7 C 414.0 286.0 394.0 286.9 386.0 300.2 C 368.0 296.4 352.0 306.0 352.0 321.2 C 340.0 323.1 336.0 332.6 340.0 341.2 C 344.0 347.9 354.0 349.8 366.0 349.8 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="376.0" y="320.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="401.0" y="320.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="426.0" y="320.8" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="381" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Transit (AS 64497)</text>
+<text x="410.0" y="396" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Upstream provider</text>
+<rect x="615" y="180" width="160" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="627" y="191" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="632" y1="194" x2="632" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="637" y1="194" x2="637" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="642" y1="194" x2="642" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="194" x2="647" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="657" y="193.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="197" r="2.3" fill="#4ade80"/>
+<rect x="627" y="209" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="632" y1="212" x2="632" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="637" y1="212" x2="637" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="642" y1="212" x2="642" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="212" x2="647" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="657" y="211.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="215" r="2.3" fill="#60a5fa"/>
+<rect x="627" y="227" width="136" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="632" y1="230" x2="632" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="637" y1="230" x2="637" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="642" y1="230" x2="642" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="230" x2="647" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="657" y="229.5" width="86" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="233" r="2.3" fill="#a78bfa"/>
+<text x="695.0" y="274" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Map Network (AS 64498)</text>
+<text x="695.0" y="289" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">203.0.113.0/24</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">BGP routing policies commonly produce asymmetric forward and return paths</text>
+</svg>

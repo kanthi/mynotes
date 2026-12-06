@@ -1,38 +1,172 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 248" role="img" aria-label="L4 load balancing architecture using ECMP routers and Maglev consistent hashing lookup tables for connection affinity" style="color-scheme:light">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
-  </defs>
-  <rect width="860" height="248" fill="#ffffff" rx="8"/>
-  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">L4 Load Balancing with Maglev Consistent Hashing + ECMP</text>
-  <rect x="24" y="54" width="185" height="112" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="116.5" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">ECMP Router</text>
-  <text x="116.5" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Anycast VIP 198.51.100.10</text>
-  <text x="116.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">5-tuple hash across</text>
-  <text x="116.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">stateless L4 LBs</text>
-  <text x="116.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">No shared session sync</text>
-  <rect x="260" y="54" width="285" height="112" rx="8" fill="#fff8e8" stroke="#b7791f" stroke-width="1.8"/>
-  <text x="402.5" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Stateless L4 LB (Maglev Table)</text>
-  <text x="402.5" y="98" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Lookup table M = 65537 prime</text>
-  <text x="402.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Each backend fills preferred slots</text>
-  <text x="402.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Minimal disruption on node add/drop</text>
-  <text x="402.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">O(1) lookup: table[hash(5-tuple)%M]</text>
-  <rect x="600" y="44" width="235" height="58" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
-  <text x="717.5" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Backend Pool (Healthy)</text>
-  <text x="717.5" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">B0, B1, B2 via IPIP/GRE/DSR</text>
-  <text x="717.5" y="104" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Direct Server Return bypasses LB</text>
-  <rect x="600" y="118" width="235" height="58" rx="8" fill="#fdf3f2" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="717.5" y="142" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Backend B3 (Drained/Down)</text>
-  <text x="717.5" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Rebuilds table; ~98% existing</text>
-  <text x="717.5" y="178" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">flows stay pinned to B0-B2</text>
-  <line x1="209" y1="110" x2="258" y2="110" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arr)"/>
-  <text x="233.5" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3b5b85">ECMP</text>
-  <line x1="545" y1="82" x2="598" y2="72" stroke="#2e7d32" stroke-width="1.8" marker-end="url(#arr-green)"/>
-  <text x="571.5" y="70.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#2e7d32">encap</text>
-  <line x1="545" y1="136" x2="598" y2="146" stroke="#c0392b" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr-red)"/>
-  <text x="571.5" y="134.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#c0392b">remap</text>
-  <rect x="24" y="198" width="812" height="32" rx="6" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.2"/>
-  <text x="430.0" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">Every LB computes identical Maglev table from sorted backend list -&gt; ECMP reshuffles preserve TCP connection affinity</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="L4 load balancing architecture using ECMP routers and Maglev consistent hashing lookup tables for connection affinity" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">L4 Load Balancing: ECMP + Maglev Consistent Hashing</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Stateless ECMP spreads traffic across Maglev LBs; shared Maglev table maps each 5-tuple to the same backend</text>
+<path d="M 176 206 L 236 140" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 176 238 L 236 300" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 340 134 H 416" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="340.0" y="102.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="378" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">ECMP</text>
+<path d="M 340 144 L 416 286" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 340 296 H 416" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="340.0" y="298.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="378" y="317.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">ECMP</text>
+<path d="M 340 286 L 416 144" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 546 134 L 642 114" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 546 142 L 642 222" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 546 296 L 642 232" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="517.0" y="263.0" width="154" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="594" y="282.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Same hash(5-tuple)</text>
+<text x="594" y="296.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">-&gt; Backend 2</text>
+<path d="M 546 308 L 642 336" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 64.4 247.1 H 145.4 C 161.6 247.1 170.6 236.0 170.6 223.0 C 170.6 210.9 161.6 202.6 149.0 202.6 C 144.5 190.5 131.0 185.9 116.6 189.6 C 107.6 184.9 89.6 185.9 82.4 198.9 C 66.2 195.1 51.8 204.4 51.8 219.3 C 41.0 221.1 37.4 230.4 41.0 238.8 C 44.6 245.3 53.6 247.1 64.4 247.1 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="70.0" y="218.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="95.0" y="218.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="120.0" y="218.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="104.0" y="278" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client Flows</text>
+<text x="104.0" y="293" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">5-tuple (Src/Dst)</text>
+<rect x="236" y="100" width="104" height="68" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="288.0" cy="134.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 276.0 134.0 H 300.0 M 288.0 122.0 V 146.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="250" cy="112" r="2.2" fill="#22c55e"/>
+<circle cx="258" cy="112" r="2.2" fill="#3b82f6"/>
+<text x="288.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ECMP Router 1</text>
+<rect x="236" y="260" width="104" height="68" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="288.0" cy="294.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 276.0 294.0 H 300.0 M 288.0 282.0 V 306.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="250" cy="272" r="2.2" fill="#22c55e"/>
+<circle cx="258" cy="272" r="2.2" fill="#3b82f6"/>
+<text x="288.0" y="344" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ECMP Router 2</text>
+<rect x="416" y="100" width="130" height="68" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="428" y="111" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="114" x2="433" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="114" x2="438" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="114" x2="443" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="114" x2="448" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="113.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="117" r="2.3" fill="#22c55e"/>
+<rect x="428" y="129" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="132" x2="433" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="132" x2="438" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="132" x2="443" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="132" x2="448" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="131.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="135" r="2.3" fill="#3b82f6"/>
+<rect x="428" y="147" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="150" x2="433" y2="156" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="150" x2="438" y2="156" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="150" x2="443" y2="156" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="150" x2="448" y2="156" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="149.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="153" r="2.3" fill="#7c3aed"/>
+<text x="481.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Maglev LB 1</text>
+<text x="481.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Table M[h]</text>
+<rect x="416" y="260" width="130" height="68" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="428" y="271" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="274" x2="433" y2="280" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="274" x2="438" y2="280" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="274" x2="443" y2="280" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="274" x2="448" y2="280" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="273.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="277" r="2.3" fill="#22c55e"/>
+<rect x="428" y="289" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="292" x2="433" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="292" x2="438" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="292" x2="443" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="292" x2="448" y2="298" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="291.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="295" r="2.3" fill="#3b82f6"/>
+<rect x="428" y="307" width="106" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="433" y1="310" x2="433" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="438" y1="310" x2="438" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="443" y1="310" x2="443" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="448" y1="310" x2="448" y2="316" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="458" y="309.5" width="56" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="528" cy="313" r="2.3" fill="#7c3aed"/>
+<text x="481.0" y="344" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Maglev LB 2</text>
+<text x="481.0" y="359" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Table M[h]</text>
+<rect x="642" y="82" width="136" height="62" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="654" y="93" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="96" x2="659" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="96" x2="664" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="96" x2="669" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="96" x2="674" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="95.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="99" r="2.3" fill="#22c55e"/>
+<rect x="654" y="111" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="114" x2="659" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="114" x2="664" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="114" x2="669" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="114" x2="674" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="113.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="117" r="2.3" fill="#3b82f6"/>
+<rect x="654" y="129" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="132" x2="659" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="132" x2="664" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="132" x2="669" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="132" x2="674" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="131.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="135" r="2.3" fill="#5c6b7a"/>
+<text x="710.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Backend 1</text>
+<rect x="642" y="194" width="136" height="62" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="654" y="205" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="208" x2="659" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="208" x2="664" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="208" x2="669" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="208" x2="674" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="207.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="211" r="2.3" fill="#22c55e"/>
+<rect x="654" y="223" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="226" x2="659" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="226" x2="664" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="226" x2="669" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="226" x2="674" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="225.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="229" r="2.3" fill="#3b82f6"/>
+<rect x="654" y="241" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="244" x2="659" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="244" x2="664" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="244" x2="669" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="244" x2="674" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="243.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="247" r="2.3" fill="#2f855a"/>
+<text x="710.0" y="272" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Backend 2</text>
+<text x="710.0" y="287" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pinned target</text>
+<rect x="642" y="306" width="136" height="62" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="654" y="317" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="320" x2="659" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="320" x2="664" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="320" x2="669" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="320" x2="674" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="319.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="323" r="2.3" fill="#22c55e"/>
+<rect x="654" y="335" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="338" x2="659" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="338" x2="664" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="338" x2="669" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="338" x2="674" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="337.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="341" r="2.3" fill="#3b82f6"/>
+<rect x="654" y="353" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="659" y1="356" x2="659" y2="362" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="664" y1="356" x2="664" y2="362" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="669" y1="356" x2="669" y2="362" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="674" y1="356" x2="674" y2="362" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="684" y="355.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="760" cy="359" r="2.3" fill="#5c6b7a"/>
+<text x="710.0" y="384" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Backend 3</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Even if ECMP shifts packets between Maglev LB 1 and LB 2, consistent hashing preserves backend affinity.</text>
 </svg>

@@ -1,37 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="One cEOS route reflector with two FRR clients and no client-to-client session">
-  <defs>
-    <pattern id="grid-lab" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-lab)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">iBGP route reflector</text>
-  <text x="420" y="52" text-anchor="middle" class="muted">One AS · clients do not peer with each other</text>
-  <path class="link" d="M420,158 L170,300"/>
-  <path class="link" d="M520,158 L670,300"/>
-  <rect x="320" y="80" width="200" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="332" y="92" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="420.0" y="118" text-anchor="middle" class="label">rr</text>
-  <text x="420.0" y="134" text-anchor="middle" class="muted">cEOS reflector</text>
-  <rect x="70" y="300" width="200" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="82" y="312" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="170.0" y="338" text-anchor="middle" class="label">client-a</text>
-  <text x="170.0" y="354" text-anchor="middle" class="muted">FRR</text>
-  <rect x="570" y="300" width="200" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="582" y="312" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="670.0" y="338" text-anchor="middle" class="label">client-b</text>
-  <text x="670.0" y="354" text-anchor="middle" class="muted">FRR</text>
-  <rect x="300" y="360" width="240" height="28" rx="8" fill="#ebe0f4" stroke="#b39bc9"/>
-  <text x="420.0" y="378" text-anchor="middle" class="mono">no direct iBGP between clients</text>
-  <text x="420" y="500" text-anchor="middle" class="muted">A prefix from client A must show up on client B with the reflector's cluster</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="One cEOS route reflector with two FRR clients and no client-to-client session" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">iBGP Route Reflector (AS 65000)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">One cEOS route reflector with two FRR clients and no direct client-to-client iBGP session</text>
+<path d="M 374 196 V 226 H 160 V 282" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="106.5" y="203.0" width="219" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="216" y="222.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">eth1: 10.1.1.1/30 &lt;-&gt; .2/30</text>
+<text x="216" y="236.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">route-reflector-client</text>
+<path d="M 446 196 V 226 H 660 V 282" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="476.5" y="203.0" width="255" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="604" y="222.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">eth2: 10.1.2.1/30 &lt;-&gt; eth1 .2/30</text>
+<text x="604" y="236.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">route-reflector-client</text>
+<path d="M 230 318 H 590" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="257.5" y="295.0" width="305" height="46" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="410" y="314.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">NO direct client-to-client iBGP session</text>
+<text x="410" y="328.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">RR reflects prefixes with next-hop-self</text>
+<rect x="340" y="80" width="140" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="117.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 398.0 117.0 H 422.0 M 410.0 105.0 V 129.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="354" cy="92" r="2.2" fill="#22c55e"/>
+<circle cx="362" cy="92" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">rr (cEOS Reflector)</text>
+<text x="410.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">AS 65000 · Lo 10.0.0.1/32</text>
+<rect x="90" y="282" width="140" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="160.0" cy="319.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 148.0 319.0 H 172.0 M 160.0 307.0 V 331.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="104" cy="294" r="2.2" fill="#22c55e"/>
+<circle cx="112" cy="294" r="2.2" fill="#3b82f6"/>
+<text x="160.0" y="372" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">client-a (FRR)</text>
+<text x="160.0" y="387" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">AS 65000 · Lo 10.0.0.2/32</text>
+<rect x="590" y="282" width="140" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="660.0" cy="319.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 648.0 319.0 H 672.0 M 660.0 307.0 V 331.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="604" cy="294" r="2.2" fill="#22c55e"/>
+<circle cx="612" cy="294" r="2.2" fill="#3b82f6"/>
+<text x="660.0" y="372" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">client-b (FRR)</text>
+<text x="660.0" y="387" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">AS 65000 · Lo 10.0.0.3/32</text>
+<rect x="54.0" y="396.0" width="212" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="160" y="415.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Originates: 172.16.10.1/32</text>
+<rect x="554.0" y="396.0" width="212" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="660" y="415.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Originates: 172.16.20.1/32</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Route reflector rewrites next-hop-self and stamps CLUSTER_LIST / ORIGINATOR_ID to prevent loops</text>
 </svg>

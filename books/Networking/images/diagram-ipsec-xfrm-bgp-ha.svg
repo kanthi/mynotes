@@ -1,92 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 410" role="img" aria-label="Route-based IPsec XFRM active-active HA topology with dual ESP tunnels xfrm0 and xfrm1 carrying eBGP and BFD sessions between an on-premises Linux FRR gateway and a cloud VPN gateway" color-scheme="light">
-  <defs>
-    <pattern id="grid-xfrm" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#15803d"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.6px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; fill: #3d4f5f; }
-      .tun-a { fill: none; stroke: #3b82c4; stroke-width: 2.2; marker-end: url(#arr-blue); marker-start: url(#arr-blue); }
-      .tun-b { fill: none; stroke: #15803d; stroke-width: 2.2; marker-end: url(#arr-green); marker-start: url(#arr-green); }
-    </style>
-  </defs>
-
-  <rect width="860" height="410" rx="16" fill="#f4f7fb"/>
-  <rect width="860" height="410" rx="16" fill="url(#grid-xfrm)"/>
-  <rect x="8" y="8" width="844" height="394" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="430" y="30" text-anchor="middle" class="title">Route-Based IPsec (XFRM Interfaces) + eBGP Active/Active HA</text>
-  <text x="430" y="46" text-anchor="middle" class="muted">Wildcard 0.0.0.0/0 SAs bound by if_id; kernel FIB + FRR eBGP/BFD steer ECMP and sub-second failover</text>
-
-  <!-- On-Prem Gateway -->
-  <rect x="24" y="66" width="256" height="278" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="40" y="86" class="label">On-Prem Linux + FRR</text>
-  <text x="264" y="86" text-anchor="end" class="mono">ASN 65001</text>
-
-  <rect x="38" y="98" width="228" height="44" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
-  <text x="50" y="116" class="label">LAN: 10.10.0.0/16</text>
-  <text x="50" y="132" class="mono">ECMP FIB -&gt; xfrm0, xfrm1</text>
-
-  <rect x="38" y="156" width="228" height="58" rx="8" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.3"/>
-  <text x="50" y="174" class="label">xfrm0 (if_id 100)</text>
-  <text x="50" y="190" class="mono">IP: 169.254.10.2/30 | MTU 1420</text>
-  <text x="50" y="204" class="mono">TCP MSS clamp: 1360</text>
-
-  <rect x="38" y="228" width="228" height="58" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.3"/>
-  <text x="50" y="246" class="label">xfrm1 (if_id 200)</text>
-  <text x="50" y="262" class="mono">IP: 169.254.20.2/30 | MTU 1420</text>
-  <text x="50" y="276" class="mono">TCP MSS clamp: 1360</text>
-
-  <rect x="38" y="298" width="228" height="34" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
-  <text x="152" y="319" text-anchor="middle" class="mono">strongSwan (IKEv2/DPD) + FRR (BGP/BFD)</text>
-
-  <!-- Cloud VPN Gateway -->
-  <rect x="580" y="66" width="256" height="278" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="596" y="86" class="label">Cloud VPN Gateway</text>
-  <text x="820" y="86" text-anchor="end" class="mono">ASN 64512</text>
-
-  <rect x="594" y="98" width="228" height="44" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
-  <text x="606" y="116" class="label">VPC / VNet: 10.20.0.0/16</text>
-  <text x="606" y="132" class="mono">ECMP across Tunnel 1 &amp; Tunnel 2</text>
-
-  <rect x="594" y="156" width="228" height="58" rx="8" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.3"/>
-  <text x="606" y="174" class="label">Tunnel Endpoint 1 (AZ-a)</text>
-  <text x="606" y="190" class="mono">Inner: 169.254.10.1/30</text>
-  <text x="606" y="204" class="mono">Outer: 198.51.100.10</text>
-
-  <rect x="594" y="228" width="228" height="58" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.3"/>
-  <text x="606" y="246" class="label">Tunnel Endpoint 2 (AZ-b)</text>
-  <text x="606" y="262" class="mono">Inner: 169.254.20.1/30</text>
-  <text x="606" y="276" class="mono">Outer: 198.51.100.20</text>
-
-  <rect x="594" y="298" width="228" height="34" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
-  <text x="708" y="319" text-anchor="middle" class="mono">Active/Active eBGP + DPD Failover</text>
-
-  <!-- Tunnel 1 -->
-  <path class="tun-a" d="M268,185 H592"/>
-  <rect x="334" y="156" width="192" height="42" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
-  <text x="430" y="173" text-anchor="middle" class="label">IPsec Tunnel 1 (ESP / UDP 4500)</text>
-  <text x="430" y="188" text-anchor="middle" class="mono">eBGP + BFD over 169.254.10.0/30</text>
-
-  <!-- Tunnel 2 -->
-  <path class="tun-b" d="M268,257 H592"/>
-  <rect x="334" y="228" width="192" height="42" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.2"/>
-  <text x="430" y="245" text-anchor="middle" class="label">IPsec Tunnel 2 (ESP / UDP 4500)</text>
-  <text x="430" y="260" text-anchor="middle" class="mono">eBGP + BFD over 169.254.20.0/30</text>
-
-  <!-- Failover callout pill -->
-  <rect x="318" y="294" width="224" height="44" rx="8" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.2"/>
-  <text x="430" y="312" text-anchor="middle" class="label">Fast Failover Chain</text>
-  <text x="430" y="328" text-anchor="middle" class="mono">BFD (~300ms) &lt; DPD (30s) &lt; BGP Hold (90s)</text>
-
-  <!-- Footer -->
-  <text x="430" y="376" text-anchor="middle" class="muted">Traffic selectors stay 0.0.0.0/0 &lt;-&gt; 0.0.0.0/0; adding new subnets only requires BGP announcements, never SA re-keying</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Route-based IPsec XFRM active-active HA topology with dual ESP tunnels xfrm0 and xfrm1 carrying eBGP and BFD sessions between an on-premises Linux FRR gateway and a cloud VPN gateway" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Route-Based IPsec XFRM Active/Active HA with eBGP &amp; BFD</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Dual ESP tunnels (xfrm0 / xfrm1) with wildcard 0.0.0.0/0 selectors, ECMP forwarding, and sub-second BFD</text>
+<path d="M 200 176 H 614" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="254.5" y="121.0" width="305" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="407" y="140.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">xfrm0 (if_id 100 · MTU 1420 · MSS 1360)</text>
+<text x="407" y="154.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">169.254.10.2/30 &lt;-&gt; .1/30 · eBGP + BFD</text>
+<path d="M 200 214 H 614" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="254.5" y="223.0" width="305" height="46" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="407" y="242.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">xfrm1 (if_id 200 · MTU 1420 · MSS 1360)</text>
+<text x="407" y="256.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">169.254.20.2/30 &lt;-&gt; .1/30 · eBGP + BFD</text>
+<rect x="44" y="154" width="156" height="82" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="122.0" cy="195.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 110.0 195.0 H 134.0 M 122.0 183.0 V 207.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="58" cy="166" r="2.2" fill="#22c55e"/>
+<circle cx="66" cy="166" r="2.2" fill="#3b82f6"/>
+<text x="122.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">On-Prem Gateway</text>
+<text x="122.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Linux XFRM + FRR + BFD</text>
+<path d="M 650.9 220.4 H 743.1 C 761.6 220.4 771.9 208.7 771.9 195.0 C 771.9 182.3 761.6 173.5 747.2 173.5 C 742.1 160.8 726.8 156.0 710.4 159.9 C 700.1 155.0 679.6 156.0 671.4 169.6 C 653.0 165.7 636.5 175.5 636.5 191.1 C 624.2 193.0 620.1 202.8 624.2 211.6 C 628.4 218.4 638.6 220.4 650.9 220.4 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="662.0" y="190.92000000000002" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="687.0" y="190.92000000000002" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="712.0" y="190.92000000000002" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="696.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Cloud VPN / TGW</text>
+<text x="696.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">AZ-A &amp; AZ-B Endpoints</text>
+<rect x="34" y="326" width="238" height="98" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="48" y="315" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="113.0" y="329.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">KERNEL XFRM</text>
+<text x="56" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Wildcard Selectors</text>
+<text x="56" y="374" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">0.0.0.0/0 &lt;-&gt; 0.0.0.0/0</text>
+<text x="56" y="393" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">if_id binds Child SA to xfrmN;</text>
+<text x="56" y="408" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">cleartext capture on xfrm0.</text>
+<rect x="291" y="326" width="238" height="98" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="305" y="315" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="370.0" y="329.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">ECMP ROUTING</text>
+<text x="313" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Active/Active FIB</text>
+<text x="313" y="374" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">maximum-paths 2 (FRR)</text>
+<text x="313" y="393" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">rp_filter=2 allows asymmetric</text>
+<text x="313" y="408" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">flows across both tunnels.</text>
+<rect x="548" y="326" width="238" height="98" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="562" y="315" width="132" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="628.0" y="329.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">FAILOVER TIMERS</text>
+<text x="570" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Layered Detection</text>
+<text x="570" y="374" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">BFD 300ms · DPD 10s · BGP 30s</text>
+<text x="570" y="393" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Sub-second teardown when</text>
+<text x="570" y="408" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ISP drops UDP 4500.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Adding new subnets requires only a BGP advertisement — zero IPsec SPD or Child SA changes</text>
 </svg>

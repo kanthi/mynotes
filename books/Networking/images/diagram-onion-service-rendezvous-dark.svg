@@ -1,28 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 301" role="img" aria-label="An introduction reaches the onion service separately from application data on two circuits joined at the rendezvous relay." color-scheme="dark">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#344454" stroke-width=".65"/></pattern>
-<marker id="arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#83bff0"/></marker></defs>
-<rect width="760" height="301" rx="12" fill="#182332"/><rect width="760" height="301" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif" fill="#e3edf6">
-<text x="28" y="36" text-anchor="start" font-size="21" font-weight="650" fill="#e3edf6">Introduction and data follow different circuits</text>
-<text x="32" y="84" text-anchor="start" font-size="16" font-weight="650" fill="#83bff0">Contact</text>
-<text x="32" y="180" text-anchor="start" font-size="16" font-weight="650" fill="#d4a9ed">Stream</text>
-<rect x="34" y="100" width="150" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="109.0" y="129.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Client</text>
-<rect x="275" y="100" width="210" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="380.0" y="129.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Introduction point</text>
-<rect x="576" y="100" width="150" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="651.0" y="129.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Onion service</text>
-<rect x="34" y="196" width="150" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="109.0" y="225.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Client</text>
-<rect x="275" y="196" width="210" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="380.0" y="225.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Rendezvous relay</text>
-<rect x="576" y="196" width="150" height="48" rx="8" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="651.0" y="225.0" text-anchor="middle" font-size="16" font-weight="650" fill="#e3edf6">Onion service</text>
-<line x1="184" y1="124" x2="273" y2="124" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="485" y1="124" x2="574" y2="124" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="184" y1="212" x2="273" y2="212" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="273" y1="227" x2="184" y2="227" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="485" y1="212" x2="574" y2="212" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="574" y1="227" x2="485" y2="227" stroke="#83bff0" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="380" y="277" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">Each span represents a Tor circuit. The lower pair carries application data.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="An introduction reaches the onion service separately from application data on two circuits joined at the rendezvous relay." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Onion Service Introduction &amp; Rendezvous Circuits</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Control introduction uses the Introduction Point; application stream flows over two circuits joined at Rendezvous</text>
+<path d="M 166 206 L 348 126" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="177.0" y="126.0" width="118" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="236" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. INTRODUCE1</text>
+<path d="M 472 126 L 650 206" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="525.0" y="126.0" width="118" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="584" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">2. INTRODUCE2</text>
+<path d="M 166 248 L 348 320" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="157.0" y="285.0" width="154" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="234" y="304.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3a. Client Circuit</text>
+<text x="234" y="318.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(to Rendezvous)</text>
+<path d="M 650 248 L 472 320" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="505.5" y="285.0" width="161" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="586" y="304.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3b. Service Circuit</text>
+<text x="586" y="318.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(joins stream)</text>
+<rect x="42" y="190" width="124" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 208 L 42 199 Q 42 190 51 190 L 157 190 Q 166 190 166 199 L 166 208 Z" fill="#363d4a"/>
+<line x1="42" y1="208" x2="166" y2="208" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="199" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="199" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="199" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="224" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">Onion Client</text>
+<text x="52" y="239" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">v3 .onion addr</text>
+<text x="52" y="254" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">RP cookie</text>
+<text x="104.0" y="282" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client</text>
+<text x="104.0" y="297" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Selects Rendezvous</text>
+<rect x="348" y="92" width="124" height="68" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="126.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 398.0 126.0 H 422.0 M 410.0 114.0 V 138.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="362" cy="104" r="2.2" fill="#4ade80"/>
+<circle cx="370" cy="104" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Introduction Point</text>
+<text x="410.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Control setup only</text>
+<rect x="348" y="286" width="124" height="68" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="320.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 398.0 320.0 H 422.0 M 410.0 308.0 V 332.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="362" cy="298" r="2.2" fill="#4ade80"/>
+<circle cx="370" cy="298" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Rendezvous Relay</text>
+<text x="410.0" y="385" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Joins two circuits</text>
+<rect x="650" y="190" width="128" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="662" y="201" width="104" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="667" y1="204" x2="667" y2="210" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="204" x2="672" y2="210" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="677" y1="204" x2="677" y2="210" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="682" y1="204" x2="682" y2="210" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="692" y="203.5" width="54" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="760" cy="207" r="2.3" fill="#4ade80"/>
+<rect x="662" y="219" width="104" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="667" y1="222" x2="667" y2="228" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="222" x2="672" y2="228" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="677" y1="222" x2="677" y2="228" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="682" y1="222" x2="682" y2="228" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="692" y="221.5" width="54" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="760" cy="225" r="2.3" fill="#60a5fa"/>
+<rect x="662" y="237" width="104" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="667" y1="240" x2="667" y2="246" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="672" y1="240" x2="672" y2="246" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="677" y1="240" x2="677" y2="246" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="682" y1="240" x2="682" y2="246" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="692" y="239.5" width="54" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="760" cy="243" r="2.3" fill="#4ade80"/>
+<text x="714.0" y="282" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Onion Service</text>
+<text x="714.0" y="297" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Publishes descriptor</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Introduction Point never carries application data; Rendezvous Relay bridges two independent Tor circuits</text>
+</svg>

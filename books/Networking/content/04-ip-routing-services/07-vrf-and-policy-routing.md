@@ -4,155 +4,103 @@ title: Policy Routing and VRF
 
 # Policy Routing and VRF
 
-## Learning goals
+Standard IP routing evaluates only the packet's destination address against a single global `main` table. Multi-homed gateways, overlapping tenant subnets, and isolated out-of-band management planes require forwarding decisions based on source address, ingress interface, firewall mark, or isolated routing domains. Linux provides two complementary mechanisms: the Routing Policy Database (RPDB) via `ip rule`, and Virtual Routing and Forwarding (VRF) via `l3mdev` master devices.
 
-- See that “the” routing table is only one table, and that `ip rule` selects among tables.
-- Predict `ip route get` when two sources would otherwise share a destination.
-- Explain a VRF as a named L3 domain: a table, a set of enslaved interfaces, and a socket lookup, not just a label on a route.
-- Know why a kernel built without `CONFIG_NET_VRF` can still do policy routing, and what you lose.
+## Policy-Based Routing with the RPDB (`ip rule`)
 
-Version note: the policy-routing lab ran on 2026-11-12 in an unprivileged user and network namespace (`unshare -rn`) on Linux **6.12.94+** with iproute2 **6.15.0**. Output is pasted verbatim. Creating a VRF device in the same namespace failed because this kernel is built with `CONFIG_NET_VRF is not set` (it does have `CONFIG_NET_L3_MASTER_DEV=y`). VRF semantics and the `ip link add … type vrf` / `ip vrf exec` commands are therefore taken from iproute2 and the kernel documentation, and are marked as not run.
-
-## Two problems that look the same
-
-A host with two uplinks often needs two answers to “how do I reach 10.99.1.1?”:
-
-- Packets from `10.10.10.1` should go via the first next hop.
-- Packets from `10.20.20.1` should go via the second.
-
-The main table cannot hold two default or overlapping routes and pick by *source*. **Policy routing** adds a rule: “if the source is X, look up table N.” A **VRF** is the structured form of the same idea: a named device owns a table, and interfaces (and sockets) are bound to it so entire applications live in one routing domain.
-
-On Linux the building blocks are:
-
-| Object | Command | Role |
-|--------|---------|------|
-| Routing table | `ip route … table 10` | A FIB, numbered or named in `/etc/iproute2/rt_tables` |
-| Policy rule | `ip rule add from … table 10` | Selects a table; lower `priority` is earlier |
-| VRF device | `ip link add red type vrf table 10` | A master device that *is* table 10 |
-| Enslaved interface | `ip link set eth1 master red` / `ip link set eth1 vrf red` | Traffic on that interface uses the VRF table |
-| VRF-aware command | `ip vrf exec red ping …` | The process looks up routes and binds in that VRF |
-
-Reserved rules, always present, are priority `0` (`from all lookup local`), `32766` (`from all lookup main`) and `32767` (`from all lookup default`). Your rules sit between `0` and `32766`.
-
-## Lab: two sources, two tables
-
-The following ran inside `unshare -rn`. Two veth ends of one pair stand in for two uplinks. Each has an address. The destination `10.99.0.0/16` is not connected; it exists only as a route in table 10 or table 20. Rules send traffic *from* each address to the matching table.
+The Linux kernel evaluates routing rules in ascending numerical order of priority (`pref`). Each rule matches packet metadata and directs the lookup to a specific routing table ID (`1`–`4294967295`, with named aliases in `/etc/iproute2/rt_tables`):
 
 ```bash
-unshare -rn bash
-ip link add veth0 type veth peer name veth1
-ip addr add 10.10.10.1/24 dev veth0
-ip addr add 10.20.20.1/24 dev veth1
-ip link set veth0 up
-ip link set veth1 up
-ip route add 10.99.0.0/16 via 10.10.10.2 table 10
-ip route add 10.99.0.0/16 via 10.20.20.2 table 20
-ip rule add from 10.10.10.1 table 10 priority 100
-ip rule add from 10.20.20.1 table 20 priority 101
+ip rule show
+# 0:      from all lookup local
+# 32766:  from all lookup main
+# 32767:  from all lookup default
 ```
 
-`ip rule show` after that:
+If a lookup in the selected table finds no matching route, evaluation continues to the next rule in priority order. If a route matches (including a default route `0.0.0.0/0` or `blackhole`/`throw`), lookup stops unless `throw` is used to explicitly fall through to the next rule.
+
+### Common RPDB Selectors
+
+| Selector | Example | Use Case |
+| :--- | :--- | :--- |
+| `from <prefix>` | `ip rule add from 198.51.100.0/24 table 100` | Source-based ISP egress selection |
+| `iif <dev>` | `ip rule add iif eth1 table 200` | Ingress-interface-based forwarding |
+| `fwmark <mark>` | `ip rule add fwmark 0x10 table 10` | `nftables` / WireGuard / TPROXY steering |
+| `uidrange` | `ip rule add uidrange 1000-1000 table 300` | Per-user traffic steering |
+| `dsfield` | `ip rule add dsfield 0x2e table 400` | DSCP-based QoS path selection |
+
+### Dual-WAN Symmetric Return with `fwmark` and Conntrack
+
+When a Linux router has two uplinks (`eth0` ISP A, `eth1` ISP B), an inbound connection arriving on `eth1` must leave on `eth1` even if `main` points the default route to `eth0`. Combine `nftables` connection-tracking marks with an `ip rule`:
 
 ```text
-0:	from all lookup local
-100:	from 10.10.10.1 lookup 10
-101:	from 10.20.20.1 lookup 20
-32766:	from all lookup main
-32767:	from all lookup default
+table inet mangle {
+    chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+        iifname "eth1" ct state new ct mark set 0x2
+        ct mark 0x2 meta mark set 0x2
+    }
+    chain output {
+        type route hook output priority mangle; policy accept;
+        ct mark 0x2 meta mark set 0x2
+    }
+}
 ```
 
-The extra tables hold only the destination we care about:
-
-```text
-# ip route show table 10
-10.99.0.0/16 via 10.10.10.2 dev veth0
-# ip route show table 20
-10.99.0.0/16 via 10.20.20.2 dev veth1
-```
-
-The main table has the connected prefixes, and nothing for `10.99.0.0/16`:
-
-```text
-# ip route show
-10.10.10.0/24 dev veth0 proto kernel scope link src 10.10.10.1
-10.20.20.0/24 dev veth1 proto kernel scope link src 10.20.20.1
-```
-
-`ip route get` is the lookup the kernel will actually perform. With an explicit source, the rule fires and the next hop changes:
-
-```text
-# ip route get 10.99.1.1 from 10.10.10.1
-10.99.1.1 from 10.10.10.1 via 10.10.10.2 dev veth0 table 10 uid 0
-    cache
-# ip route get 10.99.1.1 from 10.20.20.1
-10.99.1.1 from 10.20.20.1 via 10.20.20.2 dev veth1 table 20 uid 0
-    cache
-```
-
-Without a source, no rule matches, the main table is used, and the destination is unreachable — which is what this lab intended:
-
-```text
-# ip route get 10.99.1.1
-RTNETLINK answers: Network is unreachable
-```
-
-The next hops `10.10.10.2` and `10.20.20.2` were not present on the other ends of the veths, so a `ping` would fail ARP. The point of the lab is the lookup, not an end-to-end echo.
-
-## What a VRF adds
-
-A VRF wraps the table and the interfaces into one object:
+Then map `fwmark 0x2` to routing table `200` (which contains ISP B's default gateway):
 
 ```bash
-# Not run on the writing host — CONFIG_NET_VRF is not set.
-# The same unshare -rn namespace returned:
-#   Error: Unknown device type.
-ip link add vrf-red type vrf table 10
-ip link set vrf-red up
-ip link set veth0 master vrf-red
-ip vrf show
-ip route show vrf vrf-red
-ip vrf exec vrf-red ping -c 1 10.99.1.1
+ip route add default via 203.0.113.1 dev eth1 table 200
+ip rule add fwmark 0x2 table 200 pref 100
 ```
 
-Differences that matter once the device exists:
+## Virtual Routing and Forwarding (VRF) in Linux
 
-- Enslaved interfaces use the l3mdev policy rule to consult the VRF table, and their connected routes appear there. On Linux, if that lookup finds no route, later policy rules can still consult `main`; an unreachable default in the VRF table can prevent that fallback. Higher-priority policy rules can override the VRF rule, so inspect the complete rule set.
-- `ip vrf exec` (or a cgroup / `SO_BINDTODEVICE` / VRF-aware `ip vrf identify`) makes a process’s sockets belong to that table, including the *source address selection*. Policy routing on `from:` alone does not move an application that bound `0.0.0.0` into the right domain.
-- One host can run overlapping prefixes — `10.0.0.0/24` in red and in blue — because they do not share a FIB.
-- Netplan persists this with a `vrfs:` block: compulsory `table:`, an `interfaces:` list, and `routes` / `routing-policy` that implicitly use that table.
+While `ip rule` steers packets between tables, VRF (`CONFIG_NET_VRF`) creates full Layer 3 routing isolation. A VRF device acts as an `l3mdev` (Layer 3 master device) bound to a dedicated routing table. Interfaces enslaved to that VRF automatically place their connected, local, and dynamic routes into the VRF's table instead of `main`.
 
-On a containerlab or netlab topology, a VRF is usually a module or a Linux `vrf` device inside a namespace, not something you create on the shared lab host. The lookup rules are the same.
+### Creating a Management VRF
 
-## Gotchas
+Isolating out-of-band management (`eth0`) into `vrf-mgmt` prevents management traffic from leaking into the production data-plane `main` table:
 
-- **Rule order is numeric priority**, not insertion order. A broad `from all table 10` at priority 50 will steal traffic from a more specific rule at 100.
-- The **local** table (priority 0) wins for the host’s own addresses. Do not be surprised when a packet *to* `10.10.10.1` never reaches table 10.
-- **`ip route get` without `from`** uses a source the kernel picks, which may not be the source your application will use. Pass `from` when you are testing a `from` rule.
-- **rp_filter** will drop asymmetric paths. If traffic leaves via table 20 and the reply arrives on `veth0`, strict reverse-path filtering treats it as martian. This is a common “policy routing is broken” false alarm.
-- **VRF is a kernel option.** Userspace (`ip link help` lists `vrf`) can be present when the running kernel cannot create the device. Check `/proc/config.gz` or `/boot/config-$(uname -r)` for `CONFIG_NET_VRF=y` or a usable `CONFIG_NET_VRF=m` module before you debug syntax.
-- IPv6 has its own rules (`ip -6 rule`, `ip -6 route`). A working IPv4 policy is silent about IPv6.
+```bash
+# 1. Create the VRF device bound to table 10
+ip link add vrf-mgmt type vrf table 10
+ip link set vrf-mgmt up
 
-## Common mistakes
+# 2. Ensure the l3mdev rule exists (kernel usually adds pref 1000 automatically)
+ip rule show | grep l3mdev || ip rule add pref 1000 l3mdev lookup
 
-- Adding routes to table 10 and never adding a rule that selects table 10.
-- Assuming that a default route in `main` can never be used by a VRF: when the VRF table has no match, later policy rules may select it. Install and test the intended VRF default or an unreachable default.
-- Forgetting `ip link set vrf-red up` — a down VRF is a down domain.
-- Copying `ip rule` into a lab journal but not into Netplan / `routing-policy`, then losing it at reboot.
+# 3. Enslave the management interface and add the VRF default route
+ip link set eth0 master vrf-mgmt
+ip route add default via 192.0.2.1 dev eth0 table 10
+```
 
-## Boring rule
+Inspect routes inside the VRF specifically with `ip route show vrf vrf-mgmt` (or `ip route show table 10`).
 
-If two sources (or two interfaces, or two applications) must not share a FIB, give them a table and a rule you can show with `ip route get`. If the whole interface and its sockets belong together, that table should be a VRF. If you cannot show the lookup, you do not have a design yet.
+### Running Daemons and Commands Inside a VRF
 
-## Try this
+A socket opened normally binds to the global namespace, not a VRF. Two mechanisms allow services like `sshd`, `chrony`, or `ping` to operate inside `vrf-mgmt`:
 
-1. Repeat the lab and add a default route in `main`. Run `ip route get 10.99.1.1` again. When does the default hide a missing `from` rule?
-2. Add `ip rule add iif veth0 table 10 priority 90` and compare `from` versus incoming-interface selection.
-3. On a kernel with VRF support built in or available as a module, build two VRFs with the same prefix on each, and show that `ip vrf exec` pings the right next hop.
-4. Persist the two-uplink example as Netplan `routes` + `routing-policy` (or as a `vrfs:` block) and confirm `ip rule` after `netplan try`.
-5. Turn on `rp_filter=1` for one interface and reproduce a silent drop on an asymmetric reply.
+- **Explicit VRF execution (`ip vrf exec`):** Attaches a small eBPF `cgroup/sock_create` hook to a transient cgroup so every socket created by the process automatically sets `SO_BINDTODEVICE` to `vrf-mgmt`:
+  ```bash
+  ip vrf exec vrf-mgmt ping -c 3 192.0.2.50
+  ip vrf exec vrf-mgmt curl -s https://monitoring.example.net/health
+  ```
+- **Global listener acceptance (`tcp_l3mdev_accept`):** For services listening on `0.0.0.0` (wildcard) that must accept connections arriving on *any* VRF (for example, `sshd` when not running a separate VRF-bound systemd unit):
+  ```bash
+  sysctl -w net.ipv4.tcp_l3mdev_accept=1
+  sysctl -w net.ipv4.udp_l3mdev_accept=1
+  ```
 
-## Sources
+> [!IMPORTANT]
+> When `net.ipv4.tcp_l3mdev_accept=0` (the Linux default), a socket listening on `0.0.0.0:22` in the default VRF rejects TCP `SYN` packets arriving on an interface enslaved to `vrf-mgmt` unless the daemon is started inside `ip vrf exec vrf-mgmt` or binds directly to `vrf-mgmt` via `SO_BINDTODEVICE`.
 
-- `ip-rule`(8), `ip-route`(8), `ip-vrf`(8), `ip-link`(8)
-- Linux kernel configuration `CONFIG_NET_VRF`, `CONFIG_NET_L3_MASTER_DEV`
-- [Netplan `vrfs:` and routing](https://netplan.readthedocs.io/en/stable/netplan-yaml/)
+## Route Leaking Between VRFs
+
+Because each VRF is its own routing table, traffic cannot cross between VRFs unless explicitly leaked. On Linux routers running FRR, BGP EVPN or `import vrf` leaks specific prefixes between tables while preserving the `dev` nexthop interface. In pure `iproute2`, static route leaking requires specifying both the target interface and next-hop in the source VRF's table (using `nexthop` or `dev` pointing to the peer VRF's attached interface), or using a `veth` pair connecting the two VRFs so traffic traverses a real Layer 3 boundary with independent firewall/conntrack state.
+
+## Production Failure Modes
+
+- **Strict Reverse Path Filtering (`rp_filter=1`) dropping PBR/asymmetric traffic:** Linux's `net.ipv4.conf.<iface>.rp_filter=1` checks whether the source IP of an incoming packet would be routed back out the *same* interface using the default lookup. Under asymmetric PBR or multi-homing, `rp_filter=1` silently drops valid packets (`martian source` if `log_martians=1`). Set `rp_filter=2` (loose mode) or `0` on PBR/VRF interfaces.
+- **Missing `local` table priority vs. `l3mdev`:** The `local` rule at `pref 0` matches before `l3mdev` at `pref 1000`. If two VRFs hold overlapping RFC 1918 local IPs (e.g., `10.0.0.1/24` in both `vrf-a` and `vrf-b`), move `local` below `l3mdev` (`ip rule add pref 32765 table local` and delete `pref 0`) so VRF lookups evaluate before local delivery.
+- **Default route in `main` catching VRF traffic:** If a VRF table has no route for a destination and the `l3mdev` lookup misses, RPDB evaluation falls through to `pref 32766` (`main`) unless you add a `unreachable` or `throw` fallback at the end of the VRF table (`ip route add unreachable default metric 4278198272 table 10`).

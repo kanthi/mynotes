@@ -1,1 +1,103 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Two bridges linked by a VLAN 10 and 20 tagged trunk, each connected to one host in each VLAN"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/></pattern><style>.title{font:700 16px sans-serif;fill:#e8eef5}.label{font:600 14px sans-serif;fill:#e8eef5}.small{font:12px sans-serif;fill:#9aa8b8}.node{fill:#2a3140;stroke:#6b7c90;stroke-width:1.6}.bubble{fill:#332a42;stroke:#8b7aa8}</style></defs><rect width="720" height="300" rx="16" fill="#1c2129"/><rect width="720" height="300" rx="16" fill="url(#g)"/><rect x="8" y="8" width="704" height="284" rx="12" fill="none" stroke="#3a4452"/><text class="title" x="360" y="30" text-anchor="middle">Two VLANs across a tagged trunk</text><path d="M220 128H500M110 110L220 115M110 210L220 145M610 110L500 115M610 210L500 145" fill="none" stroke="#60a5fa" stroke-width="2"/><rect class="node" x="220" y="102" width="110" height="52" rx="8"/><rect class="node" x="390" y="102" width="110" height="52" rx="8"/><rect class="node" x="40" y="83" width="100" height="48" rx="8"/><rect class="node" x="40" y="186" width="100" height="48" rx="8"/><rect class="node" x="580" y="83" width="100" height="48" rx="8"/><rect class="node" x="580" y="186" width="100" height="48" rx="8"/><text class="label" x="275" y="133" text-anchor="middle">br1</text><text class="label" x="445" y="133" text-anchor="middle">br2</text><text class="label" x="90" y="112" text-anchor="middle">H1 · 10</text><text class="label" x="90" y="215" text-anchor="middle">H3 · 20</text><text class="label" x="630" y="112" text-anchor="middle">H2 · 10</text><text class="label" x="630" y="215" text-anchor="middle">H4 · 20</text><rect class="bubble" x="270" y="180" width="180" height="26" rx="13"/><text class="small" x="360" y="198" text-anchor="middle">t1 ↔ t2 · tagged 10, 20</text><text class="small" x="360" y="264" text-anchor="middle">Fault: remove VLAN 10 from t2; VLAN 20 is the control</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Two bridges linked by a VLAN 10 and 20 tagged trunk, each connected to one host in each VLAN" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Tagged Trunk: Missing VLAN 10 vs. Working Control</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Trunk link is physically UP; removing vid 10 on br2:t2 breaks VLAN 10 while VLAN 20 passes</text>
+<path d="M 176 123 H 215 V 206 H 240" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="167.0" y="130.0" width="76" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="205" y="149.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">VLAN 10</text>
+<path d="M 176 321 H 215 V 230 H 240" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="167.0" y="278.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="205" y="297.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">VLAN 20</text>
+<path d="M 370 218 H 450" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="344.0" y="133.0" width="132" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="410" y="152.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Trunk t1↔t2</text>
+<text x="410" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">vid 10 ✗ / 20 ✓</text>
+<path d="M 580 206 H 605 V 123 H 644" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="571.0" y="130.0" width="82" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="612" y="149.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Dropped!</text>
+<path d="M 580 230 H 605 V 321 H 644" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="574.0" y="278.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="612" y="297.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">OK</text>
+<rect x="34" y="88" width="142" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 106 L 34 97 Q 34 88 43 88 L 167 88 Q 176 88 176 97 L 176 106 Z" fill="#363d4a"/>
+<line x1="34" y1="106" x2="176" y2="106" stroke="#475569" stroke-width="0.9"/>
+<circle cx="46" cy="97" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="97" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="97" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="122" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">H1 (VLAN 10)</text>
+<text x="44" y="137" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.44.10.1/24</text>
+<text x="44" y="152" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">br1/p1 untagged</text>
+<text x="105.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H1</text>
+<text x="105.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VLAN 10 (Broken)</text>
+<rect x="34" y="286" width="142" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 304 L 34 295 Q 34 286 43 286 L 167 286 Q 176 286 176 295 L 176 304 Z" fill="#363d4a"/>
+<line x1="34" y1="304" x2="176" y2="304" stroke="#475569" stroke-width="0.9"/>
+<circle cx="46" cy="295" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="295" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="295" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="320" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">H3 (VLAN 20)</text>
+<text x="44" y="335" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.44.20.1/24</text>
+<text x="44" y="350" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">br1/p3 untagged</text>
+<text x="105.0" y="372" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H3</text>
+<text x="105.0" y="387" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VLAN 20 (Control)</text>
+<rect x="240" y="186" width="130" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="250" y="196" width="110" height="14" rx="3" fill="#363d4a"/>
+<circle cx="258" cy="203" r="2.5" fill="#4ade80"/>
+<circle cx="267" cy="203" r="2.5" fill="#60a5fa"/>
+<rect x="252.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="270.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="288.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="306.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="324.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="342.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="305.0" y="266" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Bridge br1</text>
+<text x="305.0" y="281" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">t1: vid 10, 20</text>
+<rect x="450" y="186" width="130" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="460" y="196" width="110" height="14" rx="3" fill="#363d4a"/>
+<circle cx="468" cy="203" r="2.5" fill="#4ade80"/>
+<circle cx="477" cy="203" r="2.5" fill="#fb7185"/>
+<rect x="462.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="480.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="498.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="516.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="534.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="552.0" y="218" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="515.0" y="266" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Bridge br2</text>
+<text x="515.0" y="281" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">t2: vid 20 ONLY</text>
+<rect x="644" y="88" width="142" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 644 106 L 644 97 Q 644 88 653 88 L 777 88 Q 786 88 786 97 L 786 106 Z" fill="#363d4a"/>
+<line x1="644" y1="106" x2="786" y2="106" stroke="#475569" stroke-width="0.9"/>
+<circle cx="656" cy="97" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="666" cy="97" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="676" cy="97" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="654" y="122" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">H2 (VLAN 10)</text>
+<text x="654" y="137" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.44.10.2/24</text>
+<text x="654" y="152" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">br2/p2 untagged</text>
+<text x="715.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H2</text>
+<text x="715.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VLAN 10 (Unreachable)</text>
+<rect x="644" y="286" width="142" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 644 304 L 644 295 Q 644 286 653 286 L 777 286 Q 786 286 786 295 L 786 304 Z" fill="#363d4a"/>
+<line x1="644" y1="304" x2="786" y2="304" stroke="#475569" stroke-width="0.9"/>
+<circle cx="656" cy="295" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="666" cy="295" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="676" cy="295" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="654" y="320" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">H4 (VLAN 20)</text>
+<text x="654" y="335" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.44.20.2/24</text>
+<text x="654" y="350" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">br2/p4 untagged</text>
+<text x="715.0" y="372" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H4</text>
+<text x="715.0" y="387" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VLAN 20 (Reachable)</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">bridge vlan del dev t2 vid 10 drops VLAN 10 frames at br2 while VLAN 20 control traffic works</text>
+</svg>

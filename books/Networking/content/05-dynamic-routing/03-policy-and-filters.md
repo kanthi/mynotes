@@ -4,265 +4,152 @@ title: Policy & Filters
 
 # Policy & Filters
 
-Routing without policy is a demo; routing with policy is operations. This chapter covers **prefix filters, distribute ideas, route-maps as a pattern, and loop-prevention instincts** using FRR—still free and vendor-agnostic.
+BGP does not compute a global shortest path; it executes local business and traffic-engineering policy at every Autonomous System boundary. Without disciplined inbound and outbound filtering, a single misconfigured router can leak full transit tables to a peer, accept hijacked prefixes, or blackhole customer traffic.
 
-## Learning goals
+## The BGP RIB Pipeline
 
-By the end of this chapter you can:
-
-- Write prefix-lists that match intended space only
-- Apply import/export filters on BGP neighbors
-- Use route-map style logic (match → set → permit/deny)
-- Predict leaks and loops from redistribution mistakes
-- Build a lab that rejects unauthorized prefixes
-
-## Why policy exists
-
-| Goal | Mechanism ideas |
-|------|-----------------|
-| Do not accept bogons / your own space from customers | Inbound prefix filter |
-| Do not advertise internal-only nets to Internet | Outbound filter |
-| Prefer one uplink | local-pref on import |
-| De-prefer backup path | AS-path prepend on export |
-| Redistribute without feedback loops | Tags, filters, distance |
-
-## Prefix lists (FRR)
+Every BGP speaker processes routes through three conceptual Routing Information Bases per address family and peer:
 
 ```text
-ip prefix-list OWN-NETS seq 10 permit 192.168.1.0/24
-ip prefix-list OWN-NETS seq 20 permit 1.1.1.1/32
-ip prefix-list OWN-NETS seq 30 deny any
+Peer UPDATE ──▶ [Adj-RIB-In] ──(Inbound Policy)──▶ [Loc-RIB] ──(Outbound Policy)──▶ [Adj-RIB-Out] ──▶ Peer
+                                                      │
+                                              Best-Path Selection
+                                                      │
+                                                Kernel / FIB
 ```
 
+1. **`Adj-RIB-In`:** Stores raw, unfiltered routes received from a neighbor (retained in memory if `soft-reconfiguration inbound` is enabled, or re-requested on demand via RFC 2918 Route Refresh).
+2. **`Loc-RIB`:** Holds routes that passed inbound policy. Best-path selection runs exclusively on `Loc-RIB`, installing winners into the system RIB/FIB.
+3. **`Adj-RIB-Out`:** Holds the subset of `Loc-RIB` best paths that pass a neighbor's outbound policy.
+
+> [!IMPORTANT]
+> Always apply **Route Refresh** (RFC 2918) rather than `soft-reconfiguration inbound` on full-table peers unless you explicitly need to inspect pre-policy rejected routes. Storing an unfiltered `Adj-RIB-In` for multiple full-table peers doubles BGP memory consumption.
+
+## Core Policy Primitives
+
+Routing policies combine match primitives with policy engines (`route-map` in FRR/Cisco, `route-policy` in IOS-XR, `policy-statement` in Junos, `filter` in BIRD2).
+
+### Prefix Lists
+
+Prefix lists match network prefixes and mask lengths using `ge` (greater-than-or-equal) and `le` (less-than-or-equal) bounds. Unlike legacy access lists, prefix lists evaluate contiguous bitmasks directly and reject overly specific de-aggregated prefixes (such as `/25`–`/32` on the global IPv4 internet, where `/24` is the longest routable prefix).
+
+### AS-Path Regular Expressions
+
+AS-path filters match the `AS_PATH` sequence string:
+
+- `^$` — Locally originated routes (empty `AS_PATH`).
+- `^64512_` — Routes received directly from neighbor AS `64512`.
+- `_64512$` — Routes originated by AS `64512`.
+- `.*` — Match any `AS_PATH` (often combined with length limits to drop artificially bloated paths).
+
+### BGP Communities
+
+Communities are opaque metadata tags attached to routes so downstream or upstream routers can trigger actions without hardcoding IP prefixes:
+
+| Community Type | Format | Scope & Best Practice |
+| :--- | :--- | :--- |
+| **Standard (RFC 1997)** | `ASN:Value` (32-bit, e.g., `65001:100`) | Breaks when using 4-byte ASNs (`> 65535`). |
+| **Well-Known** | `NO_EXPORT` (`65535:65281`), `NO_ADVERTISE` (`65535:65282`), `GRACEFUL_SHUTDOWN` (`65535:0`), `BLACKHOLE` (`65535:666`) | Standardized behavior across all compliant BGP speakers. |
+| **Large (RFC 8092)** | `GlobalAdmin:Data1:Data2` (96-bit, e.g., `4200000001:100:200`) | **2025–2026 standard.** Works identically for 2-byte and 4-byte ASNs; separates action/region/peer cleanly. |
+
+> [!TIP]
+> Strip your own internal informational communities on **inbound** eBGP sessions from external peers, and strip internal-only communities on **outbound** eBGP sessions. Otherwise an external peer can inject your `LOCAL_PREF` or customer-tag communities and hijack your traffic-engineering policy.
+
+## Inbound vs. Outbound Policy Design
+
+A production edge router enforces distinct invariants depending on the neighbor's commercial relationship:
+
+| Relationship | Inbound Policy (From Peer) | Outbound Policy (To Peer) |
+| :--- | :--- | :--- |
+| **Customer** | Allow **only** customer's registered prefixes (IRR/ROA); drop RPKI Invalid; set high `LOCAL_PREF` (e.g., `200`); tag with customer community. | Advertise full table (or default, per agreement). |
+| **Settlement-Free Peer** | Allow **only** peer's cone prefixes; drop RPKI Invalid; drop bogons and `> /24` IPv4 / `> /48` IPv6; set medium `LOCAL_PREF` (`150`); enforce `maximum-prefix`. | Advertise **only** your own prefixes + customer prefixes (never transit/other-peer routes). |
+| **Transit Provider** | Drop bogons, your own prefixes, and RPKI Invalid; set low `LOCAL_PREF` (`100`); honor `GRACEFUL_SHUTDOWN` (`65535:0` -> `LOCAL_PREF 0`). | Advertise **only** your own prefixes + customer prefixes. |
+
+### Outbound Traffic Engineering Caveats
+
+- **AS-Path Prepending:** Repeating your ASN (`set as-path prepend 65001 65001`) makes a path look longer, shifting inbound traffic to another link. Keep prepends to **1–3 repetitions**; prepending 5+ times rarely shifts more traffic and leaves you vulnerable to BGP hijacks with shorter paths.
+- **RTBH (`65535:666`):** When advertising a `/32` IPv4 or `/128` IPv6 blackhole route to an upstream provider, tag it with `65535:666` (RFC 7999) and `NO_EXPORT` so DDoS traffic is dropped at the provider edge before saturating your transit circuit.
+
+## Production Examples (FRRouting & BIRD2)
+
+### FRRouting (`frr.conf`)
+
+This policy filters bogons, enforces RPKI validation, honors RFC 8326 Graceful Shutdown (`65535:0`), and prevents route leaks by matching Large Communities on outbound eBGP sessions.
+
 ```text
-ip prefix-list CUST-ALLOW seq 10 permit 198.51.100.0/24
-ip prefix-list CUST-ALLOW seq 20 deny any
-```
-
-Order matters: first match wins. Always know your implicit/default at the end.
-
-## Route-maps as idea
-
-Regardless of vendor syntax, the pattern is:
-
-```text
-if match prefix-list X:
-  set local-preference 200
-  permit
-else deny
-```
-
-FRR example:
-
-```text
-route-map FROM-CUST permit 10
- match ip address prefix-list CUST-ALLOW
- set local-preference 200
-route-map FROM-CUST deny 99
+ip prefix-list PL-BOGONS seq 10 permit 0.0.0.0/8 le 32
+ip prefix-list PL-BOGONS seq 20 permit 10.0.0.0/8 le 32
+ip prefix-list PL-BOGONS seq 30 permit 100.64.0.0/10 le 32
+ip prefix-list PL-BOGONS seq 40 permit 127.0.0.0/8 le 32
+ip prefix-list PL-BOGONS seq 50 permit 169.254.0.0/16 le 32
+ip prefix-list PL-BOGONS seq 60 permit 172.16.0.0/12 le 32
+ip prefix-list PL-BOGONS seq 70 permit 192.168.0.0/16 le 32
+ip prefix-list PL-BOGONS seq 80 permit 224.0.0.0/3 le 32
 !
-route-map TO-CUST permit 10
- match ip address prefix-list OWN-NETS
-```
-
-Attach:
-
-```text
-router bgp 65002
- neighbor 10.0.0.1 route-map FROM-CUST in
- neighbor 10.0.0.1 route-map TO-CUST out
-```
-
-## Lab: filter unauthorized prefixes
-
-Extend eBGP lab: r2 (ISP) should **only** accept `192.168.1.0/24` from r1 (customer), not a hijack prefix.
-
-### Customer r1 advertises extra junk
-
-```text
-address-family ipv4 unicast
- network 192.168.1.0/24
- network 203.0.113.0/24
-```
-
-### ISP r2 policy
-
-```text
-ip prefix-list CUST-R1 seq 5 permit 192.168.1.0/24
-ip prefix-list CUST-R1 seq 10 deny any
+ip prefix-list PL-LONG-PREFIXES seq 10 permit 0.0.0.0/0 ge 25
 !
-route-map FROM-R1 permit 10
- match ip address prefix-list CUST-R1
-route-map FROM-R1 deny 20
+bgp large-community-list standard LC-EXPORT-CUSTOMERS seq 10 permit 4200000001:1:100
+bgp community-list standard CL-GSHUT seq 10 permit graceful-shutdown
 !
-router bgp 65002
- neighbor 10.0.0.1 route-map FROM-R1 in
-```
-
-### Predict
-
-- ISP installs `192.168.1.0/24`
-- `203.0.113.0/24` is rejected
-- `show bgp` on r2 lacks the junk
-
-### Observe
-
-```bash
-docker exec clab-bgp-ebgp-r2 vtysh -c 'show bgp ipv4 unicast'
-docker exec clab-bgp-ebgp-r2 vtysh -c 'show ip route 203.0.113.0'
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show bgp ipv4 unicast neighbors 10.0.0.2 advertised-routes'
-```
-
-### Harden
-
-Return to explicit export on customer too—only advertise owned space.
-
-```text
-route-map EXPORT-OWN permit 10
- match ip address prefix-list OWN-NETS
+route-map RM-TRANSIT-IN deny 10
+ match ip address prefix-list PL-BOGONS
 !
-neighbor 10.0.0.2 route-map EXPORT-OWN out
-```
-
-Remove `no bgp ebgp-requires-policy` when policies are in place if you want FRR to enforce the discipline.
-
-## Local-pref steer drill
-
-Two ISPs: isp1 and isp2; customer prefers isp1 for inbound to customer… actually:
-
-- **Local pref** (on customer) influences **outbound** exit from customer AS
-- **AS prepend / MED / communities** influence how others send **inbound**
-
-### Outbound preference (customer)
-
-```text
-route-map PREFER-ISP1 permit 10
- set local-preference 300
-route-map PREFER-ISP2 permit 10
+route-map RM-TRANSIT-IN deny 20
+ match ip address prefix-list PL-LONG-PREFIXES
+!
+route-map RM-TRANSIT-IN deny 30
+ match rpki invalid
+!
+route-map RM-TRANSIT-IN permit 40
+ match community CL-GSHUT
+ set local-preference 0
+!
+route-map RM-TRANSIT-IN permit 50
  set local-preference 100
+ set large-community 4200000001:2:200 additive
 !
-neighbor <isp1> route-map PREFER-ISP1 in
-neighbor <isp2> route-map PREFER-ISP2 in
+route-map RM-TRANSIT-OUT permit 10
+ match large-community LC-EXPORT-CUSTOMERS
 ```
 
-**Predict:** traffic leaves via isp1 when both paths exist.
+### BIRD2 (`bird.conf`)
 
-```bash
-vtysh -c 'show ip route 0.0.0.0'
-vtysh -c 'show bgp ipv4 unicast'
-```
-
-## Redistribution loop awareness
-
-Redistributing OSPF ↔ BGP (or static ↔ OSPF) without filters can:
-
-- Re-inject prefixes with changed metrics
-- Create loops or suboptimal paths
-- Explode tables
-
-**Rules of thumb:**
-
-1. Redistribute **on purpose**, on as few points as possible
-2. Tag routes; filter on tags
-3. Never blindly mutual redistribute two IGPs
-4. Prefer BGP for policy domains, IGP for underlay topology
-
-### Example static→OSPF with filter (sketch)
+In BIRD2, filters are imperative functions returning `accept` or `reject`:
 
 ```text
-ip prefix-list STATICS seq 5 permit 192.168.9.0/24
-route-map REDIST-STATIC permit 10
- match ip address prefix-list STATICS
-!
-router ospf
- redistribute static route-map REDIST-STATIC
+define OWN_ASN = 4200000001;
+define BOGON_V4 = [
+  0.0.0.0/8+, 10.0.0.0/8+, 100.64.0.0/10+, 127.0.0.0/8+,
+  169.254.0.0/16+, 172.16.0.0/12+, 192.168.0.0/16+, 224.0.0.0/3+
+];
+
+filter transit_in {
+  if net ~ BOGON_V4 then reject;
+  if net.len > 24 then reject;
+  if (65535, 0) ~ bgp_community then {
+    bgp_local_pref = 0;
+  } else {
+    bgp_local_pref = 100;
+  }
+  bgp_large_community.add((OWN_ASN, 2, 200));
+  accept;
+}
+
+filter transit_out {
+  if (OWN_ASN, 1, 100) ~ bgp_large_community then accept;
+  reject;
+}
 ```
 
-## ACL-style packet filters vs routing policy
-
-Do not confuse:
-
-| Routing policy | Packet filter |
-|----------------|---------------|
-| Which **routes** enter RIB | Which **packets** pass |
-| BGP/OSPF route-maps | nftables/iptables/ACLs |
-| Control plane | Data plane |
-
-Both appear in hardening. A permit route does not mean packets are allowed through a firewall mid-path.
-
-## Distribute-list / filter-list ideas
-
-Older or alternate forms filter by ACL or AS-path lists:
-
-```text
-bgp as-path access-list 1 permit _65001$
-neighbor x filter-list 1 in
-```
-
-Same intent: **accept only what policy allows**.
-
-## Failure drills
-
-### Drill 1 — over-broad permit any
-
-Export `permit any` to a lab “ISP.”
-
-**Observe:** internal lab nets leave the AS.
-
-**Fix:** prefix-list OWN only.
-
-**Harden:** default-deny export mindset.
-
-### Drill 2 — accidental deny all
-
-Route-map deny first line matches everything.
-
-**Symptom:** Established but zero prefixes.
-
-**Debug:** `show bgp neighbors ... routes` / policy counters if available; simplify map.
-
-### Drill 3 — next-hop-self missing (iBGP)
-
-Learned eBGP route reflected iBGP with remote next hop unreachable.
-
-**Symptom:** BGP has path; FIB lacks usable route.
-
-**Fix:** `next-hop-self` or IGP reachability to next hop.
-
-## verify.sh policy checks
+Test policy behavior in FRR without dropping sessions using Route Refresh:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
-
-docker exec clab-bgp-ebgp-r2 vtysh -c 'show bgp ipv4 unicast' | grep -q '192.168.1.0/24' \
-  || fail "missing customer prefix"
-if docker exec clab-bgp-ebgp-r2 vtysh -c 'show bgp ipv4 unicast' | grep -q '203.0.113.0/24'; then
-  fail "hijack prefix should be filtered"
-fi
-echo OK
+sudo vtysh -c "clear ip bgp 198.51.100.1 soft in" \
+           -c "show bgp ipv4 unicast neighbors 198.51.100.1 received-routes"
 ```
 
-## Policy design worksheet
+## Common Failure Modes
 
-Before applying:
-
-```markdown
-## Neighbor: r1-r2 eBGP
-Import accept: ...
-Import deny: ...
-Export advertise: ...
-Export never: ...
-Preference intent: ...
-Failure mode if map wrong: ...
-```
-
-## Summary
-
-- Policy decides which routes and with which attributes
-- Prefix-lists + route-maps are the portable pattern
-- Default-deny posture on Internet edges
-- Redistribution needs filters/tags or it will bite
-- Verify with BGP table **and** negative tests for rejected prefixes
-
-Next part: **ops & automation**—observability, lab-as-code automation, and a capstone outline that pulls the book together.
+- **Route Leaks from Missing Outbound Filters:** Accepting full tables from Transit A and advertising them to Transit B or Peer C turns your network into an unintended free transit provider, saturating your links and triggering immediate session shutdowns by peers. Always enforce an explicit allow-list (`LC-EXPORT-CUSTOMERS` or explicit customer/self prefix-lists) on every outbound non-customer eBGP session.
+- **Implicit Deny After a Single Permit/Deny Clause:** A `route-map` ends with an implicit `deny any`. Writing only a `deny 10` clause for bogons without a trailing `permit` clause drops the entire routing table.
+- **Unbounded `maximum-prefix` Absence:** Without `maximum-prefix <limit> <warning-%> restart <minutes>`, a peer accidentally leaking 900,000 routes into a small edge router exhausts FIB/TCAM memory and crashes the control plane.

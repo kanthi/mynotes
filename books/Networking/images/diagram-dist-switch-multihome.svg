@@ -1,162 +1,139 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480" role="img" aria-label="Distribution layer switch with four multi-homed servers and point-to-point addressing" color-scheme="light">
-  <defs>
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-<style>
-      /* Light palette (PDF/EPUB + Quarto light).
-         PDF-safe: literal hex only — rsvg/Quarto PDF does not support CSS var(). */
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.6; stroke-linecap: round; }
-      .cable { fill: none; stroke: #3b82c4; stroke-width: 1.35; stroke-linecap: round; opacity: 0.9; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-      .bubble-sm { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1; }
-      .rack { fill: #dce5ef; stroke: #8fa0b3; stroke-width: 1.4; }
-      .bay { fill: #f7fafc; stroke: #a8b7c8; }
-      .rack-3d { fill: #b8c4d2; opacity: 0.45; }
-    </style>
-  </defs>
-
-  <!-- Card -->
-  <rect class="canvas" x="0" y="0" width="720" height="480" rx="16"/>
-  <rect x="0" y="0" width="720" height="480" rx="16" fill="url(#grid)"/>
-  <rect class="frame" x="8" y="8" width="704" height="464" rx="12"/>
-
-  <text x="360" y="32" text-anchor="middle" class="title">Distribution layer · multi-homed hosts</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">Point-to-point /31 uplinks · host subnets /24 · same pattern as many DC access leaves</text>
-
-  <!-- Interface bubbles (switch side) -->
-  <g>
-    <rect class="bubble" x="48" y="72" width="118" height="28" rx="14"/>
-    <text x="107" y="90" text-anchor="middle" class="ip">192.168.0.1/31</text>
-  </g>
-  <g>
-    <rect class="bubble" x="48" y="112" width="118" height="28" rx="14"/>
-    <text x="107" y="130" text-anchor="middle" class="ip">192.168.0.3/31</text>
-  </g>
-  <g>
-    <rect class="bubble" x="554" y="72" width="118" height="28" rx="14"/>
-    <text x="613" y="90" text-anchor="middle" class="ip">192.168.0.5/31</text>
-  </g>
-  <g>
-    <rect class="bubble" x="554" y="112" width="118" height="28" rx="14"/>
-    <text x="613" y="130" text-anchor="middle" class="ip">192.168.0.7/31</text>
-  </g>
-
-  <!-- Distribution switch -->
-  <g>
-    <rect class="node" x="270" y="78" width="180" height="56" rx="8"/>
-    <rect class="slot" x="278" y="86" width="164" height="10" rx="2"/>
-    <rect class="slot" x="278" y="100" width="164" height="10" rx="2"/>
-    <rect class="slot" x="278" y="114" width="164" height="10" rx="2"/>
-  </g>
-  <text x="360" y="68" text-anchor="middle" class="label">Distribution Layer Switch</text>
-
-  <!-- Mid row: host-facing /31 on links -->
-  <g>
-    <rect class="bubble-sm" x="70" y="200" width="100" height="22" rx="11"/>
-    <text x="120" y="215" text-anchor="middle" class="ip">192.168.0.0/31</text>
-  </g>
-  <g>
-    <rect class="bubble-sm" x="210" y="200" width="100" height="22" rx="11"/>
-    <text x="260" y="215" text-anchor="middle" class="ip">192.168.0.2/31</text>
-  </g>
-  <g>
-    <rect class="bubble-sm" x="410" y="200" width="100" height="22" rx="11"/>
-    <text x="460" y="215" text-anchor="middle" class="ip">192.168.0.4/31</text>
-  </g>
-  <g>
-    <rect class="bubble-sm" x="550" y="200" width="100" height="22" rx="11"/>
-    <text x="600" y="215" text-anchor="middle" class="ip">192.168.0.6/31</text>
-  </g>
-
-  <!-- Links switch → mid labels → racks -->
-  <path class="link" d="M270,106 C200,106 160,140 120,200"/>
-  <path class="link" d="M300,134 C280,160 270,180 260,200"/>
-  <path class="link" d="M420,134 C440,160 450,180 460,200"/>
-  <path class="link" d="M450,106 C520,106 560,140 600,200"/>
-
-  <path class="link" d="M120,222 L120,268"/>
-  <path class="link" d="M260,222 L260,268"/>
-  <path class="link" d="M460,222 L460,268"/>
-  <path class="link" d="M600,222 L600,268"/>
-
-  <!-- Rack 1 @ x=50 -->
-  <g>
-    <path class="rack-3d" d="M50,270 h100 l12,14 v150 h-112 z"/>
-    <rect class="rack" x="50" y="270" width="100" height="150" rx="4"/>
-    <rect class="bay" x="58" y="282" width="84" height="14" rx="2"/>
-    <rect class="bay" x="58" y="302" width="84" height="14" rx="2"/>
-    <rect class="bay" x="58" y="322" width="84" height="14" rx="2"/>
-    <rect class="bay" x="58" y="342" width="84" height="14" rx="2"/>
-    <rect class="bay" x="58" y="362" width="84" height="14" rx="2"/>
-    <rect class="bay" x="58" y="382" width="84" height="14" rx="2"/>
-  </g>
-  <path class="cable" d="M100,282 C70,250 90,240 120,222"/>
-  <path class="cable" d="M105,302 C75,255 95,242 120,222"/>
-  <path class="cable" d="M110,322 C80,260 100,244 120,222"/>
-  <path class="cable" d="M115,342 C85,265 105,246 120,222"/>
-  <text x="100" y="442" text-anchor="middle" class="ip">192.168.1.0/24</text>
-  <text x="100" y="456" text-anchor="middle" class="muted">host-a</text>
-
-  <!-- Rack 2 @ x=190 -->
-  <g>
-    <path class="rack-3d" d="M190,270 h100 l12,14 v150 h-112 z"/>
-    <rect class="rack" x="190" y="270" width="100" height="150" rx="4"/>
-    <rect class="bay" x="198" y="282" width="84" height="14" rx="2"/>
-    <rect class="bay" x="198" y="302" width="84" height="14" rx="2"/>
-    <rect class="bay" x="198" y="322" width="84" height="14" rx="2"/>
-    <rect class="bay" x="198" y="342" width="84" height="14" rx="2"/>
-    <rect class="bay" x="198" y="362" width="84" height="14" rx="2"/>
-    <rect class="bay" x="198" y="382" width="84" height="14" rx="2"/>
-  </g>
-  <path class="cable" d="M240,282 C220,250 245,240 260,222"/>
-  <path class="cable" d="M245,302 C225,255 250,242 260,222"/>
-  <path class="cable" d="M250,322 C230,260 255,244 260,222"/>
-  <path class="cable" d="M255,342 C235,265 258,246 260,222"/>
-  <text x="240" y="442" text-anchor="middle" class="ip">192.168.2.0/24</text>
-  <text x="240" y="456" text-anchor="middle" class="muted">host-b</text>
-
-  <!-- Rack 3 @ x=390 -->
-  <g>
-    <path class="rack-3d" d="M390,270 h100 l12,14 v150 h-112 z"/>
-    <rect class="rack" x="390" y="270" width="100" height="150" rx="4"/>
-    <rect class="bay" x="398" y="282" width="84" height="14" rx="2"/>
-    <rect class="bay" x="398" y="302" width="84" height="14" rx="2"/>
-    <rect class="bay" x="398" y="322" width="84" height="14" rx="2"/>
-    <rect class="bay" x="398" y="342" width="84" height="14" rx="2"/>
-    <rect class="bay" x="398" y="362" width="84" height="14" rx="2"/>
-    <rect class="bay" x="398" y="382" width="84" height="14" rx="2"/>
-  </g>
-  <path class="cable" d="M440,282 C450,250 455,240 460,222"/>
-  <path class="cable" d="M445,302 C455,255 458,242 460,222"/>
-  <path class="cable" d="M450,322 C458,260 460,244 460,222"/>
-  <path class="cable" d="M455,342 C460,265 462,246 460,222"/>
-  <text x="440" y="442" text-anchor="middle" class="ip">192.168.3.0/24</text>
-  <text x="440" y="456" text-anchor="middle" class="muted">host-c</text>
-
-  <!-- Rack 4 @ x=530 -->
-  <g>
-    <path class="rack-3d" d="M530,270 h100 l12,14 v150 h-112 z"/>
-    <rect class="rack" x="530" y="270" width="100" height="150" rx="4"/>
-    <rect class="bay" x="538" y="282" width="84" height="14" rx="2"/>
-    <rect class="bay" x="538" y="302" width="84" height="14" rx="2"/>
-    <rect class="bay" x="538" y="322" width="84" height="14" rx="2"/>
-    <rect class="bay" x="538" y="342" width="84" height="14" rx="2"/>
-    <rect class="bay" x="538" y="362" width="84" height="14" rx="2"/>
-    <rect class="bay" x="538" y="382" width="84" height="14" rx="2"/>
-  </g>
-  <path class="cable" d="M580,282 C610,250 605,240 600,222"/>
-  <path class="cable" d="M585,302 C615,255 610,242 600,222"/>
-  <path class="cable" d="M590,322 C620,260 615,244 600,222"/>
-  <path class="cable" d="M595,342 C625,265 618,246 600,222"/>
-  <text x="580" y="442" text-anchor="middle" class="ip">192.168.4.0/24</text>
-  <text x="580" y="456" text-anchor="middle" class="muted">host-d</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Distribution layer switch with four multi-homed servers and point-to-point addressing" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Distribution Switch with Multi-Homed Servers</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Point-to-point /31 uplinks and redundant server NICs across dual-subnet links</text>
+<path d="M 335 192 L 88 276" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 349 192 L 132 276" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 380 192 L 280 276" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 394 192 L 324 276" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 425 192 L 496 276" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 439 192 L 540 276" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 470 192 L 688 276" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 484 192 L 732 276" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="106.0" y="208.0" width="118" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="165" y="227.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">/31 P2P NIC-0</text>
+<rect x="589.0" y="208.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="655" y="227.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Redundant NIC-1</text>
+<rect x="310" y="82" width="200" height="68" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="320" y="92" width="180" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="328" cy="99" r="2.5" fill="#22c55e"/>
+<circle cx="337" cy="99" r="2.5" fill="#3b82c4"/>
+<rect x="322.0" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="351.7" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="381.3" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="440.7" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="470.3" y="114" width="27.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="166" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Distribution Switch</text>
+<text x="410.0" y="181" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">L3 SVI / Routed Ports</text>
+<rect x="40" y="276" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="52" y="287" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="290" x2="57" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="290" x2="62" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="290" x2="67" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="290" x2="72" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="289.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="162" cy="293" r="2.3" fill="#22c55e"/>
+<rect x="52" y="305" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="308" x2="57" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="308" x2="62" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="308" x2="67" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="308" x2="72" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="307.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="162" cy="311" r="2.3" fill="#3b82f6"/>
+<rect x="52" y="323" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="326" x2="57" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="326" x2="62" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="326" x2="67" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="326" x2="72" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="325.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="162" cy="329" r="2.3" fill="#3b82c4"/>
+<text x="110.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server 1</text>
+<text x="110.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.20.1.2 / 10.20.2.2</text>
+<rect x="232" y="276" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="244" y="287" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="249" y1="290" x2="249" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="254" y1="290" x2="254" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="259" y1="290" x2="259" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="264" y1="290" x2="264" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="274" y="289.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="354" cy="293" r="2.3" fill="#22c55e"/>
+<rect x="244" y="305" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="249" y1="308" x2="249" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="254" y1="308" x2="254" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="259" y1="308" x2="259" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="264" y1="308" x2="264" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="274" y="307.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="354" cy="311" r="2.3" fill="#3b82f6"/>
+<rect x="244" y="323" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="249" y1="326" x2="249" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="254" y1="326" x2="254" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="259" y1="326" x2="259" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="264" y1="326" x2="264" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="274" y="325.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="354" cy="329" r="2.3" fill="#3b82c4"/>
+<text x="302.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server 2</text>
+<text x="302.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.20.1.3 / 10.20.2.3</text>
+<rect x="448" y="276" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="460" y="287" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="290" x2="465" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="290" x2="470" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="290" x2="475" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="290" x2="480" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="289.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="570" cy="293" r="2.3" fill="#22c55e"/>
+<rect x="460" y="305" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="308" x2="465" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="308" x2="470" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="308" x2="475" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="308" x2="480" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="307.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="570" cy="311" r="2.3" fill="#3b82f6"/>
+<rect x="460" y="323" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="326" x2="465" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="326" x2="470" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="326" x2="475" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="326" x2="480" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="325.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="570" cy="329" r="2.3" fill="#3b82c4"/>
+<text x="518.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server 3</text>
+<text x="518.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.20.3.2 / 10.20.4.2</text>
+<rect x="640" y="276" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="652" y="287" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="657" y1="290" x2="657" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="290" x2="662" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="667" y1="290" x2="667" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="672" y1="290" x2="672" y2="296" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="682" y="289.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="293" r="2.3" fill="#22c55e"/>
+<rect x="652" y="305" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="657" y1="308" x2="657" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="308" x2="662" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="667" y1="308" x2="667" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="672" y1="308" x2="672" y2="314" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="682" y="307.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="311" r="2.3" fill="#3b82f6"/>
+<rect x="652" y="323" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="657" y1="326" x2="657" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="326" x2="662" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="667" y1="326" x2="667" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="672" y1="326" x2="672" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="682" y="325.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="329" r="2.3" fill="#3b82c4"/>
+<text x="710.0" y="366" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server 4</text>
+<text x="710.0" y="381" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.20.3.3 / 10.20.4.3</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Each server connects via two independent uplinks for redundancy, ECMP, or LACP</text>
 </svg>

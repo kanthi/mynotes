@@ -1,133 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="light" aria-label="DNS recursive resolution and iterative referral chain from Stub Resolver to Recursive Resolver cache check through Root, TLD, and Authoritative servers with numbered steps and TTL caching">
-  <defs>
-    <pattern id="grid-dns" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#15803d"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .sub { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; fill: #5c6b7a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .small { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.2px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; fill: #3d4f5f; }
-      .step { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9px; font-weight: 700; fill: #ffffff; }
-      .flow-q { fill: none; stroke: #3b82c4; stroke-width: 1.9; marker-end: url(#arr-blue); }
-      .flow-a { fill: none; stroke: #15803d; stroke-width: 1.8; stroke-dasharray: 5 3; marker-end: url(#arr-green); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-dns)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">DNS Recursive Resolution &amp; Iterative Referral Chain</text>
-  <text x="420" y="46" text-anchor="middle" class="sub">Stub asks Recursive Resolver (RD=1); on cache miss, resolver iteratively walks Root -&gt; TLD -&gt; Authoritative (RD=0) and caches by TTL</text>
-
-  <!-- Stub Resolver -->
-  <rect x="26" y="148" width="136" height="122" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="94" y="170" text-anchor="middle" class="label">Stub Resolver</text>
-  <text x="94" y="185" text-anchor="middle" class="mono">/etc/resolv.conf</text>
-  <rect x="38" y="198" width="112" height="58" rx="6" fill="#eef3f9" stroke="#d9e2ec"/>
-  <text x="94" y="214" text-anchor="middle" class="mono">App lookup:</text>
-  <text x="94" y="229" text-anchor="middle" class="mono">www.example.com</text>
-  <text x="94" y="245" text-anchor="middle" class="small">Type A · RD=1</text>
-
-  <!-- Recursive Resolver -->
-  <rect x="252" y="72" width="174" height="278" rx="12" fill="#eef3f9" stroke="#3b82c4" stroke-width="1.6"/>
-  <text x="339" y="94" text-anchor="middle" class="label">Recursive Resolver</text>
-  <text x="339" y="109" text-anchor="middle" class="mono">Unbound / 8.8.8.8</text>
-
-  <!-- Cache Check Box -->
-  <rect x="268" y="124" width="142" height="78" rx="8" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.3"/>
-  <text x="339" y="143" text-anchor="middle" class="label">1. TTL Cache Check</text>
-  <text x="339" y="159" text-anchor="middle" class="small">HIT -&gt; reply immediately</text>
-  <text x="339" y="173" text-anchor="middle" class="small">(AA=0, remaining TTL)</text>
-  <text x="339" y="190" text-anchor="middle" class="mono">MISS -&gt; iterate (RD=0)</text>
-
-  <!-- Cache Store Box -->
-  <rect x="268" y="222" width="142" height="110" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.3"/>
-  <text x="339" y="241" text-anchor="middle" class="label">2. Cache Populate</text>
-  <text x="339" y="258" text-anchor="middle" class="mono">.com NS (TTL 172800s)</text>
-  <text x="339" y="274" text-anchor="middle" class="mono">example.com NS + glue</text>
-  <text x="339" y="290" text-anchor="middle" class="mono">www A 93.184.216.34</text>
-  <text x="339" y="306" text-anchor="middle" class="small">Cached for TTL=300s</text>
-  <text x="339" y="321" text-anchor="middle" class="small">Next clients skip 2-7</text>
-
-  <!-- Right Column: Authoritative Hierarchy -->
-  <!-- Root -->
-  <rect x="598" y="72" width="216" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="612" y="92" class="label">Root Server (.)</text>
-  <text x="800" y="92" text-anchor="end" class="mono">a-m.root-servers</text>
-  <text x="612" y="110" class="mono">Knows TLD NS delegations</text>
-  <text x="612" y="126" class="small">Refers to .com NS + glue IPs</text>
-  <text x="612" y="140" class="small">Never recurses for clients</text>
-
-  <!-- TLD -->
-  <rect x="598" y="172" width="216" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="612" y="192" class="label">TLD Server (.com)</text>
-  <text x="800" y="192" text-anchor="end" class="mono">gtld-servers.net</text>
-  <text x="612" y="210" class="mono">Knows domain NS records</text>
-  <text x="612" y="226" class="small">Refers to ns1.example.com</text>
-  <text x="612" y="240" class="small">Supplies glue if in-bailiwick</text>
-
-  <!-- Authoritative -->
-  <rect x="598" y="272" width="216" height="78" rx="10" fill="#dbeafe" stroke="#3b82c4" stroke-width="1.5"/>
-  <text x="612" y="292" class="label">Authoritative Server</text>
-  <text x="800" y="292" text-anchor="end" class="mono">ns1.example.com</text>
-  <text x="612" y="310" class="mono">Zone owner: example.com</text>
-  <text x="612" y="326" class="mono">A 93.184.216.34 (TTL 300)</text>
-  <text x="612" y="340" class="small">Flags: AA=1 (Authoritative)</text>
-
-  <!-- Arrows: Stub <-> Recursive -->
-  <path class="flow-q" d="M162,180 H248"/>
-  <circle cx="180" cy="170" r="8" fill="#3b82c4"/><text x="180" y="173" text-anchor="middle" class="step">1</text>
-  <text x="208" y="173" text-anchor="middle" class="mono">RD=1?</text>
-
-  <path class="flow-a" d="M252,238 H166"/>
-  <circle cx="234" cy="252" r="8" fill="#15803d"/><text x="234" y="255" text-anchor="middle" class="step">8</text>
-  <text x="200" y="255" text-anchor="middle" class="mono">A + TTL</text>
-
-  <!-- Arrows: Recursive <-> Root -->
-  <path class="flow-q" d="M426,98 H594"/>
-  <circle cx="446" cy="88" r="8" fill="#3b82c4"/><text x="446" y="91" text-anchor="middle" class="step">2</text>
-  <text x="524" y="91" text-anchor="middle" class="mono">Q: www.example.com?</text>
-
-  <path class="flow-a" d="M598,124 H430"/>
-  <circle cx="576" cy="136" r="8" fill="#15803d"/><text x="576" y="139" text-anchor="middle" class="step">3</text>
-  <text x="502" y="139" text-anchor="middle" class="mono">Ref: .com NS + glue</text>
-
-  <!-- Arrows: Recursive <-> TLD -->
-  <path class="flow-q" d="M426,198 H594"/>
-  <circle cx="446" cy="188" r="8" fill="#3b82c4"/><text x="446" y="191" text-anchor="middle" class="step">4</text>
-  <text x="524" y="191" text-anchor="middle" class="mono">Q: www.example.com?</text>
-
-  <path class="flow-a" d="M598,224 H430"/>
-  <circle cx="576" cy="236" r="8" fill="#15803d"/><text x="576" y="239" text-anchor="middle" class="step">5</text>
-  <text x="502" y="239" text-anchor="middle" class="mono">Ref: ns1.example.com</text>
-
-  <!-- Arrows: Recursive <-> Auth -->
-  <path class="flow-q" d="M426,298 H594"/>
-  <circle cx="446" cy="288" r="8" fill="#3b82c4"/><text x="446" y="291" text-anchor="middle" class="step">6</text>
-  <text x="524" y="291" text-anchor="middle" class="mono">Q: www.example.com?</text>
-
-  <path class="flow-a" d="M598,324 H430"/>
-  <circle cx="576" cy="336" r="8" fill="#15803d"/><text x="576" y="339" text-anchor="middle" class="step">7</text>
-  <text x="502" y="339" text-anchor="middle" class="mono">93.184.216.34 (AA=1)</text>
-
-  <!-- Bottom Summary Banner -->
-  <rect x="26" y="366" width="788" height="32" rx="8" fill="#eef3f9" stroke="#d9e2ec"/>
-  <text x="420" y="385" text-anchor="middle" class="mono">Cache HIT path: Steps 1 -&gt; 8 only (sub-ms)  |  Cache MISS path: Steps 1 -&gt; 2..7 -&gt; 8 (cached per record TTL)</text>
-
-  <!-- Footer Legend -->
-  <line x1="36" y1="416" x2="64" y2="416" stroke="#3b82c4" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="72" y="419" class="sub">DNS Query (RD=1 stub / RD=0 iterative)</text>
-  <line x1="316" y1="416" x2="344" y2="416" stroke="#15803d" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-green)"/>
-  <text x="352" y="419" class="sub">Referral or Answer Response</text>
-  <rect x="546" y="410" width="14" height="10" rx="2" fill="#dcfce7" stroke="#86efac"/>
-  <text x="566" y="419" class="sub">TTL Cache Layer</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="DNS recursive resolution and iterative referral chain from Stub Resolver to Recursive Resolver cache check through Root, TLD, and Authoritative servers with numbered steps and TTL caching" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">DNS Recursive Resolution &amp; Iterative Referral Chain</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Stub asks Recursive Resolver once; Resolver iterates Root -&gt; TLD -&gt; Authoritative and caches TTL</text>
+<path d="M 164 223 H 240" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="164.0" y="184.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="202" y="203.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">1. RD=1</text>
+<path d="M 380 202 H 460 V 111 H 580" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="409.0" y="76.0" width="132" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="475" y="95.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">2. iter -&gt; Root</text>
+<path d="M 380 223 H 580" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="417.5" y="186.0" width="125" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="480" y="205.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">3. iter -&gt; TLD</text>
+<path d="M 380 244 H 460 V 347 H 580" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="409.0" y="352.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="475" y="371.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">4. answer + TTL</text>
+<rect x="32" y="185" width="132" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 32 203 L 32 194 Q 32 185 41 185 L 155 185 Q 164 185 164 194 L 164 203 Z" fill="#e8eef5"/>
+<line x1="32" y1="203" x2="164" y2="203" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="44" cy="194" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="54" cy="194" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="64" cy="194" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="42" y="219" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ dig www.lab.ex</text>
+<text x="42" y="234" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  +recurse (RD=1)</text>
+<text x="98.0" y="277" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Stub Resolver</text>
+<text x="98.0" y="292" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">/etc/resolv.conf</text>
+<rect x="240" y="185" width="140" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="252" y="196" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="257" y1="199" x2="257" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="262" y1="199" x2="262" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="267" y1="199" x2="267" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="272" y1="199" x2="272" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="282" y="198.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="362" cy="202" r="2.3" fill="#22c55e"/>
+<rect x="252" y="214" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="257" y1="217" x2="257" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="262" y1="217" x2="262" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="267" y1="217" x2="267" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="272" y1="217" x2="272" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="282" y="216.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="362" cy="220" r="2.3" fill="#3b82f6"/>
+<rect x="252" y="232" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="257" y1="235" x2="257" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="262" y1="235" x2="262" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="267" y1="235" x2="267" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="272" y1="235" x2="272" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="282" y="234.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="362" cy="238" r="2.3" fill="#3b82c4"/>
+<text x="310.0" y="277" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Recursive Resolver</text>
+<text x="310.0" y="292" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Unbound (cache+TTL)</text>
+<rect x="580" y="76" width="150" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="592" y="87" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="90" x2="597" y2="96" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="90" x2="602" y2="96" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="90" x2="607" y2="96" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="90" x2="612" y2="96" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="89.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="93" r="2.3" fill="#22c55e"/>
+<rect x="592" y="105" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="108" x2="597" y2="114" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="108" x2="602" y2="114" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="108" x2="607" y2="114" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="108" x2="612" y2="114" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="107.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="111" r="2.3" fill="#3b82f6"/>
+<rect x="592" y="123" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="126" x2="597" y2="132" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="126" x2="602" y2="132" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="126" x2="607" y2="132" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="126" x2="612" y2="132" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="125.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="129" r="2.3" fill="#7c3aed"/>
+<text x="655.0" y="162" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">1. Root Server (.)</text>
+<text x="655.0" y="177" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">refers .example TLD</text>
+<rect x="580" y="194" width="150" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="592" y="205" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="208" x2="597" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="208" x2="602" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="208" x2="607" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="208" x2="612" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="207.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="211" r="2.3" fill="#22c55e"/>
+<rect x="592" y="223" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="226" x2="597" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="226" x2="602" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="226" x2="607" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="226" x2="612" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="225.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="229" r="2.3" fill="#3b82f6"/>
+<rect x="592" y="241" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="244" x2="597" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="244" x2="602" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="244" x2="607" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="244" x2="612" y2="250" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="243.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="247" r="2.3" fill="#b7791f"/>
+<text x="655.0" y="280" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">2. TLD Server (.ex)</text>
+<text x="655.0" y="295" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">refers ns1.lab.ex</text>
+<rect x="580" y="312" width="150" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="592" y="323" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="326" x2="597" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="326" x2="602" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="326" x2="607" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="326" x2="612" y2="332" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="325.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="329" r="2.3" fill="#22c55e"/>
+<rect x="592" y="341" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="344" x2="597" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="344" x2="602" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="344" x2="607" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="344" x2="612" y2="350" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="343.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="347" r="2.3" fill="#3b82f6"/>
+<rect x="592" y="359" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="597" y1="362" x2="597" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="602" y1="362" x2="602" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="607" y1="362" x2="607" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="612" y1="362" x2="612" y2="368" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="622" y="361.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="712" cy="365" r="2.3" fill="#2f855a"/>
+<text x="655.0" y="398" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">3. Authoritative NS</text>
+<text x="655.0" y="413" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">returns A + TTL</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Subsequent queries hit the recursive resolver cache until the record TTL expires</text>
 </svg>

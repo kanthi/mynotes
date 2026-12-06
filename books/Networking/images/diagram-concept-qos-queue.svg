@@ -1,1 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" role="img" aria-label="Packets enter a finite queue, then a token bucket shaper controls their departure rate; packets may be dropped when the queue fills"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#7a8fa6" stroke-width="1.4"/></marker></defs><g stroke="#7a8fa6" stroke-width="2" fill="none"><rect x="150" y="50" width="185" height="75" rx="10"/><rect x="410" y="50" width="175" height="75" rx="10"/><path d="M35 87H150 M335 87H410 M585 87H685 M243 125V157" marker-end="url(#arrow)"/></g><g fill="#7a8fa6" font-family="sans-serif" text-anchor="middle" font-size="14"><text x="90" y="70">arrivals</text><text x="242" y="82">finite queue</text><text x="242" y="103">delay / backlog</text><text x="497" y="82">token bucket</text><text x="497" y="103">rate + burst</text><text x="635" y="70">departures</text><text x="305" y="158">drops if full</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Packets enter a finite queue, then a token bucket shaper controls their departure rate; packets may be dropped when the queue fills" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">QoS: Finite Queue, Token Bucket Shaper &amp; Tail Drop</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Microbursts fill the bounded buffer; tokens pace egress rate to line speed</text>
+<path d="M 162 187 H 215" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="150.0" y="147.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="188" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">burst</text>
+<path d="M 307 240 V 308" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="226.5" y="258.0" width="161" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="307" y="277.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">if full (tail-drop)</text>
+<path d="M 400 187 H 468" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="396.0" y="147.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="434" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">dequeue</text>
+<path d="M 584 187 H 654" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="581.0" y="147.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="619" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">shaped</text>
+<rect x="36" y="150" width="126" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="48" y="161" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="53" y1="164" x2="53" y2="170" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="58" y1="164" x2="58" y2="170" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="63" y1="164" x2="63" y2="170" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="68" y1="164" x2="68" y2="170" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="78" y="163.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="144" cy="167" r="2.3" fill="#22c55e"/>
+<rect x="48" y="179" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="53" y1="182" x2="53" y2="188" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="58" y1="182" x2="58" y2="188" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="63" y1="182" x2="63" y2="188" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="68" y1="182" x2="68" y2="188" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="78" y="181.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="144" cy="185" r="2.3" fill="#3b82f6"/>
+<rect x="48" y="197" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="53" y1="200" x2="53" y2="206" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="58" y1="200" x2="58" y2="206" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="63" y1="200" x2="63" y2="206" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="68" y1="200" x2="68" y2="206" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="78" y="199.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="144" cy="203" r="2.3" fill="#3b82c4"/>
+<text x="99.0" y="240" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Ingress Burst</text>
+<text x="99.0" y="255" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">rate &gt; link</text>
+<rect x="215" y="136" width="185" height="102" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="307.5" y="158" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="12" font-weight="700" fill="#2a3542">Finite Queue (B bytes)</text>
+<rect x="231" y="174" width="26" height="42" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="244.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">pkt</text>
+<rect x="263" y="174" width="26" height="42" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="276.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">pkt</text>
+<rect x="295" y="174" width="26" height="42" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="308.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">pkt</text>
+<rect x="327" y="174" width="26" height="42" rx="4" fill="#e1effa" stroke="#3b82c4" stroke-width="1.2"/>
+<text x="340.0" y="199" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">pkt</text>
+<rect x="359" y="174" width="26" height="42" rx="4" fill="#e8eef5" stroke="#cbd5e1" stroke-width="1.2"/>
+<rect x="468" y="149" width="116" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="526.0" cy="187.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="526.0" cy="187.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="535.0" y1="187.0" x2="542.0" y2="187.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="526.0" y1="196.0" x2="526.0" y2="203.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="517.0" y1="187.0" x2="510.0" y2="187.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="526.0" y1="178.0" x2="526.0" y2="171.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="526.0" y="241" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Token Bucket</text>
+<text x="526.0" y="256" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">rate r, burst b</text>
+<rect x="654" y="155" width="130" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="664" y="165" width="110" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="672" cy="172" r="2.5" fill="#22c55e"/>
+<circle cx="681" cy="172" r="2.5" fill="#2f855a"/>
+<rect x="666.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="684.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="702.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="720.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="738.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="756.0" y="187" width="16.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="719.0" y="235" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Egress Link</text>
+<text x="719.0" y="250" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">paced &lt;= r bps</text>
+<rect x="237" y="308" width="140" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 237 326 L 237 317 Q 237 308 246 308 L 368 308 Q 377 308 377 317 L 377 326 Z" fill="#e8eef5"/>
+<line x1="237" y1="326" x2="377" y2="326" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="249" cy="317" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="259" cy="317" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="269" cy="317" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="247" y="342" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">DROP (tail-drop)</text>
+<text x="247" y="357" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">qlen == limit</text>
+<text x="247" y="372" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">qdisc drops++</text>
+<text x="307.0" y="394" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Congestion Drop</text>
+<text x="307.0" y="409" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">buffer full</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Queueing delay ≈ Q_bytes × 8 / rate_bps; sustained overload causes bufferbloat or tail drops</text>
+</svg>

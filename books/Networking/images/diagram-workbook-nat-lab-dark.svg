@@ -1,11 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" role="img" aria-label="Linux source NAT lab">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/></pattern><style>.title{font:700 17px sans-serif;fill:#e8eef5}.label{font:600 13px sans-serif;fill:#e8eef5}.small{font:11px sans-serif;fill:#9aa8b8}.ip{font:9px monospace;fill:#c5d0dc}.link{stroke:#60a5fa;stroke-width:2;fill:none}.node{fill:#2a3140;stroke:#6b7c90;stroke-width:1.6}.slot{fill:#363d4a}.bubble{fill:#332a42;stroke:#8b7aa8}</style></defs>
-<rect width="720" height="410" rx="16" fill="#1c2129"/><rect width="720" height="410" rx="16" fill="url(#grid)"/><rect x="8" y="8" width="704" height="394" rx="12" fill="none" stroke="#3a4452"/><text x="360" y="32" text-anchor="middle" class="title">Linux source NAT lab</text>
-<path class="link" d="M115 165 L360 165"/>
-<rect class="bubble" x="194.8" y="152.0" width="85.39999999999999" height="20" rx="10"/><text class="ip" x="237.5" y="166.0" text-anchor="middle">172.16.10.0/24</text>
-<path class="link" d="M360 165 L605 165"/>
-<rect class="bubble" x="439.8" y="152.0" width="85.39999999999999" height="20" rx="10"/><text class="ip" x="482.5" y="166.0" text-anchor="middle">203.0.113.0/24</text>
-<rect class="node" x="33" y="140" width="164" height="50" rx="8"/><rect class="slot" x="42" y="174" width="146" height="7" rx="2"/><text class="label" x="115" y="158" text-anchor="middle">inside</text><text class="small" x="115" y="170" text-anchor="middle">172.16.10.10/24</text>
-<rect class="node" x="278" y="140" width="164" height="50" rx="8"/><rect class="slot" x="287" y="174" width="146" height="7" rx="2"/><text class="label" x="360" y="158" text-anchor="middle">gw · Linux</text><text class="small" x="360" y="170" text-anchor="middle">eth1 .1 · eth2 .1</text>
-<rect class="node" x="523" y="140" width="164" height="50" rx="8"/><rect class="slot" x="532" y="174" width="146" height="7" rx="2"/><text class="label" x="605" y="158" text-anchor="middle">outside</text><text class="small" x="605" y="170" text-anchor="middle">203.0.113.10/24</text>
-<text class="small" x="360" y="390" text-anchor="middle">Separate from the VLAN ACL lab; masquerade on gw eth2.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Linux source NAT lab" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Lab Workbook: Linux Source NAT (MASQUERADE)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Alpine host inside (172.16.10.10) masqueraded behind gw eth2 (203.0.113.1) toward outside (203.0.113.10)</text>
+<path d="M 208 164 H 336" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="202.0" y="107.0" width="140" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="272" y="126.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">src 172.16.10.10</text>
+<text x="272" y="140.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">dst 203.0.113.10</text>
+<path d="M 484 164 H 612" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="478.0" y="107.0" width="140" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="548" y="126.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SNAT 203.0.113.1</text>
+<text x="548" y="140.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(MASQUERADE)</text>
+<rect x="40" y="124" width="168" height="80" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 40 142 L 40 133 Q 40 124 49 124 L 199 124 Q 208 124 208 133 L 208 142 Z" fill="#363d4a"/>
+<line x1="40" y1="142" x2="208" y2="142" stroke="#475569" stroke-width="0.9"/>
+<circle cx="52" cy="133" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="133" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="133" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="158" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">eth1: 172.16.10.10/24</text>
+<text x="50" y="173" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">gw: 172.16.10.1</text>
+<text x="50" y="188" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">ping 203.0.113.10</text>
+<text x="124.0" y="220" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">inside (Alpine)</text>
+<text x="124.0" y="235" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Private LAN</text>
+<rect x="336" y="128" width="148" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="164.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 398.0 164.0 H 422.0 M 410.0 152.0 V 176.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="350" cy="140" r="2.2" fill="#4ade80"/>
+<circle cx="358" cy="140" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">gw (Linux NAT)</text>
+<text x="410.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ip_forward=1 · eth1/2</text>
+<rect x="612" y="126" width="168" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="624" y="137" width="144" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="629" y1="140" x2="629" y2="146" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="634" y1="140" x2="634" y2="146" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="639" y1="140" x2="639" y2="146" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="140" x2="644" y2="146" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="654" y="139.5" width="94" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="762" cy="143" r="2.3" fill="#4ade80"/>
+<rect x="624" y="155" width="144" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="629" y1="158" x2="629" y2="164" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="634" y1="158" x2="634" y2="164" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="639" y1="158" x2="639" y2="164" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="158" x2="644" y2="164" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="654" y="157.5" width="94" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="762" cy="161" r="2.3" fill="#60a5fa"/>
+<rect x="624" y="173" width="144" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="629" y1="176" x2="629" y2="182" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="634" y1="176" x2="634" y2="182" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="639" y1="176" x2="639" y2="182" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="176" x2="644" y2="182" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="654" y="175.5" width="94" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="762" cy="179" r="2.3" fill="#4ade80"/>
+<text x="696.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">outside (Alpine)</text>
+<text x="696.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">eth1: 203.0.113.10/24</text>
+<rect x="90" y="278" width="640" height="118" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="104" y="267" width="212" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="210.0" y="281.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">LINUX IPTABLES POSTROUTING</text>
+<text x="112" y="308" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Stateful Source Translation on Egress Interface eth2</text>
+<text x="112" y="326" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">iptables -t nat -A POSTROUTING -o eth2 -j MASQUERADE</text>
+<text x="112" y="345" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">tcpdump -ni eth1 icmp on outside shows source 203.0.113.1 (not 172.16.10.10)</text>
+<text x="112" y="360" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Deleting MASQUERADE breaks ping: outside has no return route to 172.16.10.0/24</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Lab A tests inbound SVI ACLs on cEOS; Lab B demonstrates Linux MASQUERADE on gw</text>
+</svg>

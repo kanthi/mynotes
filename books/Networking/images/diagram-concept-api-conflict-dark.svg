@@ -1,1 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" color-scheme="dark" aria-label="Clients A and B read version one; A updates to version two; B's stale write is rejected and B reads the current version"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#a8bfd6" stroke-width="1.3"/></marker></defs><g fill="none" stroke="#a8bfd6" stroke-width="2"><rect x="20" y="76" width="130" height="60" rx="10"/><rect x="205" y="76" width="130" height="60" rx="10"/><rect x="390" y="76" width="130" height="60" rx="10"/><rect x="575" y="76" width="125" height="60" rx="10"/><path d="M150 106H205M335 106H390M520 106H575" marker-end="url(#arrow)"/></g><g fill="#a8bfd6" font-family="sans-serif" text-anchor="middle" font-size="14"><text x="85" y="102">A and B</text><text x="85" y="121">read v1</text><text x="270" y="102">A writes</text><text x="270" y="121">v2</text><text x="455" y="102">B sends v1</text><text x="455" y="121">412 conflict</text><text x="637" y="102">B rereads</text><text x="637" y="121">and reviews</text><text x="360" y="183">Conditional update prevents a stale overwrite</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Clients A and B read version one; A updates to version two; B&#x27;s stale write is rejected and B reads the current version" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Conditional API Updates Prevent Stale Overwrites</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Optimistic concurrency via ETag / If-Match rejects Client B&#x27;s stale write so Client A&#x27;s change is preserved</text>
+<path d="M 200 112 H 410 V 180" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="181.0" y="83.0" width="248" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="305" y="102.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. GET -&gt; ETag v1</text>
+<text x="305" y="116.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">2. PUT If-Match: v1 -&gt; 200 (v2)</text>
+<path d="M 480 217 H 620" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="505.5" y="173.0" width="89" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="550" y="192.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">CAS Write</text>
+<text x="550" y="206.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">v1 -&gt; v2</text>
+<path d="M 200 302 H 340 V 235" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="180.0" y="273.0" width="190" height="46" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="275" y="292.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3. PUT If-Match: v1</text>
+<text x="275" y="306.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">412 Precondition Failed</text>
+<path d="M 410 296 V 358 H 200" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="210.0" y="342.0" width="190" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="305" y="361.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">4. Re-read current (v2)</text>
+<rect x="50" y="84" width="150" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 50 102 L 50 93 Q 50 84 59 84 L 191 84 Q 200 84 200 93 L 200 102 Z" fill="#363d4a"/>
+<line x1="50" y1="102" x2="200" y2="102" stroke="#475569" stroke-width="0.9"/>
+<circle cx="62" cy="93" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="72" cy="93" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="82" cy="93" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="60" y="118" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">GET /cfg -&gt; v1</text>
+<text x="60" y="133" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">PUT If-Match: v1</text>
+<text x="125.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client A</text>
+<text x="125.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Wins update -&gt; v2</text>
+<rect x="50" y="278" width="150" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 50 296 L 50 287 Q 50 278 59 278 L 191 278 Q 200 278 200 287 L 200 296 Z" fill="#363d4a"/>
+<line x1="50" y1="296" x2="200" y2="296" stroke="#475569" stroke-width="0.9"/>
+<circle cx="62" cy="287" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="72" cy="287" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="82" cy="287" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="60" y="312" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">GET /cfg -&gt; v1</text>
+<text x="60" y="327" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">PUT If-Match: v1</text>
+<text x="125.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client B</text>
+<text x="125.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Stale write rejected</text>
+<rect x="340" y="180" width="140" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="352" y="191" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="194" x2="357" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="194" x2="362" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="194" x2="367" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="194" x2="372" y2="200" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="193.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="197" r="2.3" fill="#4ade80"/>
+<rect x="352" y="209" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="212" x2="357" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="212" x2="362" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="212" x2="367" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="212" x2="372" y2="218" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="211.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="215" r="2.3" fill="#60a5fa"/>
+<rect x="352" y="227" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="230" x2="357" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="230" x2="362" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="230" x2="367" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="230" x2="372" y2="236" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="229.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="233" r="2.3" fill="#a78bfa"/>
+<text x="410.0" y="270" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">API Server</text>
+<text x="410.0" y="285" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ETag / Version Check</text>
+<path d="M 620 189 L 620 245 A 65.0 11 0 0 0 750 245 L 750 189 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 620 208.6 A 65.0 9.35 0 0 0 750 208.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 620 228.2 A 65.0 9.35 0 0 0 750 228.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="685.0" cy="189" rx="65.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="685.0" y="272" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Config Store</text>
+<text x="685.0" y="287" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Current: v2</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">If-Match enforces compare-and-swap semantics over HTTP so concurrent automation never silently clobbers state</text>
+</svg>

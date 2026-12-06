@@ -4,118 +4,86 @@ title: '19. End-to-End Walkthrough: How a Host Gets Online'
 
 # End-to-End Walkthrough: How a Host Gets Online
 
-Putting every foundational protocol together: what actually happens on the wire between plugging in an Ethernet cable (or associating with a Wi-Fi SSID) and rendering `https://example.com` in a browser? Instead of viewing Link, IP, ARP/ND, DNS, TCP, TLS, and HTTP in isolation, this chapter traces the exact state transitions, header mutations, and failure points of a single host coming online.
+Bringing a fresh host onto an Ethernet network and passing its first application packet requires a strict dependency chain: physical link negotiation, Layer 2 attachment, Layer 3 address assignment and conflict detection, default gateway and DNS provisioning, neighbor MAC resolution, and—on private networks—stateful NAT tracking.
 
-![End-to-End Sequence: How a Host Gets Online](../../images/diagram-host-online-sequence.svg)
+![End-to-end sequence of a host coming online from link-up to first web request](../../images/diagram-host-online-sequence.svg)
 
-## Learning goals
+## Phase 1: Physical Link and Layer 2 Attachment
 
-By the end of this chapter you can:
-
-- Trace the complete sequence from physical link-up through DHCPv4/SLAAC, ARP/ND, DNS, TCP/QUIC, TLS 1.3, and HTTP
-- Distinguish which header fields stay constant end-to-end (`Src`/`Dst` IP, TCP ports) vs. which change at every L3 hop (`Src`/`Dst` MAC, TTL/Hop Limit) or NAT gateway
-- Compare the IPv4 (`DORA` + ARP) and IPv6 (`RS`/`RA` SLAAC + DAD + Neighbor Solicitation) bootstrap paths
-- Pinpoint which phase failed using `ip`, `resolvectl`, `ss`, and `tcpdump`
-
-## Phase 1: Physical Link, L2 Access, and IP Bootstrap
-
-Before a single IP packet can leave the NIC, Layer 1 and Layer 2 must establish carrier and network access:
-
-1. **Physical Link & L2 Port Admission:**
-   - **Wired Ethernet:** Auto-negotiation settles link speed and duplex (e.g., 1000BASE-T full-duplex), and the switch runs Spanning Tree (edge/PortFast skips the 30-second listening/learning delay) and optional 802.1X EAPOL authentication before opening the port.
-   - **Wireless (802.11):** The client completes Beacon/Probe discovery, Open/SAE authentication, Association, and the WPA2/WPA3 4-way handshake before the AP unblocks data frames.
-2. **IPv4 Bootstrap — DHCP `DORA` (UDP `68 -> 67`):**
-   - Having no IP yet, the host sends **DHCP Discover** from `0.0.0.0:68` to `255.255.255.255:67` inside a broadcast Ethernet frame (`FF:FF:FF:FF:FF:FF`).
-   - If the DHCP server sits in another subnet, the first-hop router's relay agent (`ip helper-address` / `dhcrelay`) intercepts the broadcast and forwards it as unicast to the central DHCP server (setting `giaddr` so the server picks the right pool).
-   - **Offer → Request → Ack:** The server leases `10.0.0.42/24`, default gateway `10.0.0.1`, recursive DNS resolver `10.0.0.53`, and lease timer (`T1`/`T2`). The host performs a quick **ARP Probe** (RFC 5227) to ensure `10.0.0.42` is not already claimed on the LAN.
-3. **IPv6 Bootstrap (Parallel Path) — SLAAC & DAD:**
-   - The host immediately generates an IPv6 link-local address (`fe80::/64`) and sends an **ICMPv6 Neighbor Solicitation** for its own tentative address (**Duplicate Address Detection — DAD**) to verify uniqueness.
-   - It sends a **Router Solicitation (`ff02::2`)**; the router replies with a **Router Advertisement (`ff02::1`)** carrying the `/64` prefix, gateway link-local address, MTU, and `M`/`O` flags indicating whether DHCPv6 supplies addresses or DNS options (RDNSS can also carry DNS directly in the RA).
-
-## Phase 2: Route Lookup and Local Gateway Resolution (ARP / ND)
-
-Suppose the host needs to reach `10.0.0.53` (same subnet) or `93.184.216.34` (remote Internet host):
-
-1. **Longest Prefix Match (`ip route get`):**
-   - For `93.184.216.34`, the kernel consults its routing table (`main`), misses the `10.0.0.0/24` connected route, and matches `default via 10.0.0.1 dev eth0`.
-   - Notice: the **destination IP** in the packet remains `93.184.216.34`, while the **next-hop IP** for Layer 2 resolution is `10.0.0.1`.
-2. **ARP / Neighbor Discovery:**
-   - The host checks its neighbor cache (`ip neigh`). If `10.0.0.1` has no entry, it broadcasts an **ARP Request** (`Who has 10.0.0.1? Tell 10.0.0.42`) or, on IPv6, a solicited-node multicast **Neighbor Solicitation**.
-   - The router replies with a unicast **ARP Reply** containing its interface MAC (`00:11:22:33:44:55`), which the host caches in `REACHABLE` state.
-
-## Phase 3: DNS Resolution (`UDP/53`, DoT, or DoH)
-
-Before calling `connect()`, the browser invokes `getaddrinfo("example.com")`:
-
-1. **Local Cache & `/etc/hosts`:** The OS checks `/etc/hosts`, mDNS (for `.local`), and the local stub resolver cache (`systemd-resolved` on `127.0.0.53`).
-2. **Recursive Query:** On a cache miss, the stub sends `A` and `AAAA` queries (typically over UDP port 53, or DoT TCP/853 / DoH HTTPS/443) to `10.0.0.53`.
-3. **Iterative Walk (when the resolver's cache is cold):** The recursive resolver queries a Root nameserver (`.`) → `.com` TLD nameserver → `example.com` authoritative nameserver, validates DNSSEC signatures if configured, and caches the answer up to its TTL.
-4. **Happy Eyeballs (RFC 8305):** When both `AAAA` and `A` records return, modern browsers race IPv6 first and start IPv4 after a ~250 ms connection attempt delay, selecting whichever completes the handshake first.
-
-## Phase 4: Transport, NAT, TLS 1.3, and HTTP
-
-Once the browser has `93.184.216.34:443`, packets cross multiple Layer 2 segments and Layer 3 routers:
-
-| Field / Layer | Host NIC Outbound | After Home / Edge NAT Router | Across ISP Core Routers | Web Server NIC Inbound |
-|---|---|---|---|---|
-| **Src MAC** | Host NIC MAC | Edge WAN MAC | Previous hop router MAC | Last-hop router MAC |
-| **Dst MAC** | Gateway LAN MAC (`10.0.0.1`) | ISP Next-Hop MAC | Next hop router MAC | Server NIC MAC |
-| **Src IP** | `10.0.0.42` (RFC 1918) | Public WAN IP (SNAT) | Public WAN IP | Public WAN IP |
-| **Dst IP** | `93.184.216.34` | `93.184.216.34` | `93.184.216.34` | `93.184.216.34` |
-| **Src Port** | Ephemeral (e.g. `51432`) | Translated port (e.g. `40918`) | `40918` | `40918` |
-| **IP TTL** | `64` | `63` | Decrements by 1 per hop | `64 - hops` |
-
-1. **TCP 3-Way Handshake (`1 RTT`):** Client sends `SYN` (advertising MSS, e.g. `1460`, SACK Permitted, and Window Scale) → Server replies `SYN-ACK` → Client sends `ACK`. (If using HTTP/3 over QUIC, the transport handshake and TLS 1.3 handshake are combined into a single `1 RTT` UDP exchange.)
-2. **TLS 1.3 Handshake (`1 RTT`):** Client sends `ClientHello` with **SNI** (`example.com`), **ALPN** (`h2, http/1.1`), and an ECDHE `key_share`. Server responds with `ServerHello`, encrypted X.509 certificate chain, `CertificateVerify`, and `Finished`. Both sides now derive symmetric AEAD keys.
-3. **HTTP/2 Request & Response (`1 RTT`):** The browser sends a multiplexed `HEADERS` frame (`GET / HTTP/2`) inside the TLS stream. The server responds with `200 OK` and HTML payload, which triggers subsequent parallel requests for CSS/JS/images over the same single TCP+TLS connection.
-
-> [!NOTE]
-> Look at the round-trip budget for a cold load over TCP + TLS 1.3 + HTTP/2: **1 RTT** (TCP) + **1 RTT** (TLS 1.3) + **1 RTT** (HTTP `GET`) = **3 RTT** after DNS completes. HTTP/3 (QUIC) + TLS 1.3 collapses transport and crypto setup into **1 RTT** (or **0 RTT** on resumption).
-
-## Failure Isolation Matrix
-
-| Symptom | Likely Broken Phase | Command to Verify |
-|---|---|---|
-| `NO-CARRIER` on interface | Phase 1 (cable, SFP, switchport admin down, 802.1X reject) | `ip -br link show` / `ethtool eth0` |
-| Link `UP`, no IPv4 or `169.254.x.x` | Phase 1 (DHCP server unreachable, VLAN mismatch, missing relay) | `tcpdump -ni eth0 port 67 or port 68` |
-| Has IP, cannot reach gateway | Phase 2 (ARP blocked, DAI drop, wrong subnet mask) | `ip neigh show` / `arping -I eth0 10.0.0.1` |
-| Can ping `1.1.1.1`, fails `curl https://example.com` | Phase 3 (DNS resolver down, UDP/53 blocked, DNSSEC SERVFAIL) | `dig @10.0.0.53 example.com` / `resolvectl status` |
-| `SYN_SENT` hangs forever | Phase 4 (firewall drop, asymmetric routing, missing return NAT) | `ss -tan state syn-sent` / `mtr -T -P 443 93.184.216.34` |
-| TCP connects, TLS hangs after `ClientHello` | Phase 4 (PMTUD black hole dropping large `Certificate` flight) | `curl -vk --max-time 5 https://example.com` |
-
-## Observe Every Phase Live
-
-Run a single capture before renewing DHCP and fetching a page:
+1. **Link Up (`LOWER_UP`)**: When a cable is plugged in or a virtual NIC attaches, PHY auto-negotiation (IEEE 802.3 Clause 28/73) agrees on speed, duplex, and FEC. The kernel transitions the interface from `NO-CARRIER` to `LOWER_UP`.
+2. **Port Access Control (Optional 802.1X)**: On enterprise access switches, the port starts in an unauthorized state allowing only EAPoL frames (`EtherType 0x888e`). The host's `wpa_supplicant` authenticates via EAP-TLS before the switch opens the VLAN.
+3. **Spanning Tree Convergence**: If the switch port lacks `portfast` / `edge` configuration, STP holds the port in `DISCARDING`/`LEARNING` for 30 seconds before forwarding frames—long enough for early DHCP requests to time out.
 
 ```bash
-# Watch DHCP, ARP, ICMPv6 ND, DNS, and TCP SYN/FIN in one capture
-sudo tcpdump -i eth0 -nn \
-  'port 67 or port 68 or arp or icmp6 or port 53 or (tcp[tcpflags] & (tcp-syn|tcp-fin) != 0)'
+# Verify physical link state, speed, duplex, and carrier transitions
+ip -s link show dev eth0
+ethtool eth0 | grep -E 'Speed:|Duplex:|Link detected:'
 ```
 
-Check local host state at each layer in parallel:
+## Phase 2: IPv4 Bootstrap (DHCP DORA + ACD)
+
+Without a static IP, an IPv4 host runs DHCP (UDP client port `68` -> server port `67`) using broadcast (`255.255.255.255` and `ff:ff:ff:ff:ff:ff`):
+
+1. **`DHCPDISCOVER`**: Client broadcasts a request for configuration, including its MAC address and Parameter Request List (Option 55: subnet mask, router, DNS servers, domain search, MTU).
+2. **`DHCPOFFER`**: One or more DHCP servers (or local L3 relays forwarding via `giaddr`) offer an available lease, e.g., `192.168.10.42/24`, gateway `192.168.10.1`, DNS `192.168.10.1`.
+3. **`DHCPREQUEST`**: Client broadcasts acceptance of one specific server's offer (Option 54 Server Identifier) so other servers release their tentative reservations.
+4. **`DHCPACK`**: Server commits the lease and returns lease duration (`T1` renewal at 50%, `T2` rebinding at 87.5%).
+5. **Address Conflict Detection (RFC 5227)**: Before binding `192.168.10.42`, the host sends **ARP Probes** (sender IP `0.0.0.0`, target IP `192.168.10.42`) to confirm no other host already holds that address, followed by **ARP Announcements** (gratuitous ARP) to update switch/router caches.
+
+## Phase 3: IPv6 Bootstrap (RS / RA / SLAAC and DAD)
+
+IPv6 bootstrap runs over ICMPv6 without broadcast:
+
+1. **Link-Local Address**: The host immediately derives an `fe80::/64` address from its interface identifier (RFC 7217 stable opaque IIDs on modern Linux/macOS, not raw EUI-64 MACs) and joins solicited-node multicast `ff02::1:ffXX:XXXX`.
+2. **Duplicate Address Detection (DAD)**: The host sends a Neighbor Solicitation (NS) for its tentative `fe80::...` address with source `::`. If no Neighbor Advertisement (NA) replies, the link-local address becomes `preferred`.
+3. **Router Solicitation (RS) -> Router Advertisement (RA)**: The host sends an RS to `ff02::2` (all-routers multicast). The local router replies with an RA containing:
+   - Global prefix(es) (e.g., `2001:db8:10::/64`) with `A` (autonomous SLAAC) flag.
+   - `M` (Managed) and `O` (Other) flags indicating whether to run stateful DHCPv6 for addresses or stateless DHCPv6 for options.
+   - Recursive DNS Server (**RDNSS**, RFC 8106) and Search List (**DNSSL**) options.
+   - Router lifetime and link MTU.
+4. **Global DAD**: The host forms its global IPv6 address(es) (plus RFC 8981 temporary privacy addresses for outbound connections) and runs DAD again before using them.
 
 ```bash
-# 1. Link & assigned IPv4/IPv6 addresses
-ip -br addr show dev eth0
-
-# 2. Route lookup for a remote destination (confirms source IP and gateway)
-ip route get 93.184.216.34
-
-# 3. Neighbor cache state for the default gateway
-ip neigh show dev eth0
-
-# 4. Active resolver configuration and DNS lookup
-resolvectl status 2>/dev/null || cat /etc/resolv.conf
-dig +short example.com A example.com AAAA
-
-# 5. Live TCP socket state, negotiated MSS, congestion window, and RTT
-ss -tin '( dport = :443 )'
+# Inspect assigned IPv4/IPv6 addresses, tentative/dadfailed flags, and lifetimes
+ip -4 addr show dev eth0
+ip -6 addr show dev eth0
 ```
 
-## Related reading
+## Phase 4: Routing Table and DNS Configuration
 
-- [Packets, Frames, Encapsulation](03-packets-frames-encapsulation.md)
-- [ARP, ND, and Local Resolution](07-arp-nd-and-local-resolution.md)
-- [From a URL to a Web Response](15-from-a-url-to-a-web-response.md)
-- [Happy Eyeballs: Racing IPv6 and IPv4](../08-transport-and-applications/07-happy-eyeballs-v2-v3.md)
+Network managers (`systemd-networkd`, `NetworkManager`, `netplan`) apply the received parameters to the kernel and local resolver:
+
+```bash
+# Inspect IPv4 and IPv6 routing tables
+ip -4 route show
+ip -6 route show
+
+# Inspect active DNS servers and per-link split-DNS configuration
+resolvectl status eth0
+```
+
+A healthy dual-stack host shows a default route (`default via 192.168.10.1 dev eth0` and `default via fe80::1 dev eth0`) plus connected subnet routes.
+
+## Phase 5: Gateway Resolution and First Outbound Packet
+
+When the user runs `curl https://example.com`:
+
+1. **DNS Query**: The host sends a DNS query for `example.com` (`A`/`AAAA`/`HTTPS`) to the provisioned resolver. If the resolver is off-subnet, the packet is routed via the default gateway.
+2. **Next-Hop MAC Resolution**: Before transmitting any packet to `192.168.10.1` (or `fe80::1`), the kernel checks its neighbor cache (`ip neigh show`). If missing (`INCOMPLETE`), it queues the packet and sends an **ARP Request** (IPv4) or **ICMPv6 Neighbor Solicitation** (IPv6) for the gateway's MAC address.
+3. **L2 Encapsulation**: Once the gateway replies with its MAC, the kernel wraps the IP packet in an Ethernet frame with `dst_mac = gateway_mac` and `src_mac = host_mac` and pushes it to the NIC TX ring.
+4. **NAT & Connection Tracking**: On a private RFC 1918 network, the default gateway's `nf_conntrack` records the 5-tuple, rewrites `src_ip` to its public WAN IP (SNAT), and forwards the packet upstream.
+
+```bash
+# Watch the entire online bootstrap sequence in real time on eth0
+sudo tcpdump -i eth0 -n -e '(port 67 or port 68) or arp or (icmp6 and (ip6[40] == 133 or ip6[40] == 134 or ip6[40] == 135 or ip6[40] == 136)) or port 53'
+```
+
+## Production Failure Modes
+
+| Symptom | Root Cause | Diagnostic Check |
+| :--- | :--- | :--- |
+| Link stays `NO-CARRIER` | Bad cable, SFP speed/FEC mismatch, or admin-down port | `ethtool eth0`, check `port` transceiver DOM levels |
+| APIPA `169.254.x.x` or no IPv4 | DHCP pool exhausted, VLAN mismatch, or STP blocking >30s | `tcpdump` shows `DHCPDISCOVER` with no `DHCPOFFER` |
+| `dadfailed` on IPv6 address | Duplicate static IPv6 or broken L2 hairpin/loop reflecting NS packets back | `ip -6 addr show` displays `tentative dadfailed` |
+| IP assigned, `ping 8.8.8.8` fails (`Destination Host Unreachable`) | Missing default route or gateway not replying to ARP/NS | `ip route get 8.8.8.8` and `ip neigh show` (`FAILED` / `INCOMPLETE`) |
+| `ping 1.1.1.1` works, `curl https://example.com` fails | Unreachable DNS server, broken DoT/DoH, or captive portal intercepting DNS | `resolvectl query example.com` vs `dig @1.1.1.1 example.com` |

@@ -1,106 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="dark" aria-label="Lab 61 Anycast DNS with BGP ECMP and health-checked route withdrawal across client1, client2, edge1 router, and anycast servers dns1 and dns2">
-  <defs>
-    <pattern id="grid-61" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#60a5fa"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#4ade80"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#f87171"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.2px; fill: #c5d0dc; }
-      .tag-blue { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 700; fill: #60a5fa; }
-      .tag-green { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 700; fill: #4ade80; }
-      .tag-amber { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 700; fill: #fbbf24; }
-      .tag-red { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 700; fill: #f87171; }
-      .flow { fill: none; stroke: #60a5fa; stroke-width: 2; marker-end: url(#arr-blue); }
-      .bgp { fill: none; stroke: #4ade80; stroke-width: 1.8; stroke-dasharray: 5 4; marker-end: url(#arr-green); }
-      .withdraw { fill: none; stroke: #f87171; stroke-width: 1.6; stroke-dasharray: 3 3; marker-end: url(#arr-red); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#1c2129"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-61)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#3a4452"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">Lab 61: Anycast DNS with BGP ECMP and Health-Checked Withdrawal</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Both dns1 and dns2 announce 198.51.100.53/32 · edge1 hashes client flows across ECMP · failed health check withdraws /32</text>
-
-  <!-- Clients -->
-  <rect x="34" y="92" width="166" height="82" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="48" y="112" class="label">client1</text>
-  <text x="48" y="130" class="mono">eth1: 10.10.1.10/24</text>
-  <text x="48" y="146" class="mono">dig @198.51.100.53</text>
-  <text x="48" y="162" class="muted">Hashes -&gt; dns1 (TXT "dns1")</text>
-
-  <rect x="34" y="246" width="166" height="82" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="48" y="266" class="label">client2</text>
-  <text x="48" y="284" class="mono">eth1: 10.10.2.10/24</text>
-  <text x="48" y="300" class="mono">dig @198.51.100.53</text>
-  <text x="48" y="316" class="muted">Hashes -&gt; dns2 (TXT "dns2")</text>
-
-  <!-- Edge Router -->
-  <rect x="274" y="138" width="214" height="148" rx="12" fill="#232a35" stroke="#60a5fa" stroke-width="1.6"/>
-  <text x="290" y="160" class="label">edge1 (FRR + BFD)</text>
-  <text x="472" y="160" text-anchor="end" class="tag-blue">AS 65000</text>
-  <text x="290" y="179" class="mono">eth1: 10.10.1.1/24</text>
-  <text x="290" y="194" class="mono">eth2: 10.10.2.1/24</text>
-  <text x="290" y="209" class="mono">eth3: 10.0.1.1/30 (BFD)</text>
-  <text x="290" y="224" class="mono">eth4: 10.0.2.1/30 (BFD)</text>
-  <rect x="288" y="236" width="186" height="38" rx="6" fill="#2a3140" stroke="#6b7c90"/>
-  <text x="381" y="252" text-anchor="middle" class="mono">198.51.100.53/32 ECMP</text>
-  <text x="381" y="266" text-anchor="middle" class="muted">via 10.0.1.2 &amp; 10.0.2.2</text>
-
-  <!-- Anycast DNS 1 -->
-  <rect x="564" y="78" width="242" height="122" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="580" y="98" class="label">dns1 (FRR + dnsmasq)</text>
-  <text x="790" y="98" text-anchor="end" class="tag-green">AS 65101</text>
-  <text x="580" y="116" class="mono">eth1: 10.0.1.2/30</text>
-  <text x="580" y="131" class="mono">lo VIP: 198.51.100.53/32</text>
-  <rect x="578" y="142" width="214" height="46" rx="6" fill="#3f3119" stroke="#fbbf24"/>
-  <text x="588" y="158" class="tag-amber">Health Check Daemon</text>
-  <text x="588" y="172" class="mono">dig @127.0.0.1 -&gt; vtysh announce</text>
-  <text x="588" y="183" class="muted">Fail -&gt; no network 198.51.100.53/32</text>
-
-  <!-- Anycast DNS 2 -->
-  <rect x="564" y="228" width="242" height="122" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="580" y="248" class="label">dns2 (FRR + dnsmasq)</text>
-  <text x="790" y="248" text-anchor="end" class="tag-green">AS 65102</text>
-  <text x="580" y="266" class="mono">eth1: 10.0.2.2/30</text>
-  <text x="580" y="281" class="mono">lo VIP: 198.51.100.53/32</text>
-  <rect x="578" y="292" width="214" height="46" rx="6" fill="#1b3a2d" stroke="#4ade80"/>
-  <text x="588" y="308" class="tag-green">Health Check Daemon</text>
-  <text x="588" y="322" class="mono">dig @127.0.0.1 -&gt; OK (ACTIVE)</text>
-  <text x="588" y="333" class="muted">Absorbs 100% traffic on dns1 drain</text>
-
-  <!-- Client to edge flows -->
-  <path class="flow" d="M200,133 L272,184"/>
-  <path class="flow" d="M200,287 L272,238"/>
-
-  <!-- Edge to DNS ECMP flows -->
-  <path class="flow" d="M488,188 L562,134"/>
-  <path class="flow" d="M488,234 L562,284"/>
-
-  <!-- BGP Announcements -->
-  <path class="bgp" d="M564,116 L490,170"/>
-  <path class="bgp" d="M564,268 L490,218"/>
-
-  <!-- Link annotations -->
-  <text x="524" y="118" text-anchor="middle" class="tag-green">eBGP /32</text>
-  <text x="524" y="296" text-anchor="middle" class="tag-green">eBGP /32</text>
-
-  <!-- Footer legend -->
-  <line x1="48" y1="392" x2="78" y2="392" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="86" y="395" class="muted">DNS UDP/53 queries to Anycast VIP 198.51.100.53</text>
-  <line x1="390" y1="392" x2="420" y2="392" stroke="#4ade80" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
-  <text x="428" y="395" class="muted">eBGP + BFD /32 VIP advertisement (multipath-relax)</text>
-  <text x="48" y="416" class="muted">Zombie failure mode: if health-check stops while dnsmasq is dead, BGP keeps announcing /32 -&gt; 50% black-hole</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Lab 61 Anycast DNS with BGP ECMP and health-checked route withdrawal across client1, client2, edge1 router, and anycast servers dns1 and dns2" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Lab 61: Anycast DNS with BGP ECMP &amp; Health Check</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">edge1 hashes flows across equal-cost BGP paths to 198.51.100.53/32</text>
+<path d="M 174 142 L 336 212" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="200.0" y="128.0" width="104" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="252" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">flow hash 1</text>
+<path d="M 174 302 L 336 236" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="200.0" y="286.0" width="104" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="252" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">flow hash 2</text>
+<path d="M 464 212 L 626 142" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="476.0" y="128.0" width="140" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="546" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">eBGP path 1 (up)</text>
+<path d="M 464 236 L 626 302" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="476.0" y="286.0" width="140" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="546" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">withdraw on fail</text>
+<rect x="42" y="106" width="132" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 124 L 42 115 Q 42 106 51 106 L 165 106 Q 174 106 174 115 L 174 124 Z" fill="#363d4a"/>
+<line x1="42" y1="124" x2="174" y2="124" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="115" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="115" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="115" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="140" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ dig @.53</text>
+<text x="52" y="155" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  -&gt; dns1</text>
+<text x="108.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">client1</text>
+<text x="108.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.0.1.10</text>
+<rect x="42" y="266" width="132" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 284 L 42 275 Q 42 266 51 266 L 165 266 Q 174 266 174 275 L 174 284 Z" fill="#363d4a"/>
+<line x1="42" y1="284" x2="174" y2="284" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="275" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="275" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="275" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="300" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ dig @.53</text>
+<text x="52" y="315" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  -&gt; dns2</text>
+<text x="108.0" y="354" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">client2</text>
+<text x="108.0" y="369" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.0.2.10</text>
+<rect x="336" y="186" width="128" height="76" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="400.0" cy="224.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 388.0 224.0 H 412.0 M 400.0 212.0 V 236.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="350" cy="198" r="2.2" fill="#4ade80"/>
+<circle cx="358" cy="198" r="2.2" fill="#60a5fa"/>
+<text x="400.0" y="278" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">edge1 (BGP ECMP)</text>
+<text x="400.0" y="293" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">multipath relax</text>
+<rect x="626" y="106" width="144" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="638" y="117" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="120" x2="643" y2="126" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="120" x2="648" y2="126" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="120" x2="653" y2="126" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="120" x2="658" y2="126" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="119.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="123" r="2.3" fill="#4ade80"/>
+<rect x="638" y="135" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="138" x2="643" y2="144" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="138" x2="648" y2="144" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="138" x2="653" y2="144" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="138" x2="658" y2="144" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="137.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="141" r="2.3" fill="#60a5fa"/>
+<rect x="638" y="153" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="156" x2="643" y2="162" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="156" x2="648" y2="162" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="156" x2="653" y2="162" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="156" x2="658" y2="162" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="155.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="159" r="2.3" fill="#4ade80"/>
+<text x="698.0" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">dns1 (Anycast)</text>
+<text x="698.0" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">198.51.100.53/32</text>
+<rect x="626" y="266" width="144" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="638" y="277" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="280" x2="643" y2="286" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="280" x2="648" y2="286" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="280" x2="653" y2="286" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="280" x2="658" y2="286" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="279.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="283" r="2.3" fill="#4ade80"/>
+<rect x="638" y="295" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="298" x2="643" y2="304" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="298" x2="648" y2="304" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="298" x2="653" y2="304" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="298" x2="658" y2="304" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="297.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="301" r="2.3" fill="#60a5fa"/>
+<rect x="638" y="313" width="120" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="643" y1="316" x2="643" y2="322" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="648" y1="316" x2="648" y2="322" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="653" y1="316" x2="653" y2="322" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="658" y1="316" x2="658" y2="322" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="668" y="315.5" width="70" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="752" cy="319" r="2.3" fill="#fbbf24"/>
+<text x="698.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">dns2 (Anycast)</text>
+<text x="698.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">198.51.100.53/32</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Health-check daemon withdraws 198.51.100.53/32 from BGP on DNS failure; edge1 shifts flows.</text>
 </svg>

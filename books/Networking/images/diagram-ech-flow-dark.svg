@@ -1,67 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-label="A client looks up the HTTPS record for private.example over encrypted DNS and receives an ECHConfig containing an HPKE public key and the public name cloudflare-ech.com. It then sends a ClientHelloOuter whose visible SNI is the public name; inside it the ClientHelloInner, carrying the real SNI private.example and ALPN, is HPKE-encrypted. The client-facing server decrypts the inner hello and either serves it itself (shared mode) or forwards it to a backend server (split mode). An on-path observer sees the server IP address, the public name, packet sizes and timing, but not the real server name. If decryption fails because the key rotated, the server completes a handshake as the public name and returns retry_configs, and the client retries with the fresh key." color-scheme="dark">
-<rect class="fill-canvas" width="960" height="430" rx="16"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="A client looks up the HTTPS record for private.example over encrypted DNS and receives an ECHConfig containing an HPKE public key and the public name cloudflare-ech.com. It then sends a ClientHelloOuter whose visible SNI is the public name; inside it the ClientHelloInner, carrying the real SNI private.example and ALPN, is HPKE-encrypted. The client-facing server decrypts the inner hello and either serves it itself (shared mode) or forwards it to a backend server (split mode). An on-path observer sees the server IP address, the public name, packet sizes and timing, but not the real server name. If decryption fails because the key rotated, the server completes a handshake as the public name and returns retry_configs, and the client retries with the fresh key." color-scheme="dark">
 <defs>
-<style>
-.fill-muted { fill: #9aa8b8; }
-.fill-canvas { fill: #1c2129; }
-.stroke-canvas { stroke: #1c2129; }
-.fill-grid { fill: #2c3440; }
-.stroke-grid { stroke: #2c3440; }
-.fill-frame { fill: #3a4452; }
-.stroke-frame { stroke: #3a4452; }
-.fill-ink { fill: #e8eef5; }
-.stroke-ink { stroke: #e8eef5; }
-.fill-node { fill: #2a3140; }
-.stroke-node { stroke: #2a3140; }
-.fill-link { fill: #60a5fa; }
-.stroke-link { stroke: #60a5fa; }
-.fill-bubble { fill: #332a42; }
-.stroke-bubble { stroke: #332a42; }
-.fill-bubble-stroke { fill: #8b7aa8; }
-.stroke-bubble-stroke { stroke: #8b7aa8; }
-.fill-slot { fill: #363d4a; }
-.stroke-slot { stroke: #363d4a; }
-.fill-node-stroke { fill: #6b7c90; }
-.stroke-node-stroke { stroke: #6b7c90; }
-</style>
-<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path class="stroke-grid" d="M20 0H0V20" fill="none" stroke-width="0.8"/></pattern></defs>
-<rect width="960" height="430" rx="16" fill="url(#grid)"/>
-<rect class="stroke-frame" x="8" y="8" width="944" height="414" rx="12" fill="none"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="fill-link" d="M0 0L10 5L0 10z"/></marker></defs>
-<text class="fill-ink" x="480" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700">Encrypted Client Hello (RFC 9849): what travels where</text>
-<rect class="fill-node stroke-link" x="30" y="60" width="200" height="90" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="130.0" y="82" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">Client</text>
-<text class="fill-ink" x="130.0" y="100" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >ECH-capable TLS stack</text>
-<text class="fill-ink" x="130.0" y="118" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >DoH / DoT resolver</text>
-<rect class="fill-node stroke-link" x="380" y="50" width="240" height="100" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="500.0" y="72" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">DNS: HTTPS record</text>
-<text class="fill-ink" x="500.0" y="90" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >ech = ECHConfigList</text>
-<text class="fill-ink" x="500.0" y="108" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >HPKE key, config_id,</text>
-<text class="fill-ink" x="500.0" y="126" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >public_name</text>
-<line class="stroke-link" x1="230" y1="95" x2="378" y2="95" stroke-width="1.6" marker-end="url(#a)"/>
-<text class="fill-link" x="305" y="85" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12">1. HTTPS query (DoH)</text>
-<rect class="fill-bubble stroke-bubble-stroke" x="30" y="200" width="560" height="110" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="310.0" y="222" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">ClientHelloOuter</text>
-<text class="fill-ink" x="310.0" y="240" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >SNI = cloudflare-ech.com (public_name)   visible</text>
-<text class="fill-ink" x="310.0" y="258" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" ></text>
-<text class="fill-ink" x="310.0" y="276" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" ></text>
-<rect class="fill-slot stroke-node-stroke" x="60" y="255" width="500" height="44" rx="6" stroke-width="1.5"/>
-<text class="fill-ink" x="310" y="273" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">ClientHelloInner (HPKE-encrypted)</text>
-<text class="fill-ink" x="310" y="291" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12">SNI = private.example, ALPN, other extensions</text>
-<rect class="fill-node stroke-link" x="680" y="190" width="250" height="70" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="805.0" y="212" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">Client-facing server</text>
-<text class="fill-ink" x="805.0" y="230" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >holds the HPKE private key</text>
-<rect class="fill-node stroke-link" x="680" y="300" width="250" height="60" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="805.0" y="322" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">Backend server</text>
-<text class="fill-ink" x="805.0" y="340" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >(split mode only)</text>
-<line class="stroke-link" x1="590" y1="240" x2="678" y2="225" stroke-width="1.6" marker-end="url(#a)"/>
-<text class="fill-link" x="634" y="180" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12">2. one handshake</text>
-<line class="stroke-link" x1="805" y1="260" x2="805" y2="298" stroke-width="1.6" marker-end="url(#a)"/>
-<text class="fill-link" x="815" y="284" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12">forward</text>
-<rect class="fill-node stroke-node-stroke" x="30" y="335" width="560" height="80" rx="8" stroke-width="1.5"/>
-<text class="fill-ink" x="310.0" y="357" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700">On-path observer sees</text>
-<text class="fill-ink" x="310.0" y="375" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >server IP, public_name, sizes, timing, ECH present or GREASE</text>
-<text class="fill-ink" x="310.0" y="393" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" >does not see: real SNI, ALPN list, inner extensions</text>
-<text class="fill-muted" x="805" y="390" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11">Decrypt fails (stale key)?</text>
-<text class="fill-muted" x="805" y="407" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="10">handshake as public_name, send retry_configs</text>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Encrypted Client Hello (RFC 9849)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">DoH HTTPS record lookup, ClientHelloOuter/Inner, and split/shared server modes</text>
+<path d="M 188 122 H 338" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="200.5" y="99.0" width="125" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="263" y="118.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. HTTPS query</text>
+<text x="263" y="132.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">ECHConfigList</text>
+<path d="M 115 206 V 324 H 326" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="42.0" y="241.0" width="312" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="198" y="260.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">ClientHelloOuter (cloudflare-ech.com)</text>
+<text x="198" y="274.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">ClientHelloInner (HPKE: private.example)</text>
+<path d="M 482 324 H 584" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="477.5" y="301.0" width="111" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="533" y="320.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Forward</text>
+<text x="533" y="334.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(split mode)</text>
+<rect x="42" y="84" width="146" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 102 L 42 93 Q 42 84 51 84 L 179 84 Q 188 84 188 93 L 188 102 Z" fill="#363d4a"/>
+<line x1="42" y1="102" x2="188" y2="102" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="93" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="93" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="93" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="118" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">1. DoH HTTPS?</text>
+<text x="52" y="133" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">2. CHOuter +</text>
+<text x="52" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">   Enc(CHInner)</text>
+<text x="115.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client</text>
+<text x="115.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ECH-capable TLS stack</text>
+<path d="M 338 93 L 338 149 A 68.0 11 0 0 0 474 149 L 474 93 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 338 112.6 A 68.0 9.35 0 0 0 474 112.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 338 132.2 A 68.0 9.35 0 0 0 474 132.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="406.0" cy="93" rx="68.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 402.0 111 V 107 A 4 4 0 0 1 410.0 107 V 111" fill="none" stroke="#fbbf24" stroke-width="1.6"/>
+<rect x="399.0" y="111" width="14" height="11" rx="2.5" fill="#3b2f1a" stroke="#fbbf24" stroke-width="1.2"/>
+<text x="406.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">DoH / DoT Resolver</text>
+<text x="406.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">DNS: HTTPS record</text>
+<rect x="526" y="84" width="260" height="102" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="540" y="73" width="140" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="610.0" y="87.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">On-Path Observer</text>
+<text x="548" y="114" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Visible vs. Hidden</text>
+<text x="548" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Sees: IP, public_name, timing</text>
+<text x="548" y="151" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Hides: real SNI (private.example)</text>
+<text x="548" y="166" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Hides: ALPN &amp; inner extensions</text>
+<rect x="326" y="286" width="156" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="338" y="297" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="343" y1="300" x2="343" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="348" y1="300" x2="348" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="353" y1="300" x2="353" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="358" y1="300" x2="358" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="368" y="299.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="464" cy="303" r="2.3" fill="#4ade80"/>
+<rect x="338" y="315" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="343" y1="318" x2="343" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="348" y1="318" x2="348" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="353" y1="318" x2="353" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="358" y1="318" x2="358" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="368" y="317.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="464" cy="321" r="2.3" fill="#60a5fa"/>
+<rect x="338" y="333" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="343" y1="336" x2="343" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="348" y1="336" x2="348" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="353" y1="336" x2="353" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="358" y1="336" x2="358" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="368" y="335.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="464" cy="339" r="2.3" fill="#60a5fa"/>
+<text x="404.0" y="378" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client-Facing Server</text>
+<text x="404.0" y="393" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Holds HPKE private key</text>
+<rect x="584" y="286" width="156" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="596" y="297" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="300" x2="601" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="300" x2="606" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="300" x2="611" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="300" x2="616" y2="306" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="299.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="722" cy="303" r="2.3" fill="#4ade80"/>
+<rect x="596" y="315" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="318" x2="601" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="318" x2="606" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="318" x2="611" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="318" x2="616" y2="324" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="317.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="722" cy="321" r="2.3" fill="#60a5fa"/>
+<rect x="596" y="333" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="601" y1="336" x2="601" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="606" y1="336" x2="606" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="611" y1="336" x2="611" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="616" y1="336" x2="616" y2="342" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="626" y="335.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="722" cy="339" r="2.3" fill="#4ade80"/>
+<text x="662.0" y="378" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Backend Server</text>
+<text x="662.0" y="393" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Split mode only</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Decrypt fails (stale key)? Server completes handshake as public_name and returns retry_configs</text>
 </svg>

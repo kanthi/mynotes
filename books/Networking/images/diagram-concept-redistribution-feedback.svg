@@ -1,4 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="A route from domain A enters domain B through boundary X and may return through boundary Y unless policy blocks it">
-<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#7a8fa6" stroke-width="1.4"/></marker></defs>
-<g fill="none" stroke="#7a8fa6" stroke-width="2"><rect x="35" y="70" width="145" height="80" rx="12"/><rect x="540" y="70" width="145" height="80" rx="12"/><rect x="300" y="20" width="120" height="54" rx="10"/><rect x="300" y="146" width="120" height="54" rx="10"/><path d="M180 90L300 47M420 47L540 90M540 130L420 173M300 173L180 130" marker-end="url(#arrow)"/></g>
-<g fill="#7a8fa6" font-family="sans-serif" text-anchor="middle"><text x="108" y="116" font-size="16">Domain A</text><text x="612" y="116" font-size="16">Domain B</text><text x="360" y="53" font-size="15">Boundary X</text><text x="360" y="179" font-size="15">Boundary Y</text><text x="360" y="105" font-size="14">Prefix P crosses A → B</text><text x="360" y="125" font-size="14">Block feedback B → A</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="A route from domain A enters domain B through boundary X and may return through boundary Y unless policy blocks it" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Redistribution Feedback Across Redundant Boundaries</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Routes from Domain A injected at Boundary X can loop back via Boundary Y</text>
+<rect x="30" y="82" width="250" height="292" rx="12" fill="none" stroke="#3b82c4" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.65"/>
+<text x="155" y="104" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11" font-weight="700" fill="#3b82c4">DOMAIN A (OSPF)</text>
+<rect x="540" y="82" width="250" height="292" rx="12" fill="none" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.65"/>
+<text x="665" y="104" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11" font-weight="700" fill="#7c3aed">DOMAIN B (BGP / IS-IS)</text>
+<path d="M 133 185 V 140 H 352" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="193.5" y="124.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="238" y="143.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">1. native</text>
+<path d="M 468 140 H 665 V 185" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="520.0" y="124.0" width="96" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="568" y="143.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">2. tag:100</text>
+<path d="M 605 230 H 555 V 304 H 468" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="514.0" y="256.0" width="82" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="555" y="275.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">feedback</text>
+<path d="M 352 304 H 201 V 222" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="168.0" y="288.0" width="168" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="252" y="307.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">3. BLOCKED (tag:100)</text>
+<rect x="65" y="185" width="136" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="77" y="196" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="82" y1="199" x2="82" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="199" x2="87" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="199" x2="92" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="97" y1="199" x2="97" y2="205" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="107" y="198.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="183" cy="202" r="2.3" fill="#22c55e"/>
+<rect x="77" y="214" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="82" y1="217" x2="82" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="217" x2="87" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="217" x2="92" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="97" y1="217" x2="97" y2="223" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="107" y="216.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="183" cy="220" r="2.3" fill="#3b82f6"/>
+<rect x="77" y="232" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="82" y1="235" x2="82" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="235" x2="87" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="92" y1="235" x2="92" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="97" y1="235" x2="97" y2="241" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="107" y="234.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="183" cy="238" r="2.3" fill="#3b82c4"/>
+<text x="133.0" y="275" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Origin Prefix</text>
+<text x="133.0" y="290" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.40.0.0/16</text>
+<rect x="352" y="104" width="116" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="140.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 398.0 140.0 H 422.0 M 410.0 128.0 V 152.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="366" cy="116" r="2.2" fill="#22c55e"/>
+<circle cx="374" cy="116" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="192" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Boundary X (ASBR)</text>
+<text x="410.0" y="207" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">redistribute A -&gt; B</text>
+<rect x="352" y="268" width="116" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="304.0" r="22" fill="#e8eef5" stroke="#c53030" stroke-width="1.4"/>
+<path d="M 398.0 304.0 H 422.0 M 410.0 292.0 V 316.0" stroke="#c53030" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="366" cy="280" r="2.2" fill="#22c55e"/>
+<circle cx="374" cy="280" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Boundary Y (ASBR)</text>
+<text x="410.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">route-map DENY tag</text>
+<rect x="605" y="185" width="120" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="665.0" cy="221.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 653.0 221.0 H 677.0 M 665.0 209.0 V 233.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="619" cy="197" r="2.2" fill="#22c55e"/>
+<circle cx="627" cy="197" r="2.2" fill="#3b82f6"/>
+<text x="665.0" y="273" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Domain B Core</text>
+<text x="665.0" y="288" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">learns 10.40/16</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Prevent loops with route tags (match tag / deny), higher AD on external routes, or origin filtering</text>
+</svg>

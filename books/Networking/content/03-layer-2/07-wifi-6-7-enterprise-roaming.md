@@ -4,192 +4,82 @@ title: 'Wi-Fi 6, 6E, 7 and Enterprise Roaming'
 
 # Wi-Fi 6, 6E, 7 and Enterprise Roaming
 
-Modern enterprise wireless networks are no longer just about peak single-client speed — they are engineered for **high-density efficiency, deterministic airtime sharing, strong cryptographic authentication, and sub-50 ms roaming**. Building on [Wireless LANs: Radio, Access, and Troubleshooting](06-wireless-lan-fundamentals.md), this chapter covers 802.11ax (Wi-Fi 6/6E), 802.11be (Wi-Fi 7), WPA3/802.1X security, fast roaming (802.11r/k/v), RF planning, controller architectures, and hands-on diagnostics on Linux and macOS.
+Modern enterprise wireless networks shift from best-effort contention to deterministic, scheduled multi-user access while preserving sub-50 ms voice and video roaming across hundreds of access points. Wi-Fi 6 (IEEE 802.11ax), Wi-Fi 6E (extending 802.11ax into 6 GHz), and Wi-Fi 7 (IEEE 802.11be) overhaul both the PHY and MAC layers, while 802.11k/v/r and 802.1X/RadSec govern fast, authenticated mobility.
 
-## Learning goals
+![Enterprise Wi-Fi 6E and Wi-Fi 7 multi-band access point architecture with 802.11r/k/v roaming and RADIUS/802.1X authentication](../../images/diagram-wireless-access.svg)
 
-By the end of this chapter you can:
+## Wi-Fi 6 and 6E (IEEE 802.11ax)
 
-- Explain how OFDMA, UL/DL MU-MIMO, and BSS Coloring reduce contention in dense Wi-Fi 6/6E cells
-- Design around 6 GHz spectrum rules, Preferred Scanning Channels (PSC), and mandatory WPA3
-- Describe Wi-Fi 7's Multi-Link Operation (MLO), 320 MHz channels, and 4K-QAM tradeoffs
-- Contrast WPA3-SAE with WPA3-Enterprise (802.1X / EAP-TLS) and Protected Management Frames (PMF)
-- Trace fast roaming with 802.11k, 802.11v, and 802.11r (FT over-the-air vs over-the-DS)
-- Compare controller-tunnelled vs local-breakout enterprise forwarding architectures
-- Inspect live Wi-Fi links and frames using `iw`, `wdutil`, and Wireshark radiotap headers
+Prior Wi-Fi generations (802.11a/n/ac) allocated an entire `20–160 MHz` channel to a single station per transmission opportunity, wasting spectrum whenever clients sent small VoIP, ACK, or IoT frames. Wi-Fi 6 introduces cellular-inspired scheduling:
 
-## Wi-Fi 6 (802.11ax): efficiency over raw speed
+- **UL/DL OFDMA (Orthogonal Frequency-Division Multiple Access):** Subdivides a channel into **Resource Units (RUs)** as narrow as `2 MHz` (`26` subcarriers). Using Trigger Frames, an AP simultaneously schedules up to `9` clients inside a single `20 MHz` frame (or `37` inside `80 MHz`), slashing contention overhead.
+- **MU-MIMO (Multi-User MIMO):** Supports up to `8x8` spatial streams in both Uplink and Downlink when clients are spatially separated.
+- **1024-QAM:** Increases peak data rate by `25%` over 802.11ac's `256-QAM`, requiring `≥ 35 dB` SNR at short range.
+- **BSS Coloring and Spatial Reuse:** Inserts a 6-bit **BSS Color** into the PHY preamble. If a station hears an Overlapping BSS (OBSS) transmission with a different color below the `OBSS_PD` threshold (typically `-72 dBm` to `-62 dBm`), it can transmit concurrently instead of deferring.
+- **Target Wake Time (TWT):** Negotiates explicit wake schedules between AP and client, allowing battery-powered devices to sleep for seconds or hours between scheduled RUs without missing buffered frames.
 
-Prior generations (802.11n/ac) used OFDM, where **one client owned the entire channel** during a transmission opportunity — even to send a tiny 60-byte TCP ACK or VoIP packet. Wi-Fi 6 redesigned the PHY and MAC layers to serve many clients concurrently.
+### The 6 GHz Band (Wi-Fi 6E and 7)
 
-### OFDMA and Resource Units (RUs)
+Opening `5925–7125 MHz` provides up to `1200 MHz` of clean spectrum (59 `20 MHz` channels, 29 `40 MHz`, 14 `80 MHz`, or 7 `160 MHz` channels in FCC regions) with zero legacy `802.11a/b/g/n/ac` clients.
 
-**Orthogonal Frequency-Division Multiple Access (OFDMA)** subdivides a 20/40/80/160 MHz channel into smaller frequency slices called **Resource Units (RUs)** (as small as 26 subcarriers, ~2 MHz wide). The AP acts as a central scheduler:
+- **Mandatory Security:** WPA3 (SAE or Enterprise) and Protected Management Frames (**PMF / 802.11w**) are mandatory; WPA2 and open unencrypted SSIDs (without OWE Opportunistic Wireless Encryption) are prohibited.
+- **Discovery via RNR and PSC:** Scanning 59 channels takes too long for mobile clients. APs advertise 6 GHz neighbors inside **Reduced Neighbor Report (RNR)** elements within their 2.4/5 GHz beacons, and standalone 6 GHz discovery concentrates on **Preferred Scanning Channels (PSC)**—every fourth `20 MHz` channel (`5, 21, 37, 53, ...`).
+- **Power Classes:** **Low Power Indoor (LPI)** operates indoors without coordination at `5 dBm/MHz` (`18 dBm` on 20 MHz, `24 dBm` on 80 MHz) with integrated antennas. **Standard Power (SP)** permits up to `36 dBm` EIRP (outdoor or connectorized APs) only after querying an **Automated Frequency Coordination (AFC)** database to protect incumbent 6 GHz microwave links.
 
-- **Downlink OFDMA:** One AP transmission carries frames for multiple clients simultaneously across different RUs.
-- **Uplink OFDMA:** The AP broadcasts a **Trigger Frame** instructing multiple clients to transmit uplink frames simultaneously on assigned RUs, slashing random CSMA/CA contention overhead.
+## Wi-Fi 7 (IEEE 802.11be)
 
-### Uplink and Downlink MU-MIMO
+Wi-Fi 7 targets deterministic low latency and multi-gigabit throughput over Wi-Fi 6E:
 
-While OFDMA splits a channel in **frequency** (best for small packets and many clients), **MU-MIMO** splits a channel in **space** using beamforming across multiple AP antennas (best for large payloads to spatially separated clients). Wi-Fi 5 supported downlink MU-MIMO only; Wi-Fi 6 added **uplink MU-MIMO** (up to 8×8 streams in the spec, commonly 4×4 on enterprise APs).
+- **320 MHz Channels & 4096-QAM:** Doubles peak channel width in 6 GHz (`3` non-overlapping `320 MHz` channels in the US) and boosts modulation to 12 bits per symbol (`4096-QAM`, requiring `> 40 dB` SNR).
+- **Multi-Link Operation (MLO):** Allows a client and AP (Multi-Link Device, MLD) to associate across multiple bands (`5 GHz + 6 GHz`, or `2.4 + 5 + 6 GHz`) under a single MAC address:
+  - **STR (Simultaneous Transmit and Receive):** Independent radios transmit/receive concurrently across bands, aggregating bandwidth and cutting tail latency.
+  - **EMLSR (Enhanced Multi-Link Single Radio):** Common in smartphones—a single radio listens on two bands and dynamically switches its full spatial-stream chain to whichever band becomes idle first.
+- **Preamble Puncturing:** If a `20 MHz` sub-channel inside an `80/160/320 MHz` channel is occupied by radar or a narrowband interferer, Wi-Fi 7 punctures out that `20 MHz` slice and transmits across the remaining contiguous RUs rather than falling back to `20 MHz`.
 
-### BSS Coloring (Spatial Reuse)
+## Enterprise Roaming: 802.11k, 802.11v, and 802.11r
 
-In dense buildings, neighboring APs on the same channel hear each other's preambles and defer transmitting (co-channel interference, CCI). **BSS Coloring** stamps a 6-bit "color" (1–63) into the PHY header of every frame:
+Real-time voice and video tolerate at most `50 ms` of roaming interruption. A full 802.1X/EAP-TLS authentication over RADIUS takes `150–400 ms`—far too slow for seamless handoff. Enterprise WLANs combine three IEEE amendments:
 
-- If a station hears a weak frame carrying a **different BSS color** below an Overlapping BSS Preamble Detect (OBSS-PD) threshold, it may transmit simultaneously instead of backing off.
-- If the frame carries the **same BSS color**, normal contention rules apply.
+| Standard | Name | Mechanism |
+| :--- | :--- | :--- |
+| **802.11k** | Radio Resource Measurement | AP provides a **Neighbor Report** listing nearby BSSIDs and channels so the client skips blind off-channel scanning. |
+| **802.11v** | BSS Transition Management (BTM) | AP advises a sticky or overloaded client to roam to a specific better BSSID (`BTM Request`). |
+| **802.11r** | Fast BSS Transition (FT) | Pre-distributes derived Pairwise Master Keys (`PMK-R0` -> `PMK-R1`) across APs so the client completes key derivation in the `Auth/Reassoc` frames (`4` frames) without contacting the RADIUS server. |
 
-### Target Wake Time (TWT)
+### 802.11r Key Hierarchy and Modes
 
-**TWT** lets the AP and client negotiate explicit wake schedules so IoT sensors and mobile devices sleep longer between transmissions, reducing both battery drain and bursty contention.
+In 802.11r, the **R0KH** (PMK-R0 Key Holder, usually the controller or lead AP) derives per-AP **PMK-R1** keys for neighboring **R1KHs** (target APs):
 
-## Wi-Fi 6E: the 6 GHz greenfield
-
-Wi-Fi 6E extends 802.11ax into the **6 GHz band** (up to 1,200 MHz of spectrum in the US/FCC: 5925–7125 MHz; 500 MHz in the EU/ETSI: 5945–6425 MHz). Because no legacy 802.11a/b/g/n/ac clients exist in 6 GHz, airtime is never dragged down by slow legacy beacons or protection mechanisms.
-
-Key operational differences in 6 GHz:
-
-- **Preferred Scanning Channels (PSC):** Scanning 59 individual 20 MHz channels would break roaming budgets. Instead, 6 GHz APs place their primary 20 MHz channel on every fourth channel — **channels 5, 21, 37, 53, 69, 85, ...** (every 80 MHz) — and advertise 6 GHz neighbors via **Reduced Neighbor Reports (RNR)** inside 2.4/5 GHz beacons.
-- **WPA3 and PMF mandatory:** Open (unencrypted) SSIDs and WPA2-PSK are disallowed in 6 GHz; networks must use **WPA3-SAE**, **WPA3-Enterprise**, or **Enhanced Open (OWE)** with Protected Management Frames (802.11w) required.
-- **Power classes:** **LPI (Low Power Indoor)** APs require no external frequency coordination; **SP (Standard Power)** outdoor/high-power APs must query an **AFC (Automated Frequency Coordination)** database to protect incumbent microwave links.
-
-## Wi-Fi 7 (802.11be): deterministic multi-link
-
-Wi-Fi 7 builds directly on Wi-Fi 6/6E with four headline capabilities:
-
-| Feature | Mechanism | Enterprise Reality Check |
-|---|---|---|
-| **Multi-Link Operation (MLO)** | A Multi-Link Device (MLD) binds 2.4, 5, and 6 GHz links into one logical association (STR: Simultaneous Transmit/Receive, or eMLSR: switched single-radio) | Major latency and reliability win — traffic can fail over or aggregate across bands without re-associating |
-| **320 MHz channels** | Doubles max channel width in 6 GHz (up to 3 non-overlapping 320 MHz channels in FCC regions) | Rarely used in dense enterprise offices (too few channels for reuse); useful in low-density labs or point-to-point |
-| **4096-QAM (4K-QAM)** | 12 bits per symbol (20% peak gain over 1024-QAM) | Requires very high SNR (~38–40 dB+); only achieved close to the AP |
-| **Multi-RU & Preamble Puncturing** | Allows an AP to notch out a noisy 20 MHz sub-channel inside an 80/160/320 MHz wide channel instead of dropping the whole channel width | Huge practical win in 5 GHz and 6 GHz where narrowband interference otherwise collapses wide channels |
-
-## Enterprise security: WPA3-SAE and 802.1X / EAP-TLS
-
-| Mode | Authentication | Key Exchange | Best Use Case |
-|---|---|---|---|
-| **WPA3-Personal (SAE)** | Shared passphrase | Simultaneous Authentication of Equals (Dragonfly handshake) — resists offline dictionary attacks | Small sites, isolated IoT (prefer SAE-only; transition mode weakens protection) |
-| **WPA3-Enterprise (802.1X)** | Per-user / per-device identity via RADIUS (EAP-TLS) | Mutual X.509 certificate validation + per-session PMK | Corporate laptops, managed mobile devices |
-| **WPA3-Enterprise 192-bit** | CNSA-suite certificates (ECDSA P-384 / RSA-3072) | GCMP-256 + HMAC-SHA384 | High-assurance / government networks |
-| **Enhanced Open (OWE)** | No passphrase | Opportunistic unauthenticated Diffie-Hellman encryption per client | Guest Wi-Fi (prevents passive over-the-air sniffing) |
-
-### Protected Management Frames (802.11w / PMF)
-
-Historically, management frames (deauthentication, disassociation) were unencrypted and unauthenticated, making Wi-Fi trivial to DoS with spoofed deauth frames. **PMF (802.11w)** cryptographically protects unicast and broadcast management frames after association. PMF is **mandatory** for WPA3 and all 6 GHz SSIDs.
+- **Over-the-Air FT:** Client sends `FT Authentication Request` directly to the target AP over RF.
+- **Over-the-DS FT:** Client sends `FT Action` frames through its *current* AP over the wired Distribution System (DS) to reserve resources at the target AP before switching radios.
 
 > [!WARNING]
-> **EAP-TLS certificate validation rule:** Always pin the enterprise CA root and expected RADIUS server SAN/FQDN in client profiles (MDM/supplicant). Leaving "verify server certificate" unchecked exposes clients to evil-twin APs.
+> Legacy IoT devices and older Windows/Linux supplicants sometimes fail to associate when `802.11r` (FT) is advertised in the same SSID alongside standard WPA2-Enterprise (`AKM 00-0F-AC:1`). Use **Adaptive 11r** (which hides FT IEs from non-supporting clients) or isolate legacy devices onto a dedicated SSID without FT, relying on **OKC (Opportunistic Key Caching)** or **PMKID caching** instead.
 
-## Fast roaming: 802.11k, 802.11v, and 802.11r
+## Infrastructure: 802.1X, RadSec, and mGig PoE
 
-Standard 802.1X roaming requires a full EAP exchange with the RADIUS server (often 150–500 ms), which drops voice calls and stalls real-time apps. Three amendments work together to bring roaming handoffs under **50 ms**:
+Enterprise authentication relies on **WPA2/WPA3-Enterprise (802.1X)** with **EAP-TLS** (mutual X.509 certificate authentication, eliminating password/MSCHAPv2 vulnerabilities). Modern cloud-managed APs communicate with cloud RADIUS servers over **RadSec (RADIUS over TLS, TCP `2083`, RFC 6614)** instead of legacy UDP `1812` + IPsec.
 
-```text
-Client (STA)                    Current AP (AP1)                 Target AP (AP2)
-     │                                 │                                │
-     │──── 802.11k Neighbor Request ──►│                                │
-     │◄─── Neighbor Report (AP2 ch) ───│                                │
-     │                                 │                                │
-     │◄─── 802.11v BSS Transition ─────│  (optional steer / load hint)  │
-     │                                 │                                │
-     │──── 802.11r FT Auth (PMK-R1) ───┼───────────────────────────────►│
-     │◄─── FT Auth Response ───────────┼────────────────────────────────│
-     │──── Reassociation Request ──────┼───────────────────────────────►│
-     │◄─── Reassociation Response ─────┼────────────────────────────────│
-     │              (Data resumes on AP2 — no full RADIUS round-trip)   │
-```
+On the wired edge, Wi-Fi 6E/7 APs require:
 
-- **802.11k (Radio Resource Measurement):** AP1 hands the client a **Neighbor Report** listing nearby APs, their BSSIDs, and exact channels. The client probes only those channels instead of blindly scanning all 25+ channels.
-- **802.11v (BSS Transition Management):** AP1 can advise a sticky client that a better AP is available (for example during AP maintenance, band steering, or load balancing). The client still makes the final decision.
-- **802.11r (Fast BSS Transition — FT):** Introduces a **3-tier key hierarchy** (`PMK-R0` → `PMK-R1` → `PTK`). Keys for neighboring APs in the same Mobility Domain are pre-derived, eliminating the RADIUS round-trip during roam:
-  - **Over-the-Air (OTA):** Client sends FT authentication directly to AP2 on the target channel.
-  - **Over-the-DS:** Client tunnels FT authentication to AP2 *through* AP1 before switching channels.
+- **Multi-Gigabit Ethernet (`2.5G` / `5G` / `10GBASE-T`):** Prevents the wired uplink from bottlenecking aggregate `6 GHz + 5 GHz` wireless throughput.
+- **PoE++ (`IEEE 802.3bt` Type 3 `60W` or Type 4 `90W`):** Required to power tri-band (`2.4 + 5 + 6 GHz`) `4x4` radios simultaneously. Insufficient PoE (`802.3at` `30W`) forces APs to silently disable the `6 GHz` radio or downgrade to `2x2` spatial streams.
 
-> [!TIP]
-> **Legacy client trap:** Some older IoT and barcode scanners fail to associate if 802.11r is set to *mandatory* on a WPA2 SSID. Use **Adaptive 802.11r** (or separate IoT onto a dedicated non-FT SSID) while keeping 802.11k/v/r enabled on modern corporate WPA3-Enterprise SSIDs.
+## Troubleshooting Roaming on Linux
 
-## RF planning and channel bonding traps
-
-Good Wi-Fi design is **capacity and reuse engineering**, not cranking AP transmit power to maximum.
-
-1. **2.4 GHz:** Only **3 non-overlapping 20 MHz channels** (1, 6, 11). Never bond to 40 MHz in 2.4 GHz — it destroys reuse and starves neighbors. Disable legacy 802.11b rates (1, 2, 5.5, 11 Mbps) and set minimum basic rate to 12 Mbps to shrink cell overlap and beacon airtime.
-2. **5 GHz:** Prefer **20 MHz** in high-density auditoriums/offices and **40 MHz** in standard offices. Avoid 80 MHz in dense multi-floor buildings because channel reuse collapses into co-channel interference. Understand **DFS (Dynamic Frequency Selection)** channels (52–144): APs must vacate DFS channels for 30 minutes if radar is detected, causing sudden client drops if not planned around.
-3. **6 GHz:** Start with **40 MHz or 80 MHz** aligned to PSC channels; reserve 160/320 MHz for isolated or low-density spaces.
-4. **Power symmetry:** Match AP transmit power (typically 11–17 dBm EIRP on 5/6 GHz) to typical mobile client transmit power (~12–15 dBm). A shouting AP (23 dBm) creates an asymmetric link where the phone hears the AP at `-62 dBm`, refuses to roam, yet its own return packets arrive at the AP at `-85 dBm` and fail.
-
-## Enterprise architectures: tunnelled vs local breakout
-
-Before tracing a client's VLAN or firewall path, verify which forwarding model the WLAN uses (see the access-to-distribution boundary in [Wireless LANs: Radio, Access, and Troubleshooting](06-wireless-lan-fundamentals.md)).
-
-![Wireless access and service path](../../images/diagram-wireless-access.svg)
-
-| Dimension | Centralized Tunnelled (CAPWAP / GRE / VXLAN) | Distributed / Local Breakout (Flex / Cloud-Managed) |
-|---|---|---|
-| **Data path** | AP encapsulates client frames to a central Wireless LAN Controller (WLC) | AP bridges client traffic directly onto local access switch VLANs |
-| **L2 roaming across closets** | Seamless — client keeps IP even across different switch blocks because L2 terminates at the WLC | Requires matching VLANs across closets, or L3 roaming tunnel / EVPN overlay |
-| **Switch port config** | Simple access port on AP management VLAN | 802.1Q trunk carrying AP management VLAN + all client VLANs |
-| **Failure blast radius** | WLC outage drops tunneled data plane unless HA/local-fallback is configured | Control-plane outage leaves existing local sessions forwarding |
-| **WAN / branch fit** | Poor for remote branches (hairpins local traffic over WAN) | Ideal for branches and cloud-managed campuses |
-
-## Practical Wi-Fi diagnostics on Linux and macOS
-
-### Linux (`iw`)
-
-Inspect link rate, channel width, signal strength, and BSS capabilities:
+Inspect client capabilities, 802.11r/k/v support, and live roaming transitions using `iw` and `wpa_cli`:
 
 ```bash
-# Current association: SSID, BSSID, frequency, signal, TX/RX MCS & channel width
+# Verify negotiated PHY mode (HE = Wi-Fi 6, EHT = Wi-Fi 7), channel width, and MLO links
 iw dev wlan0 link
 
-# Detailed station counters: retries, failed frames, beacon loss
-iw dev wlan0 station dump
-
-# Scan nearby BSSs and inspect RSN (WPA3/PMF) and BSS load
-sudo iw dev wlan0 scan | grep -E "BSS |SSID:|freq:|signal:|RSN:|BSS Load"
+# Inspect wpa_supplicant BSS transition and FT roaming events
+wpa_cli -i wlan0 status
+journalctl -u wpa_supplicant -f | grep -E "SME:|FT:|WNM:|CTRL-EVENT"
 ```
 
-Watch for `tx retries` climbing rapidly relative to `tx packets` (>15–20% indicates RF interference, hidden nodes, or poor SNR) and asymmetric `tx bitrate` vs `rx bitrate`.
+### Common Enterprise Roaming Failures
 
-### macOS (`wdutil`)
-
-On modern macOS (Sonoma 14.4+), Apple deprecated the legacy `airport` CLI in favor of `wdutil`:
-
-```bash
-# Snapshot of current Wi-Fi association, RSSI, noise, channel width, PHY mode, MCS
-sudo wdutil info
-```
-
-Key fields to read in `wdutil info`:
-
-- **RSSI / Noise:** Calculate SNR (`RSSI - Noise`, e.g., `-58 - (-92) = 34 dB`; aim for ≥ 25 dB for voice/video).
-- **Channel:** Confirm band (`2g`, `5g`, `6g`) and width (`20`, `40`, `80`, `160` MHz).
-- **PHY Mode & MCS Index:** Verify you actually negotiated `11ax` or `11be` rather than falling back to `11ac`/`11n`.
-- **Security:** Confirm `WPA3 Enterprise` / `WPA3 Personal` and PMF state.
-
-### Wireshark radiotap analysis
-
-When capturing over the air with a monitor-mode adapter, Wireshark prepends a **Radiotap header** with physical-layer metadata. Useful display filters:
-
-```text
-# Inspect 802.11r Fast Transition auth & reassociation
-wlan.fc.type_subtype == 0x0b || wlan.fc.type_subtype == 0x02 || wlan.fc.type_subtype == 0x03
-
-# Find 802.11k Neighbor Reports and 802.11v BSS Transition frames
-wlan.fixed.category_code == 5 || wlan.fixed.category_code == 10
-
-# Spot high retry rates on data frames
-wlan.fc.retry == 1 && wlan.fc.type == 2
-
-# Filter 802.1X / EAPOL 4-way handshake and EAP-TLS exchanges
-eapol || eap
-```
-
-## Summary
-
-- **Wi-Fi 6 (802.11ax)** solves multi-client contention with OFDMA Resource Units, UL/DL MU-MIMO, and BSS Coloring.
-- **Wi-Fi 6E** opens clean 6 GHz spectrum with PSC discovery and mandatory WPA3 + PMF.
-- **Wi-Fi 7 (802.11be)** introduces Multi-Link Operation (MLO), preamble puncturing, 320 MHz channels, and 4K-QAM.
-- **Enterprise roaming** pairs 802.11k (neighbor list), 802.11v (steering hints), and 802.11r (pre-derived PMK-R1 keys) to avoid RADIUS round-trips during handoff.
-- **Good RF design** favors modest channel widths (20/40 MHz in 5 GHz, 40/80 MHz in 6 GHz) and symmetric AP/client transmit power over maximum radio output.
-- Diagnose wireless faults in order: RF/PHY (`iw`, `wdutil`, radiotap) → 802.1X/WPA3 auth → roaming state → wired forwarding model (tunnelled vs local breakout).
+- **PMF Mismatch:** Setting PMF (`802.11w`) to *Required* on a `5 GHz` WPA2 SSID breaks older clients; setting it to *Disabled* breaks `6 GHz` WPA3 roaming. Enable **PMF Optional (Capable)** on `2.4/5 GHz` WPA2/WPA3 transition SSIDs, and **PMF Required** on dedicated WPA3 `6 GHz` SSIDs.
+- **802.11r Over-the-DS Blocked by Firewall:** Over-the-DS FT requires AP-to-AP unicast/multicast control traffic (`UDP` or L2 EtherType `0x890d`) between R1KHs on the wired management VLAN. Blocking inter-AP traffic on access switch ACLs breaks Over-the-DS roams.
+- **LPI vs. Standard Power Coverage Holes:** Because `6 GHz` attenuates faster through concrete and glass than `5 GHz`, designing AP density for `5 GHz` leaves `6 GHz` dead zones where clients constantly bounce between `5 GHz` and `6 GHz` (or fail MLO). Place APs at `12–15 m` spacing for contiguous `6 GHz` `-67 dBm` coverage.

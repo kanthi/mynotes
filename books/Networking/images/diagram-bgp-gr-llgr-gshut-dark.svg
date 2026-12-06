@@ -1,34 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 248" role="img" aria-label="Comparison of BGP Graceful Shutdown, Graceful Restart, and Long-Lived Graceful Restart mechanisms" style="color-scheme:dark">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f85149"/></marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/></marker>
-  </defs>
-  <rect width="860" height="248" fill="#0d1117" rx="8"/>
-  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf3">BGP Maintenance &amp; Resiliency: GSHUT vs. Graceful Restart vs. LLGR</text>
-  <rect x="24" y="52" width="248" height="120" rx="8" fill="#122117" stroke="#3fb950" stroke-width="1.8"/>
-  <text x="148.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">1. Planned: GSHUT (RFC 8326)</text>
-  <text x="148.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Tag well-known 65535:0</text>
-  <text x="148.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Peers lower LOCAL_PREF -&gt; 0</text>
-  <text x="148.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Traffic drains BEFORE down</text>
-  <text x="148.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Zero packet loss cutover</text>
-  <rect x="306" y="52" width="248" height="120" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.8"/>
-  <text x="430.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">2. Control Restart: GR (RFC 4724)</text>
-  <text x="430.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Control plane restarts</text>
-  <text x="430.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Data plane keeps forwarding</text>
-  <text x="430.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Peers mark routes stale</text>
-  <text x="430.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">End-of-RIB flushes leftovers</text>
-  <rect x="588" y="52" width="248" height="120" rx="8" fill="#271f10" stroke="#d29922" stroke-width="1.8"/>
-  <text x="712.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#e6edf3">3. Extended: LLGR (RFC 9494)</text>
-  <text x="712.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Retains stale routes longer</text>
-  <text x="712.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Tags LLGR_STALE (65535:6)</text>
-  <text x="712.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Deprefers vs fresh paths</text>
-  <text x="712.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8b949e">Avoids blackhole on flap</text>
-  <line x1="272" y1="112" x2="304" y2="112" stroke="#58a6ff" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr)"/>
-  <text x="288.0" y="105.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#58a6ff">or</text>
-  <line x1="554" y1="112" x2="586" y2="112" stroke="#d29922" stroke-width="1.8" marker-end="url(#arr-amber)"/>
-  <text x="570.0" y="105.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#d29922">timer+</text>
-  <rect x="24" y="198" width="812" height="32" rx="6" fill="#161b22" stroke="#58a6ff" stroke-width="1.2"/>
-  <text x="430.0" y="218" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf3">Rule of thumb: always drain planned work with GSHUT; use GR/LLGR for unexpected control-plane crashes only</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Comparison of BGP Graceful Shutdown, Graceful Restart, and Long-Lived Graceful Restart mechanisms" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">BGP Maintenance &amp; Resiliency</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Graceful Shutdown (GSHUT) vs. Graceful Restart (GR) vs. Long-Lived GR (LLGR)</text>
+<path d="M 150 188 V 224" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 410 188 V 224" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 670 188 V 224" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="92" y="74" width="116" height="70" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="150.0" cy="109.0" r="22" fill="#363d4a" stroke="#4ade80" stroke-width="1.4"/>
+<path d="M 138.0 109.0 H 162.0 M 150.0 97.0 V 121.0" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="106" cy="86" r="2.2" fill="#4ade80"/>
+<circle cx="114" cy="86" r="2.2" fill="#60a5fa"/>
+<text x="150.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">GSHUT (RFC 8326)</text>
+<text x="150.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Planned drain</text>
+<rect x="352" y="74" width="116" height="70" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="109.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 398.0 109.0 H 422.0 M 410.0 97.0 V 121.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="366" cy="86" r="2.2" fill="#4ade80"/>
+<circle cx="374" cy="86" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Graceful Restart</text>
+<text x="410.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">RFC 4724 · seconds</text>
+<rect x="612" y="74" width="116" height="70" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="670.0" cy="109.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 658.0 109.0 H 682.0 M 670.0 97.0 V 121.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="626" cy="86" r="2.2" fill="#4ade80"/>
+<circle cx="634" cy="86" r="2.2" fill="#60a5fa"/>
+<text x="670.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Long-Lived GR</text>
+<text x="670.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">RFC 9494 · hours</text>
+<rect x="30" y="224" width="240" height="186" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="44" y="213" width="140" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="114.0" y="227.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">ZERO PACKET LOSS</text>
+<text x="52" y="254" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Graceful Shutdown</text>
+<text x="52" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">65535:0 (GRACEFUL_SHUTDOWN)</text>
+<text x="52" y="291" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Lower LOCAL_PREF before drain</text>
+<text x="52" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Reroute via alternate path</text>
+<text x="52" y="321" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Tear down session cleanly</text>
+<text x="52" y="336" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Best for planned upgrades</text>
+<rect x="290" y="224" width="240" height="186" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="304" y="213" width="130" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="369.0" y="227.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">SHORT OUTAGE</text>
+<text x="312" y="254" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Graceful Restart (GR)</text>
+<text x="312" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">F-bit + Restart Time &lt;= 120s</text>
+<text x="312" y="291" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Keep FIB forwarding intact</text>
+<text x="312" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Mark RIB routes as stale</text>
+<text x="312" y="321" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Wait for End-of-RIB marker</text>
+<text x="312" y="336" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Flush stale if timer expires</text>
+<rect x="550" y="224" width="240" height="186" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="564" y="213" width="132" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="630.0" y="227.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">EXTENDED OUTAGE</text>
+<text x="572" y="254" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Long-Lived GR (LLGR)</text>
+<text x="572" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">LLGR_STALE (65535:6)</text>
+<text x="572" y="291" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Activates after GR expires</text>
+<text x="572" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Retains stale routes for hours</text>
+<text x="572" y="321" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Depreferences vs fresh paths</text>
+<text x="572" y="336" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Prevents blackholes in outages</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">GSHUT drains traffic proactively; GR &amp; LLGR preserve forwarding during control-plane restarts</text>
 </svg>

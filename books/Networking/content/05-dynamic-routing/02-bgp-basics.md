@@ -4,264 +4,118 @@ title: BGP Basics
 
 # BGP Basics
 
-BGP is the inter-domain workhorse and also appears inside modern DC fabrics. This chapter stays vendor-agnostic and free-image-only: **eBGP and iBGP ideas**, sessions, advertisements, and path selection at a practitioner level—implemented with FRR.
+Border Gateway Protocol (BGP-4, RFC 4271) is the path-vector routing protocol that glues autonomous networks together across the internet and inside large-scale data center fabrics. Unlike IGPs such as OSPF or IS-IS that flood raw link topologies for shortest-path calculation, BGP exchanges **Network Layer Reachability Information (NLRI)**—prefixes paired with policy-rich **Path Attributes**—over explicit unicast TCP sessions (port 179).
 
-## Learning goals
+Because BGP runs over TCP, it relies on an underlying transport path (connected interfaces or an IGP) to reach peers, scales to millions of prefixes without periodic full-table flooding, and gives operators deterministic control over ingress and egress traffic.
 
-By the end of this chapter you can:
+## eBGP vs. iBGP Semantics
 
-- Explain ASNs, eBGP vs iBGP roles
-- Bring up a BGP session on FRR to Established
-- Advertise a prefix and see it on the peer
-- Apply the path selection process at a high level
-- Break a session and observe withdrawal
+BGP operates in two distinct modes depending on whether the peer sits in a different Autonomous System (**eBGP**) or the same Autonomous System (**iBGP**):
 
-## Concepts
+| Behavior | eBGP (Different ASN) | iBGP (Same ASN) |
+| :--- | :--- | :--- |
+| **Default IP TTL / Hop Limit** | `1` (requires direct L3 adjacency unless `ebgp-multihop` is configured) | `255` (typically peered between loopbacks over an IGP) |
+| **`AS_PATH` Attribute** | Prepends local ASN on advertisement; drops prefixes containing local ASN (loop prevention) | Does not prepend local ASN |
+| **`NEXT_HOP` Attribute** | Rewrites `NEXT_HOP` to local peering IP by default | Preserves `NEXT_HOP` from eBGP edge (requires `next-hop-self` or IGP reachability) |
+| **`LOCAL_PREF` Attribute** | Not exchanged with eBGP peers | Propagated to all iBGP peers within the AS |
+| **Advertisement Rule** | Advertises best paths to all eBGP and iBGP peers (subject to policy) | **Split-horizon:** routes learned from an iBGP peer are never re-advertised to another iBGP peer |
 
-### Autonomous systems
+The iBGP split-horizon rule prevents intra-AS loops because `AS_PATH` does not change inside an AS. Consequently, an AS must either maintain a full $N(N-1)/2$ iBGP mesh or deploy [BGP Route Reflectors](07-bgp-route-reflectors.md) to scale.
 
-An **AS** is a policy domain with an ASN. Labs use private ASNs:
+> [!IMPORTANT]
+> Since **RFC 8212** (Default EBGP Route Propagation Behavior without Policies), modern BGP daemons (including FRRouting in `datacenter` profile, BIRD2, and IOS-XR) **reject all routes in and out** of an eBGP session unless an explicit import and export policy is attached. Always configure explicit policies rather than disabling this safeguard.
 
-| Range | Notes |
-|-------|-------|
-| 64512–65534 | 16-bit private |
-| 4200000000+ | 32-bit private space (use docs for exact ranges) |
+## Session Lifecycle and Capabilities
 
-Example: AS65001 and AS65002 as “two sites” or “customer and ISP.”
+A BGP peer moves through six FSM states before exchanging prefixes:
 
-### eBGP vs iBGP
+1. **Idle:** Initializes resources and waits for a start event or connect-retry timer.
+2. **Connect:** Initiates TCP 3-way handshake to peer port `179`.
+3. **Active:** TCP connection failed or was reset; retries TCP connect (getting stuck toggling between `Connect` and `Active` indicates TCP/179 reachability, firewall, or source-IP issues).
+4. **OpenSent:** TCP established; router sends an `OPEN` message containing its ASN, Hold Time (default 90 s or 180 s; 3 s/9 s in DC fabrics), BGP Identifier (Router ID), and Optional Capabilities.
+5. **OpenConfirm:** Peer's `OPEN` accepted; waits for initial `KEEPALIVE`.
+6. **Established:** Session is up; peers exchange `UPDATE` messages (NLRI + Path Attributes + Withdrawals) and periodic `KEEPALIVE`s.
 
-| | eBGP | iBGP |
-|--|------|------|
-| Between | Different ASNs | Same ASN |
-| Typical TTL | 1 (direct) | multi-hop ok with care |
-| Default next-hop | Peer address | Needs next-hop-self often for reachability |
-| Scale | Edge policy | Route reflection / confed for large iBGP |
+During `OPEN`, peers negotiate capabilities that enable modern BGP operation:
 
-### Session state
+- **Multiprotocol BGP (MP-BGP, RFC 4760):** Carries IPv6 unicast, EVPN, VPNv4, and FlowSpec over a single session via AFI/SAFI tuples.
+- **4-Byte AS Numbers (RFC 6793):** Supports 32-bit ASNs (`4200000000`–`4294967294` private range per RFC 6996).
+- **Route Refresh (RFC 2918):** Allows a peer to re-request the full `Adj-RIB-Out` after a policy change without tearing down the TCP session.
+- **Extended Next Hop Encoding (RFC 8950):** Advertises IPv4 prefixes with IPv6 next-hops over an IPv6 peering session; see [IPv4 Routes with IPv6 Next-Hops](08-bgp-ipv4-routes-ipv6-next-hops-rfc8950.md).
 
-Idle → Connect → Active → OpenSent → OpenConfirm → **Established**
+## The BGP Best-Path Selection Pipeline
 
-Only Established exchanges routes.
-
-### Path selection overview
-
-BGP is policy-heavy. Simplified order of preference ideas:
-
-1. Prefer higher **local preference** (inbound influence)
-2. Prefer shorter **AS path**
-3. Origin, MED, eBGP over iBGP, IGP metric to next hop, router-id, etc.
-
-You will not memorize every tie-breaker today—**know that policy beats pure shortest path**.
+When a router receives multiple paths for the same prefix, it evaluates them sequentially through the BGP decision process until a single best path wins (or multiple equal-cost paths are installed when `maximum-paths` ECMP is enabled).
 
 ![BGP best-path selection pipeline from Weight and LOCAL_PREF through AS_PATH length, Origin, MED, eBGP over iBGP, IGP metric, and Router ID](../../images/diagram-bgp-decision-process.svg)
 
-### NLRI and attributes
+Before entering the pipeline, **the `NEXT_HOP` must be reachable** in the local RIB; paths with an unresolvable `NEXT_HOP` are ineligible. Eligible paths are then compared in order:
 
-Routes carry attributes (AS_PATH, NEXT_HOP, LOCAL_PREF, MED, communities…). Filters rewrite attributes; that is policy.
+1. **Highest `Weight` (Cisco/FRR local-only):** Router-local tie-breaker (default `0`, `32768` for locally originated). Never advertised.
+2. **Highest `LOCAL_PREF`:** AS-wide preference (default `100`). Higher wins. Used to prefer customer routes over peer routes over transit routes.
+3. **Locally Originated:** Prefer routes injected via `network` or `aggregate-address` over `redistribute`, and prefer local over peer-learned.
+4. **Shortest `AS_PATH`:** Fewer AS hops wins. (An `AS_SET` counts as 1 hop; `AS_CONFED_SEQUENCE` counts as 0.)
+5. **Lowest `ORIGIN`:** `IGP (i)` < `EGP (e)` < `Incomplete (?)`.
+6. **Lowest `MED` (Multi-Exit Discriminator):** Optional non-transitive metric compared only between paths received from the **same neighboring AS** (unless `bgp always-compare-med` is configured).
+7. **eBGP over iBGP:** Prefer routes learned from an external peer over an internal peer (encourages traffic to exit the AS cleanly).
+8. **Lowest IGP Metric to `NEXT_HOP`:** Implements **hot-potato routing**—exit the AS via the closest border router.
+9. **ECMP Tie-Break / Multipath:** If `maximum-paths` is enabled and paths remain tied through step 8 (and `AS_PATH` matches, or `bgp bestpath as-path multipath-relax` is set for leaf-spine fabrics), install multiple next-hops into the FIB.
+10. **Oldest eBGP Route / Lowest Router ID / Lowest Peer IP:** Deterministic final tie-breakers to prevent route oscillation.
 
-## Lab A: two AS eBGP
+## Production Configuration Example (FRRouting)
 
-```text
-h1--r1 (AS65001) -------- r2 (AS65002)--h2
-         10.0.0.1/30   10.0.0.2/30
-```
-
-Advertise LANs (or loopbacks) across eBGP.
-
-### Topology
-
-```yaml
-name: bgp-ebgp
-
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r1:/etc/frr
-    r2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r2:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.1.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.1.1
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.2.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.2.1
-
-  links:
-    - endpoints: ["r1:eth1", "r2:eth1"]
-    - endpoints: ["h1:eth1", "r1:eth2"]
-    - endpoints: ["h2:eth1", "r2:eth2"]
-```
-
-### daemons
+This FRRouting configuration establishes an eBGP transit/peer session with RFC 8212 explicit policies, TTL security (GTSM, RFC 5082) on direct links, and an iBGP loopback session using `next-hop-self`.
 
 ```text
-zebra=yes
-bgpd=yes
-```
-
-### r1 frr.conf
-
-```text
-frr version 10.2.1
-frr defaults traditional
-hostname r1
+frr defaults datacenter
+hostname border-r1
 !
-interface eth1
- ip address 10.0.0.1/30
+ip prefix-list PL-OUR-PREFIXES seq 10 permit 203.0.113.0/24
+ip prefix-list PL-DEFAULT-ONLY seq 10 permit 0.0.0.0/0
 !
-interface eth2
- ip address 192.168.1.1/24
+route-map RM-UPSTREAM-IN permit 10
+ match ip address prefix-list PL-DEFAULT-ONLY
+ set local-preference 100
 !
-interface lo
- ip address 1.1.1.1/32
+route-map RM-UPSTREAM-OUT permit 10
+ match ip address prefix-list PL-OUR-PREFIXES
 !
 router bgp 65001
- bgp router-id 1.1.1.1
- no bgp ebgp-requires-policy
- neighbor 10.0.0.2 remote-as 65002
+ bgp router-id 10.255.0.1
+ bgp log-neighbor-changes
+ no bgp default ipv4-unicast
+ bgp deterministic-med
+ !
+ neighbor 198.51.100.1 remote-as 64512
+ neighbor 198.51.100.1 description upstream-transit
+ neighbor 198.51.100.1 ttl-security hops 1
+ !
+ neighbor 10.255.0.2 remote-as 65001
+ neighbor 10.255.0.2 description ibgp-core-r2
+ neighbor 10.255.0.2 update-source lo
  !
  address-family ipv4 unicast
-  network 192.168.1.0/24
-  network 1.1.1.1/32
-  neighbor 10.0.0.2 activate
+  network 203.0.113.0/24
+  neighbor 198.51.100.1 activate
+  neighbor 198.51.100.1 route-map RM-UPSTREAM-IN in
+  neighbor 198.51.100.1 route-map RM-UPSTREAM-OUT out
+  neighbor 198.51.100.1 maximum-prefix 100000 80
+  neighbor 10.255.0.2 activate
+  neighbor 10.255.0.2 next-hop-self
  exit-address-family
-!
-line vty
 ```
 
-> `no bgp ebgp-requires-policy` eases labs on modern FRR that otherwise require explicit export policy. In real life, **prefer explicit policies** (next chapter).
-
-### r2
-
-ASN 65002, IP `10.0.0.2/30`, LAN `192.168.2.0/24`, networks advertised symmetrically, neighbor `10.0.0.1 remote-as 65001`.
-
-## Verify session
+Verify session state, negotiated capabilities, and advertised/received routes:
 
 ```bash
-sudo containerlab deploy -t bgp-ebgp.clab.yml
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show bgp summary'
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show bgp ipv4 unicast'
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show ip route'
-docker exec clab-bgp-ebgp-h1 ping -c 3 192.168.2.10
+sudo vtysh -c "show bgp summary" \
+           -c "show bgp ipv4 unicast neighbors 198.51.100.1 advertised-routes" \
+           -c "show bgp ipv4 unicast 0.0.0.0/0"
 ```
 
-### Predict
+## Common Failure Modes
 
-- `show bgp summary` state Established, prefixes received > 0
-- Kernel has remote LAN via BGP next hop 10.0.0.2
-- Ping works both ways
-
-## Lab B: iBGP sketch (optional same day)
-
-Two routers same ASN, loopbacks as session endpoints, IGP or statics for loopback reachability first.
-
-```text
-router bgp 65001
- neighbor 2.2.2.2 remote-as 65001
- neighbor 2.2.2.2 update-source lo
- neighbor 2.2.2.2 next-hop-self
-```
-
-**Rule:** iBGP needs **underlying reachability** to the session address. OSPF underlay + iBGP overlay is a common pattern (underlay vs overlay planes!).
-
-## Session failure drill
-
-```bash
-docker exec clab-bgp-ebgp-r1 ip link set eth1 down
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show bgp summary'
-docker exec clab-bgp-ebgp-r2 vtysh -c 'show bgp summary'
-docker exec clab-bgp-ebgp-r2 vtysh -c 'show ip route 192.168.1.0'
-# routes withdraw after hold timers — observe timing
-docker exec clab-bgp-ebgp-r1 ip link set eth1 up
-```
-
-**Predict:** session drops; prefixes withdrawn; ping fails until re-established.
-
-Optional: `neighbor x shutdown` in vtysh for cleaner control-plane inject.
-
-## Next-hop reachability drill
-
-Install BGP route whose next hop is unreachable (misconfigured).
-
-**Symptom:** BGP table shows path but not installed in FIB / not usable.
-
-```bash
-vtysh -c 'show bgp ipv4 unicast'
-vtysh -c 'show ip route'
-```
-
-Compare “known in BGP” vs “installed.”
-
-## Dual-home teaser
-
-Customer with two eBGP uplinks steers with local-pref / AS-path prepend—full treatment lives in policy chapter. Topology idea:
-
-```text
-      isp1
-     /
- cust
-     \
-      isp2
-```
-
-## verify.sh
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
-
-docker exec clab-bgp-ebgp-r1 vtysh -c 'show bgp summary' | grep -q Established \
-  || fail "session not Established"
-docker exec clab-bgp-ebgp-h1 ping -c 2 -W 1 192.168.2.10 || fail "ping"
-docker exec clab-bgp-ebgp-h2 ping -c 2 -W 1 192.168.1.10 || fail "reverse ping"
-echo OK
-```
-
-## Safety habits
-
-- Do not experiment with BGP on real Internet edges without change control
-- Private ASNs in labs only unless you know what you are doing
-- Explicit export policy in anything beyond throwaway labs
-- Cap lab prefixes; never leak real full tables into tiny FRR VMs by accident
-
-## Common mistakes
-
-| Mistake | Result |
-|---------|--------|
-| wrong remote-as | session fails |
-| no underlay to iBGP peer | idle/active |
-| missing activate / AF | Established but no routes |
-| ebgp-requires-policy deny | no prefixes without route-maps |
-| next hop unreachable | BGP path not used |
-
-## Summary
-
-- BGP sessions must be Established before routes flow
-- eBGP links ASNs; iBGP needs underlay reachability
-- Path selection is policy-centric, not pure SPF
-- FRR lab: advertise LANs, ping through, shut session
-- Prefer explicit policies as you leave pure lab mode
-
-Next: **policy and filters**—prefix lists, route-maps-as-idea, and preventing loops/leaks.
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [eBGP between Three Autonomous Systems](../09-lab-workbook/13-ebgp.md) · [iBGP and a Route Reflector](../09-lab-workbook/14-ibgp-route-reflector.md) · [BGP Policy](../09-lab-workbook/15-bgp-policy.md)
-
+- **Blackholed iBGP `NEXT_HOP`:** Leaving out `next-hop-self` on border routers causes internal routers to receive eBGP routes whose `NEXT_HOP` is the external provider's peering IP. If that external `/30` or `/31` is not in the IGP, internal routers mark the path inaccessible and drop traffic.
+- **MED Oscillation Without `bgp deterministic-med`:** Because standard BGP compares paths pairwise in arrival order, comparing MED only between same-ASN paths can yield different winners depending on which peer connected first. Always enable `bgp deterministic-med` so paths are grouped by ASN before comparison.
+- **Unintended `Active` Loop on Loopback Peering:** Peering iBGP via loopbacks without `update-source lo` causes the router to source TCP/179 from its physical egress IP, which fails the peer's source-IP check and leaves the session stuck in `Active`.
+- **Silent Route Drop Under RFC 8212:** Forgetting an inbound or outbound `route-map` on an eBGP peer in modern FRR or BIRD2 results in `0` prefixes received or advertised even though `show bgp summary` reports `Established`. Always check `Policy` / `Inbound/Outbound Route Map` fields in `show bgp neighbors`.

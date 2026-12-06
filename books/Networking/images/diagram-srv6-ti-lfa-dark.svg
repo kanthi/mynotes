@@ -1,52 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" role="img" aria-label="SRv6 TI-LFA repair at the PLR: primary path S-F-D fails and PLR S steers via repair list through P and Q to D">
-  <title id="title">SRv6 TI-LFA repair at the PLR</title>
-  <desc id="desc">Primary path S–F–D fails; PLR S steers via repair list through P and Q to D.</desc>
-  <defs>
-    <style>
-      .bg { fill: #0d1117; }
-      .card { fill: #161b22; stroke: #30363d; stroke-width: 1.5; }
-      .title { font: 700 16px "IBM Plex Sans", "Segoe UI", sans-serif; fill: #e6edf3; }
-      .label { font: 600 13px "IBM Plex Sans", "Segoe UI", sans-serif; fill: #e6edf3; }
-      .muted { font: 400 11px "IBM Plex Sans", "Segoe UI", sans-serif; fill: #8b949e; }
-      .node { fill: #0d419d; stroke: #2f81f7; stroke-width: 2; }
-      .node-plr { fill: #3d2e00; stroke: #d4a72c; stroke-width: 2; }
-      .link { stroke: #2f81f7; stroke-width: 2.5; fill: none; }
-      .link-fail { stroke: #f85149; stroke-width: 2.5; stroke-dasharray: 6 4; fill: none; }
-      .link-repair { stroke: #3fb950; stroke-width: 2.5; fill: none; }
-      .badge { font: 600 11px "IBM Plex Mono", ui-monospace, monospace; fill: #3fb950; }
-    </style>
-  </defs>
-  <rect class="bg" width="720" height="360" rx="16"/>
-  <rect class="card" x="16" y="16" width="688" height="328" rx="12"/>
-  <text class="title" x="36" y="48">TI-LFA at PLR S (SRv6 repair list)</text>
-  <text class="muted" x="36" y="68">Primary S→F→D fails; S pushes RL toward post-convergence path via P…Q</text>
-
-  <circle class="node-plr" cx="100" cy="200" r="28"/>
-  <text class="label" x="100" y="205" text-anchor="middle">S</text>
-  <text class="muted" x="100" y="245" text-anchor="middle">PLR</text>
-
-  <circle class="node" cx="280" cy="120" r="28"/>
-  <text class="label" x="280" y="125" text-anchor="middle">F</text>
-  <text class="muted" x="280" y="165" text-anchor="middle">failed</text>
-
-  <circle class="node" cx="280" cy="280" r="28"/>
-  <text class="label" x="280" y="285" text-anchor="middle">P</text>
-  <text class="muted" x="280" y="325" text-anchor="middle">P-space</text>
-
-  <circle class="node" cx="460" cy="280" r="28"/>
-  <text class="label" x="460" y="285" text-anchor="middle">Q</text>
-  <text class="muted" x="460" y="325" text-anchor="middle">Q-space</text>
-
-  <circle class="node" cx="620" cy="200" r="28"/>
-  <text class="label" x="620" y="205" text-anchor="middle">D</text>
-  <text class="muted" x="620" y="245" text-anchor="middle">dest</text>
-
-  <path class="link-fail" d="M128 185 L252 135"/>
-  <path class="link-fail" d="M308 135 L592 185"/>
-  <path class="link-repair" d="M120 225 L252 265"/>
-  <path class="link-repair" d="M308 280 L432 280"/>
-  <path class="link-repair" d="M488 265 L592 220"/>
-
-  <text class="badge" x="150" y="150">primary (down)</text>
-  <text class="badge" x="330" y="268">RL: Node(P) … Adj … toward Q, then D</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="SRv6 TI-LFA repair at the PLR: primary path S-F-D fails and PLR S steers via repair list through P and Q to D" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">SRv6 TI-LFA: Topology-Independent Loop-Free Alternate</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Primary S → F → D fails; PLR (S) steers via SRH repair list through P-space and Q-space to D</text>
+<path d="M 176 196 L 352 126" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="168.0" y="116.0" width="140" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="238" y="135.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Primary (Failed)</text>
+<path d="M 468 126 L 644 196" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<rect x="530.0" y="116.0" width="104" height="32" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.2"/>
+<text x="582" y="135.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Unreachable</text>
+<path d="M 176 226 L 235 326" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="85.0" y="278.0" width="118" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="144" y="297.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">TI-LFA Repair</text>
+<path d="M 351 334 H 469" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="362.0" y="290.0" width="96" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="410" y="309.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SRH &lt;P, Q&gt;</text>
+<path d="M 585 326 L 644 226" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="622.0" y="278.0" width="104" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="674" y="297.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">To Dest (D)</text>
+<rect x="60" y="174" width="116" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="118.0" cy="210.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 106.0 210.0 H 130.0 M 118.0 198.0 V 222.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="74" cy="186" r="2.2" fill="#4ade80"/>
+<circle cx="82" cy="186" r="2.2" fill="#60a5fa"/>
+<text x="118.0" y="262" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">PLR (S)</text>
+<text x="118.0" y="277" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Detects S–F failure</text>
+<rect x="352" y="82" width="116" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="118.0" r="22" fill="#363d4a" stroke="#fb7185" stroke-width="1.4"/>
+<path d="M 398.0 118.0 H 422.0 M 410.0 106.0 V 130.0" stroke="#fb7185" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="366" cy="94" r="2.2" fill="#4ade80"/>
+<circle cx="374" cy="94" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Node F</text>
+<text x="410.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Primary Next-Hop</text>
+<rect x="644" y="174" width="116" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="702.0" cy="210.0" r="22" fill="#363d4a" stroke="#4ade80" stroke-width="1.4"/>
+<path d="M 690.0 210.0 H 714.0 M 702.0 198.0 V 222.0" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="658" cy="186" r="2.2" fill="#4ade80"/>
+<circle cx="666" cy="186" r="2.2" fill="#60a5fa"/>
+<text x="702.0" y="262" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Dest (D)</text>
+<text x="702.0" y="277" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Target Prefix</text>
+<rect x="235" y="298" width="116" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="293.0" cy="334.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 281.0 334.0 H 305.0 M 293.0 322.0 V 346.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="249" cy="310" r="2.2" fill="#4ade80"/>
+<circle cx="257" cy="310" r="2.2" fill="#60a5fa"/>
+<text x="293.0" y="386" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">P-space (P)</text>
+<text x="293.0" y="401" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Reachable w/o S–F</text>
+<rect x="469" y="298" width="116" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="527.0" cy="334.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 515.0 334.0 H 539.0 M 527.0 322.0 V 346.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="483" cy="310" r="2.2" fill="#4ade80"/>
+<circle cx="491" cy="310" r="2.2" fill="#60a5fa"/>
+<text x="527.0" y="386" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Q-space (Q)</text>
+<text x="527.0" y="401" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Reaches D post-fail</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Precomputed &lt;50 ms backup path guarantees loop-free forwarding independent of topology</text>
 </svg>

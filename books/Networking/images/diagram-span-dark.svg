@@ -1,28 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="dark" aria-label="A switch copying traffic from a host link to a tap">
-  <defs>
-    <pattern id="grid-dark" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#1c2129"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-dark)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#3a4452"/>
-  <text x="420" y="34" text-anchor="middle" class="title">SPAN session</text><text x="420" y="52" text-anchor="middle" class="muted">Ethernet1 is the source · Ethernet3 is the copy</text>
-<rect x="40" y="190" width="160" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="52" y="202" width="136" height="8" rx="2" fill="#363d4a"/><text x="120.0" y="230" text-anchor="middle" class="label">h1</text><text x="120.0" y="248" text-anchor="middle" class="muted">VLAN 10</text>
-<rect x="280" y="190" width="180" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="292" y="202" width="156" height="8" rx="2" fill="#363d4a"/><text x="370.0" y="230" text-anchor="middle" class="label">sw</text><text x="370.0" y="248" text-anchor="middle" class="muted">monitor session 1</text>
-<rect x="560" y="80" width="200" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="572" y="92" width="176" height="8" rx="2" fill="#363d4a"/><text x="660.0" y="120" text-anchor="middle" class="label">h2</text><text x="660.0" y="138" text-anchor="middle" class="muted">VLAN 10</text>
-<rect x="560" y="320" width="200" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="572" y="332" width="176" height="8" rx="2" fill="#363d4a"/><text x="660.0" y="360" text-anchor="middle" class="label">tap</text><text x="660.0" y="378" text-anchor="middle" class="muted">tcpdump</text>
-<path class="link" d="M200,229 L280,229"/>
-<path class="link" d="M460,210 L560,119"/>
-<path class="block" d="M460,250 L560,340"/>
-<rect x="470" y="280" width="80" height="26" rx="8" fill="#332a42" stroke="#8b7aa8"/><text x="510.0" y="297" text-anchor="middle" class="mono">copy</text>
-<text x="420" y="500" text-anchor="middle" class="muted">The tap is not a member of VLAN 10</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="A switch copying traffic from a host link to a tap" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">SPAN (Port Mirroring) to an Unaddressed Tap</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">monitor session 1 copies h1 (Ethernet1, both) to tap (Ethernet3) outside VLAN 10</text>
+<path d="M 184 134 H 330" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="194.5" y="81.0" width="125" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="257" y="100.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">eth1 ↔ sw:eth1</text>
+<text x="257" y="114.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">VLAN 10</text>
+<path d="M 490 134 H 636" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="500.5" y="81.0" width="125" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="563" y="100.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">sw:eth2 ↔ eth1</text>
+<text x="563" y="114.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">VLAN 10</text>
+<path d="M 410 208 V 292" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="428.0" y="225.0" width="204" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="530" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SPAN Copy (rx + tx)</text>
+<text x="530" y="258.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">sw:eth3 · No VLAN / No IP</text>
+<rect x="42" y="98" width="142" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 42 116 L 42 107 Q 42 98 51 98 L 175 98 Q 184 98 184 107 L 184 116 Z" fill="#363d4a"/>
+<line x1="42" y1="116" x2="184" y2="116" stroke="#475569" stroke-width="0.9"/>
+<circle cx="54" cy="107" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="107" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="107" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">h1 (VLAN 10)</text>
+<text x="52" y="147" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">172.16.10.11/24</text>
+<text x="52" y="162" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">eth1</text>
+<text x="113.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Source Host (h1)</text>
+<text x="113.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Monitored Port</text>
+<rect x="330" y="102" width="160" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="340" y="112" width="140" height="14" rx="3" fill="#363d4a"/>
+<circle cx="348" cy="119" r="2.5" fill="#4ade80"/>
+<circle cx="357" cy="119" r="2.5" fill="#60a5fa"/>
+<rect x="342.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="365.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="388.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="434.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="457.0" y="134" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch (sw)</text>
+<text x="410.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VLAN 10: eth1, eth2</text>
+<rect x="636" y="98" width="142" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 636 116 L 636 107 Q 636 98 645 98 L 769 98 Q 778 98 778 107 L 778 116 Z" fill="#363d4a"/>
+<line x1="636" y1="116" x2="778" y2="116" stroke="#475569" stroke-width="0.9"/>
+<circle cx="648" cy="107" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="658" cy="107" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="668" cy="107" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="646" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">h2 (VLAN 10)</text>
+<text x="646" y="147" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">172.16.10.12/24</text>
+<text x="646" y="162" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">eth1</text>
+<text x="707.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Peer Host (h2)</text>
+<text x="707.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Normal Forwarding</text>
+<rect x="340" y="292" width="140" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="352" y="303" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="306" x2="357" y2="312" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="306" x2="362" y2="312" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="306" x2="367" y2="312" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="306" x2="372" y2="312" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="305.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="309" r="2.3" fill="#4ade80"/>
+<rect x="352" y="321" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="324" x2="357" y2="330" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="324" x2="362" y2="330" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="324" x2="367" y2="330" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="324" x2="372" y2="330" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="323.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="327" r="2.3" fill="#60a5fa"/>
+<rect x="352" y="339" width="116" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="357" y1="342" x2="357" y2="348" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="362" y1="342" x2="362" y2="348" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="367" y1="342" x2="367" y2="348" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="372" y1="342" x2="372" y2="348" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="382" y="341.5" width="66" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="462" cy="345" r="2.3" fill="#a78bfa"/>
+<text x="410.0" y="382" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Packet Tap (tap)</text>
+<text x="410.0" y="397" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">eth3 · Passive Capture</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Destination port Ethernet3 is excluded from VLAN 10 and has no IP, so the tap never answers ARP</text>
 </svg>

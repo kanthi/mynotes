@@ -4,333 +4,193 @@ title: DHCP Relay and NAT
 
 # DHCP Relay and NAT
 
-Edges do more than forward packets. They **hand out addresses** (or relay DHCP) and often **translate** private space toward a provider. This chapter keeps both topics vendor-agnostic and lab-first: Linux services + FRR routing in Containerlab (mid-2026 free path).
+Broadcast-based address assignment and private IPv4 addressing both hit hard boundaries at Layer 3 routers. A DHCPv4 client has no IP address when it boots, so it broadcasts `DHCPDISCOVER` to `255.255.255.255`—a packet routers drop by default. Meanwhile, endpoints assigned RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) or RFC 6598 (`100.64.0.0/10`) addresses cannot reach the public internet unless an edge gateway translates their source addresses and tracks connection state.
 
-## Learning goals
+Deploying central DHCP infrastructure and scalable Network Address Translation (NAT) requires understanding exactly how relay agents rewrite Layer 3 headers and how stateful translation tables (`conntrack` / `nftables`) behave under load.
 
-By the end of this chapter you can:
+## Why DHCP Cannot Cross Routers Natively
 
-- Explain DHCP discover/offer/request/ack across a relay
-- Configure a simple DHCP server and a relay path in a lab
-- Contrast source NAT (masquerade), static NAT, and “why not NAT everything forever”
-- Implement Linux `nftables`/`iptables` MASQUERADE on an edge
-- Predict breakage when relays, helpers, or return translations fail
+When a host boots without a lease, it sends a `DHCPDISCOVER` frame with:
+- Source MAC: Client NIC MAC
+- Destination MAC: `ff:ff:ff:ff:ff:ff` (L2 broadcast)
+- Source IP: `0.0.0.0:68` (UDP bootpc)
+- Destination IP: `255.255.255.255:67` (UDP bootps)
 
-## Concepts — DHCP
+Routers terminate broadcast domains; they never forward limited broadcasts (`255.255.255.255`) between interfaces. Running a separate DHCP server on every VLAN does not scale in enterprise or data center networks because IPAM, lease databases, DNS updates, and failover must be centralized.
 
-### Why not static everything?
+## DHCPv4 Relay Agent Mechanics (RFC 2131 / RFC 1542)
 
-Labs love static host IPs. Real access LANs use DHCP for:
-
-| Benefit | Trade-off |
-|---------|-----------|
-| Central policy (lease, DNS, gateway) | Dependency on server/relay |
-| Fast readdressing | Lease timers and “sticky” clients |
-| Audit of who got what | Need logging and hygiene |
-
-### Four-way dance (v4)
+A DHCP Relay Agent (configured on a router SVI, Linux gateway, or Top-of-Rack switch) listens on UDP port `67` on client-facing subnets and forwards client broadcasts as **unicast** UDP packets to one or more central DHCP servers.
 
 ```text
-Client          Relay (optional)         Server
-  |-- Discover ------(unicast to server)-->|
-  |<-- Offer -------------------------------|
-  |-- Request ----------------------------->|
-  |<-- Ack ---------------------------------|
+[Client] --(Broadcast 0.0.0.0:68 -> 255.255.255.255:67)--> [Relay Agent]
+                                                                |
+   Sets giaddr = 10.10.20.1 (ingress SVI IP)                    |
+   Increments hops = 1                                          |
+   Unicasts to Server: 10.10.20.1:67 -> 172.16.1.10:67 -------->+
+                                                                v
+                                                        [Kea DHCP Server]
+                                                    Matches giaddr to subnet
+                                                    10.10.20.0/24 pool
 ```
 
-On a flat LAN, broadcast Discover reaches the server. Across subnets, a **relay agent** (ip helper / DHCP relay) listens on the client VLAN and unicasts to the server, inserting **giaddr** (gateway IP of the client interface) so the server knows which pool to use.
+### Critical BOOTP/DHCP Header Fields
 
-### Critical fields
+1. **`giaddr` (Gateway IP Address)**: Initially `0.0.0.0`. The first relay agent sets `giaddr` to the IP address of the interface on which it received the client broadcast. Subsequent relays (if chained) MUST NOT overwrite a non-zero `giaddr`. The DHCP server uses `giaddr` for two purposes:
+   - Selecting the correct subnet pool (matching `giaddr` against configured subnets).
+   - Knowing where to unicast the `DHCPOFFER` and `DHCPACK` replies (destination `giaddr:67`).
+2. **`hops`**: Incremented by `1` at each relay hop. Servers discard packets exceeding a hop limit (typically 4 or 16) to stop relay loops.
+3. **`flags` (Broadcast Bit `0x8000`)**: If the client sets the broadcast flag (`0x8000`), it cannot receive unicast IP packets before its stack is configured. The relay agent must forward the server's `DHCPOFFER`/`DHCPACK` back to the client as an L2/L3 broadcast (`255.255.255.255:68`). If `flags == 0x0000`, the relay unicasts directly to `yiaddr:68` using `chaddr` (the client's MAC).
 
-| Field / idea | Why it matters |
-|--------------|----------------|
-| Client MAC / Client-ID | Lease binding |
-| giaddr | Selects pool / subnet |
-| Options: router, DNS, domain | Host becomes usable |
-| Lease time | How long address is “owned” |
+> [!IMPORTANT]
+> When multiple IP subnets share a single VLAN (secondary IPs on an SVI), `giaddr` alone only identifies the primary IP. In that case, the relay agent must insert DHCP Option 82 Sub-option 5 (Link Selection, RFC 3527) or the server must group the subnets inside a `shared-network` block.
 
-### Relay failure modes
+### Production Linux Relay + Kea DHCPv4 Example
 
-- Wrong giaddr → wrong pool or no offer
-- ACL blocking UDP 67/68
-- Server unreachable from relay
-- Multiple relays or servers without coordinated scope and policy → unexpected offers or lease conflicts; multiple offers alone are normal
+On a Linux router or gateway (`10.10.20.1` facing clients, `172.16.1.1` facing the core), `isc-dhcp-relay` (`dhcrelay`) forwards broadcasts from `eth1` to the central Kea server at `172.16.1.10`:
 
-## Concepts — NAT family
+```bash
+# Forward DHCPv4 from client interface eth1 to central server via eth0
+sudo dhcrelay -4 -i eth1 -i eth0 172.16.1.10
+```
 
-| Kind | Meaning |
-|------|---------|
-| **SNAT / MASQUERADE** | Rewrite source as packets leave (common “PAT”) |
-| **DNAT** | Rewrite destination (port forward / publish service) |
-| **1:1 static NAT** | Stable mapping for a host |
-| **NAT64 / CLAT** | v6/v4 transition tools (awareness only here) |
+> [!NOTE]
+> Always include **both** the client-facing interface (`eth1`) and the server-facing uplink (`eth0`) in `-i` arguments when running `dhcrelay`, or the daemon will drop the unicast `DHCPOFFER` returning from the server on `eth0`.
 
-NAT is **state + rewrite**. It is not a security model by itself. Stateful firewalls may sit with NAT; keep roles clear.
+On the central **Kea DHCPv4** server (`172.16.1.10`), `/etc/kea/kea-dhcp4.conf` defines the remote subnet matching `giaddr`:
 
-### When NAT is appropriate in this book
+```json
+{
+  "Dhcp4": {
+    "interfaces-config": {
+      "interfaces": [ "eth0" ]
+    },
+    "lease-database": {
+      "type": "memfile",
+      "persist": true,
+      "name": "/var/lib/kea/kea-leases4.csv"
+    },
+    "valid-lifetime": 3600,
+    "subnet4": [
+      {
+        "id": 20,
+        "subnet": "10.10.20.0/24",
+        "pools": [ { "pool": "10.10.20.100 - 10.10.20.240" } ],
+        "option-data": [
+          { "name": "routers", "data": "10.10.20.1" },
+          { "name": "domain-name-servers", "data": "172.16.1.53" }
+        ]
+      }
+    ]
+  }
+}
+```
 
-- Lab edge simulating consumer/ISP CPE
-- Hiding RFC1918 behind a single lab “public”
-- Temporary access during dual-stack migration
+## DHCPv6 Relay Mechanics (RFC 8415)
 
-Prefer **real global or ULA design** for multi-site fabrics later—NAT at every hop becomes undebugable.
+IPv6 has no broadcast; clients send `Solicit` messages to the link-local multicast address `ff02::1:2` on UDP port `547` (source port `546`). A DHCPv6 relay agent does **not** merely forward the original packet with a modified field like IPv4 `giaddr`. Instead, it wraps the entire client packet inside a **`Relay-Forward`** message (message type `12`), setting:
+- **`link-address`**: A global or ULA IPv6 address on the client-facing link (used by the server for pool selection).
+- **`peer-address`**: The client's link-local source IPv6 address (`fe80::...`).
+- **Interface-ID Option (Option 18)**: Identifies the ingress interface when `link-address` is `::` or ambiguous.
 
-## Addressing plan (combined edge lab)
+The server replies with a **`Relay-Reply`** message (type `13`), which the relay unwraps and sends back to `peer-address` on UDP port `546`.
+
+## NAT Architectures and Linux `nftables`
+
+Network Address Translation rewrites IP addresses (and usually TCP/UDP ports, known as NAPT/PAT) in packet headers as traffic crosses an edge router. Modern Linux gateways use **`nftables`** (`nft`), which replaces legacy `iptables` with a unified atomic ruleset, zero-overhead verdict maps, and cleaner NAT hooks.
+
+### Core NAT Patterns
+
+| Pattern | Direction | Mechanism | Common Production Use |
+| :--- | :--- | :--- | :--- |
+| **SNAT / Masquerade** | Outbound (LAN -> WAN) | Rewrites source IP (and source port on collision) | Internet egress for RFC 1918 subnets |
+| **DNAT / Port Forward** | Inbound (WAN -> LAN) | Rewrites destination IP/port before routing | Exposing internal services behind a single public IP |
+| **CG-NAT (RFC 6598)** | ISP Access -> Core | Translates `100.64.0.0/10` to shared public pools | Carrier-grade subscriber sharing; deterministic logging |
+| **1:1 Stateless NAT** | Bidirectional | Maps entire IP or prefix (`netmap`) without port translation | High-throughput edge routing, overlapping VPNs |
+
+### Production `nftables` NAT Configuration
+
+The following `/etc/nftables.conf` implements IPv4 forwarding, stateful firewalling, outbound SNAT (using static `snat` for a fixed WAN IP rather than `masquerade`, which avoids per-packet interface IP lookups), and an inbound DNAT rule:
 
 ```text
-  h-client (DHCP)          dhcp-srv
-       |                      |
-      lan ---- edge-rtr ---- pe (public-ish)
-                 |
-              NAT outside
+#!/usr/sbin/nft -f
+flush ruleset
+
+define WAN_IF = "eth0"
+define LAN_IF = "eth1"
+define WAN_IP = 203.0.113.10
+
+table inet filter {
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+
+        iifname $LAN_IF oifname $WAN_IF accept
+        iifname $WAN_IF oifname $LAN_IF ct status dnat accept
+    }
+}
+
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname $WAN_IF tcp dport 443 dnat to 10.10.20.50:8443
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $WAN_IF ip saddr 10.10.20.0/24 snat to $WAN_IP
+    }
+}
 ```
 
-| Net | Use |
-|-----|-----|
-| 10.20.30.0/24 | Client LAN (DHCP pool) |
-| 10.20.30.1 | Edge LAN IP + VRRP VIP optional |
-| 172.31.0.0/30 | Edge–server link for DHCP server placement |
-| 198.51.100.0/30 | Edge–PE “public” lab space (TEST-NET) |
-| Pool | 10.20.30.100–200, GW 10.20.30.1, DNS 10.20.30.1 or public lab DNS |
+Key `nftables` behaviors to understand:
+- **Only the first packet of a flow traverses the `nat` chains**: Once `conntrack` creates the connection entry, all subsequent packets (both forward and reply) are translated automatically in `conntrack` without re-evaluating `nat` rules.
+- **`ct status dnat accept`**: Automatically permits forwarded packets that matched a `prerouting` DNAT rule without duplicating port lists in both `nat` and `filter`.
+- **IPv4 forwarding**: Enable `net.ipv4.ip_forward = 1` in `/etc/sysctl.d/`, or the kernel drops transit packets before `postrouting` is ever reached.
 
-## Topology YAML
+### Hairpin NAT (NAT Loopback)
 
-```yaml
-name: dhcp-nat-edge
+If an internal client (`10.10.20.15`) connects to the external public IP (`203.0.113.10:443`) which DNATs to an internal server (`10.10.20.50:8443`) on the same LAN:
+1. Without hairpinning, the server receives a packet with source `10.10.20.15` and replies directly at Layer 2 to `10.10.20.15`.
+2. The client rejects the SYN-ACK because it expects a reply from `203.0.113.10`, not `10.10.20.50`.
+3. **Fix**: Add a `postrouting` SNAT rule for traffic leaving `$LAN_IF` that was DNATed (`iifname $LAN_IF oifname $LAN_IF ct status dnat snat to 10.10.20.1`), forcing return traffic back through the router, or use Split-Horizon DNS so internal clients resolve the internal IP directly.
 
-topology:
-  nodes:
-    edge:
-      kind: linux
-      image: alpine:3.20
-      # or FRR image if you co-locate routing; Alpine for pure Linux NAT/relay
-      exec:
-        - apk add --no-cache iproute2 iptables iputils dhcrelay dnsmasq
-    pe:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 198.51.100.2/30 dev eth1
-        - ip link set eth1 up
-        - ip addr add 203.0.113.1/32 dev lo
-        - ip link set lo up
-    dhcpsrv:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 dnsmasq iputils
-        - ip addr add 172.31.0.2/30 dev eth1
-        - ip link set eth1 up
-    client:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 dhclient iputils
-    lan:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2
-        - ip link add br0 type bridge && ip link set br0 up
+### Connection Tracking (`conntrack`) Sizing and Tuning
 
-  links:
-    - endpoints: ["client:eth1", "lan:eth1"]
-    - endpoints: ["edge:eth1", "lan:eth2"]
-    - endpoints: ["edge:eth2", "dhcpsrv:eth1"]
-    - endpoints: ["edge:eth3", "pe:eth1"]
-```
+Every stateful NAT flow consumes one entry in the kernel `nf_conntrack` hash table (~300–350 bytes per entry). Under high connection rates or DDoS, exhausting `nf_conntrack_max` causes the kernel to silently drop new flows (`nf_conntrack: table full, dropping packet`).
 
-Bridge enslavement (run after deploy or in richer `exec` scripts):
+Inspect and size `conntrack` on a production NAT gateway:
 
 ```bash
-# on lan node — enslaves data ports into br0
-for i in eth1 eth2; do ip link set $i master br0; ip link set $i up; done
+# Inspect current usage and limit
+sudo sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max
+sudo conntrack -S
+
+# Scale to 1M entries (approx 320 MB RAM) and set bucket count = max / 4
+sudo sysctl -w net.netfilter.nf_conntrack_max=1048576
+echo 262144 | sudo tee /sys/module/nf_conntrack/parameters/hashsize
 ```
 
-## Edge addressing and forward
+## Failure Modes and Troubleshooting
 
-```bash
-# edge LAN toward clients
-docker exec clab-dhcp-nat-edge-edge ip addr add 10.20.30.1/24 dev eth1
-docker exec clab-dhcp-nat-edge-edge ip link set eth1 up
-# toward DHCP server
-docker exec clab-dhcp-nat-edge-edge ip addr add 172.31.0.1/30 dev eth2
-docker exec clab-dhcp-nat-edge-edge ip link set eth2 up
-# toward PE
-docker exec clab-dhcp-nat-edge-edge ip addr add 198.51.100.1/30 dev eth3
-docker exec clab-dhcp-nat-edge-edge ip link set eth3 up
-docker exec clab-dhcp-nat-edge-edge sysctl -w net.ipv4.ip_forward=1
-docker exec clab-dhcp-nat-edge-edge ip route add default via 198.51.100.2
-```
+### DHCP Relay Drops or Wrong Pool Assignment
 
-Bake these into startup scripts for real lab-as-code.
+**Symptom**: Clients time out with `No DHCPOFFERS received`, or receive an IP from the wrong subnet.
+**Checks**:
+- Capture on the relay's server-facing interface (`tcpdump -ni eth0 port 67`) and verify `giaddr` is non-zero and matches a subnet configured in `kea-dhcp4.conf`.
+- Check `hops`: if `hops` increments rapidly to the server's limit, two interfaces or routers are relaying each other's packets in a loop.
+- Verify no host firewall drops UDP `67` on the relay's server-facing interface (replies return to `giaddr:67`, not an ephemeral port).
 
-## DHCP server (dnsmasq) on dhcpsrv
+### NAT Port Exhaustion (CG-NAT / High-Density Egress)
 
-```bash
-docker exec clab-dhcp-nat-edge-dhcpsrv sh -c 'cat >/etc/dnsmasq.conf <<EOF
-interface=eth1
-dhcp-range=10.20.30.100,10.20.30.200,12h
-dhcp-option=option:router,10.20.30.1
-dhcp-option=option:dns-server,10.20.30.1
-log-dhcp
-EOF'
-docker exec clab-dhcp-nat-edge-dhcpsrv dnsmasq
-```
+**Symptom**: Outbound connections fail randomly with timeouts while CPU and bandwidth look normal.
+**Cause**: A single public IP provides at most ~64,512 ephemeral ports per destination `(protocol, dst_ip, dst_port)` tuple—or fewer if the NAT engine restricts port reuse across destinations.
+**Fix**: Add a pool of public IPs to `snat to 203.0.113.10-203.0.113.15 persistent`, lower `nf_conntrack_tcp_timeout_time_wait` if safe, or migrate egress to IPv6 / NAT64.
 
-Server is **not** on 10.20.30.0/24—the relay’s giaddr must make the pool selection work. For dnsmasq/simple labs, operators often put the server **on** the client subnet first (no relay). Teach both:
+### Asymmetric Routing Breaking Stateful NAT
 
-1. **Same subnet:** client broadcast reaches server—no relay.
-2. **Off-subnet:** relay required; server must understand the client subnet (shared-network / giaddr-aware config).
-
-### Minimal same-subnet lab (sanity first)
-
-Place dnsmasq on edge’s LAN IP or a server on the bridge:
-
-```text
-dhcp-range=10.20.30.100,10.20.30.200,12h
-dhcp-option=option:router,10.20.30.1
-```
-
-### Relay path (concept + command)
-
-```bash
-# edge: relay client-facing interface toward server
-docker exec clab-dhcp-nat-edge-edge dhcrelay -i eth1 172.31.0.2
-```
-
-### Predict (DHCP)
-
-- Client sends Discover; server logs Offer for 10.20.30.x
-- Client installs default via 10.20.30.1
-- Lease appears in server logs
-
-### Observe
-
-```bash
-docker exec clab-dhcp-nat-edge-client ip link set eth1 up
-docker exec clab-dhcp-nat-edge-client dhclient eth1 -v
-docker exec clab-dhcp-nat-edge-client ip addr show eth1
-docker exec clab-dhcp-nat-edge-client ip route
-docker exec clab-dhcp-nat-edge-dhcpsrv cat /var/lib/misc/dnsmasq.leases 2>/dev/null || true
-```
-
-### Fix
-
-| Symptom | Checks |
-|---------|--------|
-| No offer | bridge, interface up, firewall, wrong interface in dnsmasq |
-| Offer but wrong GW | dhcp-option router |
-| Relay silent | UDP 67/68, giaddr, server route |
-
-## NAT — MASQUERADE on edge
-
-Clients use private 10.20.30.0/24; PE only knows 198.51.100.0/30.
-
-```bash
-docker exec clab-dhcp-nat-edge-edge iptables -t nat -A POSTROUTING \
-  -o eth3 -j MASQUERADE
-# nftables equivalent pattern:
-# nft add table ip nat
-# nft add chain ip nat postrouting { type nat hook postrouting priority 100 \; }
-# nft add rule ip nat postrouting oifname "eth3" masquerade
-```
-
-PE needs a way to answer (connected route to 198.51.100.1 is enough for return of MASQUERADE traffic).
-
-### Predict
-
-- `client → 203.0.113.1` works
-- On pe, sources appear as 198.51.100.1, not 10.20.30.x
-- Without MASQUERADE, pe has no return path to 10.20.30.0/24
-
-### Observe
-
-```bash
-docker exec clab-dhcp-nat-edge-client ping -c 3 203.0.113.1
-docker exec clab-dhcp-nat-edge-pe sh -c 'apk add --no-cache tcpdump; tcpdump -ni eth1 -c 5 icmp'
-docker exec clab-dhcp-nat-edge-edge iptables -t nat -L -n -v
-```
-
-### Fix
-
-- `ip_forward=1`
-- Correct `-o` egress interface
-- Default route on client and edge
-- Conntrack full / flush during experiments: `conntrack -F` if tool present
-
-## Drill — break DHCP then NAT
-
-1. Stop dnsmasq → new client gets nothing; journal “dependency.”
-2. Remove MASQUERADE → pings to PE fail; add static route on PE for 10.20.30.0/24 via edge **as a teaching alternate** (routing vs NAT).
-3. DNAT publish (optional): map 198.51.100.1:8080 → client:80 and curl from pe.
-
-```bash
-docker exec clab-dhcp-nat-edge-edge iptables -t nat -A PREROUTING \
-  -i eth3 -p tcp --dport 8080 -j DNAT --to-destination 10.20.30.100:80
-```
-
-Only works if a client actually holds that lease/IP and listens.
-
-## FRR on the edge (optional co-location)
-
-Many designs run FRR for BGP/OSPF and Linux for NAT/DHCP. Pattern:
-
-- FRR owns routing (`vtysh`)
-- Linux netfilter owns NAT
-- DHCP server may be centralized; FRR/host runs relay
-
-Do not assume FRR “is” the NAT engine—check which process owns rewrite.
-
-## Verification checklist
-
-| Check | Command / intent |
-|-------|------------------|
-| Lease | client has /24 + default |
-| Options | DNS/GW match design |
-| Relay | server log shows giaddr path |
-| NAT | capture shows public source |
-| Forward | sysctl ip_forward |
-| Rules | iptables/nft list nat |
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| DHCP server wrong subnet logic | No lease or wrong mask |
-| Client static leftover IP | “DHCP broken” false positive |
-| NAT without hairpin plan | Local services odd |
-| Forgetting return routing when NAT removed | One-way pings |
-| Blocking bootp/dhcp in filter | Silent failure |
-
-## DHCP lease state and relay reasoning
-
-In the common initial IPv4 exchange, a client without an address broadcasts DHCPDISCOVER, one or more servers offer a configuration, the client requests one offer, and the selected server acknowledges it. A lease is time-limited: the client normally attempts renewal with the original server at T1 and, if necessary, rebinding with any available server at T2; T1 precedes T2 and lease expiry. A client that already has a lease may follow a different exchange, so do not expect every capture to show all four messages. See [RFC 2131](https://www.rfc-editor.org/rfc/rfc2131.html).
-
-A router ordinarily does not forward a client's local broadcast into a remote subnet. A DHCP relay receives the client message and forwards it to a configured server, identifying the client-side network using relay information including `giaddr`. The server uses its configuration and relay information to select an appropriate scope and send a response back through the relay. The precise policy can include additional relay options; `giaddr` is not the address being leased to the client.
-
-When clients fail to acquire an address, capture on both the client-facing and server-facing interfaces. A DISCOVER on the client VLAN with no forwarded request suggests a relay, interface, or policy issue; a request reaching the server without an offer points toward server scope, policy, availability, or return routing. An ACK is evidence of a lease response, not proof that DNS, the default route, or external connectivity is correct. Compare the lease's subnet mask, router, and DNS options with the intended VLAN.
-
-## NAT mapping is not a route or a firewall policy
-
-Suppose an inside client `172.16.10.10:40000` sends UDP to `203.0.113.10:53`. A source-NAT device might translate it to `203.0.113.1:53001` and retain a mapping so the return packet can be translated back. The external port is an example, not a guaranteed choice. Concurrent clients need distinguishable mappings; an idle mapping can expire. The gateway must also have a route and permit the packet through its filtering policy.
-
-A mapping answers how addresses and ports are translated; filtering decides which packets are allowed to use a mapping. These are related but separate behaviors. NAT does not authenticate a user or replace explicit firewall policy. Return traffic must pass through a device that has the appropriate translation state, so asymmetric paths and state expiry can break a flow even when routes exist in both directions. Compare captures inside and outside, and inspect the actual connection-tracking state where supported. [RFC 4787](https://www.rfc-editor.org/rfc/rfc4787.html) describes UDP mapping and filtering behaviors.
-
-
-## Summary
-
-- DHCP centralizes host addressing; **relay** extends it across L3
-- **giaddr** and pool design matter as much as the daemon
-- NAT rewrites and tracks state—use deliberately, verify with captures
-- Linux edge + Containerlab is enough to practice both without licenses
-- Prefer lab scripts that start dnsmasq, relay, and NAT rules idempotently
-
-Next: **name, time, and log hygiene**—the quiet services that make edge failures diagnosable.
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [Inter-VLAN Routing and DHCP](../09-lab-workbook/07-inter-vlan-and-dhcp.md) · [ACLs and Edge NAT](../09-lab-workbook/16-acls-and-nat.md)
-
+**Symptom**: Established connections stall immediately after a routing change or multi-WAN failover.
+**Cause**: Outbound packets leave via Gateway A (getting SNATed), while inbound return packets arrive via Gateway B, which has no `conntrack` state for the flow and drops them.
+**Fix**: Ensure symmetric routing (policy-based routing / `fwmark` pinning per WAN uplink) or synchronize `conntrack` state between HA gateways.

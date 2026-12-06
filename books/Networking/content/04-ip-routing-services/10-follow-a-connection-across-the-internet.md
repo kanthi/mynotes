@@ -1,59 +1,63 @@
 # Follow a Connection Across the Internet
 
-A laptop requests a map tile. Its TCP SYN crosses an Internet exchange on the way to the map server. The SYN-ACK comes home through a transit provider. Can those packets belong to the same connection? Work from the socket addresses first, then work out which routers see each direction.
+Opening a web application across the Internet exercises DNS resolution, local Layer 2 resolution, ISP edge NAT or IPv6 delegation, inter-domain BGP routing across Internet Exchanges (IXs) and transit providers, and transport-layer state at the destination—often over asymmetric forward and return paths.
 
-## Draw the path one network at a time
+![Asymmetric Internet path where Access ISP AS 64496 (198.51.100.0/24) sends the forward request directly across an Internet Exchange to Map Network AS 64498 (203.0.113.0/24), while the reply returns via Transit AS 64497](../../images/diagram-map-request-return-path.svg)
 
-The laptop is `10.0.0.24/24`. DNS has returned `203.0.113.80` for the map service. The service listens on TCP port 443. The laptop's default gateway at `10.0.0.1` performs IPv4 network address and port translation (NAPT) on its WAN address `198.51.100.27`. All public-facing addresses and AS numbers in this example are reserved for documentation.
+In this trace, a client inside **Access ISP (`AS 64496`, `198.51.100.0/24`)** connects to an API endpoint in **Map Network (`AS 64498`, `203.0.113.0/24`)**.
 
-The access ISP operates AS 64496 and announces `198.51.100.0/24`. The map network operates AS 64498 and announces `203.0.113.0/24`. An **autonomous system** (AS) is a network or group of networks under a common routing policy. A single AS may contain many routers. Both networks attach to the same Internet exchange and also buy connectivity from transit AS 64497.
+## Step 1: DNS Resolution and Happy Eyeballs
 
-![The request crosses the exchange directly from access AS 64496 to map AS 64498. The reply passes through transit AS 64497 on its way back to the access ISP.](../../images/diagram-map-request-return-path.svg)
+Before sending a TCP `SYN` or QUIC `Initial` packet, the client resolves the target hostname:
 
-The laptop needs a route matching the server and a reachable next hop. Its default route supplies both once it resolves the gateway's MAC address. The laptop can open the socket without knowing any AS number. At the other end, the server needs a route covering the public address from which the SYN arrives. It has no route back to the laptop's private address in this example.
+1. **Local cache and recursive resolver:** The browser checks its local cache and `/etc/hosts`, then sends an encrypted DNS query (DoH/DoT or UDP/53 to the ISP resolver). If uncached, the recursive resolver walks the hierarchy (`. -> .example -> ns1.mapnetwork.example`) to fetch `A` (`203.0.113.10`) and `AAAA` records.
+2. **Happy Eyeballs v2 (RFC 8305):** On dual-stack clients, the browser races IPv6 and IPv4 connection attempts with a ~250 ms head start for IPv6, using whichever family completes the handshake first.
 
-## Read the routing choices in both directions
+## Step 2: Local LAN and Access ISP Egress
 
-**Peering** lets two networks exchange agreed routes directly. **Transit** lets one network purchase reachability through another to destinations beyond that provider's own network. At an Internet exchange point (IXP), a shared switching fabric can give the participants a link over which to peer. Draw the exchange as an interconnect between border routers. If the participants use an exchange route server, that server can distribute BGP announcements while the routers still send the actual map traffic directly to each other across the fabric. [Internet exchange route servers](https://www.rfc-editor.org/rfc/rfc7947)
+1. **ARP / Neighbor Discovery:** The client checks its local FIB, sees `203.0.113.10` is off-subnet, and resolves its default gateway's MAC address via ARP (IPv4) or NDP (IPv6).
+2. **ISP Access and CGNAT:** The packet reaches the Access ISP's Broadband Network Gateway (BNG) or CMTS. If the ISP uses Carrier-Grade NAT (CGNAT), the BNG translates the client's RFC 6598 address (`100.64.0.0/10`) to a public source IP in `198.51.100.0/24` and records a conntrack entry for the 5-tuple.
+3. **IGP inside AS 64496:** The BNG forwards the packet across the ISP's internal OSPF/IS-IS + MPLS/SRv6 backbone toward the border router advertising the best BGP path to `203.0.113.0/24`.
 
-Here are the eligible routes visible at the two borders. The AS path is shown from the receiving network's perspective, with the neighbor first. Both operators in this example choose the larger local preference for otherwise eligible routes to the same prefix. Local preference is set separately inside each AS.
+## Step 3: BGP Route Selection and Direct IX Peering
 
-| Router making the choice | Destination prefix | How learned | AS path | Local preference |
-|---|---|---|---|---:|
-| Access ISP | 203.0.113.0/24 | Exchange peer | 64498 | 180 |
-| Access ISP | 203.0.113.0/24 | Transit | 64497 64498 | 100 |
-| Map network | 198.51.100.0/24 | Exchange peer | 64496 | 100 |
-| Map network | 198.51.100.0/24 | Transit | 64497 64496 | 170 |
+At the border of `AS 64496`, the router holds two BGP routes for `203.0.113.0/24`:
 
-The ISP chooses the exchange for the request. The map operator has temporarily lowered preference on the exchange route during maintenance, so its reply follows transit. Assume transit forwards each customer's prefix directly toward that customer. The longer return AS path can win because the local preference decision occurs earlier. Once the winning routes are installed, each packet undergoes an ordinary destination lookup. There is no AS-path list in the TCP segment or the IP packet that forces the reply to retrace the request. [BGP route selection](https://www.rfc-editor.org/rfc/rfc4271#section-9.1) · [Routing fundamentals](02-routing-fundamentals.md)
+| Path | Next Hop | `AS_PATH` | `Local-Pref` | Selection |
+| :--- | :--- | :--- | :--- | :--- |
+| Internet Exchange (IX) | IX peer `AS 64498` | `64498` | `200` (settlement-free peer) | **Best path** |
+| Upstream Transit | `AS 64497` | `64497 64498` | `100` (paid transit) | Backup |
 
-## Match four observations to one connection
+Because `AS 64496` assigns a higher `Local-Pref` (`200`) to direct IX peering routes—avoiding per-Mbps transit charges and reducing latency—the border router forwards the **1. Request** directly across the IX switching fabric to `AS 64498`. Before accepting the route, modern border routers validate the origin AS against **RPKI Route Origin Authorizations (ROAs)** to drop hijacked `RPKI Invalid` announcements.
 
-Suppose the laptop picks source port 51514, and the gateway allocates external TCP port 62000. Read each row as a packet that could appear at the indicated observation point. The entries are predictions for this example.
+## Step 4: Server Processing and Asymmetric Return via Transit
 
-| Where observed | TCP flags | Source | Destination |
-|---|---|---|---|
-| Home LAN, leaving laptop | SYN | 10.0.0.24:51514 | 203.0.113.80:443 |
-| Gateway WAN, leaving for ISP | SYN | 198.51.100.27:62000 | 203.0.113.80:443 |
-| Gateway WAN, arriving from ISP | SYN-ACK | 203.0.113.80:443 | 198.51.100.27:62000 |
-| Home LAN, arriving at laptop | SYN-ACK | 203.0.113.80:443 | 10.0.0.24:51514 |
+Inside `AS 64498` (`203.0.113.0/24`), the packet traverses an Anycast/ECMP load balancer (e.g., BGP ECMP with `fib_multipath_hash_policy=1`) to the application server, which terminates TLS 1.3 or QUIC and generates the HTTP response.
 
-At the gateway, one active translation joins the LAN-side tuple to the WAN-side tuple. The gateway uses that state to rewrite the reply's destination and update the affected checksums. At the server, the remote socket address is the public address and port in the second row. At the laptop, the local socket retains the address and port in the first row. The IP TTL decreases at routed hops, and link-layer addresses belong to each individual link. Neither change breaks the TCP handshake. [Traditional NAT and NAPT](https://www.rfc-editor.org/rfc/rfc3022#section-4.1)
+When `AS 64498` routes the **2. Reply** back to `198.51.100.0/24`, its border router does **not** use the IX path. Common causes of this asymmetry include:
 
-The path's asymmetry matters when interpreting observations. A capture on the ISP's exchange interface can contain the outgoing SYN and the laptop's final ACK while missing the SYN-ACK between them. A simultaneous capture on the gateway's WAN link should show all three. The exchange capture alone could make a healthy connection look one-sided.
+- **Selective prefix announcement or traffic engineering:** `AS 64498` may advertise `198.51.100.0/24` as preferred via `AS 64497` (for example, to balance outbound IX port utilization or because `AS 64496` only peers at a regional IX while `AS 64498` exits from a different POP).
+- **Higher `Local-Pref` or shorter internal IGP distance:** `AS 64498`'s egress POP is closer (hot-potato routing) to its transit handoff with `AS 64497` than to the IX router.
 
-## Predict a change before opening a capture
+As a result, the reply travels `AS 64498 -> AS 64497 -> AS 64496`. Because TCP and QUIC track state at the endpoints (and CGNAT inside `AS 64496` sees both directions because both paths enter/exit `AS 64496`), the connection completes normally.
 
-**The direct route disappears.** If the ISP loses its exchange route to the map prefix, the route through 64497 becomes its remaining candidate. After convergence the request travels through transit. The endpoints and the NAT mapping can stay the same. TCP can recover a packet lost during the transition if the route recovers before the connection times out.
+## Step 5: Observing and Debugging Internet Paths
 
-**The home gateway loses its translation table.** Both ASes can still have valid routes. A reply for `198.51.100.27:62000` may arrive at the gateway, which now lacks the active mapping identifying `10.0.0.24:51514`. With no static port forward, that reply cannot be delivered through the original translation. Starting a fresh connection creates new state. Restoring a BGP route alone would leave this failure in place.
+When latency spikes or packets drop between two ASes, standard `traceroute` only shows the **forward** path (`AS 64496 -> IX -> AS 64498`), hiding issues on the return path (`AS 64498 -> AS 64497 -> AS 64496`).
 
-**The map tile is served by a local cache.** If DNS instead returns a cache address inside the access ISP, the laptop selects a different remote socket and the ISP looks up a different destination. The original peering and transit routes can remain healthy while neither carries tile traffic for this request. Record the address actually used by the application before using a path diagram to interpret a capture. [CDN edge delivery](../07-d-dataplanes-and-traffic-delivery/03-cdn-architecture-and-edge-delivery.md)
+```bash
+# Forward path probing with TCP SYN to port 443 (bypasses UDP/ICMP blocks)
+mtr -n -T -P 443 --report --report-cycles 10 203.0.113.10
 
-## Check your reading of the evidence
+# Inspect BGP looking-glass or RPKI validity from the origin AS perspective
+# (using public Looking Glass / RIPEstat / BGPalerter)
+```
 
-A server capture shows a SYN from `198.51.100.27:62000` and the server's outgoing SYN-ACK. The client reports a timeout. An operator sees no SYN-ACK on the ISP's exchange port. **Which observation would narrow the fault next?**
+> [!NOTE]
+> A `traceroute` from client to server only reveals the forward hop sequence. To diagnose return-path congestion or drops, you must run `mtr` or `traceroute` from the **destination** network back toward the client IP, or query a public Looking Glass inside `AS 64498` and `AS 64497`.
 
-Check the home gateway's WAN capture for the exact reply tuple and time. Under the stated policy, a healthy reply also misses the exchange port. If the SYN-ACK reaches the WAN side, inspect the translation and capture the LAN-side reply. If it reaches the laptop, inspect the socket and its final ACK. If the WAN capture misses it, work backward along the selected return path. Each observation tests a particular boundary without requiring the two directions to share one route.
+## Production Failure Modes
 
-To observe the tuple change live, run [the source NAT workbook exercise](../09-lab-workbook/47-source-nat-observe.md). For the agreements and infrastructure behind the AS diagram, continue to [the architecture of global connectivity](../08-bgp-security/01-architecture-of-global-connectivity.md).
+- **Stateful firewall on an asymmetric path:** If a stateful firewall is placed on the IX link in `AS 64496` (seeing the `SYN`) while the `SYN-ACK` returns via `AS 64497` through a different border router, the firewall drops the `ACK` for the third leg of the handshake as out-of-state.
+- **RPKI Invalid drop:** If `AS 64498` splits `203.0.113.0/24` into `203.0.113.0/25` without updating its ROA `maxLength`, RPKI-validating peers (`AS 64496` or `AS 64497`) drop the `/25` advertisement, causing a partial or total reachability black hole.
+- **IX MTU mismatch or black hole:** Direct IX links sometimes carry jumbo frames (9000 B) internally while transit links enforce 1500 B. If an asymmetric return path hits a 1500 B (or 1420 B tunnel) bottleneck while ICMP *Packet Too Big* is filtered, responses stall silently unless `tcp_mtu_probing=1` or DPLPMTUD is active.

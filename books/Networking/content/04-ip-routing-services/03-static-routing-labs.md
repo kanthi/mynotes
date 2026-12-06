@@ -4,289 +4,167 @@ title: Static Routing Labs
 
 # Static Routing Labs
 
-Static routes are the control plane you can see with your eyeballs. Master them in Containerlab with FRR or Linux before OSPF/BGP hide the decisions inside protocols.
+Static routing gives exact, deterministic control over every forwarding decision in a topology. Building a multi-router lab with Linux network namespaces (`ip netns`) lets you observe Longest Prefix Match, floating static failover, asymmetric paths, and forwarding loops directly with kernel tools—without hypervisor overhead.
 
-## Learning goals
+## Three-Router Triangle Topology
 
-By the end of this chapter you can:
+The lab builds three routers (`r1`, `r2`, `r3`) connected in a triangle of `/31` point-to-point transit links (RFC 3021), each with a `/32` loopback address, plus two optional edge hosts (`h1` and `h2`) representing attached LANs.
 
-- Build a multi-router static topology as code
-- Install and verify routes in Linux and FRR
-- Implement floating static failover with metrics
-- Break and restore return paths deliberately
-- Write verify scripts that catch one-way routing
+![Three-router triangle topology showing r1 with loopback 1.1.1.1/32, r2 with loopback 2.2.2.2/32, and r3 with loopback 3.3.3.3/32 interconnected by r1-r2, r1-r3, and r2-r3 point-to-point links, with optional LAN hosts h1 and h2](../../images/diagram-lab-triangle.svg)
 
-## Topology: triangle with hosts
+| Link | Left Side | Right Side | Purpose |
+| :--- | :--- | :--- | :--- |
+| `r1-r2` | `r1`: `10.0.12.0/31` | `r2`: `10.0.12.1/31` | Transit link |
+| `r1-r3` | `r1`: `10.0.13.0/31` | `r3`: `10.0.13.1/31` | Transit link |
+| `r2-r3` | `r2`: `10.0.23.0/31` | `r3`: `10.0.23.1/31` | Direct transit link |
+| `h1-r2` | `h1`: `10.2.0.10/24` | `r2`: `10.2.0.1/24` | LAN 2 |
+| `h2-r3` | `h2`: `10.3.0.10/24` | `r3`: `10.3.0.1/24` | LAN 3 |
 
-```text
-h1--r1-------r2--h2
-     \       /
-      \     /
-        r3
-```
+## Building the Lab with Linux Namespaces
 
-| Link | Subnet |
-|------|--------|
-| r1–r2 | 10.0.12.0/24 |
-| r2–r3 | 10.0.23.0/24 |
-| r3–r1 | 10.0.13.0/24 |
-| h1 LAN | 192.168.1.0/24 (r1 gateway) |
-| h2 LAN | 192.168.2.0/24 (r2 gateway) |
-| r3 LAN optional | 192.168.3.0/24 |
-
-Loopbacks: r1 `1.1.1.1/32`, r2 `2.2.2.2/32`, r3 `3.3.3.3/32`.
-
-![Triangle](../../images/diagram-lab-triangle.svg)
-
-## Containerlab topology
-
-```yaml
-name: static-tri
-
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r1:/etc/frr
-    r2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r2:/etc/frr
-    r3:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r3:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.1.10/24 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 192.168.1.1
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.2.10/24 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 192.168.2.1
-
-  links:
-    - endpoints: ["h1:eth1", "r1:eth3"]
-    - endpoints: ["h2:eth1", "r2:eth3"]
-    - endpoints: ["r1:eth1", "r2:eth1"]
-    - endpoints: ["r2:eth2", "r3:eth1"]
-    - endpoints: ["r3:eth2", "r1:eth2"]
-```
-
-## FRR config sketches
-
-Enable `zebra` in `daemons`. Example `frr.conf` for **r1**:
-
-```text
-frr version 10.2.1
-frr defaults traditional
-hostname r1
-!
-interface lo
- ip address 1.1.1.1/32
-!
-interface eth1
- ip address 10.0.12.1/24
-!
-interface eth2
- ip address 10.0.13.1/24
-!
-interface eth3
- ip address 192.168.1.1/24
-!
-ip route 192.168.2.0/24 10.0.12.2
-ip route 2.2.2.2/32 10.0.12.2
-ip route 3.3.3.3/32 10.0.13.2
-!
-line vty
-```
-
-**r2** mirrors with LAN `192.168.2.1/24`, route to `192.168.1.0/24` via `10.0.12.1`, etc.
-
-**r3** needs routes to both LANs if used as alternate path:
-
-```text
-ip route 192.168.1.0/24 10.0.13.1
-ip route 192.168.2.0/24 10.0.23.1
-```
-
-Adjust interface IPs for r3 on `10.0.13.2` and `10.0.23.2`.
-
-> Exact FRR container startup (vtysh config load) depends on image—follow image docs for `/etc/frr` layout (`frr.conf`, `daemons`, permissions).
-
-### Linux-only alternative
-
-If FRR image friction appears, pure Alpine routers work:
-
-```bash
-sysctl -w net.ipv4.ip_forward=1
-ip addr add ...
-ip route add 192.168.2.0/24 via 10.0.12.2
-```
-
-## Deploy and baseline
-
-```bash
-sudo containerlab deploy -t static-tri.clab.yml
-docker exec clab-static-tri-r1 vtysh -c 'show ip route'
-docker exec clab-static-tri-h1 ping -c 3 192.168.2.10
-docker exec clab-static-tri-h1 traceroute -n 192.168.2.10
-```
-
-### Predict
-
-- Path h1→h2 is h1–r1–r2–h2 (direct static)
-- Loopback 2.2.2.2 reachable from r1
-
-### Observe
-
-```bash
-docker exec clab-static-tri-r1 ip route get 192.168.2.10
-docker exec clab-static-tri-r2 ip route get 192.168.1.10
-```
-
-## Floating statics
-
-On r1, prefer r2 path, backup via r3:
-
-```text
-ip route 192.168.2.0/24 10.0.12.2
-ip route 192.168.2.0/24 10.0.13.2 200
-```
-
-In Linux:
-
-```bash
-ip route add 192.168.2.0/24 via 10.0.12.2 metric 10
-ip route add 192.168.2.0/24 via 10.0.13.2 metric 200
-```
-
-**Caveat:** Floating statics failover when the **route is withdrawn**—often when the interface or next hop tracking says down. A silent next hop that stays “up” but blackholes may **not** fail over without tracking/BFD (advanced). In labs, shut the interface to force failover.
-
-### Failover drill
-
-```bash
-docker exec clab-static-tri-h1 ping -c 100 192.168.2.10 &
-docker exec clab-static-tri-r1 ip link set eth1 down
-# observe loss then recovery via r3 if floating installed end-to-end
-docker exec clab-static-tri-r1 ip route get 192.168.2.10
-docker exec clab-static-tri-r1 ip link set eth1 up
-```
-
-Ensure r3 and r2 have consistent return paths for the backup trajectory.
-
-## Return path drill (mandatory)
-
-**Inject on r2:**
-
-```bash
-# remove route to h1 LAN
-vtysh -c 'configure terminal' -c 'no ip route 192.168.1.0/24 10.0.12.1' -c 'end'
-# or linux: ip route del 192.168.1.0/24
-```
-
-**Predict:** One-way behavior; h1→h2 may fail depending on path; debugging must check reverse.
-
-**Restore** from config files + reload, not memory folklore.
-
-## Blackhole and reject
-
-```bash
-ip route add blackhole 10.66.0.0/16
-# or
-ip route add unreachable 10.66.0.0/16
-```
-
-Useful when summarizing: explicit sink for unallocated space you advertise.
-
-## verify.sh
+Save and run this script as root (or with `sudo`) to create the five namespaces, wire the `veth` pairs, enable IP forwarding, and assign addresses:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
 
-docker exec clab-static-tri-h1 ping -c 2 -W 1 192.168.2.10 || fail "h1->h2"
-docker exec clab-static-tri-h2 ping -c 2 -W 1 192.168.1.10 || fail "h2->h1"
-docker exec clab-static-tri-r1 vtysh -c 'show ip route' | grep -q 192.168.2.0 || fail "r1 route"
+for ns in r1 r2 r3 h1 h2; do
+  ip netns del "$ns" 2>/dev/null || true
+  ip netns add "$ns"
+  ip -n "$ns" link set lo up
+done
 
-echo OK
+# Enable IPv4 forwarding on routers only
+for r in r1 r2 r3; do
+  ip netns exec "$r" sysctl -qw net.ipv4.ip_forward=1
+done
+
+# Loopbacks
+ip -n r1 addr add 1.1.1.1/32 dev lo
+ip -n r2 addr add 2.2.2.2/32 dev lo
+ip -n r3 addr add 3.3.3.3/32 dev lo
+
+connect() {
+  local ns1=$1 if1=$2 ip1=$3 ns2=$4 if2=$5 ip2=$6
+  ip link add "$if1" netns "$ns1" type veth peer name "$if2" netns "$ns2"
+  ip -n "$ns1" addr add "$ip1" dev "$if1"
+  ip -n "$ns2" addr add "$ip2" dev "$if2"
+  ip -n "$ns1" link set "$if1" up
+  ip -n "$ns2" link set "$if2" up
+}
+
+# Triangle point-to-point links
+connect r1 eth12 10.0.12.0/31 r2 eth21 10.0.12.1/31
+connect r1 eth13 10.0.13.0/31 r3 eth31 10.0.13.1/31
+connect r2 eth23 10.0.23.0/31 r3 eth32 10.0.23.1/31
+
+# Optional LANs
+connect h1 eth0 10.2.0.10/24 r2 eth2h 10.2.0.1/24
+connect h2 eth0 10.3.0.10/24 r3 eth3h 10.3.0.1/24
+
+# Default gateways on edge hosts
+ip -n h1 route add default via 10.2.0.1
+ip -n h2 route add default via 10.3.0.1
 ```
 
-## Addressing.md excerpt
+> [!NOTE]
+> `/31` addressing (RFC 3021) eliminates wasted network and broadcast addresses on point-to-point links. Linux kernels support `/31` natively without special flags.
 
-```markdown
-| Node | Iface | IP |
-|------|-------|-----|
-| r1 | eth1 | 10.0.12.1/24 |
-| r2 | eth1 | 10.0.12.2/24 |
-| r1 | eth2 | 10.0.13.1/24 |
-| r3 | eth2 | 10.0.13.2/24 |
-| r2 | eth2 | 10.0.23.1/24 |
-| r3 | eth1 | 10.0.23.2/24 |
-| r1 | eth3 | 192.168.1.1/24 |
-| r2 | eth3 | 192.168.2.1/24 |
-| h1 | eth1 | 192.168.1.10/24 |
-| h2 | eth1 | 192.168.2.10/24 |
-```
+## Baseline Reachability and Floating Static Routes
 
-## Default routes at edge
-
-Simulating “internet”:
-
-```text
-# on r1
-ip route 0.0.0.0/0 10.0.12.2
-```
-
-Only if r2 has a path onward. Avoid default loops (r1 defaults to r2, r2 defaults to r1).
-
-## IPv6 statics (optional parallel)
-
-```text
-ipv6 route 2001:db8:2::/64 2001:db8:12::2
-```
+Without static routes on `r1`, `r2`, and `r3`, each router only knows its directly connected subnets. Configure primary paths along the direct `r2-r3` link and floating backup routes via `r1` using a higher kernel `metric`:
 
 ```bash
-ip -6 route add 2001:db8:2::/64 via 2001:db8:12::2
+# On r2: prefer direct link to r3 (metric 10), backup via r1 (metric 100)
+ip -n r2 route add 3.3.3.3/32 via 10.0.23.1 dev eth23 metric 10
+ip -n r2 route add 3.3.3.3/32 via 10.0.12.0 dev eth21 metric 100
+ip -n r2 route add 10.3.0.0/24 via 10.0.23.1 dev eth23 metric 10
+ip -n r2 route add 10.3.0.0/24 via 10.0.12.0 dev eth21 metric 100
+ip -n r2 route add 1.1.1.1/32 via 10.0.12.0 dev eth21
+
+# On r3: prefer direct link to r2 (metric 10), backup via r1 (metric 100)
+ip -n r3 route add 2.2.2.2/32 via 10.0.23.0 dev eth32 metric 10
+ip -n r3 route add 2.2.2.2/32 via 10.0.13.0 dev eth31 metric 100
+ip -n r3 route add 10.2.0.0/24 via 10.0.23.0 dev eth32 metric 10
+ip -n r3 route add 10.2.0.0/24 via 10.0.13.0 dev eth31 metric 100
+ip -n r3 route add 1.1.1.1/32 via 10.0.13.0 dev eth31
+
+# On r1: transit routes between r2 and r3
+ip -n r1 route add 2.2.2.2/32 via 10.0.12.1 dev eth12
+ip -n r1 route add 10.2.0.0/24 via 10.0.12.1 dev eth12
+ip -n r1 route add 3.3.3.3/32 via 10.0.13.1 dev eth13
+ip -n r1 route add 10.3.0.0/24 via 10.0.13.1 dev eth13
 ```
 
-Dual-stack the triangle when comfortable.
+Test reachability from `h1` to `h2` and from `r2` to `r3`'s loopback:
 
-## Common mistakes
+```bash
+ip netns exec h1 ping -c 3 10.3.0.10
+ip netns exec r2 ping -I 2.2.2.2 -c 3 3.3.3.3
+```
 
-| Mistake | Symptom |
-|---------|---------|
-| Missing return route | One-way ping |
-| Wrong next hop IP | Route present, unresolved neigh |
-| Floating without interface down | No failover on silent blackhole |
-| Overlapping LAN IPs | Chaos |
-| Forgetting ip_forward | Router becomes host |
+### Testing Failover
 
-## Summary
+Bring down the direct link on `r2` and verify that traffic immediately shifts to the `metric 100` path through `r1`:
 
-- Static labs teach bidirectional design and verification
-- Triangle + floating statics build failover intuition
-- Interface shutdown is the honest failover inject
-- FRR and Linux both work; keep configs in git
-- verify.sh must test **both** directions
+```bash
+ip -n r2 link set eth23 down
+ip netns exec r2 route get 3.3.3.3
+# 3.3.3.3 from 10.0.12.1 via 10.0.12.0 dev eth21 uid 0
+ip netns exec h1 traceroute -n 10.3.0.10
+```
 
-Next: **ICMP and path MTU**—when small pings lie and large packets die.
+Restore the link with `ip -n r2 link set eth23 up` before proceeding.
 
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [Static Routes across Three NOSes](../09-lab-workbook/09-static-routes.md)
+## Observing Asymmetric Routing
 
+Suppose an operator leaves `r2 -> r3` on the direct `eth23` link, but changes `r3 -> r2` to prefer `r1`:
+
+```bash
+ip -n r3 route replace 10.2.0.0/24 via 10.0.13.0 dev eth31 metric 5
+```
+
+Run `tcpdump` on `r1` while pinging from `h1` to `h2`:
+
+```bash
+ip netns exec r1 tcpdump -ni any icmp
+```
+
+In another terminal, run `ip netns exec h1 ping -c 2 10.3.0.10`. On `r1`, you will see **only** `ICMP echo reply` packets (`10.3.0.10 > 10.2.0.10`); the `ICMP echo request` packets travel directly from `r2` to `r3` over `eth23` and never touch `r1`.
+
+## Failure-Mode Labs
+
+### 1. Unidirectional Routing (Missing Return Route)
+
+Delete `r3`'s route to `10.2.0.0/24` (after removing the `metric 5` override):
+
+```bash
+ip -n r3 route del 10.2.0.0/24 via 10.0.13.0
+ip -n r3 route del 10.2.0.0/24 via 10.0.23.0
+ip -n r3 route del 10.2.0.0/24 via 10.0.13.0 metric 100 2>/dev/null || true
+```
+
+When `h1` pings `10.3.0.10`, `h2` receives the `ICMP echo request` and transmits an `ICMP echo reply` to its default gateway `r3`. Because `r3` has no route for `10.2.0.0/24`, `r3` drops the packet and sends `ICMP Net Unreachable` back to `h2`, while `h1` times out silently.
+
+### 2. Forwarding Loop via Mismatched Static Routes
+
+If `r1` points `10.99.0.0/24` to `r2`, and `r2` points `10.99.0.0/24` back to `r1`:
+
+```bash
+ip -n r1 route add 10.99.0.0/24 via 10.0.12.1
+ip -n r2 route add 10.99.0.0/24 via 10.0.12.0
+```
+
+A single `ping -c 1 10.99.0.1` from `r1` bounces between `r1` and `r2` 64 times until TTL hits 0, producing `Time to live exceeded` and a burst of 64 packets on `eth12`.
+
+### 3. The `linkdown` vs. `onlink` Trap
+
+In a virtualized or switched topology, `r2` might be separated from `r3` by an L2 switch. If `r3` loses power or its interface goes down, `r2`'s interface toward the switch stays `UP` (`NO-CARRIER` is not raised). Static routes on `r2` pointing `via 10.0.23.1` remain installed in the FIB even though `10.0.23.1` is unreachable, blackholing traffic instead of failing over to `metric 100`. In production, pair static routes with Bidirectional Forwarding Detection (BFD) or dynamic routing protocols rather than relying on physical link-down events.
+
+## Cleanup
+
+```bash
+for ns in r1 r2 r3 h1 h2; do
+  ip netns del "$ns" 2>/dev/null || true
+done
+```

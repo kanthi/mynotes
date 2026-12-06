@@ -1,22 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" role="img" aria-label="Static routes across three NOSes">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/></pattern><style>.title{font:700 17px sans-serif;fill:#2a3542}.label{font:600 13px sans-serif;fill:#2a3542}.small{font:11px sans-serif;fill:#5c6b7a}.ip{font:9px monospace;fill:#3d4f5f}.link{stroke:#3b82c4;stroke-width:2;fill:none}.node{fill:#f7fafc;stroke:#7d8fa3;stroke-width:1.6}.slot{fill:#dfe7f0}.bubble{fill:#ebe0f4;stroke:#b39bc9}</style></defs>
-<rect width="720" height="410" rx="16" fill="#eef2f7"/><rect width="720" height="410" rx="16" fill="url(#grid)"/><rect x="8" y="8" width="704" height="394" rx="12" fill="none" stroke="#d0d9e4"/><text x="360" y="32" text-anchor="middle" class="title">Static routes across three NOSes</text>
-<path class="link" d="M150 105 L570 105"/>
-<rect class="bubble" x="323.4" y="92.0" width="73.19999999999999" height="20" rx="10"/><text class="ip" x="360.0" y="106.0" text-anchor="middle">10.1.12.0/30</text>
-<path class="link" d="M150 105 L360 205"/>
-<rect class="bubble" x="218.4" y="142.0" width="73.19999999999999" height="20" rx="10"/><text class="ip" x="255.0" y="156.0" text-anchor="middle">10.1.13.0/30</text>
-<path class="link" d="M570 105 L360 205"/>
-<rect class="bubble" x="428.4" y="142.0" width="73.19999999999999" height="20" rx="10"/><text class="ip" x="465.0" y="156.0" text-anchor="middle">10.1.23.0/30</text>
-<path class="link" d="M150 105 L125 310"/>
-<rect class="bubble" x="103.5" y="194.5" width="68" height="20" rx="10"/><text class="ip" x="137.5" y="208.5" text-anchor="middle">eth3</text>
-<path class="link" d="M360 205 L360 310"/>
-<rect class="bubble" x="323.4" y="244.5" width="73.19999999999999" height="20" rx="10"/><text class="ip" x="360.0" y="258.5" text-anchor="middle">ethernet-1/3</text>
-<path class="link" d="M570 105 L595 310"/>
-<rect class="bubble" x="548.5" y="194.5" width="68" height="20" rx="10"/><text class="ip" x="582.5" y="208.5" text-anchor="middle">Ethernet3</text>
-<rect class="node" x="68" y="80" width="164" height="50" rx="8"/><rect class="slot" x="77" y="114" width="146" height="7" rx="2"/><text class="label" x="150" y="98" text-anchor="middle">r-frr</text><text class="small" x="150" y="110" text-anchor="middle">172.16.1.1/24</text>
-<rect class="node" x="488" y="80" width="164" height="50" rx="8"/><rect class="slot" x="497" y="114" width="146" height="7" rx="2"/><text class="label" x="570" y="98" text-anchor="middle">r-ceos</text><text class="small" x="570" y="110" text-anchor="middle">172.16.2.1/24</text>
-<rect class="node" x="278" y="180" width="164" height="50" rx="8"/><rect class="slot" x="287" y="214" width="146" height="7" rx="2"/><text class="label" x="360" y="198" text-anchor="middle">r-srl</text><text class="small" x="360" y="210" text-anchor="middle">172.16.3.1/24</text>
-<rect class="node" x="43" y="285" width="164" height="50" rx="8"/><rect class="slot" x="52" y="319" width="146" height="7" rx="2"/><text class="label" x="125" y="303" text-anchor="middle">h-frr</text><text class="small" x="125" y="315" text-anchor="middle">172.16.1.10</text>
-<rect class="node" x="278" y="285" width="164" height="50" rx="8"/><rect class="slot" x="287" y="319" width="146" height="7" rx="2"/><text class="label" x="360" y="303" text-anchor="middle">h-srl</text><text class="small" x="360" y="315" text-anchor="middle">172.16.3.10</text>
-<rect class="node" x="513" y="285" width="164" height="50" rx="8"/><rect class="slot" x="522" y="319" width="146" height="7" rx="2"/><text class="label" x="595" y="303" text-anchor="middle">h-ceos</text><text class="small" x="595" y="315" text-anchor="middle">172.16.2.10</text>
-<text class="small" x="360" y="390" text-anchor="middle">Each host uses its router as the default gateway.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Static routes across three NOSes" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Lab Workbook: Static Routes Across Three NOSes</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Three-router transit triangle (10.1.12/13/23.0/30) with host LANs behind FRR, cEOS, and SR Linux</text>
+<path d="M 212 114 H 340" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="231.5" y="76.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="276" y="95.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">eth3 .1.1</text>
+<path d="M 340 124 L 222 252" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="182.5" y="172.0" width="111" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="238" y="191.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">10.1.12.0/30</text>
+<path d="M 480 124 L 598 252" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="526.5" y="172.0" width="111" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="582" y="191.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">10.1.13.0/30</text>
+<path d="M 284 288 H 536" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="354.5" y="252.0" width="111" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="410" y="271.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">10.1.23.0/30</text>
+<path d="M 180 288 H 146 V 342" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 640 288 H 674 V 342" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="56" y="78" width="156" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 56 96 L 56 87 Q 56 78 65 78 L 203 78 Q 212 78 212 87 L 212 96 Z" fill="#e8eef5"/>
+<line x1="56" y1="96" x2="212" y2="96" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="68" cy="87" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="78" cy="87" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="88" cy="87" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="66" y="112" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">172.16.1.10/24</text>
+<text x="66" y="127" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">via 172.16.1.1</text>
+<text x="134.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h-frr</text>
+<text x="134.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">LAN 172.16.1.0/24</text>
+<rect x="340" y="78" width="140" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="113.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 398.0 113.0 H 422.0 M 410.0 101.0 V 125.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="354" cy="90" r="2.2" fill="#22c55e"/>
+<circle cx="362" cy="90" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-frr (FRR)</text>
+<text x="410.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">eth3: 172.16.1.1/24</text>
+<rect x="180" y="252" width="140" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="250.0" cy="287.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 238.0 287.0 H 262.0 M 250.0 275.0 V 299.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="194" cy="264" r="2.2" fill="#22c55e"/>
+<circle cx="202" cy="264" r="2.2" fill="#3b82f6"/>
+<text x="250.0" y="338" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-ceos (cEOS)</text>
+<text x="250.0" y="353" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Eth3: 172.16.2.1/24</text>
+<rect x="500" y="252" width="140" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="570.0" cy="287.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 558.0 287.0 H 582.0 M 570.0 275.0 V 299.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="514" cy="264" r="2.2" fill="#22c55e"/>
+<circle cx="522" cy="264" r="2.2" fill="#3b82f6"/>
+<text x="570.0" y="338" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-srl (SR Linux)</text>
+<text x="570.0" y="353" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">e1/3: 172.16.3.1/24</text>
+<rect x="34" y="342" width="146" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 360 L 34 351 Q 34 342 43 342 L 171 342 Q 180 342 180 351 L 180 360 Z" fill="#e8eef5"/>
+<line x1="34" y1="360" x2="180" y2="360" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="351" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="351" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="351" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="376" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">172.16.2.10/24</text>
+<text x="44" y="391" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">via 172.16.2.1</text>
+<text x="107.0" y="428" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h-ceos</text>
+<text x="107.0" y="443" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">LAN 172.16.2.0/24</text>
+<rect x="640" y="342" width="146" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 640 360 L 640 351 Q 640 342 649 342 L 777 342 Q 786 342 786 351 L 786 360 Z" fill="#e8eef5"/>
+<line x1="640" y1="360" x2="786" y2="360" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="652" cy="351" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="662" cy="351" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="672" cy="351" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="650" y="376" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">172.16.3.10/24</text>
+<text x="650" y="391" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">via 172.16.3.1</text>
+<text x="713.0" y="428" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h-srl</text>
+<text x="713.0" y="443" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">LAN 172.16.3.0/24</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Each router needs two static routes to reach the two remote host LANs</text>
+</svg>

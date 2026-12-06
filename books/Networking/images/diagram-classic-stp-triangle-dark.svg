@@ -1,11 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" role="img" aria-label="Classic STP triangle: root A above B and C; B-C is forwarding at B and blocking at C">
-<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/></pattern><style>.title{font:700 16px sans-serif;fill:#e8eef5}.label{font:600 14px sans-serif;fill:#e8eef5}.small{font:12px sans-serif;fill:#9aa8b8}.node{fill:#2a3140;stroke:#6b7c90;stroke-width:1.6}.bubble{fill:#332a42;stroke:#8b7aa8}.link{fill:none;stroke:#60a5fa;stroke-width:2}</style></defs>
-<rect width="720" height="370" rx="16" fill="#1c2129"/><rect width="720" height="370" rx="16" fill="url(#g)"/><rect x="8" y="8" width="704" height="354" rx="12" fill="none" stroke="#3a4452"/>
-<text x="360" y="32" text-anchor="middle" class="title">Classic STP triangle · baseline</text><text x="360" y="51" text-anchor="middle" class="small">One bridge instance · cost 2 in the tested setup</text>
-<path class="link" d="M320 135L200 230 M400 135L520 230 M230 255H490"/>
-<rect class="node" x="300" y="84" width="120" height="54" rx="8"/><rect class="node" x="110" y="230" width="120" height="54" rx="8"/><rect class="node" x="490" y="230" width="120" height="54" rx="8"/>
-<rect x="310" y="94" width="100" height="8" rx="2" fill="#363d4a"/><rect x="120" y="240" width="100" height="8" rx="2" fill="#363d4a"/><rect x="500" y="240" width="100" height="8" rx="2" fill="#363d4a"/>
-<text x="360" y="124" text-anchor="middle" class="label">A · root</text><text x="170" y="270" text-anchor="middle" class="label">B · cost 2</text><text x="550" y="270" text-anchor="middle" class="label">C · cost 2</text>
-<rect class="bubble" x="258" y="163" width="105" height="25" rx="12"/><text class="small" x="310" y="180" text-anchor="middle">root at B</text><rect class="bubble" x="382" y="163" width="105" height="25" rx="12"/><text class="small" x="434" y="180" text-anchor="middle">root at C</text>
-<rect class="bubble" x="255" y="235" width="108" height="25" rx="12"/><text class="small" x="309" y="252" text-anchor="middle">B designated</text><rect class="bubble" x="369" y="235" width="106" height="25" rx="12"/><text class="small" x="422" y="252" text-anchor="middle">C blocking</text>
-<text x="360" y="325" text-anchor="middle" class="small">C's B-facing port blocks until the tree changes</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Classic STP triangle: root A above B and C; B-C is forwarding at B and blocking at C" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Classic STP Triangle: Root, Designated, and Blocking</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Switch A is Root; B-C resolves its tie by Bridge ID so B forwards (DP) and C blocks (AP)</text>
+<path d="M 340 124 L 190 288" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="156.0" y="175.0" width="132" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="222" y="194.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">A(DP) &lt;-&gt; B(RP)</text>
+<text x="222" y="208.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">FWD · Cost 4</text>
+<path d="M 480 124 L 630 288" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="532.0" y="175.0" width="132" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="598" y="194.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">A(DP) &lt;-&gt; C(RP)</text>
+<text x="598" y="208.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">FWD · Cost 4</text>
+<path d="M 260 320 H 560" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="300.5" y="297.0" width="219" height="46" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="410" y="316.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">B: DP (FWD)  |  C: AP (BLK)</text>
+<text x="410" y="330.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Lower BID on B wins DP</text>
+<rect x="340" y="86" width="140" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="350" y="96" width="120" height="14" rx="3" fill="#363d4a"/>
+<circle cx="358" cy="103" r="2.5" fill="#4ade80"/>
+<circle cx="367" cy="103" r="2.5" fill="#4ade80"/>
+<rect x="352.0" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="371.7" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="391.3" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="430.7" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="450.3" y="118" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="166" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch A (Root)</text>
+<text x="410.0" y="181" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">BID 4096 · All ports DP</text>
+<rect x="120" y="288" width="140" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="130" y="298" width="120" height="14" rx="3" fill="#363d4a"/>
+<circle cx="138" cy="305" r="2.5" fill="#4ade80"/>
+<circle cx="147" cy="305" r="2.5" fill="#60a5fa"/>
+<rect x="132.0" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="151.7" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="171.3" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="191.0" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="210.7" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="230.3" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="190.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch B</text>
+<text x="190.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">BID 32768 · B-C: FWD (DP)</text>
+<rect x="560" y="288" width="140" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="570" y="298" width="120" height="14" rx="3" fill="#363d4a"/>
+<circle cx="578" cy="305" r="2.5" fill="#4ade80"/>
+<circle cx="587" cy="305" r="2.5" fill="#fbbf24"/>
+<rect x="572.0" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="591.7" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="611.3" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="631.0" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="650.7" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="670.3" y="320" width="17.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="630.0" y="368" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch C</text>
+<text x="630.0" y="383" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">BID 32769 · B-C: BLK (AP)</text>
+<rect x="248.0" y="274.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="286" y="293.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">FWD</text>
+<circle cx="544" cy="320" r="12" fill="#3d2026" stroke="#fb7185" stroke-width="1.6"/>
+<path d="M 540.0 316.0 L 548.0 324.0 M 548.0 316.0 L 540.0 324.0" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round"/>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">If link A-C fails, Switch C transitions its Alternate Port on B-C to Root Port after MaxAge/Listening/Learning</text>
+</svg>

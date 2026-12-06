@@ -1,58 +1,69 @@
 # From Signals to Ethernet Frames
 
-A switch reports a 1 Gb/s link to a workstation. The workstation accepts a write to a TCP socket. Between those two observations, how does either machine know where a frame begins, whether it arrived intact, or which application should receive the bytes? Follow one direction of an Ethernet link, starting at the transmitting network interface controller (NIC).
+Software sockets operate on byte streams and datagrams, yet physical cables and fibers only carry voltage transitions, light pulses, or RF symbols. Bridging those two worlds requires a clean handoff between the Linux network stack, the **MAC (Media Access Control)** sublayer, and the **PHY (Physical Layer)** transceiver.
+
+## The Transmit and Receive Pipeline
 
 ![A transmitting MAC supplies a frame to a PHY, signals cross the medium, and the receiving PHY and MAC recover and check the frame.](../../images/diagram-frame-signal-path.svg)
 
-## What a port connects
+On transmit, the Linux kernel passes an `sk_buff` (socket buffer) across the PCIe bus to the NIC's DMA ring. From there, hardware takes over in deterministic stages:
 
-On a wiring diagram, a **node** can be a workstation, switch, router, or access point. Draw each attachment separately. A two-port router has one forwarding role and two link endpoints. A laptop can have both a wireless interface and an Ethernet adapter, each with its own link state. A passive patch panel joins cable segments and has no forwarding table.
+1. **MAC Sublayer (Layer 2)**:
+   - Prepends the 7-byte **Preamble** (`0x55` × 7) and 1-byte **Start Frame Delimiter (SFD, `0xD5`)** so the receiver can lock onto byte boundaries.
+   - Enforces minimum frame size (64 bytes including 4-byte FCS; pads shorter payloads) and appends the 4-byte **FCS (Frame Check Sequence)**, a 32-bit CRC computed over Destination MAC through Payload.
+   - Enforces the **Interframe Gap (IFG)**—96 bit times (e.g., 9.6 ns at 10 Gbps)—between consecutive frames.
+2. **PCS / PMA / PMD (Physical Layer / PHY)**:
+   - **Line coding & scrambling**: Maps bytes into line symbols (8b/10b on 1G, 64b/66b on 10G/25G, 256b/257b + PAM4 on 100G/400G) to guarantee enough clock transitions for Clock and Data Recovery (CDR) and DC balance.
+   - **Forward Error Correction (FEC)** (25G+): Adds parity symbols so the receiver can correct bit errors introduced by noise or dispersion without retransmission.
+   - **Physical signaling**: Drives differential copper pairs (PAM-5 / PAM-16) or modulates a laser diode (NRZ or PAM4) onto fiber.
 
-Three different things can be called a *port*. A switch's physical port terminates a medium. A bridge port is an interface through which the bridge can forward frames, including a virtual interface with no connector. TCP destination port 443 is a number a host uses to deliver data to a socket. Replacing a cable can move a host to a different switch port while leaving its application's port number intact.
+On receive, the pipeline runs in reverse:
+1. The PHY recovers the clock from incoming transitions, de-scrambles and decodes line symbols, applies FEC decoding, and strips the Preamble/SFD.
+2. The MAC recomputes the CRC-32 over the received frame and compares it to the trailing FCS.
+3. If the FCS matches, the frame is DMA'd into a host RX ring buffer and an interrupt (or NAPI poll) hands it to the kernel. If the FCS fails, the MAC **silently drops** the frame and increments `rx_crc_errors`—Ethernet does not retransmit corrupted frames at Layer 2.
 
-## How bits travel through a medium
+> [!NOTE]
+> The 7-byte Preamble, 1-byte SFD, and 12-byte IFG (20 bytes total) exist only on the wire between PHYs. Neither `tcpdump` nor Wireshark sees them unless you use a hardware capture card configured to record raw PHY preambles.
 
-On twisted pair, a transmitter drives differences in voltage. In fiber, a transmitter modulates light and a receiver detects the arriving optical signal. On Wi-Fi, antennas couple radio waves into and out of a shared space. In each case the receiver observes a physical quantity that can vary continuously. Bits are decisions the receiver makes about that observation under the rules of the link technology.
+## Why Line Coding and Clock Recovery Matter
 
-A **symbol** is one choice from a set of signal states during a signaling interval. In a simplified four-level system, the choices could represent 00, 01, 10, and 11. At a million symbols per second that one lane would represent two million coded bits per second, before synchronization, coding, or error-correction overhead. A link's bit rate alone therefore tells you neither its symbol rate nor the useful application data it can carry.
+Ethernet does not run a separate clock wire alongside data. The receiver's Phase-Locked Loop (PLL) extracts timing directly from signal transitions in the data stream. A long string of identical bits (`00000000...` or `11111111...`) would starve the PLL of transitions and cause clock drift, while DC imbalance would charge-saturate AC-coupled transformers and optical receivers.
 
-The physical-layer transceiver, or **PHY**, encodes data for the medium. At the far end its peer recovers timing, distinguishes symbols, and decodes them. Attenuation reduces signal strength. Noise and distortion can make neighboring symbol states harder to distinguish. Some PHYs correct a limited number of errors using redundancy. An increasing corrected-error counter can thus coexist with an Ethernet interface that still delivers intact frames.
+Line codes solve both problems:
+- **1000BASE-T**: Uses 4D-PAM5 (5 voltage levels across all 4 twisted pairs simultaneously in full duplex via echo cancellation).
+- **10GBASE-R / 25GBASE-R**: Uses **64b/66b** encoding (only 3.125% overhead, compared to 25% for 8b/10b) plus a self-synchronizing scrambler (`x^58 + x^39 + 1`) to randomize bit patterns.
+- **100G/400G (PAM4)**: Encodes 2 bits per symbol across 4 amplitude levels (`00`, `01`, `10`, `11`), doubling throughput per baud at the cost of tighter Signal-to-Noise Ratio (SNR) margins—which is why RS-FEC is mandatory.
 
-## Where a frame becomes visible
+## Inspecting the MAC–PHY Boundary on Linux
 
-On transmit, the host stack prepares data and headers, and the driver makes buffers available to the NIC. The MAC handles Ethernet framing, including the frame check sequence (FCS). On the wire, a preamble and start delimiter precede the destination address. Ethernet leaves an interpacket gap between transmissions. None of those intervals holds application bytes.
-
-On receive, the PHY presents decoded data to the MAC. The receiver checks the FCS, a cyclic redundancy check over the frame from the destination address through payload and padding. A frame that fails the check is normally discarded before host capture software sees it. A passing FCS gives evidence about accidental corruption on this link. An Ethernet sender can calculate a valid FCS for any frame it originates.
-
-The NIC and driver deliver accepted traffic through receive queues. The EtherType identifies the next protocol, possibly after a VLAN tag. For an IPv4 TCP packet, IP's protocol field then selects TCP, and the receiving stack matches the segment to a socket. A switch forwarding the same frame can make its ordinary bridging decision from the VLAN and destination MAC alone. A router that receives the frame as the next hop makes a new link-layer transmission on its outgoing interface.
-
-## Account for a full-size transmission
-
-Take a 1 Gb/s full-duplex Ethernet link carrying untagged frames, each with a 1,500-byte IP packet. The accounting below uses Ethernet bit times at the advertised MAC rate, so PHY coding overhead does not enter the calculation again.
-
-| Portion | Byte times on the transmitting link |
-|---|---:|
-| Preamble and start delimiter | 8 |
-| Destination and source MAC plus EtherType | 14 |
-| IP packet | 1,500 |
-| FCS | 4 |
-| Minimum interpacket gap | 12 |
-| Total per frame in a continuous sequence | 1,538 |
-
-At this rate a transmission and its gap occupy about 12.3 microseconds. With 20-byte IPv4 and TCP headers, the frame carries 1,460 application bytes. The ideal one-direction TCP payload ceiling for this example is about 949 Mb/s, from 1,000 × 1,460 / 1,538. Options, short frames and retransmissions change that result. Distance adds propagation delay even on an idle link.
-
-## Read the evidence from a Linux interface
-
-List interfaces with `ip -br link`. Choose a physical Ethernet interface from the output and substitute its name for `enp1s0` below. The last two queries require ethtool and driver support.
+You can observe the exact state of the MAC, PHY, and ring buffers without specialized test gear:
 
 ```bash
-ip -s link show dev enp1s0
-ethtool enp1s0
-ethtool -S enp1s0
+# 1. Inspect PHY link state, speed, duplex, and auto-negotiation
+ethtool eth0
+
+# 2. Check MAC/PHY error counters (CRC, alignment, symbol, FEC)
+ethtool -S eth0 | grep -iE 'crc|fcs|err|drop|symbol|fec|miss'
+
+# 3. Inspect RX/TX DMA ring sizes and kernel drops (overruns vs physical errors)
+ethtool -g eth0
+ip -s -s link show dev eth0
 ```
 
-Read both link partners over the same interval. A workstation transmitting while the switch's ingress FCS counter rises localizes the symptom to the direction toward the switch. Possible causes still include the transmitter, medium, and receiver. A clean FCS counter alongside rising receive-buffer misses directs attention to how fast the host drains its queues. Driver-specific counter names and aggregation rules vary. [Linux interface statistics](https://docs.kernel.org/networking/statistics.html)
+Distinguishing **PHY/MAC errors** from **host/ring drops** is critical:
+- `rx_crc_errors` / `rx_fcs_errors` / `rx_symbol_err`: Physical medium, transceiver, or FEC mismatch (Layer 1).
+- `rx_missed_errors` / `rx_fifo_errors` / `overruns`: The frame had a valid FCS, but the host CPU/PCIe/RX ring could not drain frames fast enough (increase ring size with `ethtool -G eth0 rx 4096` or tune RPS/RSS).
 
-A local capture may contain a TCP buffer larger than the MTU before NIC segmentation, or a combined buffer after receive aggregation. A capture on a virtual Ethernet pair also lacks the optical or electrical stage entirely. To investigate the signal, use PHY counters or transceiver diagnostics. To investigate socket delivery, inspect the host stack. [Linux segmentation offloads](https://docs.kernel.org/networking/segmentation-offloads.html)
+## Common Frame-to-Signal Failure Modes
 
-For measurements at both ends of a cable, continue to [physical Ethernet diagnostics](04b-physical-ethernet-diagnostics.md). For the switch's next decision, follow a frame through [Ethernet MAC learning](../03-layer-2/01-ethernet-mac.md).
+| Symptom | Layer | Root Cause |
+|---|---|---|
+| `rx_crc_errors` rising, `rx_dropped` flat | Layer 1 (PHY/medium) | Dirty fiber, marginal optical power, bad DAC, or EMI on copper |
+| `rx_missed_errors` or `rx_fifo_errors` rising | Host DMA / Ring | RX ring buffer too small or CPU IRQ/NAPI starvation under burst traffic |
+| `tcpdump` shows frames > 1500 bytes on wire | NIC Offload (TSO/GRO) | Kernel segmentation/coalescing offload; actual wire frames respect interface MTU |
+| Link up with zero traffic passing | PCS / FEC / VLAN | Uncorrected FEC errors, VLAN tag mismatch, or STP/port-security blocking |
+
+> [!TIP]
+> When capturing with `tcpdump -i eth0`, remember that **TSO (TCP Segmentation Offload)** and **GRO (Generic Receive Offload)** mean `tcpdump` sees large 64 KB "super-frames" between the kernel and NIC driver, even though the NIC segments them into MTU-sized Ethernet frames on the wire.
+
+Related: [Link Layer and Ethernet](04-link-layer-and-ethernet.md) and [Physical Ethernet: Media, Optics, PoE and Fault Isolation](04b-physical-ethernet-diagnostics.md).

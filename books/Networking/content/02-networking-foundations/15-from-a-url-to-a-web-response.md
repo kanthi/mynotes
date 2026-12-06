@@ -1,86 +1,118 @@
 # From a URL to a Web Response
 
-A browser opens `https://atlas.example:8443/maps?floor=2#stairs`. The network operator sees a connection to an IP address. The web server logs a request for a map. The browser scrolls to the stairs. Each participant used a different piece of the same URL.
+Typing a URL into a browser or passing it to `curl` triggers a coordinated pipeline across DNS resolution, transport negotiation, TLS authentication, HTTP framing, and client-side rendering. Each component of the URL is consumed by a different layer of the stack—and never all at once by the server.
 
-![The resolver looks up the host, the HTTP server receives the path and query, and the browser applies the fragment locally.](../../images/diagram-url-consumers.svg)
+![URL components mapped to the DNS resolver, HTTP origin server, and browser DOM](../../images/diagram-url-consumers.svg)
 
-## Read the URL before following the packets
+## Anatomy of a URL and Who Reads Each Part
 
-| Component | Value | Who uses it here |
-|---|---|---|
-| Scheme | `https` | The client establishes a secure HTTP connection. |
-| Host | `atlas.example` | The resolver looks up the host. The client checks the server certificate against this name. |
-| Port | `8443` | The client uses this explicit destination port. HTTPS otherwise defaults to 443. |
-| Path | `/maps` | The HTTP server selects a resource. A path can be implemented by code or backed by a file. |
-| Query | `floor=2` | The application defines what the parameters mean. |
-| Fragment | `stairs` | The browser interprets this within the retrieved representation. It is omitted from the HTTP request target. |
+Consider `https://api.example.com:8443/v2/orders?status=open&limit=20#item-42`:
 
-The web **origin** combines scheme, host, and effective port. Changing the floor or fragment keeps the same origin. Removing the explicit port in this example changes the origin even if both ports lead to the same server. A fully qualified DNS name such as `atlas.example.` ends at the DNS root. The trailing dot makes that explicit in DNS tools. The scheme, path, port, and fragment have no place in an A or AAAA query. [URI components](https://www.rfc-editor.org/rfc/rfc3986#section-3) · [HTTP origins](https://www.rfc-editor.org/rfc/rfc9110#section-4.3.1)
+| Component | Value | Consumer | Wire Visibility |
+| :--- | :--- | :--- | :--- |
+| **Scheme** | `https` | Client application | Selects TLS + TCP/443 or QUIC/UDP/443 |
+| **Host** | `api.example.com` | OS/DoH DNS resolver, TLS SNI, HTTP `Host` / `:authority` | Visible in DNS (unless DoH/DoT) and TLS ClientHello (unless ECH) |
+| **Port** | `8443` | Client transport stack | Destination port in TCP/UDP header; included in `Host` if non-default |
+| **Path** | `/v2/orders` | Origin HTTP server / reverse proxy | Encrypted inside TLS; sent in HTTP request target |
+| **Query** | `?status=open&limit=20` | Origin HTTP server / application | Encrypted inside TLS; logged in server access logs |
+| **Fragment** | `#item-42` | Client browser / SPA router **only** | **Never transmitted** over the network in HTTP requests |
 
-## Follow a cold connection
+> [!IMPORTANT]
+> Because the fragment (`#...`) never leaves the browser, OAuth2/OIDC implicit flows historically placed tokens in fragments to keep them out of server access logs—though modern 2025-2026 deployments use Authorization Code + PKCE instead because fragments still leak via browser history and client-side JavaScript.
 
-Assume an empty cache, a remote IPv4 destination, Ethernet, and HTTP/1.1 over TLS. The laptop already has an address, a connected prefix, a default route, and a resolver, supplied in this example by DHCP. Each has a separate job.
+## Step 1: DNS Resolution and `HTTPS` Service Bindings
 
-1. The stub resolver asks its configured resolver for the host's address. A recursive resolver can answer from cache or consult authoritative servers. The DNS answer might identify a nearby web edge shared by many sites.
-2. The host looks up the chosen address in its route table. For the assumed remote address it resolves the gateway's MAC with ARP and sends the first frame there. The IP destination remains the selected server address.
-3. TCP opens a connection from a client-selected source port to port 8443. TLS authenticates the service name against the certificate and establishes traffic keys. A shared edge can use the indicated server name to select a certificate.
-4. Inside TLS, HTTP/1.1 carries the method, request target, and Host field. The response contains a status code, fields, and usually a body. A proxy may contact a separate origin server or answer from cache.
-5. The browser interprets the returned media type. An HTML document can reference images, stylesheets, scripts, and other origins. Loading one page can produce many HTTP requests, and several requests can reuse one connection.
+Before opening a socket, the client resolves `api.example.com`:
 
-A simplified exchange after TLS decryption looks like this. The empty line ends each field section.
-
-```http
-GET /maps?floor=2 HTTP/1.1
-Host: atlas.example:8443
-Accept: text/html
-
-```
-
-```http
-HTTP/1.1 200 OK
-Content-Type: text/html
-Content-Length: 24
-
-<h1 id="stairs">Map</h1>
-```
-
-HTTP/2 represents these same semantics with binary frames and can multiplex streams on one TCP connection. HTTP/3 carries streams over QUIC, which runs over UDP and integrates TLS. In each case the receiver must still identify the target resource and interpret the response. A reachable TCP port is evidence about only one of these possible transports. [HTTP semantics](https://www.rfc-editor.org/rfc/rfc9110)
-
-## Observe a request entirely on loopback
-
-With Python 3 and curl installed, run this in a terminal. The temporary directory holds a single sample page. Press Ctrl-C after the exercise, then run the cleanup line.
+1. **Local Cache & `/etc/hosts`**: The stub resolver (`systemd-resolved` on Linux, `mDNSResponder` on macOS) checks its in-memory cache and local hosts file.
+2. **Encrypted Recursive Query (DoH / DoT)**: Modern clients and OS resolvers send `A` (IPv4), `AAAA` (IPv6), and `HTTPS` (RFC 9460) queries in parallel over DoH (port 443) or DoT (port 853).
+3. **`HTTPS` / `SVCB` Resource Records**: Introduced to eliminate round trips, the `HTTPS` RR tells the client before the first packet:
+   - Supported ALPN protocols (`alpn="h3,h2"`), avoiding blind UDP-to-TCP probing.
+   - IPv4/IPv6 hints (`ipv4hint`, `ipv6hint`).
+   - **Encrypted ClientHello (ECH)** public key configuration (`ech=...`), allowing the client to encrypt the true SNI inside the TLS `ClientHello`.
 
 ```bash
-web_dir=$(mktemp -d)
-printf '%s' '<h1 id="stairs">Map</h1>' > "$web_dir/maps.html"
-python3 -m http.server 18080 --bind 127.0.0.1 --directory "$web_dir"
-rm -r -- "$web_dir"
+# Query A, AAAA, and HTTPS service binding records for a modern domain
+dig +short A cloudflare.com
+dig +short AAAA cloudflare.com
+dig +short HTTPS cloudflare.com
 ```
 
-In a second terminal, send two requests to the sample server.
+## Step 2: Transport Selection — Happy Eyeballs v2 and QUIC
+
+If both IPv6 and IPv4 addresses return, the client runs **Happy Eyeballs v2 (RFC 8305)** instead of waiting for a broken IPv6 path to time out:
+
+- Sort candidate addresses with IPv6 preferred (per RFC 6724).
+- Start the first IPv6 connection attempt.
+- If it does not complete within **Resolution/Connection Attempt Delay** (~250 ms), start an IPv4 attempt in parallel.
+- Adopt whichever socket completes its handshake first and cancel the other.
+
+Simultaneously, if the `HTTPS` DNS record advertises `h3` (or a prior response carried an `Alt-Svc: h3=":443"` header), modern browsers race **QUIC (UDP/443)** against **TCP+TLS (TCP/443)** with a slight head start for QUIC.
+
+## Step 3: Handshake and Encryption (TLS 1.3 vs. HTTP/3)
+
+Modern web traffic runs on TLS 1.3 (RFC 8446) over TCP (HTTP/1.1 or HTTP/2) or directly integrated into QUIC (HTTP/3, RFC 9114):
+
+- **TCP + TLS 1.3 (2 RTTs cold, 1 RTT with TCP Fast Open)**:
+  1. TCP `SYN` -> `SYN-ACK` -> `ACK` (1 RTT).
+  2. TLS 1.3 `ClientHello` (with SNI, ALPN `h2`, key share) -> `ServerHello` + encrypted `Certificate` + `CertificateVerify` + `Finished` -> client `Finished` (1 RTT). Application HTTP/2 data rides immediately behind client `Finished`.
+- **QUIC + TLS 1.3 / HTTP/3 (1 RTT cold, 0 RTT resumed)**:
+  - QUIC merges transport and cryptographic handshakes into a single exchange over UDP.
+  - Because each HTTP/3 request uses an independent QUIC stream, a lost UDP packet stalls only the affected stream—eliminating TCP's head-of-line blocking across multiplexed streams.
+  - QUIC connections are identified by a **Connection ID (CID)** rather than the 4-tuple, enabling seamless connection migration when a mobile client switches from Wi-Fi to 5G.
+
+## Step 4: HTTP Request, Routing, and Response
+
+Once the TLS session is established, the client transmits the HTTP request:
+
+```http
+GET /v2/orders?status=open&limit=20 HTTP/2
+Host: api.example.com
+Accept: application/json
+Accept-Encoding: zstd, br, gzip
+```
+
+In HTTP/2 and HTTP/3, headers are binary-encoded and compressed (HPACK in HTTP/2, QPACK in HTTP/3), and `Host` is replaced by the `:authority` pseudo-header.
+
+At the edge or origin:
+1. **TLS Termination / Reverse Proxy** (Envoy, NGINX, Caddy, Cloudflare) terminates TLS, inspects `:authority` and `:path`, enforces rate limits or WAF rules, and forwards to an upstream backend.
+2. **Application Handler** parses query parameters, validates auth tokens, queries databases, and returns a status code (`200 OK`, `304 Not Modified`, `429 Too Many Requests`), caching headers (`Cache-Control: max-age=60, stale-while-revalidate=30`, `ETag`), and compressed body (`zstd` or `br`).
+3. **Client Rendering**: If the response is HTML, the browser's speculative parser discovers linked CSS/JS/images, opens additional streams on the *same* HTTP/2 or HTTP/3 connection (connection coalescing), and finally scrolls to `#item-42` using the local fragment.
+
+## Hands-On Verification with `curl`
+
+Modern `curl` (8.x built with `nghttp3`/`quiche`) exposes exact DNS, TCP, TLS, and HTTP/3 timing breakdowns:
 
 ```bash
-curl --noproxy '*' -sv 'http://127.0.0.1:18080/maps.html?floor=2#stairs'
-curl --noproxy '*' -sv 'http://127.0.0.1:18080/missing.html'
+# Trace DNS, TCP/QUIC, TLS handshake, and TTFB timings over HTTP/2
+curl -sS -o /dev/null -w "\
+dns:      %{time_namelookup}s\n\
+connect:  %{time_connect}s\n\
+tls:      %{time_appconnect}s\n\
+ttfb:     %{time_starttransfer}s\n\
+total:    %{time_total}s\n\
+http_ver: %{http_version}\n\
+remote:   %{remote_ip}:%{remote_port}\n" \
+  https://cloudflare.com/
+
+# Force HTTP/3 (QUIC) if supported by your local curl build
+curl -I --http3-only https://cloudflare.com/
 ```
 
-In curl's first outgoing request line, find the path and query. Compare it with the server log. Both omit the fragment. The simple file server serves the same file for different floor values because it has no application logic for that query. The second request returns 404 over a working connection. This exchange isolates HTTP by using cleartext, a literal loopback address, and a local listener.
+## Production Failure Modes
 
-## Who serves whom?
+### 1. UDP/443 Blocked or MTU Black-Holed for HTTP/3
 
-For the map, the browser acts as a client and the map service answers as a server. These are roles in an exchange. If the map service queries a geocoding API, it becomes a client on that second connection. Logs on the two servers can show different client addresses for one user action.
+Enterprise firewalls frequently block outbound UDP/443 or drop fragmented UDP packets, and QUIC implementations pad initial `ClientHello` packets to 1200+ bytes to enforce path MTU minimums. If UDP/443 is black-holed, browsers fall back to TCP+TLS after ~300 ms, adding tail latency unless `Alt-Svc` fallback caching is tuned.
 
-In a peer-to-peer map-sharing application, two laptops may each hold some offline map tiles. A directory service can introduce the peers, after which either laptop can request a tile from the other. The directory may know who is present while never carrying tile bytes. A peer behind NAT may lack a directly reachable address. A relay can then carry the data while the two endpoints retain their application roles. Discovery, delivery, and verification of the tile are three separate design decisions. [Peer connectivity with ICE](https://www.rfc-editor.org/rfc/rfc8445) · [TURN relays](../07-a-overlays-tunnels/08b-turn-relays-and-peer-policy.md)
+### 2. HTTP/2 Connection Coalescing Collisions
 
-For a working example, [assemble an offline map from two peers](16-peer-discovery-and-piece-verification.md) and check which copies match the publisher’s release.
+Browsers reuse a single HTTP/2 or HTTP/3 connection for two different hostnames (e.g., `a.example.com` and `b.example.com`) if both resolve to the same IP and share a wildcard or SAN TLS certificate. If `b.example.com` is routed to a different backend pool behind the same edge VIP, requests for `b` can hit `a`'s backend and trigger `421 Misdirected Request`.
 
-## Work backward from a symptom
+### 3. TLS SNI vs. HTTP `Host` Mismatch (Domain Fronting Rejection)
 
-| Observation | What it establishes | Next question |
-|---|---|---|
-| Resolver returns an address | An answer was available for that name and record type | Which address did the client try, and does it have a route? |
-| TLS reports a name mismatch | A peer presented a certificate | Did the client use the intended hostname, and does the certificate cover it? |
-| Server returns 404 | An HTTP component answered for this request | Do its authority and path match the intended site and resource? |
-| Map loads but scrolling fails | The representation reached the client | Does the returned document contain an element with the requested fragment identifier? |
+Modern CDNs and reverse proxies (Cloudflare, Fastly, AWS CloudFront) enforce strict equality between the TLS SNI hostname and the HTTP `Host`/`:authority` header, returning `400`/`403`/`421` when they diverge.
 
-Follow [host forwarding](11-host-forwarding-and-routing-intro.md) for the gateway decision and [CDN edge delivery](../07-d-dataplanes-and-traffic-delivery/03-cdn-architecture-and-edge-delivery.md) for the path behind a public server address.
+### 4. Stale `Cache-Control` and Vary-Header Omissions
+
+Returning `Content-Encoding: br` or `zstd` without `Vary: Accept-Encoding` causes shared CDNs to serve Brotli-compressed bytes to legacy clients that only support `gzip`. Always pair content negotiation with accurate `Vary` headers and explicit `Cache-Control` directives.

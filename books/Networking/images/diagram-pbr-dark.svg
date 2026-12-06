@@ -1,29 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="dark" aria-label="A switch with two upstreams and two hosts, one of them policy-routed">
-  <defs>
-    <pattern id="grid-dark" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#1c2129"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-dark)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#3a4452"/>
-  <text x="420" y="34" text-anchor="middle" class="title">Policy routing for one host</text><text x="420" y="52" text-anchor="middle" class="muted">h1 is steered · h2 follows the routing table</text>
-<rect x="330" y="210" width="180" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="342" y="222" width="156" height="8" rx="2" fill="#363d4a"/><text x="420.0" y="250" text-anchor="middle" class="label">sw</text><text x="420.0" y="268" text-anchor="middle" class="muted">cEOS</text>
-<rect x="40" y="80" width="160" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="52" y="92" width="136" height="8" rx="2" fill="#363d4a"/><text x="120.0" y="120" text-anchor="middle" class="label">r-a</text><text x="120.0" y="138" text-anchor="middle" class="muted">default route</text>
-<rect x="40" y="340" width="160" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="52" y="352" width="136" height="8" rx="2" fill="#363d4a"/><text x="120.0" y="380" text-anchor="middle" class="label">r-b</text><text x="120.0" y="398" text-anchor="middle" class="muted">policy next hop</text>
-<rect x="640" y="80" width="150" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="652" y="92" width="126" height="8" rx="2" fill="#363d4a"/><text x="715.0" y="120" text-anchor="middle" class="label">h1</text><text x="715.0" y="138" text-anchor="middle" class="muted">matched</text>
-<rect x="640" y="340" width="150" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="652" y="352" width="126" height="8" rx="2" fill="#363d4a"/><text x="715.0" y="380" text-anchor="middle" class="label">h2</text><text x="715.0" y="398" text-anchor="middle" class="muted">not matched</text>
-<path class="link" d="M200,115 L380,210"/>
-<path class="link" d="M200,375 L380,270"/>
-<path class="link" d="M510,230 L640,115"/>
-<path class="link" d="M510,270 L640,375"/>
-<text x="420" y="500" text-anchor="middle" class="muted">The route map matches h1 and ignores h2</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="A switch with two upstreams and two hosts, one of them policy-routed" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Policy-Based Routing (PBR)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">h1 is matched by source IP and steered to r-b before the default route lookup; h2 follows default to r-a</text>
+<path d="M 205 336 V 242 H 330" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="145.0" y="251.0" width="140" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="215" y="270.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">src 172.16.10.11</text>
+<text x="215" y="284.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">match PBR</text>
+<path d="M 490 226 H 614 V 196" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="558.5" y="213.0" width="111" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="614" y="232.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">PBR next-hop</text>
+<text x="614" y="246.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">10.1.2.2</text>
+<path d="M 615 336 V 260 H 490" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="545.0" y="273.0" width="140" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="615" y="292.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">src 172.16.10.12</text>
+<text x="615" y="306.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">no PBR match</text>
+<path d="M 330 226 H 206 V 196" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="118.0" y="213.0" width="176" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="206" y="232.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Default route</text>
+<text x="206" y="246.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">0.0.0.0/0 -&gt; 10.1.1.2</text>
+<rect x="144" y="82" width="124" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="206.0" cy="118.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 194.0 118.0 H 218.0 M 206.0 106.0 V 130.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="158" cy="94" r="2.2" fill="#4ade80"/>
+<circle cx="166" cy="94" r="2.2" fill="#60a5fa"/>
+<text x="206.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">r-a (FRR)</text>
+<text x="206.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.1.2/30 · Default</text>
+<rect x="552" y="82" width="124" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="614.0" cy="118.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 602.0 118.0 H 626.0 M 614.0 106.0 V 130.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="566" cy="94" r="2.2" fill="#4ade80"/>
+<circle cx="574" cy="94" r="2.2" fill="#60a5fa"/>
+<text x="614.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">r-b (FRR)</text>
+<text x="614.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.2.2/30 · PBR</text>
+<rect x="330" y="210" width="160" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="340" y="220" width="140" height="14" rx="3" fill="#363d4a"/>
+<circle cx="348" cy="227" r="2.5" fill="#4ade80"/>
+<circle cx="357" cy="227" r="2.5" fill="#4ade80"/>
+<rect x="342.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="365.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="388.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="434.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="457.0" y="242" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="290" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">sw (Arista cEOS)</text>
+<text x="410.0" y="305" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Vlan10 172.16.10.1/24</text>
+<rect x="130" y="336" width="150" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 130 354 L 130 345 Q 130 336 139 336 L 271 336 Q 280 336 280 345 L 280 354 Z" fill="#363d4a"/>
+<line x1="130" y1="354" x2="280" y2="354" stroke="#475569" stroke-width="0.9"/>
+<circle cx="142" cy="345" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="152" cy="345" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="162" cy="345" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="140" y="370" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ ip addr</text>
+<text x="140" y="385" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">172.16.10.11/24</text>
+<text x="140" y="400" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">gw 172.16.10.1</text>
+<text x="205.0" y="426" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">h1 (Policy-Routed)</text>
+<rect x="540" y="336" width="150" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 540 354 L 540 345 Q 540 336 549 336 L 681 336 Q 690 336 690 345 L 690 354 Z" fill="#363d4a"/>
+<line x1="540" y1="354" x2="690" y2="354" stroke="#475569" stroke-width="0.9"/>
+<circle cx="552" cy="345" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="562" cy="345" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="572" cy="345" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="550" y="370" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">$ ip addr</text>
+<text x="550" y="385" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">172.16.10.12/24</text>
+<text x="550" y="400" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">gw 172.16.10.1</text>
+<text x="615.0" y="426" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">h2 (Default Table)</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Both hosts share 172.16.10.0/24; only the PBR source match differentiates their upstream path.</text>
 </svg>

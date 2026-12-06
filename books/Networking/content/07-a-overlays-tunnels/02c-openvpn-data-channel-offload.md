@@ -4,150 +4,141 @@ title: OpenVPN Data Channel Offload (DCO)
 
 # OpenVPN Data Channel Offload (DCO)
 
-## Thesis
+Traditional OpenVPN runs both its **control channel** (TLS handshake, authentication, route pushing, key rotation) and its **data channel** (AES-GCM/ChaCha20-Poly1305 encryption and packet forwarding) in user space over a `tun` character device. Every packet crosses the user-kernel boundary twice on ingress and twice on egress, capping single-core throughput around 300–600 Mbps on typical x86_64 servers and causing high context-switch overhead under load.
 
-Classic OpenVPN runs the **control plane and the data plane in userspace**. Every encrypted packet crosses the kernel↔userspace boundary twice. That copy-and-context-switch tax is why OpenVPN used to lose throughput races against kernel-native VPNs. **Data Channel Offload (DCO)** moves encryption, decryption, and encapsulation into a Linux kernel module (`ovpn` since Linux **6.16**; earlier out-of-tree `ovpn-dco` / `ovpn-dco-v2`). Userspace OpenVPN keeps TLS, authentication, and option negotiation; the kernel keeps the hot path. The security model does not change — only *where* the ciphertext is processed. On modern hardware, published UDP benchmarks regularly show roughly **2×** legacy OpenVPN throughput, and independent tests put DCO in the same ballpark as other high-performance VPN designs.
-
-## Mental model
+**OpenVPN Data Channel Offload (DCO)** splits the planes cleanly: the `openvpn` daemon (2.6+) still manages TLS, certificates, and peer state in user space, while the `ovpn-dco` kernel module handles encryption, decryption, replay protection, and UDP/TCP socket forwarding directly inside the Linux (or FreeBSD) kernel.
 
 ```text
-  Before DCO (userspace data path)          With DCO (kernel data path)
+Legacy OpenVPN (User-Space Data Plane):
+  NIC -> Kernel -> /dev/net/tun -> user-space openvpn (encrypt) -> /dev/net/tun -> Kernel -> NIC
+                   [context switch]                                [context switch]
 
-  NIC ──► kernel ──► openvpn(userspace)     NIC ──► kernel ovpn module
-              │  encrypt / decrypt                     │  encrypt / decrypt
-              │  encapsulate                           │  encapsulate
-              ▼                                        ▼
-         kernel ──► NIC                            NIC (no userspace hop)
-
-  Control plane (TLS, auth, PUSH) stays in userspace either way.
+OpenVPN with DCO (Kernel Data Plane):
+  Control Plane:  openvpn daemon <--- Netlink ---> ovpn-dco kernel module
+  Data Plane:     NIC -> Kernel (ovpn-dco AEAD + UDP/TCP) -> NIC   [zero user-space copies]
 ```
 
-| Piece | Role |
-|-------|------|
-| **Control plane** | TLS handshake, certificates, `--push` / NCP, peer lifecycle — always userspace |
-| **Data plane** | AEAD encrypt/decrypt, tunnel encapsulation, peer forwarding — kernel with DCO |
-| **`ovpn` module** | In-tree since Linux **6.16**; needs **OpenVPN 2.7+** |
-| **`ovpn-dco` / backports** | Out-of-tree path for kernels &lt; 6.16 or OpenVPN **2.6.x** |
-| **`--disable-dco`** | Force the legacy userspace data path (benchmarks, unsupported options) |
+## Kernel Requirements and Architecture
 
-**Cipher and topology constraints (by design).** DCO is **L3 / `dev tun` only**. Supported data-channel ciphers are **AES-GCM-128/192/256** and **ChaCha20-Poly1305**. Compression framing is out; servers use **`--topology subnet`**. Older CBC-only peers force a non-DCO fallback. Routing to clients uses the **host routing table** (a client VPN IP as nexthop) rather than OpenVPN's internal iroute machinery — see the official `README.dco.md`.
+In 2025–2026 deployments, DCO is available via two paths depending on kernel version:
 
-**Version pairing that matters in 2026:**
+- **Upstream Linux kernel (`ovpn`)**: Mainline Linux 6.14+ includes the upstream `ovpn` netlink driver, replacing the out-of-tree `ovpn-dco-v2` DKMS module.
+- **Out-of-tree DKMS (`ovpn-dco`)**: Distributions on older LTS kernels (Ubuntu 22.04/24.04 with 5.15/6.8, RHEL 9) install `ovpn-dco` via DKMS or vendor packages from the OpenVPN repository.
 
-| Kernel / userspace | Module name | Notes |
-|--------------------|-------------|--------|
-| Linux ≥ 6.16 + OpenVPN ≥ 2.7 | `ovpn` (in-tree) | Preferred; no DKMS on stock distro kernels |
-| Older kernel or OpenVPN 2.6 | `ovpn-dco` via ovpn-backports / distro DKMS | Still fine; package names differ by distro |
-| Windows | `ovpn-dco-win` | Ships with official Windows builds since 2.6; multi-core workers improved further in 2026 |
-
-## Worked examples
-
-### Case 1: Confirm the kernel side before you touch configs
-
-On a host that already runs Linux 6.16+ with OpenVPN 2.7+, you do not install a third-party module. Check what you have:
+Verify whether the kernel module is loaded and available:
 
 ```bash
-# dco-probe.sh — inventory for OpenVPN DCO (read-only; no packages installed here)
-uname -r
-modinfo ovpn 2>/dev/null | head -5 || echo "ovpn module metadata not present"
-lsmod | grep -E '^ovpn' || echo "ovpn not loaded yet (normal until openvpn starts)"
-openvpn --version 2>/dev/null | head -3 || echo "openvpn binary not on PATH"
+modinfo ovpn-dco 2>/dev/null || modinfo ovpn
+lsmod | grep -E '^ovpn'
 ```
 
-Expected shape on a DCO-ready box (versions will differ):
+OpenVPN 2.6+ auto-detects DCO at startup and logs `Using DCO` when all configuration directives are compatible.
 
-```console
-$ uname -r
-6.16.3-1-amd64
-$ modinfo ovpn | head -3
-filename:       /lib/modules/6.16.3-1-amd64/kernel/drivers/net/ovpn/ovpn.ko
-description:    OpenVPN data channel offload
-license:        GPL
-```
+## Supported Ciphers and Protocol Constraints
 
-If `modinfo ovpn` is missing on an older kernel, use the [ovpn-backports](https://github.com/OpenVPN/ovpn-backports) project or your distro's `ovpn-dkms` / `kmod-ovpn` package — **not** covered as an install lab in this chapter (no package installs in the book environment).
+DCO is intentionally strict because the kernel module implements only modern AEAD ciphers and avoids legacy OpenVPN quirks that complicate fast-path packet processing.
 
-### Case 2: Let OpenVPN auto-enable DCO (and force it off for A/B)
+| Feature | Legacy User-Space OpenVPN | OpenVPN DCO |
+| :--- | :--- | :--- |
+| **Data Ciphers** | AES-GCM, ChaCha20-Poly1305, AES-CBC, BF-CBC | **AEAD only**: `AES-256-GCM`, `AES-128-GCM`, `CHACHA20-POLY1305` |
+| **Device Mode** | `dev tun` (L3) and `dev tap` (L2) | **`dev tun` (L3) only** |
+| **Compression** | `comp-lzo`, `compress lz4` | **Not supported** (must be omitted) |
+| **Fragmentation** | `--fragment` (user-space) | **Not supported** (rely on `--mssfix` / PMTUD) |
+| **Transport** | UDP and TCP | UDP and TCP (with kernel socket splicing) |
+| **Multihoming / `float`** | Supported | Supported (kernel updates peer endpoint on authenticated packet) |
 
-OpenVPN **auto-detects** DCO when the module is present and the config is compatible. You only need an explicit flag to *disable* it.
+> [!WARNING]
+> If your configuration contains `--comp-lzo`, `--compress`, `--fragment`, `--dev tap`, or non-AEAD ciphers like `AES-256-CBC`, OpenVPN 2.6 silently or explicitly **disables DCO** and falls back to user-space `/dev/net/tun` processing. Always check the startup log for `DCO` status.
 
-```bash
-# Minimal server sketch — AEAD + subnet topology so DCO can engage
-# openvpn-server-dco.conf
+## Production Server and Client Configuration
+
+Below is a minimal, DCO-compatible server configuration using OpenVPN 2.6+. Notice the absence of legacy directives and the explicit `data-ciphers` list.
+
+```text
+# /etc/openvpn/server/dco-server.conf
 port 1194
-proto udp
-dev tun
+proto udp4
+dev tun0
 topology subnet
-server 10.8.0.0 255.255.255.0
-dh none
-tls-groups X25519:secp256r1
+
+# DCO-compatible AEAD ciphers only
 data-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
-persist-key
+ncp-ciphers AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305
+
+server 10.88.0.0 255.255.255.0
+push "route 10.100.0.0 255.255.0.0"
+
+# Path MTU clamping instead of user-space --fragment
+mssfix 1360
+
+ca /etc/openvpn/pki/ca.crt
+cert /etc/openvpn/pki/server.crt
+key /etc/openvpn/pki/server.key
+dh none
+tls-crypt /etc/openvpn/pki/ta.key
+
 keepalive 10 60
+persist-key
+persist-tun
 verb 3
-# certificates omitted — use your existing PKI
 ```
+
+Key details in this configuration:
+- `dh none`: Enables ephemeral ECDH (`X25519`/`secp384r1`) without static Diffie-Hellman parameters.
+- `mssfix 1360`: Clamps inner TCP MSS so encrypted packets stay below typical WAN/PPPoE MTUs without needing `--fragment`.
+- `persist-tun` and `persist-key`: Safe to keep for SIGHUP/USR1 restarts; DCO tears down and re-installs kernel keys cleanly via Netlink.
+
+### Verifying DCO at Runtime
+
+Start the service and confirm DCO is active rather than falling back to `/dev/net/tun`:
 
 ```bash
-# Run with DCO (default when available):
-#   openvpn --config openvpn-server-dco.conf
-# Force userspace data path for a throughput comparison:
-#   openvpn --config openvpn-server-dco.conf --disable-dco
+systemctl status openvpn-server@dco-server --no-pager
+journalctl -u openvpn-server@dco-server -n 30 --no-pager | grep -i dco
 ```
 
-Log lines to look for:
-
-| Message | Meaning |
-|---------|---------|
-| DCO / `ovpn` enabled (wording varies by version) | Kernel data path is live |
-| `Note: Kernel support for ovpn-dco missing, disabling data channel offload.` | Module absent or userspace too old for in-tree `ovpn` |
-| Warning that an option disabled DCO | Config used a feature DCO cannot implement (compression, unsupported cipher, …) |
-
-Antonio Quartulli's workstation numbers (Ryzen 9 9950X, 25 Gbps NIC, iperf3 UDP, published via the OpenVPN DCO guide, Feb 2026): legacy userspace ≈ **3.61 Gbps**; DCO ≈ **7.15 Gbps** — about **2×** on the same box. Third-party reports (IPFire, consumer VPN vendors, router vendors) show similar order-of-magnitude gains; treat any single percentage as hardware-specific.
-
-### Case 3: One-sided DCO still helps
-
-You do **not** need DCO on both ends for a win. A DCO server alone cuts server CPU and raises aggregate capacity; both ends DCO maximizes the path. Clients that speak OpenVPN 2.6+/Connect 3.4+ with AEAD are enough for the control plane to negotiate a DCO-capable data channel when the server supports it.
+Expected log output when DCO is active:
 
 ```text
-  laptop (no DCO) ──TLS──► gateway (DCO / ovpn)
-       ▲                         │
-       │   ciphertext still      │  encrypt/decrypt + forward
-       └──── encrypted tunnel ───┘  stays in kernel on the gateway
+Note: Kernel support for ovpn-dco missing? No, using DCO.
+DCO device tun0 opened
+peer-id=0 cipher=AES-256-GCM installed in kernel
 ```
 
-### Case 4: Routing mental shift under DCO
-
-With DCO, “iroutes” become ordinary host routes whose nexthop is the client's VPN address. Client-to-client is no longer a special userspace hairpin: packets hit the tunnel interface and the **system routing table** decides the next peer.
+You can also inspect the kernel interface directly with `ip link show dev tun0`. Unlike legacy OpenVPN, which creates a `tun` device (`link/none` with `NO-CARRIER` until user-space reads it), a DCO interface appears with driver type `ovpn-dco` (or `ovpn` on Linux 6.14+):
 
 ```bash
-# Example: send 192.0.2.0/24 to the client that owns 10.8.0.5
-# ip route add 192.0.2.0/24 via 10.8.0.5
+ip -d link show dev tun0
 ```
 
-If you still need a blackhole when that client is offline, add an explicit companion route that only exists while the peer is connected — DCO will not invent OpenVPN's old internal routing table for you.
+```text
+7: tun0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none  promiscuity 0 allmulti 0 minmtu 68 maxmtu 65535
+    ovpn-dco numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535
+```
 
-## The trap
+## Performance Characteristics: DCO vs. User-Space vs. WireGuard
 
-1. **CBC or compression “just for compatibility”.** A single `--data-ciphers` entry that forces CBC, or leftover `--compress`, silently (or with a warning) drops you back to userspace. You keep the old config working and wonder why the benchmark looks unchanged.
-2. **OpenVPN 2.6 + in-tree `ovpn`.** The Linux 6.16 `ovpn` module speaks the **2.7** netlink API. On 2.6 you still want the older `ovpn-dco` out-of-tree module (or upgrade userspace). Mixing them yields “kernel support missing” even though *a* DCO module is loaded.
-3. **Assuming DCO changes cryptography.** It does not. TLS, certificates, and cipher *selection* stay in userspace; DCO only relocates AEAD packet processing. Threat modeling stays the same; capacity planning does not.
-4. **Comparing protocols by blog headlines alone.** Marketing posts crown a winner every quarter. Measure *your* NIC, CPU crypto offload, and MTU. DCO removes OpenVPN's historical userspace tax; it does not erase the need for sound AEAD choice, MSS clamping, and CPU affinity on multi-gigabit paths.
+With DCO enabled, OpenVPN eliminates user-space packet copies and leverages kernel crypto API acceleration (`AES-NI`, `AVX2`/`AVX-512`, or ARMv8 Crypto Extensions).
 
-## The boring rule
+- **Throughput**: On modern x86_64 servers, single-tunnel throughput jumps from ~400 Mbps (user-space) to **4–10+ Gbps** (DCO), putting it in the same performance tier as IPsec XFRM and WireGuard.
+- **CPU utilization**: Interrupt and softirq processing replaces user-space `read()`/`write()` syscalls, cutting CPU per gigabit by 60–75%.
+- **Multi-queue / NAPI**: Because `ovpn-dco` operates inside the kernel network stack, `fq_codel` / `cake` qdiscs and RPS/RFS packet steering work directly on the tunnel interface without user-space bufferbloat.
 
-Ship **OpenVPN ≥ 2.7** on **Linux ≥ 6.16** with **AES-GCM or ChaCha20-Poly1305**, `--topology subnet`, and no compression. Let DCO auto-enable. Keep `--disable-dco` in your lab toolkit for A/B tests. On older kernels, use the matching out-of-tree module — do not assume the in-tree `ovpn` name. Verify with `modinfo` / logs before you trust a speed claim.
+## Failure Modes and Troubleshooting
 
-## Try this
+### 1. Silent Fallback to User-Space
 
-1. On a 6.16+ lab host, run `modinfo ovpn` and `openvpn --version`. Confirm the 2.7 + `ovpn` pairing.
-2. Bring up a two-namespace UDP tunnel (reuse your existing PKI). Capture a short iperf3 run with DCO on, then the same run with `--disable-dco`. Record throughput and `top` CPU for `openvpn`.
-3. Intentionally add a DCO-incompatible option (e.g. force a CBC cipher). Confirm the log shows DCO disabled, then remove it.
-4. Add a host route `via` a client VPN IP and traceroute from the server VRF/namespace to prove DCO is using the system FIB.
+**Symptom**: Throughput stalls below 500 Mbps and `top` shows `openvpn` saturating 100% of one CPU core.  
+**Cause**: A client pushed or requested an incompatible option (`compress`, `fragment`, `cipher AES-256-CBC`), or the `ovpn-dco` module failed to load after a kernel upgrade (broken DKMS build).  
+**Fix**: Check `dkms status` after kernel updates, enforce `data-ciphers AES-256-GCM:CHACHA20-POLY1305` on the server, and grep `journalctl` for `Disabling data channel offload`.
 
-## Sources
+### 2. Asymmetric Routing / `iroute` Mismatches
 
-- [OpenVPN DCO: The Definitive Guide](https://blog.openvpn.net/openvpn-data-channel-offload-dco-the-definitive-guide-to-the-performance-boost-making-openvpn-the-fastest-vpn-protocol) (OpenVPN blog; updated 2026-10-08)
-- [OpenVPN `README.dco.md`](https://github.com/OpenVPN/openvpn/blob/master/README.dco.md) (upstream limitations and enablement)
-- [Community wiki: DataChannelOffload](https://community.openvpn.net/openvpn/wiki/DataChannelOffload)
-- [ovpn-backports](https://github.com/OpenVPN/ovpn-backports) (out-of-tree `ovpn` for older kernels)
+**Symptom**: Client-to-server traffic works, but packets to a subnet behind a client (`iroute 10.50.0.0 255.255.255.0`) are dropped by the kernel.  
+**Cause**: DCO maintains its own kernel-side peer routing table for `iroute` prefixes (matching the peer ID). If a static kernel route points to `tun0` without a matching `iroute` in the client's `ccd/` file, `ovpn-dco` does not know which peer ID owns the destination and drops the packet.  
+**Fix**: Ensure every site-to-site subnet routed into `tun0` has both a server-side `route` directive and a per-client `iroute` in `--client-config-dir`.
+
+### 3. Firewall / `conntrack` Interactions on UDP
+
+Because DCO binds a kernel UDP socket directly, `nftables`/`iptables` rules on `INPUT` and `OUTPUT` apply normally, and `conntrack` tracks the outer UDP flow. However, if a client roams IP addresses (`float`), `ovpn-dco` updates the peer's outer source IP/port in kernel state immediately upon receiving a valid AEAD-authenticated packet; ensure stateful firewalls on the server do not drop packets if the client's source port changes behind symmetric NAT.

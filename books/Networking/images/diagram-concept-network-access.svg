@@ -1,1 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" role="img" aria-label="Supplicant exchanges EAPOL with an authenticator, which exchanges EAP over RADIUS with an authentication server; authorization is applied at the authenticator"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#7a8fa6" stroke-width="1.4"/></marker></defs><g fill="none" stroke="#7a8fa6" stroke-width="2"><rect x="25" y="65" width="160" height="70" rx="10"/><rect x="280" y="65" width="160" height="70" rx="10"/><rect x="535" y="65" width="160" height="70" rx="10"/><path d="M185 88H280M280 112H185M440 88H535M535 112H440" marker-end="url(#arrow)"/></g><g fill="#7a8fa6" font-family="sans-serif" font-size="14" text-anchor="middle"><text x="105" y="105">Supplicant</text><text x="360" y="105">Authenticator</text><text x="615" y="105">EAP server</text><text x="233" y="58">EAPOL</text><text x="487" y="58">EAP / RADIUS</text><text x="360" y="170">Apply authorization: role, VLAN or policy</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Supplicant exchanges EAPOL with an authenticator, which exchanges EAP over RADIUS with an authentication server; authorization is applied at the authenticator" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">802.1X Network Access Control</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Supplicant speaks EAPOL to the Authenticator; the Authenticator relays EAP over RADIUS and enforces policy</text>
+<path d="M 195 190 H 335" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="213.0" y="119.0" width="104" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="265" y="138.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">EAPOL</text>
+<text x="265" y="152.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">(L2 Frames)</text>
+<path d="M 485 190 H 625" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="489.0" y="119.0" width="132" height="46" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="555" y="138.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">EAP over RADIUS</text>
+<text x="555" y="152.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">(UDP 1812)</text>
+<path d="M 410 264 V 300" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="45" y="152" width="150" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 45 170 L 45 161 Q 45 152 54 152 L 186 152 Q 195 152 195 161 L 195 170 Z" fill="#e8eef5"/>
+<line x1="45" y1="170" x2="195" y2="170" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="57" cy="161" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="67" cy="161" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="77" cy="161" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="55" y="186" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">802.1X Client</text>
+<text x="55" y="201" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">EAP-TLS / PEAP</text>
+<text x="120.0" y="244" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Supplicant</text>
+<text x="120.0" y="259" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Endpoint / Host</text>
+<rect x="335" y="158" width="150" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="345" y="168" width="130" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="353" cy="175" r="2.5" fill="#22c55e"/>
+<circle cx="362" cy="175" r="2.5" fill="#2f855a"/>
+<rect x="347.0" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="368.3" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="389.7" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="432.3" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="453.7" y="190" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="238" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Authenticator</text>
+<text x="410.0" y="253" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Controlled / Uncontrolled Port</text>
+<rect x="625" y="152" width="150" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="637" y="163" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="642" y1="166" x2="642" y2="172" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="166" x2="647" y2="172" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="166" x2="652" y2="172" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="166" x2="657" y2="172" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="667" y="165.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="757" cy="169" r="2.3" fill="#22c55e"/>
+<rect x="637" y="181" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="642" y1="184" x2="642" y2="190" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="184" x2="647" y2="190" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="184" x2="652" y2="190" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="184" x2="657" y2="190" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="667" y="183.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="757" cy="187" r="2.3" fill="#3b82f6"/>
+<rect x="637" y="199" width="126" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="642" y1="202" x2="642" y2="208" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="202" x2="647" y2="208" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="202" x2="652" y2="208" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="202" x2="657" y2="208" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="667" y="201.5" width="76" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="757" cy="205" r="2.3" fill="#7c3aed"/>
+<text x="700.0" y="244" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Authentication Server</text>
+<text x="700.0" y="259" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">RADIUS / Policy Store</text>
+<rect x="205" y="300" width="410" height="96" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="219" y="289" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="284.0" y="303.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">AUTHORIZATION</text>
+<text x="227" y="330" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Enforced at the Authenticator Port</text>
+<text x="227" y="348" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Access-Accept -&gt; VLAN + ACL / dACL</text>
+<text x="227" y="367" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Data plane stays blocked until Auth Server returns Access-Accept</text>
+<text x="227" y="382" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Authenticator applies assigned VLAN and dynamic ACL to the port</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Authentication is decided by the RADIUS server; authorization (VLAN, ACL, state) is enforced at the switch port</text>
+</svg>

@@ -4,369 +4,226 @@ title: First-Hop Redundancy
 
 # First-Hop Redundancy
 
-Hosts rarely run a routing protocol. They send traffic to a **default gateway**. If that gateway dies, the LAN dies with it—unless you give the LAN a **virtual first hop** that can move between routers. This chapter builds the model and a free-stack lab: Linux + FRR + Containerlab (mid-2026 open path).
+End hosts rarely participate in dynamic routing protocols. A server, workstation, or IoT device typically holds a single static or DHCP-assigned default gateway IP address and resolves that address to a single Layer 2 MAC address via ARP (IPv4) or Neighbor Discovery (IPv6). If the router owning that gateway IP fails, reboots, or loses its uplink, every host in the subnet loses off-subnet connectivity until the gateway is replaced or its ARP/ND cache entry expires and points elsewhere.
 
-## Learning goals
+First-Hop Redundancy Protocols (FHRPs) decouple the logical default gateway from any single physical router. Two or more routers share a Virtual IP (VIP) and a Virtual MAC (VMAC) address, coordinating ownership through periodic control messages so that failover completes in seconds or sub-seconds without requiring host reconfiguration.
 
-By the end of this chapter you can:
+## Why Hosts Need a Resilient First Hop
 
-- Explain why a single gateway IP is a single point of failure
-- Contrast VRRP-class first-hop redundancy with floating statics and ECMP
-- Deploy a dual-router VRRP pair on FRR for a shared virtual IP (VIP)
-- Predict host behavior when the master fails and when it recovers
-- Verify with `ip neigh`, pings, and FRR VRRP state—not hope
+When a Linux or Windows host sends traffic to a remote prefix, the kernel consults its routing table, selects the default route (`0.0.0.0/0` or `::/0`), and performs an ARP or Neighbor Solicitation lookup for the next-hop gateway IP. Once resolved, the host caches the IP-to-MAC mapping for tens of seconds to several minutes.
 
-## Concepts
-
-### The problem
+If the primary router dies silently:
+1. Hosts continue encapsulating packets with the dead router's destination MAC address.
+2. Ethernet switches continue forwarding frames toward the dead router's port until their MAC address tables age out (typically 300 seconds).
+3. Even if a backup router takes over the same VIP, hosts will not update their ARP/ND caches unless the new active router transmits a Gratuitous ARP (GARP) or Unsolicited Neighbor Advertisement (UNA) — or unless both routers share a deterministic Virtual MAC that moves cleanly at Layer 2.
 
 ```text
-   h1 ---- [LAN] ---- gw 10.0.0.1  (one box)
-              |
-           Internet-ish
+Host (192.0.2.10/24)
+  Default GW: 192.0.2.1  --->  VMAC: 00:00:5e:00:01:0a
+                                 |
+          +----------------------+----------------------+
+          | (Active owns VMAC)                          | (Backup listens)
+   [Router A: Priority 150]                      [Router B: Priority 100]
+   Physical IP: 192.0.2.2                        Physical IP: 192.0.2.3
 ```
 
-Host config: `default via 10.0.0.1`. When that box reboots, ARP still points at a MAC that is gone until the host relearns—or traffic blackholes forever if nothing answers.
+## VRRPv3: Protocol Mechanics and Timers
 
-### First-hop redundancy idea
+Virtual Router Redundancy Protocol version 3 (VRRPv3, standardized in RFC 5798 and updated by RFC 9568) is the open, vendor-neutral FHRP for both IPv4 and IPv6. Unlike legacy HSRP (Cisco proprietary) or GLBP (Cisco proprietary load-balancing), VRRPv3 runs across Linux (`keepalived`, FRRouting), Arista EOS, Juniper Junos, Cisco IOS-XE/NX-OS, and SONiC.
 
-Two (or more) routers share:
+### Addressing and Packet Format
 
-| Object | Role |
-|--------|------|
-| **Virtual IP (VIP)** | Address hosts use as gateway |
-| **Virtual MAC (often)** | Stable L2 identity for the VIP |
-| **Master / backup roles** | Who owns the VIP right now |
-| **Hello / advertise** | “I am alive and I claim priority” |
+VRRPv3 operates directly over IP using IP protocol number `112` (not TCP or UDP):
 
-Hosts keep one gateway IP. The **active forwarder** changes under them.
+| Field | IPv4 Value | IPv6 Value |
+| :--- | :--- | :--- |
+| Destination IP | `224.0.0.18` (all-VRRP-routers multicast) | `ff02::12` (link-local all-VRRP-routers) |
+| IP TTL / Hop Limit | `255` (mandatory; packets with TTL != 255 are dropped) | `255` (mandatory) |
+| Virtual MAC (VRID `N`) | `00:00:5e:00:01:<VRID_hex>` | `00:00:5e:00:02:<VRID_hex>` |
+| Source IP | Physical interface IPv4 | Interface link-local IPv6 (`fe80::/10`) |
 
-### Protocol family (vendor-agnostic)
+Requiring a TTL/Hop Limit of `255` ensures that VRRP advertisements cannot originate from off-link attackers routed across a Layer 3 boundary.
 
-| Name | Notes |
-|------|--------|
-| **VRRP** | Open standard idea; FRR supports VRRP |
-| HSRP / GLBP | Proprietary dialects of the same problem class |
-| CARP | OpenBSD-family cousin |
+### Elections, Skew Time, and Preemption
 
-This book uses **VRRP on FRR** because it is free, documented, and works in Containerlab without licenses. Optional: Nokia SR Linux community images have their own FHRP configuration surface—same model, different CLI.
+Each VRRP instance is identified by a Virtual Router ID (VRID, `1`–`255`) and assigned a priority (`1`–`254`; `255` is reserved for the router that owns the VIP as its actual physical interface IP, and `0` signals graceful shutdown).
 
-### Priority, preempt, timers
+- **Active (Master) Selection**: The router with the highest priority becomes Active. Ties break on the highest primary IP address.
+- **Advertisement Interval**: VRRPv3 expresses `Max Advertise Interval` in centiseconds (default `100` cs = `1` second; sub-second intervals such as `10` cs = `100` ms are supported).
+- **Master Down Interval**: Calculated as `(3 * Master_Adver_Interval) + Skew_time`, where `Skew_time = ((256 - Priority) * Master_Adver_Interval) / 256`. Including `Skew_time` prevents two backups with different priorities from promoting simultaneously.
+- **Preemption**: Enabled by default in VRRP. When a higher-priority router recovers, it immediately reclaims the Active role.
 
-- **Priority:** higher wins master election (within rules).
-- **Preempt:** when a higher-priority router returns, does it take the VIP back?
-- **Advertisement interval:** how fast backups notice silence.
-- **Skew / master-down interval:** how long before backup promotes.
+> [!WARNING]
+> Immediate preemption can cause blackholing if the recovering router's interfaces come up before its BGP/OSPF sessions or upstream links converge. Always configure a `preempt_delay` (e.g., 30–60 seconds) or disable preemption (`nopreempt`) on stateful firewall pairs.
 
-### What FHRP is *not*
+### VRRP vs. HSRP vs. GLBP
 
-| Not this | Because |
-|----------|---------|
-| Full routing protocol | Hosts do not learn remote prefixes via VRRP |
-| Load balancing of arbitrary flows (unless designed) | Classic VRRP is active/standby for a VIP |
-| Multihoming policy | That is BGP/statics + dual default; separate chapter lab |
+| Feature | VRRPv3 (RFC 9568) | HSRP v2 (Cisco) | GLBP (Cisco) |
+| :--- | :--- | :--- | :--- |
+| Standard | Open IETF standard | Cisco proprietary | Cisco proprietary |
+| Transport | IP protocol `112` | UDP port `1985` | UDP port `3222` |
+| IPv6 Support | Native | Native (HSRPv2) | Native |
+| Active-Active Data Plane | One active per VRID (use multiple VRIDs for load sharing) | One active per group | Single AVG assigns multiple AVF VMACs via ARP |
+| Sub-second Failover | Native centisecond timers | Millisecond timers (`msec`) | Millisecond timers |
 
-FHRP protects the **LAN’s first hop**. Dual-homing the site edge is complementary (see dual-home lab later in this part).
+In modern multi-vendor environments, VRRPv3 is the standard choice when an L2-based FHRP is required. GLBP's single-VIP multiple-VMAC ARP round-robin behavior complicates firewall state synchronization and troubleshooting, and is largely superseded by EVPN anycast gateways or ECMP routing.
 
-### ARP and the VIP
+## Production Linux Implementation with `keepalived`
 
-When master changes, hosts may still have the old MAC in the neighbor cache briefly. Good implementations use a **shared virtual MAC** or gratuitous ARP so clients rebind quickly. In labs, clear neighbor cache deliberately when debugging:
+On Linux routers, load balancers, and Kubernetes ingress nodes, `keepalived` is the standard VRRP daemon. It manages virtual IPs via Netlink, creates `macvlan` interfaces (`use_vmac`) so the kernel answers ARP/ND using the standard VRRP Virtual MAC, and runs health-check scripts to demote priority if an upstream link or local service fails.
 
-```bash
-# Linux host
-ip neigh flush dev eth1
-# or
-ip neigh del 10.0.0.254 dev eth1
-```
+### Dual-Stack `keepalived.conf` with VMAC and Uplink Tracking
 
-## Addressing plan
-
-| Node | Role | Interface | Address |
-|------|------|-----------|---------|
-| r1 | VRRP priority high | eth1 (LAN) | 10.10.10.2/24 |
-| r2 | VRRP priority low | eth1 (LAN) | 10.10.10.3/24 |
-| VIP | gateway for hosts | — | 10.10.10.254 |
-| h1 | client | eth1 | 10.10.10.10/24 via VIP |
-| r1 eth2 | uplink | eth2 | 172.16.1.1/30 |
-| r2 eth2 | uplink | eth2 | 172.16.2.1/30 |
-| pe | “upstream” | eth1/eth2 | 172.16.1.2, 172.16.2.2 |
-
-Upstream `pe` can be a simple FRR or Linux box that advertises a sink for drills (`203.0.113.1` loopback).
-
-## Topology YAML
-
-```yaml
-name: vrrp-edge
-
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r1:/etc/frr
-    r2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r2:/etc/frr
-    pe:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/pe:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 10.10.10.10/24 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 10.10.10.254
-
-  links:
-    - endpoints: ["h1:eth1", "r1:eth1"]
-    - endpoints: ["r1:eth1", "r2:eth1"]   # same LAN: use bridge or multipoint
-    - endpoints: ["r1:eth2", "pe:eth1"]
-    - endpoints: ["r2:eth2", "pe:eth2"]
-```
-
-**LAN wiring note:** two point-to-point links do not make a shared segment. Prefer a Linux bridge node as “LAN switch,” or Containerlab multipoint / bridge patterns from your lab-craft notes:
-
-```yaml
-    lan:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 bridge-utils
-        - ip link add name br0 type bridge
-        - ip link set br0 up
-  # links: h1, r1, r2 all into lan with bridge enslavement in exec
-```
-
-Simpler teaching pattern: **one host + two routers on a bridge** so ARP and VRRP multicast behave like a campus LAN.
-
-## FRR daemons
+The following `/etc/keepalived/keepalived.conf` configures a redundant router pair (`VRID 51`) with VMACs, centisecond VRRPv3 timers, and an uplink health check:
 
 ```text
-zebra=yes
-vrrpd=yes
-# staticd or bgpd if you route beyond the VIP
-staticd=yes
+# /etc/keepalived/keepalived.conf (Primary Router)
+global_defs {
+    router_id edge-gw-01
+    vrrp_version 3
+    enable_script_security
+    script_user root
+}
+
+vrrp_script chk_uplink {
+    script "/usr/local/bin/check-uplink.sh"
+    interval 2
+    timeout 1
+    fall 2
+    rise 3
+    weight -60
+}
+
+vrrp_sync_group VG_EDGE {
+    group {
+        VI_V4
+        VI_V6
+    }
+}
+
+vrrp_instance VI_V4 {
+    state BACKUP
+    interface eth0
+    virtual_router_id 51
+    priority 150
+    advert_int 0.5
+    nopreempt
+    use_vmac vrrp.51
+    vmac_xmit_base
+
+    virtual_ipaddress {
+        192.0.2.1/24
+    }
+
+    track_script {
+        chk_uplink
+    }
+}
+
+vrrp_instance VI_V6 {
+    state BACKUP
+    interface eth0
+    virtual_router_id 51
+    priority 150
+    advert_int 0.5
+    nopreempt
+    use_vmac vrrp6.51
+    vmac_xmit_base
+
+    virtual_ipaddress {
+        2001:db8:10::1/64
+    }
+
+    track_script {
+        chk_uplink
+    }
+}
 ```
 
-Check mid-2026 FRR image docs for exact daemon names (`vrrpd` may be integrated differently by version—`vtysh` `show vrrp` is the operator check).
+Key production details in this configuration:
+- `state BACKUP` + `nopreempt`: Starting both nodes in `BACKUP` avoids a brief dual-active race during simultaneous boot, and `nopreempt` prevents unnecessary traffic shifts when a failed node recovers.
+- `use_vmac` + `vmac_xmit_base`: Creates a `macvlan` interface carrying the standard `00:00:5e:00:01:33` (or `:02:33` for IPv6) MAC address for client traffic while sending VRRP advertisements from the underlying physical interface MAC (`vmac_xmit_base`), which satisfies strict switch port-security rules.
+- `vrrp_sync_group`: Forces IPv4 and IPv6 instances to fail over together so dual-stack hosts never send IPv4 via Router A and IPv6 via Router B.
 
-## FRR VRRP sketch (r1)
+> [!NOTE]
+> Public cloud VPCs (AWS, GCP, Azure) and many overlay networks drop Layer 2 multicast (`224.0.0.18`). In those environments, configure `unicast_src_ip` and `unicast_peer` in `keepalived.conf` and use cloud APIs or BGP/BFD instead of VMACs, since cloud hypervisors enforce source-MAC anti-spoofing.
+
+### Kernel Sysctl Requirements for `use_vmac`
+
+Linux kernels reject or misroute ARP replies on `macvlan` VMAC interfaces unless `rp_filter` and `arp_ignore` / `arp_announce` are tuned properly:
+
+```bash
+cat <<'EOF' | sudo tee /etc/sysctl.d/90-keepalived-vmac.conf
+net.ipv4.conf.all.arp_ignore = 1
+net.ipv4.conf.all.arp_announce = 2
+net.ipv4.conf.all.rp_filter = 0
+net.ipv4.conf.default.rp_filter = 0
+EOF
+sudo sysctl --system
+```
+
+Verify active VRRP state, VMAC creation, and wire advertisements:
+
+```bash
+ip -br link show type macvlan
+ip addr show dev vrrp.51
+sudo tcpdump -ni eth0 proto 112 -vv -c 4
+```
+
+## Anycast Gateways in EVPN/VXLAN Fabrics
+
+Traditional active-passive FHRPs break down in modern data center leaf-spine fabrics running BGP EVPN and VXLAN. If two spine or border switches run VRRP across an L2-stretched VXLAN overlay:
+- Traffic from a host on Leaf 3 destined for another subnet must hairpin to whichever border/leaf currently holds the VRRP Active role, wasting east-west fabric bandwidth.
+- VRRP multicast advertisements must flood across the VXLAN BUM (Broadcast, Unknown unicast, Multicast) replication tree.
+
+Modern fabrics replace VRRP with **Distributed Anycast Gateways**:
+1. Every Top-of-Rack (ToR) leaf switch in a VLAN/VNI is configured with the **exact same gateway IP and the exact same Virtual MAC** (for example, `10.10.10.1/24` and `00:00:5e:00:01:01` or a fabric-wide anycast MAC).
+2. Each leaf intercepts local host ARP/ND requests for `10.10.10.1` and responds locally with the shared anycast MAC.
+3. Because every leaf routes locally at ingress (Symmetric IRB), packets leave the host, hit the directly connected leaf, and are routed immediately over the L3 spine underlay to the destination leaf.
+4. If a leaf fails, the host's LACP/MLAG bond shifts traffic to the peer leaf, which already owns the identical IP and MAC—zero VRRP timers, zero GARP convergence delay.
 
 ```text
-frr version 10.2.1
-frr defaults traditional
-hostname r1
-!
-interface eth1
- ip address 10.10.10.2/24
-!
-interface eth2
- ip address 172.16.1.1/30
-!
-interface eth1
- vrrp 1 ip 10.10.10.254
- vrrp 1 priority 200
- vrrp 1 advertisement-interval 1000
-!
-ip route 0.0.0.0/0 172.16.1.2
-!
-line vty
+[Leaf-1] GW: 10.10.10.1 (MAC aa:bb:cc:00:00:01)
+[Leaf-2] GW: 10.10.10.1 (MAC aa:bb:cc:00:00:01)
+[Leaf-3] GW: 10.10.10.1 (MAC aa:bb:cc:00:00:01)
+   |
+[Host on Leaf-1] -> ARP 10.10.10.1 -> Answered locally by Leaf-1 -> Routed via VXLAN
 ```
 
-**r2:** real IP `10.10.10.3/24`, priority `100`, same VIP and VRID `1`, default via its own uplink.
+## IPv6 First-Hop Redundancy Mechanics
 
-Syntax varies slightly by FRR minor version—always validate with:
+IPv6 hosts learn their default routers from ICMPv6 Router Advertisements (RAs) rather than DHCPv6. Because hosts natively support storing multiple default routers in their Neighbor Cache / routing table, IPv6 offers two complementary redundancy mechanisms:
 
+- **RA-Based Redundancy (RFC 4861 / RFC 4191)**: Both Router A and Router B send RAs with different Default Router Preferences (`high`, `medium`, `low`) and short `Router Lifetime` values (e.g., 15–30 seconds). Hosts prefer the `high` router and fall back to `medium` if Neighbor Unreachability Detection (NUD) detects failure.
+- **VRRPv3 for IPv6**: Provides deterministic sub-second failover using a shared Virtual Link-Local IPv6 address (e.g., `fe80::1`) as the RA source and default gateway. Note that RFC 4862 Duplicate Address Detection (DAD) must be carefully coordinated or disabled on the VMAC so the backup router does not mark the VIP as `tentative` or `dadfailed` during failover.
+
+## Failure Modes and Diagnostic Playbook
+
+### Split-Brain (Dual-Active)
+
+**Symptom**: Intermittent packet loss, asymmetric TCP resets, and rapidly flipping MAC entries on access switches.
+**Cause**: VRRP advertisements (`224.0.0.18` / `ff02::12`, IP proto `112`) are blocked between the two routers by a host firewall (`nftables`/`iptables`), a misconfigured switch ACL, or a Spanning Tree / trunk VLAN mismatch. Both routers conclude the peer is dead and claim the VIP/VMAC simultaneously.
+**Diagnosis**:
 ```bash
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-r1 vtysh -c 'show interface eth1'
+sudo tcpdump -ni eth0 'ip proto 112 or ip6 proto 112'
+sudo nft list ruleset | grep -E '112|224\.0\.0\.18|ff02::12'
 ```
+Fix by explicitly permitting IP protocol `112` on the VRRP interface in both directions and verifying L2 adjacency on the VLAN.
 
-## Linux alternative (keepalived)
+### Stale ARP/ND Caches on Switches or Endpoints
 
-Some operators run keepalived on Linux instead of NOS VRRP. Same objects: VIP, priority, advert. In pure Alpine labs you may:
+**Symptom**: Failover succeeds in `keepalived` logs, and the new Active router owns the VIP, yet hosts remain unreachable for 30–300 seconds.
+**Cause**: The new Active router did not send Gratuitous ARP / Unsolicited NA frames, or the access switch rate-limited GARP/ARP packets (Control Plane Policing / Dynamic ARP Inspection dropping GARP from an untrusted port).
+**Diagnosis**: Capture on the new Active router during failover (`tcpdump -ni eth0 arp or icmp6`) to confirm GARP (`arp who-has 192.0.2.1 tell 192.0.2.1`) or UNA (`neighbor advertisement 2001:db8:10::1`) is transmitted, and check switch DAI/ARP-inspection logs.
 
-```bash
-# illustrative — package availability varies
-# apk add keepalived
-# configure vrrp_instance with virtual_ipaddress
-```
+### Asymmetric Routing Across Stateful Firewalls
 
-For this book’s default path, **FRR VRRP** keeps one control-plane stack with your OSPF/BGP labs.
+**Symptom**: New connections succeed briefly, then stall after the SYN-ACK or first data packet.
+**Cause**: Router A is Active for VLAN 10, while Router B is Active for VLAN 20, and both run independent stateful firewalls (`conntrack`) without state synchronization (`conntrackd`). Client-to-server packets traverse Router A, while return packets traverse Router B, which drops them as invalid out-of-state packets.
+**Fix**: Place all VLAN VRRP instances on a firewall pair into a single `vrrp_sync_group` and deploy `conntrackd` (or vendor HA state-sync) between the peers.
 
-## Deploy and baseline
+### Preemption Storms
 
-```bash
-sudo containerlab deploy -t vrrp-edge.clab.yml
-
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-h1 ip route
-docker exec clab-vrrp-edge-h1 ip neigh
-docker exec clab-vrrp-edge-h1 ping -c 3 10.10.10.254
-docker exec clab-vrrp-edge-h1 ping -c 3 172.16.1.2
-```
-
-### Predict (baseline)
-
-- r1 is **Master**, r2 is **Backup** (priority 200 > 100)
-- h1 ARP for VIP resolves to master’s virtual/real MAC pattern for your stack
-- Ping VIP succeeds; traffic to upstream uses r1’s uplink
-
-### Observe
-
-Record: VRRP state, VIP owner interface counters, `ip neigh` on h1, traceroute if upstream is reachable.
-
-## Drill 1 — Master failure
-
-```bash
-# Simulate master death (stop data plane or whole node)
-docker exec clab-vrrp-edge-r1 ip link set eth1 down
-# or: docker stop clab-vrrp-edge-r1
-
-sleep 3
-docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-h1 ip neigh show 10.10.10.254
-docker exec clab-vrrp-edge-h1 ping -c 10 10.10.10.254
-docker exec clab-vrrp-edge-h1 ping -c 5 203.0.113.1   # if pe has this
-```
-
-### Predict → observe → fix
-
-| Predict | Observe | Fix if wrong |
-|---------|---------|--------------|
-| r2 becomes Master after down-timer | `show vrrp` | timers, VRID mismatch, not same LAN |
-| Short ping loss then recovery | count drops | ARP stuck—flush neigh; check VIP MAC |
-| Upstream still works via r2 | traceroute | r2 default / pe return routes |
-
-Restore:
-
-```bash
-docker exec clab-vrrp-edge-r1 ip link set eth1 up
-# or docker start + wait FRR ready
-sleep 5
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp'
-```
-
-**Preempt on:** r1 reclaims Master. **Preempt off:** r2 may stay Master—document which you configured.
-
-## Drill 2 — Split brain / LAN partition (concept)
-
-If both routers believe they are alone (broken LAN bridge), **two masters** can both answer the VIP → intermittent ARP thrash.
-
-### Predict
-
-Duplicate VIP answers; flapping neighbor cache; odd packet loss.
-
-### Observe
-
-```bash
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp'
-# tcpdump for VRRP (IP protocol 112) on the LAN
-docker exec clab-vrrp-edge-h1 sh -c 'apk add --no-cache tcpdump; tcpdump -ni eth1 proto 112 -c 10'
-```
-
-### Fix / harden
-
-- Ensure single L2 domain for the VRID
-- BFD or link tracking to uplinks (advanced) so a “master” without upstream demotes
-- Monitoring on “two masters seen” is an ops smell
-
-## Drill 3 — Priority change live
-
-```bash
-docker exec -it clab-vrrp-edge-r2 vtysh
-configure terminal
-interface eth1
- vrrp 1 priority 250
-end
-write
-```
-
-### Predict
-
-If preempt allowed, r2 becomes Master; h1 may re-ARP; path to upstream shifts to r2’s uplink.
-
-### Observe
-
-```bash
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp'
-docker exec clab-vrrp-edge-h1 traceroute -n 172.16.2.2
-```
-
-Revert priorities in git-mounted configs after the experiment.
-
-## Return path and asymmetric edges
-
-VIP failover only moves the **outbound first hop**. If upstream routing always returns via r1 while r2 is master, you get asymmetric paths or blackholes. Pair FHRP with:
-
-- Shared upstream design, or
-- Dynamic routing so return traffic follows the active edge, or
-- State-aware NAT only on the active path (harder—prefer avoid state at edge in labs first)
-
-## Verification checklist
-
-| Check | Intent |
-|-------|--------|
-| `show vrrp` | One Master per VRID on the LAN |
-| Host default route | Points at VIP only |
-| `ping VIP` | L2/L3 ownership of first hop |
-| Kill master | Backup promotes; host recovers |
-| Capture proto 112 | Hellos present on LAN |
-| Upstream ping during fail | Data plane + return path |
-
-## verify.sh sketch
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
-
-docker exec clab-vrrp-edge-h1 ping -c 2 -W 1 10.10.10.254 || fail "VIP"
-# Exactly one master is harder in shell—parse show vrrp or accept soft check:
-docker exec clab-vrrp-edge-r1 vtysh -c 'show vrrp' | grep -qi master \
-  || docker exec clab-vrrp-edge-r2 vtysh -c 'show vrrp' | grep -qi master \
-  || fail "no master"
-echo OK
-```
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Routers not same L2 domain | Never form master/backup correctly |
-| Different VRID or VIP | Two independent groups |
-| Host points at real IP not VIP | No redundancy |
-| No return routes via backup | Failover pings die mid-path |
-| Priority tie without tie-break awareness | Unstable election |
-| Forgetting to enable vrrp daemon | Empty `show vrrp` |
-
-## Optional SR Linux note (community)
-
-SR Linux community Containerlab kinds expose interface and IRP/FHRP-related configuration in a different tree (YANG/CLI). **Do not memorize CLI here**—map objects: VIP, group id, priority, interface, preempt. Same predict→observe drills.
-
-## Summary
-
-- Hosts need a stable **first hop**; VRRP-class protocols move a VIP between routers
-- FRR + Containerlab is enough to learn Master/Backup, preempt, and failure timers
-- Always verify **host ARP**, **VRRP state**, and **end-to-end path** after failover
-- FHRP is not multihoming policy—combine later with dual-home BGP/statics
-- Keep configs in binds; promote live priority experiments back to git
-
-Next: **DHCP relay and NAT**—how edge services attach to this LAN model without becoming mysterious middleboxes.
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [First Hop: VRRP and VARP](../09-lab-workbook/08-vrrp-and-varp.md)
-
+**Symptom**: Gateway ownership flaps back and forth every few seconds, saturating logs and dropping traffic.
+**Cause**: A tracked uplink script oscillates near its failure threshold while `preempt` is enabled with zero delay, or an interface link flaps continuously.
+**Fix**: Add hysteresis to health checks (`fall 3`, `rise 5`), configure `preempt_delay 60` (or `nopreempt`), and verify physical/L2 link stability before re-enabling preemption.

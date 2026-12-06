@@ -1,161 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="light" aria-label="Global CDN request path from clients via BGP Anycast to Edge PoPs with TLS termination and L1 cache, Regional Origin Shield with L2 cache collapsing and request coalescing, and Origin Server, comparing L1 HIT, L2 Shield HIT, and Origin MISS latency">
-  <defs>
-    <pattern id="grid-cdn" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#15803d"/>
-    </marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b45309"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b91c1c"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.5px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.9px; fill: #3d4f5f; }
-      .pill { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 8.8px; font-weight: 700; fill: #ffffff; }
-      .flow-blue { fill: none; stroke: #3b82c4; stroke-width: 2; marker-end: url(#arr-blue); }
-      .flow-green { fill: none; stroke: #15803d; stroke-width: 1.8; stroke-dasharray: 5 3; marker-end: url(#arr-green); }
-      .flow-amber { fill: none; stroke: #b45309; stroke-width: 2; marker-end: url(#arr-amber); }
-      .flow-red { fill: none; stroke: #b91c1c; stroke-width: 2; marker-end: url(#arr-red); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-cdn)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="28" text-anchor="middle" class="title">Global CDN Request Path: BGP Anycast Edge &amp; Origin Shielding</text>
-  <text x="420" y="44" text-anchor="middle" class="muted">Edge PoPs terminate TLS/QUIC near users for fast L1 HITs; Origin Shield collapses regional L1 MISSes before reaching Origin</text>
-
-  <!-- Client 1: Tokyo -->
-  <rect x="24" y="72" width="142" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="36" y="92" class="label">Client (Tokyo)</text>
-  <text x="36" y="109" class="mono">GET /img/hero.webp</text>
-  <text x="36" y="124" class="mono">Anycast 203.0.113.50</text>
-  <text x="36" y="141" class="muted">BGP -&gt; nearest NRT PoP</text>
-
-  <!-- Client 2: London -->
-  <rect x="24" y="182" width="142" height="82" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="36" y="202" class="label">Client (London)</text>
-  <text x="36" y="219" class="mono">GET /img/hero.webp</text>
-  <text x="36" y="234" class="mono">Anycast 203.0.113.50</text>
-  <text x="36" y="251" class="muted">BGP -&gt; nearest LHR PoP</text>
-
-  <!-- Edge PoP 1: NRT (L1 HIT) -->
-  <rect x="210" y="68" width="188" height="90" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
-  <rect x="210" y="68" width="188" height="22" rx="10" fill="#dcfce7"/>
-  <rect x="210" y="80" width="188" height="10" fill="#dcfce7"/>
-  <text x="222" y="83" class="label">Edge PoP — NRT</text>
-  <rect x="338" y="72" width="50" height="15" rx="7" fill="#15803d"/>
-  <text x="363" y="83" text-anchor="middle" class="pill">L1 HIT</text>
-  <text x="222" y="107" class="mono">TLS 1.3 / QUIC edge term</text>
-  <text x="222" y="123" class="mono">L1 RAM/NVMe Cache: HIT</text>
-  <text x="222" y="139" class="muted">Served locally (~12 ms TTFB)</text>
-  <text x="222" y="151" class="muted">Zero upstream / origin traffic</text>
-
-  <!-- Edge PoP 2: LHR (L1 MISS) -->
-  <rect x="210" y="178" width="188" height="90" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
-  <rect x="210" y="178" width="188" height="22" rx="10" fill="#fef3c7"/>
-  <rect x="210" y="190" width="188" height="10" fill="#fef3c7"/>
-  <text x="222" y="193" class="label">Edge PoP — LHR</text>
-  <rect x="332" y="182" width="56" height="15" rx="7" fill="#b45309"/>
-  <text x="360" y="193" text-anchor="middle" class="pill">L1 MISS</text>
-  <text x="222" y="217" class="mono">TLS 1.3 / QUIC edge term</text>
-  <text x="222" y="233" class="mono">L1 Cache: MISS / expired</text>
-  <text x="222" y="249" class="muted">Forwards over warm backbone</text>
-  <text x="222" y="261" class="muted">Caches response on return</text>
-
-  <!-- Regional Origin Shield (L2) -->
-  <rect x="446" y="86" width="186" height="164" rx="10" fill="#ffffff" stroke="#3b82c4" stroke-width="1.7"/>
-  <rect x="446" y="86" width="186" height="24" rx="10" fill="#dbeafe"/>
-  <rect x="446" y="100" width="186" height="10" fill="#dbeafe"/>
-  <text x="458" y="102" class="label">Regional Origin Shield</text>
-  <rect x="594" y="90" width="28" height="15" rx="7" fill="#3b82c4"/>
-  <text x="608" y="101" text-anchor="middle" class="pill">L2</text>
-  <text x="458" y="128" class="mono">Mid-Tier Shared Cache</text>
-  <text x="458" y="143" class="muted">Collapses 200+ edge PoPs</text>
-  <line x1="458" y1="153" x2="620" y2="153" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="458" y="169" class="mono">Request Coalescing</text>
-  <text x="458" y="184" class="muted">Prevents cache stampedes</text>
-  <line x1="458" y1="194" x2="620" y2="194" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="458" y="210" class="mono">L2 HIT (~45 ms) -&gt; Edge</text>
-  <text x="458" y="226" class="mono">L2 MISS -&gt; 1x Origin pull</text>
-  <text x="458" y="241" class="muted">Warm persistent mTLS pool</text>
-
-  <!-- Origin Server -->
-  <rect x="678" y="104" width="138" height="128" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="1.6"/>
-  <rect x="678" y="104" width="138" height="22" rx="10" fill="#fee2e2"/>
-  <rect x="678" y="116" width="138" height="10" fill="#fee2e2"/>
-  <text x="747" y="119" text-anchor="middle" class="label">Origin Server</text>
-  <text x="690" y="145" class="mono">App / Object Store</text>
-  <text x="690" y="161" class="muted">FW allow: Shield IPs</text>
-  <text x="690" y="177" class="muted">mTLS client auth</text>
-  <text x="690" y="193" class="mono">ETag -&gt; 304 check</text>
-  <text x="690" y="209" class="mono">s-maxage / SWR</text>
-  <text x="690" y="223" class="muted">Cold MISS (~180 ms)</text>
-
-  <!-- Flow Arrows -->
-  <!-- Tokyo <-> NRT -->
-  <path class="flow-blue" d="M166,102 H208"/>
-  <path class="flow-green" d="M210,126 H168"/>
-  <text x="188" y="96" text-anchor="middle" class="mono">REQ</text>
-  <text x="188" y="139" text-anchor="middle" class="mono">12ms</text>
-
-  <!-- London <-> LHR -->
-  <path class="flow-blue" d="M166,212 H208"/>
-  <path class="flow-green" d="M210,236 H168"/>
-  <text x="188" y="206" text-anchor="middle" class="mono">REQ</text>
-  <text x="188" y="249" text-anchor="middle" class="mono">HIT/F</text>
-
-  <!-- LHR <-> Shield -->
-  <path class="flow-amber" d="M398,210 H444"/>
-  <path class="flow-green" d="M446,232 H400"/>
-  <text x="422" y="203" text-anchor="middle" class="mono">MISS</text>
-  <text x="422" y="245" text-anchor="middle" class="mono">L2</text>
-
-  <!-- Shield <-> Origin -->
-  <path class="flow-red" d="M632,154 H676"/>
-  <path class="flow-green" d="M678,180 H634"/>
-  <text x="655" y="147" text-anchor="middle" class="mono">MISS</text>
-  <text x="655" y="194" text-anchor="middle" class="mono">Fill</text>
-
-  <!-- Latency & Cache-Tier Comparison Card -->
-  <rect x="24" y="284" width="792" height="106" rx="10" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.3"/>
-  <text x="40" y="303" class="label">Cache-Tier Latency &amp; Origin Load Comparison (Time to First Byte)</text>
-
-  <!-- Bar 1: L1 HIT -->
-  <text x="40" y="326" class="mono">L1 Edge HIT (NRT)</text>
-  <rect x="192" y="314" width="60" height="16" rx="4" fill="#15803d"/>
-  <text x="222" y="325" text-anchor="middle" class="pill">~12 ms</text>
-  <text x="262" y="326" class="muted">Terminated at nearest Anycast PoP; zero origin bandwidth or CPU cost</text>
-
-  <!-- Bar 2: L2 Shield HIT -->
-  <text x="40" y="352" class="mono">L2 Shield HIT</text>
-  <rect x="192" y="340" width="144" height="16" rx="4" fill="#3b82c4"/>
-  <text x="264" y="351" text-anchor="middle" class="pill">~45 ms</text>
-  <text x="346" y="352" class="muted">Missed edge L1, hit regional Shield L2; collapses fan-out and warms L1</text>
-
-  <!-- Bar 3: Origin MISS -->
-  <text x="40" y="378" class="mono">Origin Fetch (MISS)</text>
-  <rect x="192" y="366" width="268" height="16" rx="4" fill="#b91c1c"/>
-  <text x="326" y="377" text-anchor="middle" class="pill">~180 ms</text>
-  <text x="470" y="378" class="muted">Single coalesced pull from Origin (or 304 ETag); populates L2 + L1</text>
-
-  <!-- Legend footer -->
-  <line x1="30" y1="414" x2="60" y2="414" stroke="#3b82c4" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="68" y="417" class="muted">Anycast client request</text>
-  <line x1="202" y1="414" x2="232" y2="414" stroke="#b45309" stroke-width="2" marker-end="url(#arr-amber)"/>
-  <text x="240" y="417" class="muted">L1 MISS to Shield</text>
-  <line x1="352" y1="414" x2="382" y2="414" stroke="#b91c1c" stroke-width="2" marker-end="url(#arr-red)"/>
-  <text x="390" y="417" class="muted">L2 MISS to Origin</text>
-  <line x1="504" y1="414" x2="534" y2="414" stroke="#15803d" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-green)"/>
-  <text x="542" y="417" class="muted">Cached response / fill path</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Global CDN request path from clients via BGP Anycast to Edge PoPs with TLS termination and L1 cache, Regional Origin Shield with L2 cache collapsing and request coalescing, and Origin Server, comparing L1 HIT, L2 Shield HIT, and Origin MISS latency" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">CDN Anycast &amp; Origin Shield</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">BGP Anycast to Edge PoPs (L1), Regional Shield (L2 collapsing), Origin Server &amp; latency paths</text>
+<path d="M 150 119 H 215" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="144.0" y="103.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="182" y="122.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Anycast</text>
+<path d="M 361 119 H 430" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="357.0" y="103.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="395" y="122.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">L1 Miss</text>
+<path d="M 570 119 H 645" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="569.0" y="103.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="607" y="122.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">L2 Miss</text>
+<path d="M 288 200 L 152 245" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 500 200 L 410 245" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 705 200 L 667 245" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="30" y="82" width="120" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 30 100 L 30 91 Q 30 82 39 82 L 141 82 Q 150 82 150 91 L 150 100 Z" fill="#e8eef5"/>
+<line x1="30" y1="100" x2="150" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="42" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="52" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="62" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="40" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">GET /app.js</text>
+<text x="40" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">TLS 1.3 + H3</text>
+<text x="40" y="146" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Anycast VIP</text>
+<text x="90.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Global Clients</text>
+<text x="90.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Nearest PoP</text>
+<path d="M 247.8 143.1 H 330.0 C 346.4 143.1 355.5 132.0 355.5 119.0 C 355.5 106.9 346.4 98.6 333.6 98.6 C 329.1 86.5 315.4 81.9 300.8 85.6 C 291.6 80.9 273.4 81.9 266.1 94.9 C 249.7 91.1 235.1 100.4 235.1 115.3 C 224.1 117.1 220.5 126.4 224.1 134.8 C 227.8 141.3 236.9 143.1 247.8 143.1 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="254.0" y="114.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="279.0" y="114.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="304.0" y="114.68" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="288.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Edge PoP (L1)</text>
+<text x="288.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">TLS term · L1 Cache</text>
+<rect x="430" y="82" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="442" y="93" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="447" y1="96" x2="447" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="452" y1="96" x2="452" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="457" y1="96" x2="457" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="462" y1="96" x2="462" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="472" y="95.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="552" cy="99" r="2.3" fill="#22c55e"/>
+<rect x="442" y="111" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="447" y1="114" x2="447" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="452" y1="114" x2="452" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="457" y1="114" x2="457" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="462" y1="114" x2="462" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="472" y="113.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="552" cy="117" r="2.3" fill="#3b82f6"/>
+<rect x="442" y="129" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="447" y1="132" x2="447" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="452" y1="132" x2="452" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="457" y1="132" x2="457" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="462" y1="132" x2="462" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="472" y="131.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="552" cy="135" r="2.3" fill="#7c3aed"/>
+<text x="500.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Origin Shield</text>
+<text x="500.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">L2 Coalescing</text>
+<path d="M 645 93 L 645 147 A 60.0 11 0 0 0 765 147 L 765 93 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 645 111.9 A 60.0 9.35 0 0 0 765 111.9" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 645 130.8 A 60.0 9.35 0 0 0 765 130.8" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="705.0" cy="93" rx="60.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 701.0 111 V 107 A 4 4 0 0 1 709.0 107 V 111" fill="none" stroke="#b7791f" stroke-width="1.6"/>
+<rect x="698.0" y="111" width="14" height="11" rx="2.5" fill="#fef3c7" stroke="#b7791f" stroke-width="1.2"/>
+<text x="705.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Origin Server</text>
+<text x="705.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Authoritative</text>
+<rect x="35" y="245" width="235" height="172" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="49" y="234" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="114.0" y="248.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">L1 EDGE HIT</text>
+<text x="57" y="275" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">~5-15 ms Latency</text>
+<text x="57" y="293" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Served from Edge RAM/NVMe</text>
+<text x="57" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Terminates TLS locally</text>
+<text x="57" y="327" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Zero shield/origin trips</text>
+<rect x="292" y="245" width="235" height="172" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="306" y="234" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="371.0" y="248.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">L2 SHIELD HIT</text>
+<text x="314" y="275" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">~30-60 ms Latency</text>
+<text x="314" y="293" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Regional L2 Cache Hit</text>
+<text x="314" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Coalesces N edge misses</text>
+<text x="314" y="327" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Shields origin from spikes</text>
+<rect x="550" y="245" width="235" height="172" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="564" y="234" width="130" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="629.0" y="248.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">ORIGIN MISS</text>
+<text x="572" y="275" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">~120-300 ms Latency</text>
+<text x="572" y="293" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Single Collapsed Fetch</text>
+<text x="572" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Only 1 request hits origin</text>
+<text x="572" y="327" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">• Populates L2 &amp; L1 caches</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Origin Shield collapses thundering-herd misses into one origin fetch while L1 serves local hits</text>
 </svg>

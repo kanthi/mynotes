@@ -4,115 +4,100 @@ title: Segment Routing, SRv6, and TI-LFA
 
 # Segment Routing, SRv6, and TI-LFA
 
-IGP shortest paths are easy to explain and slow to heal. Classic Loop-Free Alternates (LFA) and Remote LFA cover many failures but not all topologies. **Segment Routing (SR)** (RFC 8402) lets the ingress (or a repair point) encode an explicit path as a list of **segments**. On IPv6, that list lives in the **SR Header** and is programmed with **SRv6 network programming** (RFC 8986). **TI-LFA** (RFC 9855) uses those segments so a **Point of Local Repair (PLR)** can pre-install a loop-free backup that follows the **expected post-convergence** path — topology-independent coverage in two-connected IGP areas, without Targeted LDP tunnels. This chapter stays vendor-neutral and RFC-first.
+Traditional MPLS networks required separate signaling protocols—LDP for shortest-path labels and RSVP-TE for explicit traffic engineering—each maintaining soft-state per-LSP state on every transit router. **Segment Routing (SR)** eliminates per-flow state in the network core by encoding the forwarding path directly in the packet header as an ordered list of **Segment Identifiers (SIDs)** computed at the ingress node.
 
-## Learning goals
+In 2025–2026 deployments, operators run either **SR-MPLS** (encoding SIDs as a stack of 20-bit MPLS labels) or **SRv6** (encoding SIDs as 128-bit IPv6 addresses inside an IPv6 packet, with or without a Segment Routing Header).
 
-By the end of this chapter you can:
+## SRv6 Network Programming and uSID Compression
 
-- State the SR architecture: Prefix-SID / Adjacency-SID, SR-MPLS vs SRv6
-- Explain SRv6 SID lists, active segment, and head-end behaviors at a PLR
-- Define TI-LFA, P-space / Q-space, and Repair List (RL)
-- Predict what the PLR pushes when the active segment is a node SID vs an adjacency SID
-- Relate TI-LFA to BFD-scale detection: FRR is local and precomputed; IGP still converges
+SRv6 (RFC 8754 and RFC 8986) turns IPv6 addresses into programmable instructions. An SRv6 SID is a 128-bit address structured as `Locator : Function : Arguments`:
 
-## Thesis
+- **Locator:** Routable IPv6 prefix assigned to a node (advertised by IS-IS or OSPFv3) that steers packets to that node via standard shortest-path IPv6 forwarding.
+- **Function:** Local behavior executed when the packet arrives at the node owning the Locator.
+- **Arguments:** Optional metadata (such as flow or VRF context).
 
-TI-LFA is not a new IGP. It is a **local repair algorithm** that *expresses* post-failure shortest paths as SR segment lists the PLR can push the moment a link (or protected node/SRLG) dies — then withdraws that repair when the IGP SPF at the PLR catches up.
+| SRv6 Behavior | Meaning | Use Case |
+| :--- | :--- | :--- |
+| **`End`** | Decrement `Segments Left` (SL), copy next SID to IPv6 `DA`, forward. | Node SID for strict/loose path steering. |
+| **`End.X`** | Cross-connect directly to a specific L3 adjacency/interface. | Adjacency SID for TI-LFA repair or explicit link pinning. |
+| **`End.DT4` / `End.DT6`** | Decapsulate outer IPv6/SRH header and look up inner IPv4/IPv6 packet in a specific VRF. | L3VPN / EVPN service termination at egress PE. |
+| **`H.Encaps` / `H.Encaps.Red`** | Ingress encapsulation pushing an outer IPv6 header (and SRH if > 1 SID). | Ingress PE / Linux host steering traffic into SRv6 policy. |
 
-## Mental model
+### SRv6 uSID (Micro-SID) Compression
 
-```text
-Before failure (IGP SPF):     S ──→ F ──→ … ──→ D
-                                \                 ↑
-After local repair (TI-LFA):    └─ RL → P ⋯ Q ────┘
-```
+Uncompressed SRv6 stacks one 128-bit address per hop inside the Segment Routing Header (SRH), inflating headers by 16 bytes per SID and exceeding the header-parse depth of many merchant-silicon ASICs. **SRv6 uSID (RFC 9800)** solves this by packing up to six **16-bit micro-SIDs** inside a single 128-bit IPv6 Destination Address under a common 32-bit or 48-bit carrier block (e.g., `fc00:0000:0100:0200:0300::`). Each transit node reads its 16-bit instruction, shifts the remaining uSIDs left by 16 bits, and forwards using standard longest-prefix IPv6 lookup—achieving multi-hop traffic engineering with zero SRH overhead.
+
+## TI-LFA: Sub-50 ms Post-Convergence Fast Reroute
+
+When a link or node fails, waiting for IGP flooding and SPF recalculation takes hundreds of milliseconds. **Loop-Free Alternate (LFA)** pre-computes backup next-hops in the FIB, but classic LFA fails in asymmetric rings and partial meshes, and Remote LFA still cannot cover every topology.
+
+**Topology-Independent Loop-Free Alternate (TI-LFA, RFC 9855)** guarantees **100% loop-free repair coverage** on any symmetric IGP topology—and crucially, steers traffic along the **exact post-convergence shortest path** rather than an arbitrary temporary detour, preventing transient congestion during failover.
 
 ![TI-LFA repair at the PLR](../../images/diagram-srv6-ti-lfa.svg)
 
-| Term (RFC 9855 / 8402) | Meaning |
-|------------------------|---------|
-| **PLR** | Router that detects local failure and activates a precomputed backup |
-| **RL (Repair List)** | Segment list encoding a loop-free path avoiding the protected resource |
-| **P-space** | Nodes reachable from the PLR *without* traversing the failed resource |
-| **Q-space** | Nodes that can reach the destination *without* traversing the failed resource |
-| **Post-convergence path** | SPF path the PLR would use after the IGP absorbs the failure |
+For every destination, the Point of Local Repair (**PLR**) pre-computes two topological regions before any failure occurs:
 
-### SR data planes
+- **P-Space (Extended P-Space):** Set of routers reachable from the PLR (or its direct neighbors) without traversing the protected link or node.
+- **Q-Space:** Set of routers that can reach the destination along the post-convergence shortest path without traversing the protected link or node.
 
-| Plane | How a segment is carried | Primary RFCs |
-|-------|--------------------------|--------------|
-| **SR-MPLS** | MPLS label stack | RFC 8402, RFC 8660 |
-| **SRv6** | IPv6 destination + optional SRH (RFC 8754); behaviors in RFC 8986 | RFC 8402, 8754, 8986 |
+When the P-space and Q-space do not overlap directly, TI-LFA bridges the gap using **at most one or two repair SIDs** (typically a `Node SID` into Extended P-space followed by an `Adj-SID` / `End.X` across the boundary link into Q-space). The PLR pre-installs this repair list as a backup FIB entry; upon a link-down or BFD `Down` event, hardware switches traffic to the repair path in **under 50 ms**.
 
-SRv6 **Adjacency SIDs** are often globally routed, so RLs can be shorter than SR-MPLS (less need to precede an Adj-SID with a Prefix-SID) — RFC 9855 §7.2.
+> [!NOTE]
+> Because TI-LFA follows the **post-convergence path**, traffic does not shift twice (once to a suboptimal backup, then again after IGP SPF converges). When SPF finishes, the PLR simply drops the repair encapsulation and forwards natively along the same physical links.
 
-## Worked examples
+## Runnable Linux SRv6 and FRRouting Examples
 
-### Case 1: Architecture in one page (RFC 8402)
+### Linux `iproute2` SRv6 Encapsulation and `End.DT4`
 
-A **segment** is an instruction. Common kinds:
+Linux has native kernel support for SRv6 (`CONFIG_IPV6_SEG6_LWTUNNEL`). You can test SRv6 steering and VRF decapsulation directly between Linux network namespaces:
 
-- **Prefix-SID (node segment)** — "go to this node via the IGP algorithm (usually SPF)"
-- **Adjacency-SID** — "take this specific link / adjacency"
+```bash
+# Enable SRv6 processing on transit and egress interfaces
+sudo sysctl -w net.ipv6.conf.all.seg6_enabled=1
+sudo sysctl -w net.ipv6.conf.eth1.seg6_enabled=1
 
-An **SR Policy** is an ordered list of segments. On SRv6, the **active** segment is the IPv6 Destination Address; `Segments Left` in the SRH walks the list (RFC 8402 §3.1.3 summary).
+# Ingress PE: encapsulate 10.20.0.0/24 via transit node fc00:0:2::1 to egress fc00:0:3::dt4
+sudo ip -4 route add 10.20.0.0/24 encap seg6 mode encap segs fc00:0:2::1,fc00:0:3::dt4 dev eth1
 
-Operators instantiate SRv6 SIDs explicitly — ordinary interface addresses are **not** SIDs by default.
+# Egress PE: decapsulate fc00:0:3::dt4 and look up inner IPv4 packet in VRF table 100
+sudo ip -6 route add fc00:0:3::dt4 encap seg6local action End.DT4 table 100 dev lo
+```
 
-### Case 2: TI-LFA repair flavours (RFC 9855 §5)
+### FRRouting IS-IS with SRv6 and TI-LFA
 
-| Situation along post-convergence path | RL shape |
-|---------------------------------------|----------|
-| Direct neighbor in P ∩ Q | Empty RL; just change next hop (post-convergence LFA) |
-| Remote PQ node | Single node segment to that PQ |
-| Adjacent P then Q | Node-SID(P) then Adj-SID(P→Q) |
-| Distant P and Q | Node-SID(P) + explicit path EP(P,Q) (Adj-SID list or optimized mix) |
+In FRRouting (`frr.conf`), enable SRv6 locators via `zebra` and activate TI-LFA protection under IS-IS:
 
-Protection modes: **link**, **node**, or **SRLG** failure assumptions when computing the backup.
+```text
+segment-routing
+ srv6
+  locators
+   locator MAIN
+    prefix fc00:0:1::/48 block-len 32 node-len 16 func-bits 16
+   !
+  !
+ !
+!
+router isis CORE
+ is-type level-2-only
+ net 49.0001.0000.0000.0001.00
+ metric-style wide
+ segment-routing srv6
+  locator MAIN
+ !
+ fast-reroute ti-lfa level-2
+```
 
-### Case 3: What the PLR does to the packet (RFC 9855 §6–7)
+Verify programmed SRv6 locators and pre-computed TI-LFA backup paths:
 
-**Active segment is a node SID.** Keep it; **add** the RL so the node SID becomes the first segment *after* the repair list.
+```bash
+sudo vtysh -c "show segment-routing srv6 locator" \
+           -c "show isis fast-reroute summary" \
+           -c "show ip route"
+```
 
-**Active segment is an adjacency SID S–F (protected).** Apply NEXT on that Adj-SID, then PUSH an RL that restores traffic toward F (or toward a Q whose path to the following node SID avoids the failure) — details in §6.2.1–6.2.2.
+## Common Failure Modes
 
-**SRv6 transit PLR.** Add the SID list using RFC 8986 **head-end** behaviors (e.g. `H.Encaps` / SRH push as implemented). **Endpoint PLR:** run endpoint processing first, then protect as transit.
-
-**USD flavor** (RFC 8986) is often cited so the last repair endpoint can **decapsulate** the outer header the PLR added and forward the inner packet — useful for TI-LFA encapsulation on P routers.
-
-### Case 4: Numbers from RFC 9855 Appendix B (SR-MPLS measurements)
-
-On real SP/enterprise topologies measured in the RFC:
-
-- Link / local SRLG protection: **≤1 SID** repair path covers **>99%** of prefixes in the data set
-- Node protection: **≤2 SIDs** yields about **99%** coverage
-
-Exact hardware MSD limits still matter; implementations may optimize RL length.
-
-## The trap
-
-- Expecting TI-LFA to protect **inter-domain** exits or non-IGP destinations — RFC 9855 limits scope to link-state IGP areas.
-- Forgetting **micro-loops** during distributed convergence: TI-LFA is complementary to loop-free convergence methods (RFC 5715, RFC 8333, etc.), not a full substitute.
-- Building RLs from **protected** Adj-SIDs and then suffering **double FRR** if a repair hop fails (RFC 9855 §9); some implementations prefer unprotected Adj-SIDs in RLs.
-- Assuming SR Policies with custom constraints stay on-policy during local repair — TI-LFA does not know head-end TE constraints; use policy-level protection or Flexible Algorithm-aware TI-LFA (RFC 9855 §8) when constraints matter.
-- Confusing **detection** (BFD, carrier) with **repair encoding** (TI-LFA): you need both for fast restoration.
-
-## The boring rule
-
-Run a link-state IGP with SR enabled; precompute TI-LFA RLs toward post-convergence paths; detect failures quickly; keep RL depth inside MSD; let SPF release the repair after convergence.
-
-## Try this
-
-1. Read RFC 8402 §§1–3 (architecture) and RFC 8986 §5 (head-end behaviors) skim.
-2. Walk RFC 9855 §5 and Figure 1: compute P-space / Q-space intersection with the post-convergence path on paper.
-3. On a lab with FRR or another open IGP+SR stack (when you already have it), enable SR and TI-LFA and compare `show` repair SIDs before/after shutting a link — no new packages required for reading RFCs alone.
-4. Related in this book: BFD for *detection* timers; this chapter for *where packets go* during the repair window.
-
-## Sources
-
-- RFC 8402 — Segment Routing Architecture. <https://www.rfc-editor.org/rfc/rfc8402>
-- RFC 8986 — SRv6 Network Programming. <https://www.rfc-editor.org/rfc/rfc8986>
-- RFC 8754 — IPv6 Segment Routing Header (SRH). <https://www.rfc-editor.org/rfc/rfc8754>
-- RFC 9855 — Topology Independent Fast Reroute Using Segment Routing (TI-LFA). <https://www.rfc-editor.org/rfc/rfc9855>
-- RFC 8660 — SR-MPLS (for the MPLS twin of the same RL algorithms)
+- **MTU Blackholes from Encapsulation Overhead:** Adding an outer 40-byte IPv6 header plus a 16-byte-per-SID SRH shrinks effective payload MTU. If core links remain at 1500 bytes without jumbo MTU (`9000` bytes) or Path MTU clamping, large TCP segments silently drop at the ingress `H.Encaps` node.
+- **Asymmetric IGP Metrics Breaking TI-LFA Assumptions:** TI-LFA assumes symmetric or consistent IGP metrics when computing reverse SPTs for Q-space. Misconfigured asymmetric interface costs can cause a repair list to micro-loop if a downstream router's reverse view disagrees with the PLR.
+- **ASIC SID-Depth Limits:** Older hardware switches support only 2–3 MPLS labels or a shallow SRH parse depth (e.g., 64–128 bytes). Exceeding the hardware stack limit forces packets to the CPU punt path or drops them silently—use SRv6 uSID compression or keep repair lists within 2 SIDs.
+- **Missing `seg6_enabled` Sysctl on Linux Routers:** Linux drops incoming SRv6 packets by default unless `net.ipv6.conf.<iface>.seg6_enabled=1` is set on **every** transit interface receiving SRv6-encapsulated traffic.

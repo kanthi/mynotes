@@ -1,28 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 353" role="img" aria-label="Local bridge forwarding changes to a VXLAN tunnel after a VM move. Controller updates travel separately." color-scheme="light">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#d0d9e4" stroke-width=".65"/></pattern>
-<marker id="arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#25699f"/></marker></defs>
-<rect width="760" height="353" rx="12" fill="#eef2f7"/><rect width="760" height="353" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif" fill="#2a3542">
-<text x="32" y="38" text-anchor="start" font-size="21" font-weight="650" fill="#2a3542">The same guest destination, before and after a move</text>
-<text x="32" y="79" text-anchor="start" font-size="16" font-weight="650" fill="#25699f">Before</text>
-<rect x="144" y="55" width="160" height="52" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="224.0" y="86.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">VM A on H1</text>
-<rect x="448" y="55" width="160" height="52" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="528.0" y="86.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">VM B on H1</text>
-<line x1="304" y1="81" x2="446" y2="81" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="374" y="68" text-anchor="middle" font-size="14" font-weight="400" fill="#2a3542">H1 bridge</text>
-<text x="32" y="141" text-anchor="start" font-size="16" font-weight="650" fill="#25699f">After</text>
-<rect x="124" y="154" width="182" height="62" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="215.0" y="182.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">H1 · 192.0.2.11</text>
-<text x="215.0" y="204.0" text-anchor="middle" font-size="14" font-weight="400" fill="#43566a">VM A attached</text>
-<rect x="448" y="154" width="188" height="62" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="542.0" y="182.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">H2 · 192.0.2.12</text>
-<text x="542.0" y="204.0" text-anchor="middle" font-size="14" font-weight="400" fill="#43566a">VM B attached</text>
-<line x1="306" y1="185" x2="446" y2="185" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="376" y="174" text-anchor="middle" font-size="14" font-weight="400" fill="#2a3542">VXLAN / IP</text>
-<rect x="267" y="258" width="220" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="377.0" y="287.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Controller</text>
-<line x1="290" y1="258" x2="222" y2="217" stroke="#25699f" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-<line x1="464" y1="258" x2="531" y2="217" stroke="#25699f" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-<text x="380" y="333" text-anchor="middle" font-size="15" font-weight="400" fill="#2a3542">Dashed arrows install mappings. Guest frames follow the solid path.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Local bridge forwarding changes to a VXLAN tunnel after a VM move. Controller updates travel separately." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">VM Live Migration &amp; SDN Control/Data Plane Split</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Local bridge forwarding becomes a VXLAN tunnel after VM-2 moves; SDN controller updates VTEP mappings</text>
+<rect x="24" y="68" width="366" height="278" rx="12" fill="none" stroke="#2f855a" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="38" y="84" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2f855a">BEFORE MOVE (Same Host Bridge)</text>
+<rect x="406" y="68" width="390" height="278" rx="12" fill="none" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="420" y="84" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#7c3aed">AFTER MOVE (VXLAN + SDN Controller)</text>
+<path d="M 170 198 L 116 232" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 244 198 L 298 232" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 164 268 H 250" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="166.0" y="252.0" width="82" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="207" y="271.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Local L2</text>
+<path d="M 560 184 L 496 216" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="470.0" y="178.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="508" y="197.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Map</text>
+<path d="M 640 184 L 704 216" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="654.0" y="178.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="692" y="197.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Map</text>
+<path d="M 552 252 H 648" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="562.0" y="236.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="600" y="255.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">VXLAN</text>
+<rect x="136" y="94" width="142" height="62" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="146" y="104" width="122" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="154" cy="111" r="2.5" fill="#22c55e"/>
+<circle cx="163" cy="111" r="2.5" fill="#2f855a"/>
+<rect x="148.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="168.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="188.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="208.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="228.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="248.0" y="126" width="18.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="207.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Local Bridge</text>
+<text x="207.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">br-int (Host 1)</text>
+<path d="M 108.0 240.0 L 136.0 254.0 L 108.0 268.0 L 80.0 254.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 80.0 254.0 L 108.0 268.0 L 108.0 296.0 L 80.0 282.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 136.0 254.0 L 108.0 268.0 L 108.0 296.0 L 136.0 282.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="108.0" cy="254.0" r="3.5" fill="#2f855a"/>
+<text x="108.0" y="320" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VM-1</text>
+<text x="108.0" y="335" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC aa:01</text>
+<path d="M 306.0 240.0 L 334.0 254.0 L 306.0 268.0 L 278.0 254.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 278.0 254.0 L 306.0 268.0 L 306.0 296.0 L 278.0 282.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 334.0 254.0 L 306.0 268.0 L 306.0 296.0 L 334.0 282.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="306.0" cy="254.0" r="3.5" fill="#2f855a"/>
+<text x="306.0" y="320" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VM-2</text>
+<text x="306.0" y="335" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC aa:02</text>
+<rect x="532" y="82" width="138" height="60" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="544" y="93" width="114" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="549" y1="96" x2="549" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="554" y1="96" x2="554" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="559" y1="96" x2="559" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="564" y1="96" x2="564" y2="102" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="574" y="95.5" width="64" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="652" cy="99" r="2.3" fill="#22c55e"/>
+<rect x="544" y="111" width="114" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="549" y1="114" x2="549" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="554" y1="114" x2="554" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="559" y1="114" x2="559" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="564" y1="114" x2="564" y2="120" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="574" y="113.5" width="64" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="652" cy="117" r="2.3" fill="#3b82f6"/>
+<rect x="544" y="129" width="114" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="549" y1="132" x2="549" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="554" y1="132" x2="554" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="559" y1="132" x2="559" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="564" y1="132" x2="564" y2="138" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="574" y="131.5" width="64" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="652" cy="135" r="2.3" fill="#b7791f"/>
+<text x="601.0" y="158" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">SDN Controller</text>
+<text x="601.0" y="173" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Control Plane</text>
+<rect x="436" y="220" width="114" height="64" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="493.0" cy="252.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 481.0 252.0 H 505.0 M 493.0 240.0 V 264.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="450" cy="232" r="2.2" fill="#22c55e"/>
+<circle cx="458" cy="232" r="2.2" fill="#3b82f6"/>
+<text x="493.0" y="300" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VTEP 1</text>
+<text x="493.0" y="315" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Host 1 (VM-1)</text>
+<rect x="650" y="220" width="114" height="64" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="707.0" cy="252.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 695.0 252.0 H 719.0 M 707.0 240.0 V 264.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="664" cy="232" r="2.2" fill="#22c55e"/>
+<circle cx="672" cy="232" r="2.2" fill="#3b82f6"/>
+<text x="707.0" y="300" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VTEP 2</text>
+<text x="707.0" y="315" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Host 2 (VM-2)</text>
+<rect x="40" y="364" width="740" height="74" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="54" y="353" width="183" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="145.5" y="367.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">Control vs. Data Plane</text>
+<text x="62" y="394" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">VM-2 Keeps Its IP &amp; MAC Across Hosts</text>
+<text x="62" y="412" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Controller pushes: (MAC aa:02 -&gt; VTEP 2) | VTEP 1 encapsulates VM-1 -&gt; VM-2 frames</text>
+<text x="62" y="431" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Control-plane updates travel out-of-band so tenant workloads migrate without renumbering.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">SDN decouples virtual MAC/IP identity from physical host location using VTEP encapsulation</text>
+</svg>

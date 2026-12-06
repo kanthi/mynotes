@@ -1,101 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" role="img" aria-label="Side-by-side comparison of L4 Direct Server Return where responses bypass the load balancer directly to the client, versus L7 Reverse Proxy where both requests and responses terminate at and traverse the proxy">
-  <defs>
-    <pattern id="grid-lb" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-req" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-res" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#15803d"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .sub { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.6px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.1px; fill: #3d4f5f; }
-      .req { fill: none; stroke: #3b82c4; stroke-width: 2; marker-end: url(#arr-req); }
-      .res { fill: none; stroke: #15803d; stroke-width: 2; stroke-dasharray: 5 4; marker-end: url(#arr-res); }
-    </style>
-  </defs>
-
-  <rect width="840" height="420" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="420" rx="16" fill="url(#grid-lb)"/>
-  <rect x="8" y="8" width="824" height="404" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">L4 Direct Server Return (DSR) vs L7 Reverse Proxy</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Asymmetric response bypass for massive egress throughput vs full TCP/TLS termination for L7 routing</text>
-
-  <!-- LEFT PANEL: L4 DSR -->
-  <rect x="24" y="64" width="386" height="310" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="217" y="86" text-anchor="middle" class="sub">L4 Direct Server Return (DSR)</text>
-  <text x="217" y="101" text-anchor="middle" class="muted">Single TCP connection: Client &lt;-&gt; Backend (VIP on lo)</text>
-
-  <!-- Client L -->
-  <rect x="142" y="114" width="150" height="44" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="217" y="133" text-anchor="middle" class="label">Client</text>
-  <text x="217" y="148" text-anchor="middle" class="mono">198.51.100.10</text>
-
-  <!-- L4 LB -->
-  <rect x="44" y="206" width="142" height="62" rx="8" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5"/>
-  <text x="115" y="226" text-anchor="middle" class="label">L4 LB (IPVS/Katran)</text>
-  <text x="115" y="242" text-anchor="middle" class="mono">VIP 203.0.113.5</text>
-  <text x="115" y="257" text-anchor="middle" class="muted">L2 MAC rewrite or IPIP</text>
-
-  <!-- Backend L -->
-  <rect x="132" y="304" width="256" height="54" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
-  <text x="260" y="324" text-anchor="middle" class="label">Backend Server</text>
-  <text x="260" y="339" text-anchor="middle" class="mono">lo: 203.0.113.5/32 (arp_ignore=1)</text>
-  <text x="260" y="352" text-anchor="middle" class="muted">Replies directly from VIP to Client</text>
-
-  <!-- DSR Arrows -->
-  <path class="req" d="M162,158 C130,174 115,184 115,204"/>
-  <text x="82" y="182" text-anchor="middle" class="mono">Req -&gt; VIP</text>
-
-  <path class="req" d="M115,268 C115,292 140,304 162,304"/>
-  <text x="82" y="294" text-anchor="middle" class="mono">Fwd (src kept)</text>
-
-  <path class="res" d="M312,304 C346,246 334,174 294,142"/>
-  <text x="348" y="222" text-anchor="middle" class="mono">Direct reply</text>
-  <text x="348" y="235" text-anchor="middle" class="muted">(bypasses LB)</text>
-
-  <!-- RIGHT PANEL: L7 Reverse Proxy -->
-  <rect x="430" y="64" width="386" height="310" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="623" y="86" text-anchor="middle" class="sub">L7 Reverse Proxy (Envoy / HAProxy / Nginx)</text>
-  <text x="623" y="101" text-anchor="middle" class="muted">Two TCP/TLS legs: Client &lt;-&gt; Proxy and Proxy &lt;-&gt; Backend</text>
-
-  <!-- Client R -->
-  <rect x="548" y="114" width="150" height="44" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="623" y="133" text-anchor="middle" class="label">Client</text>
-  <text x="623" y="148" text-anchor="middle" class="mono">198.51.100.10</text>
-
-  <!-- L7 Proxy -->
-  <rect x="518" y="202" width="210" height="68" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.5"/>
-  <text x="623" y="222" text-anchor="middle" class="label">L7 Reverse Proxy</text>
-  <text x="623" y="238" text-anchor="middle" class="mono">TLS term · HTTP/2 · Path/Host</text>
-  <text x="623" y="253" text-anchor="middle" class="muted">Adds X-Forwarded-For · Retries</text>
-
-  <!-- Backend R -->
-  <rect x="538" y="306" width="170" height="52" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="623" y="326" text-anchor="middle" class="label">Backend Server</text>
-  <text x="623" y="342" text-anchor="middle" class="mono">10.0.2.21:8080</text>
-  <text x="623" y="354" text-anchor="middle" class="muted">Sees Proxy IP as TCP src</text>
-
-  <!-- L7 Arrows -->
-  <path class="req" d="M598,158 V200"/>
-  <text x="562" y="182" text-anchor="middle" class="mono">TLS Req</text>
-  <path class="res" d="M648,202 V160"/>
-  <text x="688" y="182" text-anchor="middle" class="mono">TLS Res</text>
-
-  <path class="req" d="M598,270 V304"/>
-  <text x="556" y="291" text-anchor="middle" class="mono">Pool Req</text>
-  <path class="res" d="M648,306 V272"/>
-  <text x="692" y="291" text-anchor="middle" class="mono">Pool Res</text>
-
-  <!-- Footer legend -->
-  <line x1="210" y1="395" x2="244" y2="395" stroke="#3b82c4" stroke-width="2" marker-end="url(#arr-req)"/>
-  <text x="252" y="398" class="muted">Request path</text>
-  <line x1="450" y1="395" x2="484" y2="395" stroke="#15803d" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arr-res)"/>
-  <text x="492" y="398" class="muted">Response path</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Side-by-side comparison of L4 Direct Server Return where responses bypass the load balancer directly to the client, versus L7 Reverse Proxy where both requests and responses terminate at and traverse the proxy" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">L4 Direct Server Return (DSR) vs L7 Reverse Proxy</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Asymmetric direct reply (DSR) vs full TCP/TLS termination at proxy (L7)</text>
+<line x1="410" y1="78" x2="410" y2="432" stroke="#d0d9e4" stroke-width="1.4" stroke-dasharray="6 4"/>
+<rect x="88.5" y="70.0" width="233" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="205" y="89.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">L4 Direct Server Return (DSR)</text>
+<rect x="545.0" y="70.0" width="140" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="615" y="89.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">L7 Reverse Proxy</text>
+<path d="M 158 156 H 246" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="164.0" y="110.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="202" y="129.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">1. req</text>
+<path d="M 304 236 V 286" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="256.0" y="244.0" width="96" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="304" y="263.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">2. L2/IPIP</text>
+<path d="M 246 323 H 100 V 236" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<rect x="86.0" y="333.0" width="132" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="152" y="352.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">3. direct reply</text>
+<text x="152" y="366.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">(bypasses LB)</text>
+<path d="M 558 144 H 646" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="554.0" y="100.0" width="96" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="602" y="119.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">1. TLS req</text>
+<path d="M 646 170 H 558" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="550.0" y="186.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="602" y="205.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">4. TLS resp</text>
+<path d="M 684 238 V 286" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 724 286 V 238" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="561.0" y="239.0" width="118" height="46" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="620" y="258.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">2-3. new conn</text>
+<text x="620" y="272.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">req + resp</text>
+<rect x="42" y="120" width="116" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 138 L 42 129 Q 42 120 51 120 L 149 120 Q 158 120 158 129 L 158 138 Z" fill="#e8eef5"/>
+<line x1="42" y1="138" x2="158" y2="138" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="129" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="129" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="129" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="154" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ curl vip</text>
+<text x="52" y="169" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  src: client</text>
+<text x="100.0" y="208" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client</text>
+<text x="100.0" y="223" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">198.51.100.5</text>
+<rect x="246" y="120" width="116" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="304.0" cy="156.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 292.0 156.0 H 316.0 M 304.0 144.0 V 168.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="260" cy="132" r="2.2" fill="#22c55e"/>
+<circle cx="268" cy="132" r="2.2" fill="#3b82f6"/>
+<text x="304.0" y="208" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">L4 LB</text>
+<text x="304.0" y="223" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">ingress only</text>
+<rect x="246" y="286" width="116" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="258" y="297" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="263" y1="300" x2="263" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="268" y1="300" x2="268" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="273" y1="300" x2="273" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="278" y1="300" x2="278" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="288" y="299.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="344" cy="303" r="2.3" fill="#22c55e"/>
+<rect x="258" y="315" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="263" y1="318" x2="263" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="268" y1="318" x2="268" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="273" y1="318" x2="273" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="278" y1="318" x2="278" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="288" y="317.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="344" cy="321" r="2.3" fill="#3b82f6"/>
+<rect x="258" y="333" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="263" y1="336" x2="263" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="268" y1="336" x2="268" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="273" y1="336" x2="273" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="278" y1="336" x2="278" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="288" y="335.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="344" cy="339" r="2.3" fill="#2f855a"/>
+<text x="304.0" y="376" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Backend</text>
+<text x="304.0" y="391" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">VIP on lo</text>
+<rect x="442" y="120" width="116" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 442 138 L 442 129 Q 442 120 451 120 L 549 120 Q 558 120 558 129 L 558 138 Z" fill="#e8eef5"/>
+<line x1="442" y1="138" x2="558" y2="138" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="454" cy="129" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="464" cy="129" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="474" cy="129" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="452" y="154" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ curl https</text>
+<text x="452" y="169" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  TLS session 1</text>
+<text x="500.0" y="208" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client</text>
+<text x="500.0" y="223" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">TLS -&gt; proxy</text>
+<rect x="646" y="120" width="116" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="658" y="131" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="134" x2="663" y2="140" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="134" x2="668" y2="140" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="134" x2="673" y2="140" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="134" x2="678" y2="140" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="133.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="137" r="2.3" fill="#22c55e"/>
+<rect x="658" y="149" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="152" x2="663" y2="158" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="152" x2="668" y2="158" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="152" x2="673" y2="158" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="152" x2="678" y2="158" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="151.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="155" r="2.3" fill="#3b82f6"/>
+<rect x="658" y="167" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="170" x2="663" y2="176" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="170" x2="668" y2="176" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="170" x2="673" y2="176" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="170" x2="678" y2="176" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="169.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="173" r="2.3" fill="#7c3aed"/>
+<text x="704.0" y="210" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">L7 Proxy</text>
+<text x="704.0" y="225" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">terminates L7</text>
+<rect x="646" y="286" width="116" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="658" y="297" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="300" x2="663" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="300" x2="668" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="300" x2="673" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="300" x2="678" y2="306" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="299.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="303" r="2.3" fill="#22c55e"/>
+<rect x="658" y="315" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="318" x2="663" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="318" x2="668" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="318" x2="673" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="318" x2="678" y2="324" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="317.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="321" r="2.3" fill="#3b82f6"/>
+<rect x="658" y="333" width="92" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="336" x2="663" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="336" x2="668" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="336" x2="673" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="336" x2="678" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="335.5" width="42" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="744" cy="339" r="2.3" fill="#b7791f"/>
+<text x="704.0" y="376" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Backend</text>
+<text x="704.0" y="391" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">HTTP / gRPC</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">DSR scales egress bandwidth and preserves client IP; L7 proxy inspects HTTP headers and terminates TLS.</text>
 </svg>

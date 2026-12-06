@@ -1,144 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="light" aria-label="OSPF neighbor finite state machine from Down to Full with diagnostic branches for common stuck states including Down, Init, 2-Way, ExStart, Exchange, Loading, and post-Full route failures">
-  <defs>
-    <pattern id="grid-ospf" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b91c1c"/>
-    </marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b45309"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .card-hdr { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; font-weight: 700; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.4px; fill: #5c6b7a; }
-      .item { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.4px; fill: #2f3b4a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.8px; fill: #3d4f5f; }
-      .flow { fill: none; stroke: #3b82c4; stroke-width: 1.9; marker-end: url(#arr-blue); }
-      .diag-red { fill: none; stroke: #b91c1c; stroke-width: 1.5; stroke-dasharray: 4 3; marker-end: url(#arr-red); }
-      .diag-amber { fill: none; stroke: #b45309; stroke-width: 1.5; stroke-dasharray: 4 3; marker-end: url(#arr-amber); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-ospf)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">OSPF Neighbor State Machine (FSM) and Common Stuck States</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Healthy progression moves Down -&gt; Full; a stuck state isolates which OSPF packet or check is failing</text>
-
-  <!-- FSM State Boxes -->
-  <rect x="26" y="74" width="92" height="50" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="72" y="96" text-anchor="middle" class="label">Down</text>
-  <text x="72" y="112" text-anchor="middle" class="muted">No Hello</text>
-
-  <rect x="142" y="74" width="92" height="50" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="188" y="96" text-anchor="middle" class="label">Init</text>
-  <text x="188" y="112" text-anchor="middle" class="muted">1-Way Hello</text>
-
-  <rect x="258" y="74" width="92" height="50" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
-  <text x="304" y="96" text-anchor="middle" class="label">2-Way</text>
-  <text x="304" y="112" text-anchor="middle" class="muted">Bi-dir / DR</text>
-
-  <rect x="374" y="74" width="92" height="50" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="420" y="96" text-anchor="middle" class="label">ExStart</text>
-  <text x="420" y="112" text-anchor="middle" class="muted">DD Primary</text>
-
-  <rect x="490" y="74" width="92" height="50" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="536" y="96" text-anchor="middle" class="label">Exchange</text>
-  <text x="536" y="112" text-anchor="middle" class="muted">DD Summary</text>
-
-  <rect x="606" y="74" width="92" height="50" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="652" y="96" text-anchor="middle" class="label">Loading</text>
-  <text x="652" y="112" text-anchor="middle" class="muted">LSR / LSU</text>
-
-  <rect x="722" y="74" width="92" height="50" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
-  <text x="768" y="96" text-anchor="middle" class="label">Full</text>
-  <text x="768" y="112" text-anchor="middle" class="muted">LSDB Synced</text>
-
-  <!-- FSM Forward Arrows -->
-  <path class="flow" d="M118,99 H140"/>
-  <path class="flow" d="M234,99 H256"/>
-  <path class="flow" d="M350,99 H372"/>
-  <path class="flow" d="M466,99 H488"/>
-  <path class="flow" d="M582,99 H604"/>
-  <path class="flow" d="M698,99 H720"/>
-
-  <!-- Diagnostic Arrows down to Stuck-State Cards -->
-  <path class="diag-red" d="M72,124 V168"/>
-  <path class="diag-red" d="M188,124 V168"/>
-  <path class="diag-amber" d="M304,124 V168"/>
-  <path class="diag-red" d="M448,124 V168"/>
-  <path class="diag-red" d="M536,124 V168"/>
-  <path class="diag-amber" d="M662,124 V168"/>
-  <path class="diag-amber" d="M768,124 V168"/>
-
-  <!-- Card 1: Down / Init -->
-  <rect x="26" y="170" width="185" height="206" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="1.4"/>
-  <rect x="26" y="170" width="185" height="28" rx="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.2"/>
-  <text x="118" y="188" text-anchor="middle" class="card-hdr">Stuck: Down / Init</text>
-  <text x="36" y="216" class="item">- Area ID or mask mismatch</text>
-  <text x="36" y="234" class="item">- Hello / Dead timer mismatch</text>
-  <text x="36" y="252" class="item">- Auth type or key mismatch</text>
-  <text x="36" y="270" class="item">- ACL drops IP protocol 89</text>
-  <text x="36" y="288" class="item">- Multicast 224.0.0.5 blocked</text>
-  <text x="36" y="306" class="item">- Passive interface enabled</text>
-  <text x="36" y="324" class="item">- One-way L1/L2 link fault</text>
-  <rect x="36" y="340" width="165" height="24" rx="5" fill="#f4f7fb" stroke="#d9e2ec"/>
-  <text x="118" y="355" text-anchor="middle" class="mono">debug ospf packet hello</text>
-
-  <!-- Card 2: 2-Way -->
-  <rect x="227" y="170" width="185" height="206" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="1.4"/>
-  <rect x="227" y="170" width="185" height="28" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
-  <text x="319" y="188" text-anchor="middle" class="card-hdr">Stuck: 2-Way</text>
-  <text x="237" y="216" class="item">- Normal: DROTHER to DROTHER</text>
-  <text x="245" y="232" class="muted">(both Full with DR and BDR)</text>
-  <text x="237" y="252" class="item">- Fault: all peers priority 0</text>
-  <text x="245" y="268" class="muted">(no DR/BDR can be elected)</text>
-  <text x="237" y="288" class="item">- Network-type mismatch</text>
-  <text x="245" y="304" class="muted">(broadcast vs point-to-point)</text>
-  <text x="237" y="324" class="item">- Wait timer still active</text>
-  <rect x="237" y="340" width="165" height="24" rx="5" fill="#f4f7fb" stroke="#d9e2ec"/>
-  <text x="319" y="355" text-anchor="middle" class="mono">show ip ospf interface</text>
-
-  <!-- Card 3: ExStart / Exchange -->
-  <rect x="428" y="170" width="185" height="206" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="1.4"/>
-  <rect x="428" y="170" width="185" height="28" rx="10" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.2"/>
-  <text x="520" y="188" text-anchor="middle" class="card-hdr">Stuck: ExStart / Exchange</text>
-  <text x="438" y="216" class="item">- Interface IP MTU mismatch</text>
-  <text x="446" y="232" class="muted">(DD packet rejected on RX)</text>
-  <text x="438" y="252" class="item">- Duplicate Router-ID on link</text>
-  <text x="438" y="270" class="item">- Unicast DD dropped by ACL</text>
-  <text x="438" y="288" class="item">- Tunnel MTU / fragmentation</text>
-  <text x="438" y="306" class="item">- High DD retransmit count</text>
-  <text x="438" y="324" class="item">- Seq-num mismatch / flapping</text>
-  <rect x="438" y="340" width="165" height="24" rx="5" fill="#f4f7fb" stroke="#d9e2ec"/>
-  <text x="520" y="355" text-anchor="middle" class="mono">show ip ospf neighbor det</text>
-
-  <!-- Card 4: Loading / Full -->
-  <rect x="629" y="170" width="185" height="206" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="1.4"/>
-  <rect x="629" y="170" width="185" height="28" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.2"/>
-  <text x="721" y="188" text-anchor="middle" class="card-hdr">Loading / Full (No Route)</text>
-  <text x="639" y="216" class="item">- LSR / LSU / LSAck loss</text>
-  <text x="639" y="234" class="item">- Corrupted LSA checksum</text>
-  <text x="639" y="252" class="item">- Max-LSA / LSDB limit hit</text>
-  <text x="639" y="272" class="item">- Full != installed FIB route:</text>
-  <text x="647" y="288" class="muted">Unreachable Forwarding Addr</text>
-  <text x="647" y="304" class="muted">Lower AD (BGP/static) wins</text>
-  <text x="647" y="320" class="muted">Stub / NSSA / route filter</text>
-  <rect x="639" y="340" width="165" height="24" rx="5" fill="#f4f7fb" stroke="#d9e2ec"/>
-  <text x="721" y="355" text-anchor="middle" class="mono">show ip ospf database</text>
-
-  <!-- Legend Footer -->
-  <line x1="36" y1="406" x2="68" y2="406" stroke="#3b82c4" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="76" y="409" class="muted">Normal FSM progression (IP proto 89)</text>
-  <line x1="304" y1="406" x2="336" y2="406" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
-  <text x="344" y="409" class="muted">Hard adjacency failure</text>
-  <line x1="504" y1="406" x2="536" y2="406" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
-  <text x="544" y="409" class="muted">Role-dependent or post-sync route check</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="OSPF neighbor finite state machine from Down to Full with diagnostic branches for common stuck states including Down, Init, 2-Way, ExStart, Exchange, Loading, and post-Full route failures" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">OSPF Neighbor FSM &amp; Common Stuck States</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Diagnose every OSPF adjacency in stages: Hello exchange, DR/BDR election, DBD/MTU, LSDB sync, and FIB install</text>
+<path d="M 122 111.0 H 144" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 232 111.0 H 254" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 342 111.0 H 364" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 452 111.0 H 474" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 562 111.0 H 584" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 672 111.0 H 694" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 78 130 V 206" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<path d="M 188 130 V 164 H 149 V 206" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<path d="M 298 130 V 176 H 410 V 206" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<path d="M 408 130 V 164 H 671 V 206" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<path d="M 518 130 V 188 H 276 V 300 H 149 V 322" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<path d="M 738 130 V 300 H 410 V 322" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<path d="M 738 130 V 300 H 671 V 322" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="34" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#5c6b7a" stroke-width="1.8"/>
+<text x="78.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">Down</text>
+<rect x="144" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<text x="188.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">Init</text>
+<rect x="254" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-width="1.8"/>
+<text x="298.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">2-Way</text>
+<rect x="364" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#c53030" stroke-width="1.8"/>
+<text x="408.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">ExStart</text>
+<rect x="474" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="518.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">Exchange</text>
+<rect x="584" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="628.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">Loading</text>
+<rect x="694" y="92" width="88" height="38" rx="8" fill="#ffffff" stroke="#2f855a" stroke-width="1.8"/>
+<text x="738.0" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#2a3542">Full</text>
+<rect x="34" y="206" width="230" height="78" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.4"/>
+<rect x="46" y="196" width="186" height="20" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.1"/>
+<text x="139" y="209.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">Stuck in Down / Init</text>
+<text x="48" y="240" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">L1/L2 down, ACL, area ID, subnet mask,</text>
+<text x="48" y="257" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">timers, or MD5 auth mismatch</text>
+<rect x="295" y="206" width="230" height="78" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.4"/>
+<rect x="307" y="196" width="186" height="20" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.1"/>
+<text x="400" y="209.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">Stuck in 2-Way</text>
+<text x="309" y="240" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">Normal between DROTHERs on LAN;</text>
+<text x="309" y="257" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">check priority=0 on all routers</text>
+<rect x="556" y="206" width="230" height="78" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.4"/>
+<rect x="568" y="196" width="186" height="20" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.1"/>
+<text x="661" y="209.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">Stuck in ExStart</text>
+<text x="570" y="240" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">IP MTU mismatch on DBD packets,</text>
+<text x="570" y="257" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">duplicate Router ID, or unicast drop</text>
+<rect x="34" y="322" width="230" height="78" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.4"/>
+<rect x="46" y="312" width="186" height="20" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.1"/>
+<text x="139" y="325.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">Stuck in Exchange / Loading</text>
+<text x="48" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">LSR/LSU retransmit loop, corrupt LSA,</text>
+<text x="48" y="373" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">or max-LSA database limit reached</text>
+<rect x="295" y="322" width="230" height="78" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.4"/>
+<rect x="307" y="312" width="186" height="20" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.1"/>
+<text x="400" y="325.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">Full (Control Plane OK)</text>
+<text x="309" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">LSDBs synchronized across neighbors;</text>
+<text x="309" y="373" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">SPF computes shortest-path tree</text>
+<rect x="556" y="322" width="230" height="78" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.4"/>
+<rect x="568" y="312" width="186" height="20" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.1"/>
+<text x="661" y="325.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">Post-Full Route Failure</text>
+<text x="570" y="356" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">Missing from FIB? Check passive-if,</text>
+<text x="570" y="373" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.8" fill="#5c6b7a">distribute-list, or high metric/cost</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Diagnose OSPF in order: Hello reachability -&gt; DR/BDR election -&gt; DBD/MTU -&gt; LSDB sync -&gt; FIB install</text>
 </svg>

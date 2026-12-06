@@ -1,11 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-label="Wireless client connects by radio to an access point, which connects through a switch to services and an authentication server">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/></pattern><style>
-.title {font:700 16px sans-serif;fill:#2a3542} .label {font:600 13px sans-serif;fill:#2a3542} .small {font:12px sans-serif;fill:#5c6b7a} .node {fill:#f7fafc;stroke:#7d8fa3;stroke-width:1.6} .link {fill:none;stroke:#3b82c4;stroke-width:2} .bubble {fill:#ebe0f4;stroke:#b39bc9}
-</style></defs>
-<rect width="720" height="260" rx="16" fill="#eef2f7"/><rect width="720" height="260" rx="16" fill="url(#grid)"/><rect x="8" y="8" width="704" height="244" rx="12" fill="none" stroke="#d0d9e4"/>
-<text x="360" y="34" text-anchor="middle" class="title">Wireless access and service path</text>
-<path class="link" stroke-dasharray="5 5" d="M126 130H238"/><path class="link" d="M336 130H430 M528 130H610 M480 157V205H610"/>
-<rect class="node" x="42" y="105" width="84" height="50" rx="8"/><rect class="node" x="238" y="105" width="98" height="50" rx="8"/><rect x="248" y="115" width="78" height="8" rx="2" fill="#dfe7f0"/><rect class="node" x="430" y="105" width="98" height="50" rx="8"/><rect x="440" y="115" width="78" height="8" rx="2" fill="#dfe7f0"/>
-<rect class="node" x="610" y="105" width="80" height="50" rx="8"/><rect class="node" x="610" y="180" width="80" height="50" rx="8"/>
-<text x="84" y="136" text-anchor="middle" class="label">Client</text><text x="287" y="143" text-anchor="middle" class="label">AP</text><text x="479" y="143" text-anchor="middle" class="label">Switch</text><text x="650" y="134" text-anchor="middle" class="label">Services</text><text x="650" y="210" text-anchor="middle" class="label">AAA</text>
-<rect class="bubble" x="132" y="85" width="100" height="24" rx="12"/><text x="182" y="101" text-anchor="middle" class="small">802.11 radio</text><text x="287" y="179" text-anchor="middle" class="small">BSSID / SSID</text><text x="480" y="179" text-anchor="middle" class="small">VLAN / role</text><text x="360" y="235" text-anchor="middle" class="small">Forwarding and authentication paths depend on deployment</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Wireless client connects by radio to an access point, which connects through a switch to services and an authentication server" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Wireless LAN Access and Service Path</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">802.11 radio association to an Access Point, PoE+ switch uplink, 802.1X/RADIUS auth, and LAN services</text>
+<path d="M 176 172 H 244" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="165.5" y="128.0" width="89" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="210" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">802.11 RF</text>
+<path d="M 364 172 H 434" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="340.0" y="128.0" width="118" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="399" y="147.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">802.1Q / PoE+</text>
+<path d="M 574 156 L 636 116" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="538.5" y="94.0" width="111" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="594" y="113.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">RADIUS / EAP</text>
+<path d="M 574 188 L 636 266" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="549.5" y="232.0" width="89" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="594" y="251.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Data VLAN</text>
+<rect x="34" y="134" width="142" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 152 L 34 143 Q 34 134 43 134 L 167 134 Q 176 134 176 143 L 176 152 Z" fill="#e8eef5"/>
+<line x1="34" y1="152" x2="176" y2="152" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="143" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="143" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="143" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="168" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">wlan0 · 802.11ax</text>
+<text x="44" y="183" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">SSID: Corp-WiFi</text>
+<text x="44" y="198" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">WPA3-Enterprise</text>
+<text x="105.0" y="226" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Wireless Client</text>
+<text x="105.0" y="241" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">STA · Radio</text>
+<rect x="244" y="136" width="120" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="304.0" cy="172.0" r="22" fill="#e8eef5" stroke="#b7791f" stroke-width="1.4"/>
+<path d="M 292.0 172.0 H 316.0 M 304.0 160.0 V 184.0" stroke="#b7791f" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="258" cy="148" r="2.2" fill="#22c55e"/>
+<circle cx="266" cy="148" r="2.2" fill="#3b82f6"/>
+<text x="304.0" y="224" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Access Point</text>
+<text x="304.0" y="239" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">802.11 &lt;-&gt; 802.3</text>
+<path d="M 226 156 A 22 22 0 0 0 226 188" fill="none" stroke="#b7791f" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M 233 162 A 14 14 0 0 0 233 182" fill="none" stroke="#b7791f" stroke-width="1.5" stroke-linecap="round"/>
+<rect x="434" y="140" width="140" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="444" y="150" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="452" cy="157" r="2.5" fill="#22c55e"/>
+<circle cx="461" cy="157" r="2.5" fill="#3b82c4"/>
+<rect x="446.0" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="465.7" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="485.3" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="505.0" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="524.7" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="544.3" y="172" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="504.0" y="220" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Access Switch</text>
+<text x="504.0" y="235" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Trunk · PoE+</text>
+<rect x="636" y="76" width="140" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="706.0" cy="114.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="706.0" cy="114.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="715.0" y1="114.0" x2="722.0" y2="114.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="706.0" y1="123.0" x2="706.0" y2="130.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="697.0" y1="114.0" x2="690.0" y2="114.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="706.0" y1="105.0" x2="706.0" y2="98.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="706.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">RADIUS / 802.1X</text>
+<text x="706.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">EAP-TLS Auth</text>
+<rect x="636" y="232" width="140" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="648" y="243" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="653" y1="246" x2="653" y2="252" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="658" y1="246" x2="658" y2="252" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="663" y1="246" x2="663" y2="252" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="246" x2="668" y2="252" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="678" y="245.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="758" cy="249" r="2.3" fill="#22c55e"/>
+<rect x="648" y="261" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="653" y1="264" x2="653" y2="270" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="658" y1="264" x2="658" y2="270" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="663" y1="264" x2="663" y2="270" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="264" x2="668" y2="270" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="678" y="263.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="758" cy="267" r="2.3" fill="#3b82f6"/>
+<rect x="648" y="279" width="116" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="653" y1="282" x2="653" y2="288" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="658" y1="282" x2="658" y2="288" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="663" y1="282" x2="663" y2="288" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="282" x2="668" y2="288" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="678" y="281.5" width="66" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="758" cy="285" r="2.3" fill="#2f855a"/>
+<text x="706.0" y="322" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">LAN Services</text>
+<text x="706.0" y="337" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">DHCP · DNS · Apps</text>
+<rect x="40" y="336" width="736" height="78" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="54" y="325" width="176" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="142.0" y="339.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">CONTROL VS DATA PLANE</text>
+<text x="62" y="366" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Roaming &amp; Authentication Flow</text>
+<text x="62" y="384" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Client &lt;-&gt; AP (802.11) -&gt; Switch (802.1Q) -&gt; RADIUS (Auth) / Gateway (Data)</text>
+<text x="62" y="403" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">802.11r/k/v fast roaming keeps PMK cached while frames bridge across switch ports</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">AP bridges 802.11 frames onto 802.1Q Ethernet; switch separates control auth from user traffic</text>
+</svg>

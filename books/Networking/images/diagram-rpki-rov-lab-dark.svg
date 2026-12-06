@@ -1,38 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 420" role="img" color-scheme="dark" aria-label="RPKI route origin validation lab: StayRTR cache feeds VRPs over RTR to validating router r1, which learns five prefixes over eBGP from r2">
-  <defs>
-    <pattern id="grid-rpki" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .canvas { fill: #1c2129; }
-      .frame { fill: none; stroke: #3a4452; stroke-width: 1.4; }
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .dash { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round; }
-      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.6; }
-      .slot { fill: #363d4a; }
-      .bubble { fill: #332a42; stroke: #8b7aa8; stroke-width: 1.4; }
-    </style>
-  </defs>
-  <rect width="680" height="420" rx="16" class="canvas"/>
-  <rect width="680" height="420" rx="16" fill="url(#grid-rpki)"/>
-  <rect x="8" y="8" width="664" height="404" rx="12" class="frame"/>
-  <text x="340" y="34" text-anchor="middle" class="title">RPKI origin validation lab · three namespaces</text>
-  <text x="340" y="51" text-anchor="middle" class="muted">VRPs flow cache → r1 over RTR (TCP 8282) · routes flow r2 → r1 over eBGP · r1 decides</text>
-  <path class="dash" d="M180,128 H270"/>
-  <path class="link" d="M410,128 H500"/>
-  <rect x="60" y="90" width="120" height="64" rx="12" class="node"/><rect x="72" y="102" width="96" height="10" rx="2" class="slot"/><rect x="72" y="118" width="96" height="10" rx="2" class="slot"/><rect x="72" y="134" width="96" height="10" rx="2" class="slot"/><text x="120.0" y="170" text-anchor="middle" class="label">cache</text><text x="120.0" y="185" text-anchor="middle" class="mono">StayRTR</text>
-  <rect x="270" y="90" width="140" height="64" rx="12" class="node"/><rect x="282" y="102" width="116" height="10" rx="2" class="slot"/><rect x="282" y="118" width="116" height="10" rx="2" class="slot"/><rect x="282" y="134" width="116" height="10" rx="2" class="slot"/><text x="340.0" y="170" text-anchor="middle" class="label">r1 · AS65001</text><text x="340.0" y="185" text-anchor="middle" class="mono">FRR bgpd -M rpki</text>
-  <rect x="500" y="90" width="120" height="64" rx="12" class="node"/><rect x="512" y="102" width="96" height="10" rx="2" class="slot"/><rect x="512" y="118" width="96" height="10" rx="2" class="slot"/><rect x="512" y="134" width="96" height="10" rx="2" class="slot"/><text x="560.0" y="170" text-anchor="middle" class="label">r2 · AS65002</text><text x="560.0" y="185" text-anchor="middle" class="mono">5 prefixes</text>
-  <rect x="176" y="190" width="98" height="38" rx="8" class="bubble"/><text x="225.0" y="207" text-anchor="middle" class="mono">r1-eth2 .13.1</text><text x="225.0" y="221" text-anchor="middle" class="mono">cache .13.2</text>
-  <rect x="406" y="190" width="98" height="38" rx="8" class="bubble"/><text x="455.0" y="207" text-anchor="middle" class="mono">r1-eth1 .12.1</text><text x="455.0" y="221" text-anchor="middle" class="mono">r2-eth1 .12.2</text>
-  <text x="225" y="120" text-anchor="middle" class="muted">RTR</text>
-  <text x="455" y="120" text-anchor="middle" class="muted">eBGP</text>
-  <text x="340" y="264" text-anchor="middle" class="label">What r2 announces, and what r1 should conclude (RFC 6811)</text>
-  <text x="70" y="284" class="muted">prefix (origin AS65002)</text><text x="230" y="284" class="muted">state</text><text x="320" y="284" class="muted">because</text>
-  <text x="70" y="303" class="mono">203.0.113.0/24</text><text x="230" y="303" class="label">Valid</text><text x="320" y="303" class="muted">ROA AS65002 /24</text><text x="70" y="321" class="mono">198.51.100.0/24</text><text x="230" y="321" class="label">Invalid</text><text x="320" y="321" class="muted">ROA says AS65099</text><text x="70" y="339" class="mono">192.0.2.0/24</text><text x="230" y="339" class="label">NotFound</text><text x="320" y="339" class="muted">no covering ROA</text><text x="70" y="357" class="mono">100.64.0.0/22</text><text x="230" y="357" class="label">Valid</text><text x="320" y="357" class="muted">ROA AS65002 max /22</text><text x="70" y="375" class="mono">100.64.1.0/24</text><text x="230" y="375" class="label">Invalid</text><text x="320" y="375" class="muted">longer than maxLength</text>
-  <text x="340" y="400" text-anchor="middle" class="muted">Validation only labels routes — policy (route-map RPKI-IN) is what drops Invalid</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="RPKI route origin validation lab: StayRTR cache feeds VRPs over RTR to validating router r1, which learns five prefixes over eBGP from r2" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">RPKI Route Origin Validation (ROV) Lab</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">StayRTR feeds VRPs over RTR (TCP 8282) to FRR r1, which classifies five eBGP prefixes from r2</text>
+<path d="M 186 126 H 340" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="200.5" y="83.0" width="125" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="263" y="102.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">RTR (TCP 8282)</text>
+<text x="263" y="116.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3 VRPs</text>
+<path d="M 634 126 H 480" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="491.0" y="83.0" width="132" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="557" y="102.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">eBGP (AS 65002)</text>
+<text x="557" y="116.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">5 test prefixes</text>
+<path d="M 50 99 L 50 153 A 68.0 11 0 0 0 186 153 L 186 99 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 50 117.9 A 68.0 9.35 0 0 0 186 117.9" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 50 136.8 A 68.0 9.35 0 0 0 186 136.8" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="118.0" cy="99" rx="68.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="118.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">cache (StayRTR)</text>
+<text x="118.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">192.0.13.2/24</text>
+<rect x="340" y="90" width="140" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="126.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 398.0 126.0 H 422.0 M 410.0 114.0 V 138.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="354" cy="102" r="2.2" fill="#4ade80"/>
+<circle cx="362" cy="102" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">r1 (AS 65001)</text>
+<text x="410.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">bgpd -M rpki · RPKI-IN</text>
+<rect x="634" y="90" width="136" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="702.0" cy="126.0" r="22" fill="#363d4a" stroke="#4ade80" stroke-width="1.4"/>
+<path d="M 690.0 126.0 H 714.0 M 702.0 114.0 V 138.0" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="648" cy="102" r="2.2" fill="#4ade80"/>
+<circle cx="656" cy="102" r="2.2" fill="#60a5fa"/>
+<text x="702.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">r2 (AS 65002)</text>
+<text x="702.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">192.0.12.2/24</text>
+<rect x="50" y="224" width="720" height="194" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
+<rect x="50" y="224" width="720" height="28" rx="10" fill="#363d4a"/>
+<text x="68" y="242" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Prefix (from r2)</text>
+<text x="250" y="242" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Covering VRP</text>
+<text x="500" y="242" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">ROV State</text>
+<text x="610" y="242" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">RPKI-IN Action</text>
+<text x="68" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">203.0.113.0/24</text>
+<text x="250" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#9aa8b8">203.0.113.0/24 max 24 AS65002</text>
+<text x="500" y="272" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">Valid</text>
+<text x="610" y="272" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#e8eef5">Permit</text>
+<line x1="62" y1="284" x2="758" y2="284" stroke="#2c3440" stroke-width="1"/>
+<text x="68" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">198.51.100.0/24</text>
+<text x="250" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#9aa8b8">198.51.100.0/24 max 24 AS65099</text>
+<text x="500" y="302" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#fb7185">Invalid</text>
+<text x="610" y="302" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#e8eef5">Drop (wrong ASN)</text>
+<line x1="62" y1="314" x2="758" y2="314" stroke="#2c3440" stroke-width="1"/>
+<text x="68" y="332" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">192.0.2.0/24</text>
+<text x="250" y="332" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#9aa8b8">(no covering VRP)</text>
+<text x="500" y="332" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#fbbf24">NotFound</text>
+<text x="610" y="332" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#e8eef5">Permit</text>
+<line x1="62" y1="344" x2="758" y2="344" stroke="#2c3440" stroke-width="1"/>
+<text x="68" y="362" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">100.64.0.0/22</text>
+<text x="250" y="362" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#9aa8b8">100.64.0.0/22 max 22 AS65002</text>
+<text x="500" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">Valid</text>
+<text x="610" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#e8eef5">Permit</text>
+<line x1="62" y1="374" x2="758" y2="374" stroke="#2c3440" stroke-width="1"/>
+<text x="68" y="392" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">100.64.1.0/24</text>
+<text x="250" y="392" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#9aa8b8">100.64.0.0/22 max 22 AS65002</text>
+<text x="500" y="392" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#fb7185">Invalid</text>
+<text x="610" y="392" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#e8eef5">Drop (&gt; maxLength)</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">If StayRTR stops, r1 retains cached VRPs until rpki expire_interval elapses, then routes fall back to NotFound.</text>
 </svg>

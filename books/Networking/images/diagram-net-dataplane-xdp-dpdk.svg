@@ -1,26 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 230" role="img" aria-label="Packet dataplane latency comparison across Linux kernel sk_buff, XDP eBPF, and DPDK kernel bypass" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-  </defs>
-  <rect width="820" height="230" fill="#ffffff" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#1f2a36">High-Speed Dataplanes: Kernel sk_buff vs. XDP (eBPF) vs. DPDK Bypass</text>
-  <rect x="30" y="65" width="225" height="125" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="142.5" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">Standard Kernel Stack</text>
-  <text x="142.5" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">NIC -&gt; sk_buff -&gt; netfilter</text>
-  <text x="142.5" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Full TCP/IP + iptables</text>
-  <text x="142.5" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">~1-3 Mpps per core</text>
-  <text x="142.5" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Best compatibility</text>
-  <rect x="295" y="65" width="230" height="125" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2"/>
-  <text x="410.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">XDP (eBPF in Driver)</text>
-  <text x="410.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Runs BEFORE sk_buff alloc</text>
-  <text x="410.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">XDP_DROP / XDP_TX / REDIRECT</text>
-  <text x="410.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">~15-24 Mpps per core</text>
-  <text x="410.0" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Coexists with Linux stack</text>
-  <rect x="565" y="65" width="225" height="125" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="2"/>
-  <text x="677.5" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#1f2a36">DPDK (Userspace Poll)</text>
-  <text x="677.5" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Bypasses kernel completely</text>
-  <text x="677.5" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Poll-mode driver (100% CPU)</text>
-  <text x="677.5" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">40-100+ Mpps line rate</text>
-  <text x="677.5" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#5a6b7d">Dedicated NIC required</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Packet dataplane latency comparison across Linux kernel sk_buff, XDP eBPF, and DPDK kernel bypass" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Packet Dataplanes: sk_buff vs. XDP vs. DPDK</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Moving packet handling closer to the NIC trades kernel features for lower latency and higher Mpps</text>
+<rect x="30" y="82" width="760" height="96" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
+<rect x="34.5" y="102.0" width="147" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="108" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">1. KERNEL sk_buff</text>
+<rect x="63.5" y="134.0" width="89" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="108" y="153.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">~10-50 us</text>
+<path d="M 314 130 H 346" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 464 130 H 496" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 614 130 H 646" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="196" y="100" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="255.0" y="126" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">NIC RX</text>
+<text x="255.0" y="144" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">DMA Ring</text>
+<rect x="346" y="100" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="405.0" y="126" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">IRQ + NAPI</text>
+<text x="405.0" y="144" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">SoftIRQ</text>
+<rect x="496" y="100" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="555.0" y="126" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">sk_buff</text>
+<text x="555.0" y="144" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">Alloc + NF</text>
+<rect x="646" y="100" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="705.0" y="126" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">TCP / Socket</text>
+<text x="705.0" y="144" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">User App</text>
+<rect x="30" y="204" width="760" height="96" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
+<rect x="49.0" y="224.0" width="118" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="108" y="243.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">2. XDP (eBPF)</text>
+<rect x="70.0" y="256.0" width="76" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="108" y="275.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">~1-5 us</text>
+<path d="M 314 252 H 346" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 464 252 H 496" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 614 252 H 646" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="196" y="222" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="255.0" y="248" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">NIC Driver</text>
+<text x="255.0" y="266" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">Raw Frame</text>
+<rect x="346" y="222" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="405.0" y="248" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">XDP Hook</text>
+<text x="405.0" y="266" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">eBPF Prog</text>
+<rect x="496" y="222" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="555.0" y="248" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">XDP Action</text>
+<text x="555.0" y="266" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">DROP/TX/REDIR</text>
+<rect x="646" y="222" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="705.0" y="248" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">AF_XDP</text>
+<text x="705.0" y="266" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">Zero-Copy</text>
+<rect x="30" y="326" width="760" height="96" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
+<rect x="45.5" y="346.0" width="125" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="108" y="365.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">3. DPDK BYPASS</text>
+<rect x="70.0" y="378.0" width="76" height="32" rx="8" fill="#f0f4f8" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="108" y="397.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">&lt;1 us</text>
+<path d="M 314 374 H 346" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 464 374 H 496" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 614 374 H 646" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="196" y="344" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="255.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">PMD Poll</text>
+<text x="255.0" y="388" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">No IRQ</text>
+<rect x="346" y="344" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="405.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">Hugepages</text>
+<text x="405.0" y="388" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">rte_mbuf</text>
+<rect x="496" y="344" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="555.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">User Stack</text>
+<text x="555.0" y="388" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">No Kernel</text>
+<rect x="646" y="344" width="118" height="60" rx="8" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.2"/>
+<text x="705.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#2a3542">Line Rate</text>
+<text x="705.0" y="388" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">100+ Mpps</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">sk_buff provides full OS networking; XDP hooks the driver; DPDK bypasses the kernel entirely.</text>
 </svg>

@@ -1,4 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="A matching policy rule consults table 100, where a default selects A; a throw causes lookup to continue to the main table and select B">
-<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#7a8fa6" stroke-width="1.4"/></marker></defs>
-<g fill="none" stroke="#7a8fa6" stroke-width="2"><rect x="20" y="82" width="150" height="70" rx="10"/><rect x="238" y="82" width="168" height="70" rx="10"/><rect x="490" y="20" width="210" height="65" rx="10"/><rect x="490" y="155" width="210" height="65" rx="10"/><path d="M170 117H238M406 100L490 52M406 135L490 185" marker-end="url(#a)"/></g>
-<g fill="#7a8fa6" font-family="sans-serif" font-size="14" text-anchor="middle"><text x="95" y="110">Source rule</text><text x="95" y="132">priority 100</text><text x="322" y="110">Table 100</text><text x="322" y="132">longest match</text><text x="595" y="47">Default → A</text><text x="595" y="68">lookup ends</text><text x="595" y="182">Throw → continue</text><text x="595" y="203">main table → B</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="A matching policy rule consults table 100, where a default selects A; a throw causes lookup to continue to the main table and select B" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Policy Routing: Rule Order, Table Lookup &amp; Throw</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ip rule priority selects table 100 first; throw falls through to main table</text>
+<path d="M 176 168 H 220" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="160.0" y="129.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="198" y="148.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">lookup</text>
+<path d="M 395 130 H 455" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="380.5" y="90.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="425" y="109.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">table 100</text>
+<path d="M 630 128 H 675" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="614.0" y="89.0" width="76" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="652" y="108.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">via A</text>
+<path d="M 542 184 V 250" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="461.5" y="201.0" width="161" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="542" y="220.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">throw (fallthrough)</text>
+<path d="M 630 296 H 675" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="614.0" y="257.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="652" y="276.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">via B</text>
+<rect x="36" y="130" width="140" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 36 148 L 36 139 Q 36 130 45 130 L 167 130 Q 176 130 176 139 L 176 148 Z" fill="#e8eef5"/>
+<line x1="36" y1="148" x2="176" y2="148" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="48" cy="139" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="139" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="139" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="164" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ ip route get</text>
+<text x="46" y="179" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  198.51.100.1</text>
+<text x="46" y="194" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  from 10.1.0.2</text>
+<text x="106.0" y="224" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Packet Lookup</text>
+<text x="106.0" y="239" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">src=10.1.0.2</text>
+<rect x="220" y="88" width="175" height="110" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="234" y="77" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="299.0" y="91.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">RULE PRIO 100</text>
+<text x="242" y="118" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">ip rule match</text>
+<text x="242" y="136" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">from 10.1.0.2/32</text>
+<text x="242" y="155" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">lookup table 100</text>
+<text x="242" y="170" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">evaluated before main</text>
+<rect x="455" y="76" width="175" height="108" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="469" y="65" width="130" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="534.0" y="79.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">TABLE 100</text>
+<text x="477" y="106" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Policy Table</text>
+<text x="477" y="124" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">default via A (10.0.1.1)</text>
+<text x="477" y="143" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">throw 198.51.100.0/24</text>
+<text x="477" y="158" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">-&gt; resume rule scan</text>
+<rect x="455" y="250" width="175" height="102" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="469" y="239" width="140" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="539.0" y="253.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">TABLE 254 (main)</text>
+<text x="477" y="280" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Main Routing Table</text>
+<text x="477" y="298" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">198.51.100.0/24 via B</text>
+<text x="477" y="317" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">fallback when table 100</text>
+<text x="477" y="332" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">returns throw / miss</text>
+<rect x="675" y="92" width="110" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="730.0" cy="128.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 718.0 128.0 H 742.0 M 730.0 116.0 V 140.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="689" cy="104" r="2.2" fill="#22c55e"/>
+<circle cx="697" cy="104" r="2.2" fill="#3b82f6"/>
+<text x="730.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Next-Hop A</text>
+<text x="730.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.1.1</text>
+<rect x="675" y="260" width="110" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="730.0" cy="296.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 718.0 296.0 H 742.0 M 730.0 284.0 V 308.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="689" cy="272" r="2.2" fill="#22c55e"/>
+<circle cx="697" cy="272" r="2.2" fill="#3b82f6"/>
+<text x="730.0" y="348" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Next-Hop B</text>
+<text x="730.0" y="363" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.2.1</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">blackhole in table 100 terminates lookup with ENETUNREACH; throw continues to next ip rule</text>
+</svg>

@@ -1,47 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 230" role="img" aria-label="Data-driven automation pipeline from Source of Truth through dynamic inventory and Jinja2 templates to atomic device deployment">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
-    </marker>
-    <style>
-      .bg { fill: #f8fafc; stroke: #cbd5e1; }
-      .b1 { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.8; }
-      .b2 { fill: #fef3c7; stroke: #d97706; stroke-width: 1.8; }
-      .b3 { fill: #ecfdf5; stroke: #059669; stroke-width: 1.8; }
-      .t { font: 700 13px system-ui, -apple-system, sans-serif; fill: #0f172a; }
-      .m { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1e293b; }
-      .s { font: 500 11px system-ui, -apple-system, sans-serif; fill: #475569; }
-      .l { stroke: #2563eb; stroke-width: 1.8; fill: none; marker-end: url(#arr); }
-    </style>
-  </defs>
-  <rect x="6" y="6" width="868" height="218" rx="12" class="bg"/>
-  <text x="24" y="34" class="t">Data-Driven Configuration Pipeline (Source of Truth to Production)</text>
-
-  <rect x="24" y="62" width="174" height="128" rx="10" class="b1"/>
-  <text x="111" y="90" text-anchor="middle" class="t">1. Source of Truth</text>
-  <text x="111" y="114" text-anchor="middle" class="m">NetBox / Git YAML</text>
-  <text x="111" y="138" text-anchor="middle" class="s">IPAM, VLANs, ASNs</text>
-  <text x="111" y="158" text-anchor="middle" class="s">Intended state only</text>
-
-  <rect x="238" y="62" width="174" height="128" rx="10" class="b2"/>
-  <text x="325" y="90" text-anchor="middle" class="t">2. Template Render</text>
-  <text x="325" y="114" text-anchor="middle" class="m">build_configs.yml</text>
-  <text x="325" y="138" text-anchor="middle" class="s">Jinja2 + ipaddr</text>
-  <text x="325" y="158" text-anchor="middle" class="s">intended/configs/*.cfg</text>
-
-  <rect x="452" y="62" width="174" height="128" rx="10" class="b2"/>
-  <text x="539" y="90" text-anchor="middle" class="t">3. Diff &amp; Validate</text>
-  <text x="539" y="114" text-anchor="middle" class="m">--check --diff</text>
-  <text x="539" y="138" text-anchor="middle" class="s">JSON Schema + Batfish</text>
-  <text x="539" y="158" text-anchor="middle" class="s">Peer PR Review</text>
-
-  <rect x="666" y="62" width="188" height="128" rx="10" class="b3"/>
-  <text x="760" y="90" text-anchor="middle" class="t">4. Atomic Push</text>
-  <text x="760" y="114" text-anchor="middle" class="m">deploy_configs.yml</text>
-  <text x="760" y="138" text-anchor="middle" class="s">Checkpoint / Confirm</text>
-  <text x="760" y="158" text-anchor="middle" class="s">Post-change asserts</text>
-
-  <path d="M 198 126 L 234 126" class="l"/>
-  <path d="M 412 126 L 448 126" class="l"/>
-  <path d="M 626 126 L 662 126" class="l"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Data-driven automation pipeline from Source of Truth through dynamic inventory and Jinja2 templates to atomic device deployment" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Source of Truth &amp; Jinja2 Automation Pipeline</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Intent in NetBox / Nautobot drives dynamic inventory, template rendering, and atomic commit</text>
+<path d="M 166 179 H 234" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="162.0" y="138.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="200" y="157.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">API</text>
+<path d="M 370 179 H 440" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="360.5" y="138.0" width="89" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="405" y="157.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Host Vars</text>
+<path d="M 566 179 H 640" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="551.0" y="138.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="603" y="157.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Diff + Push</text>
+<path d="M 38 151 L 38 207 A 64.0 11 0 0 0 166 207 L 166 151 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 38 170.6 A 64.0 9.35 0 0 0 166 170.6" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 38 190.2 A 64.0 9.35 0 0 0 166 190.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="102.0" cy="151" rx="64.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="102.0" y="234" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Source of Truth</text>
+<text x="102.0" y="249" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">NetBox / Nautobot</text>
+<rect x="234" y="141" width="136" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="246" y="152" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="251" y1="155" x2="251" y2="161" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="256" y1="155" x2="256" y2="161" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="261" y1="155" x2="261" y2="161" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="266" y1="155" x2="266" y2="161" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="276" y="154.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="352" cy="158" r="2.3" fill="#22c55e"/>
+<rect x="246" y="170" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="251" y1="173" x2="251" y2="179" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="256" y1="173" x2="256" y2="179" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="261" y1="173" x2="261" y2="179" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="266" y1="173" x2="266" y2="179" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="276" y="172.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="352" cy="176" r="2.3" fill="#3b82f6"/>
+<rect x="246" y="188" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="251" y1="191" x2="251" y2="197" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="256" y1="191" x2="256" y2="197" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="261" y1="191" x2="261" y2="197" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="266" y1="191" x2="266" y2="197" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="276" y="190.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="352" cy="194" r="2.3" fill="#3b82c4"/>
+<text x="302.0" y="233" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Dynamic Inventory</text>
+<text x="302.0" y="248" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">GraphQL / REST Pull</text>
+<path d="M 503.0 151.0 L 531.0 165.0 L 503.0 179.0 L 475.0 165.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 475.0 165.0 L 503.0 179.0 L 503.0 207.0 L 475.0 193.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 531.0 165.0 L 503.0 179.0 L 503.0 207.0 L 531.0 193.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="503.0" cy="165.0" r="3.5" fill="#7c3aed"/>
+<text x="503.0" y="234" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Jinja2 Render</text>
+<text x="503.0" y="249" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Intent -&gt; CLI / JSON</text>
+<rect x="640" y="143" width="126" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="703.0" cy="179.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 691.0 179.0 H 715.0 M 703.0 167.0 V 191.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="654" cy="155" r="2.2" fill="#22c55e"/>
+<circle cx="662" cy="155" r="2.2" fill="#3b82f6"/>
+<text x="703.0" y="231" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Atomic Deploy</text>
+<text x="703.0" y="246" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">commit confirmed</text>
+<rect x="95" y="290" width="630" height="98" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="109" y="279" width="176" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="197.0" y="293.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">INTENT-BASED WORKFLOW</text>
+<text x="117" y="320" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Single Source of Truth -&gt; Idempotent State</text>
+<text x="117" y="338" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">diff = candidate_config - running_config</text>
+<text x="117" y="357" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Humans edit structured data (IPs, ASNs, VLANs) in the SoT — never raw device CLI configs.</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Separating data (SoT) from logic (Jinja2) guarantees consistent, repeatable multi-vendor configs</text>
 </svg>

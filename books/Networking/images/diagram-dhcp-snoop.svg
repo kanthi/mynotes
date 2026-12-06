@@ -1,29 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="DHCP server on a trusted port, a client, and a rogue server on an untrusted port">
-  <defs>
-    <pattern id="grid-light" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-light)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">DHCP snooping and DAI</text><text x="420" y="52" text-anchor="middle" class="muted">Trusted port is the server · hosts stay untrusted</text>
-<rect x="320" y="70" width="180" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="332" y="82" width="156" height="8" rx="2" fill="#dfe7f0"/><text x="410.0" y="110" text-anchor="middle" class="label">sw</text><text x="410.0" y="128" text-anchor="middle" class="muted">VLAN 10</text>
-<rect x="40" y="280" width="170" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="52" y="292" width="146" height="8" rx="2" fill="#dfe7f0"/><text x="125.0" y="320" text-anchor="middle" class="label">srv</text><text x="125.0" y="338" text-anchor="middle" class="muted">DHCP server</text>
-<rect x="320" y="280" width="180" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="332" y="292" width="156" height="8" rx="2" fill="#dfe7f0"/><text x="410.0" y="320" text-anchor="middle" class="label">h1</text><text x="410.0" y="338" text-anchor="middle" class="muted">client</text>
-<rect x="610" y="280" width="170" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="622" y="292" width="146" height="8" rx="2" fill="#dfe7f0"/><text x="695.0" y="320" text-anchor="middle" class="label">rogue</text><text x="695.0" y="338" text-anchor="middle" class="muted">second server</text>
-<path class="link" d="M130,280 L360,148"/>
-<path class="link" d="M410,148 L410,280"/>
-<path class="block" d="M500,148 L690,280"/>
-<rect x="70" y="230" width="110" height="26" rx="8" fill="#ebe0f4" stroke="#b39bc9"/><text x="125.0" y="247" text-anchor="middle" class="mono">trusted</text>
-<rect x="640" y="230" width="130" height="26" rx="8" fill="#ebe0f4" stroke="#b39bc9"/><text x="705.0" y="247" text-anchor="middle" class="mono">untrusted</text>
-<text x="420" y="500" text-anchor="middle" class="muted">Offers from the dashed port are dropped</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="DHCP server on a trusted port, a client, and a rogue server on an untrusted port" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">DHCP Snooping &amp; Dynamic ARP Inspection (DAI)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Trusted port builds the binding table; untrusted rogue DHCPOFFER and spoofed ARP are dropped</text>
+<path d="M 191 123 H 260 V 190 H 330" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="203.0" y="84.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="255" y="103.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">OFFER / ACK</text>
+<path d="M 195 305 H 260 V 214 H 330" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="217.0" y="310.0" width="76" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="255" y="329.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">DROPPED</text>
+<path d="M 490 198 H 615" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="500.0" y="159.0" width="104" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="552" y="178.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">valid lease</text>
+<path d="M 410 268 V 318" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="372.0" y="276.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="410" y="295.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">record</text>
+<rect x="55" y="86" width="136" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="67" y="97" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="72" y1="100" x2="72" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="100" x2="77" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="100" x2="82" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="100" x2="87" y2="106" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="97" y="99.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="173" cy="103" r="2.3" fill="#22c55e"/>
+<rect x="67" y="115" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="72" y1="118" x2="72" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="118" x2="77" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="118" x2="82" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="118" x2="87" y2="124" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="97" y="117.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="173" cy="121" r="2.3" fill="#3b82f6"/>
+<rect x="67" y="133" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="72" y1="136" x2="72" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="77" y1="136" x2="77" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="82" y1="136" x2="82" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="87" y1="136" x2="87" y2="142" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="97" y="135.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="173" cy="139" r="2.3" fill="#2f855a"/>
+<text x="123.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Trusted DHCP</text>
+<text x="123.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Port: TRUSTED</text>
+<rect x="55" y="268" width="140" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 55 286 L 55 277 Q 55 268 64 268 L 186 268 Q 195 268 195 277 L 195 286 Z" fill="#e8eef5"/>
+<line x1="55" y1="286" x2="195" y2="286" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="67" cy="277" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="77" cy="277" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="87" cy="277" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="65" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">DHCPOFFER (rogue)</text>
+<text x="65" y="317" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ARP spoofing</text>
+<text x="65" y="332" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Port: UNTRUSTED</text>
+<text x="125.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Rogue Server</text>
+<text x="125.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">192.168.10.254</text>
+<rect x="330" y="160" width="160" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="340" y="170" width="140" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="348" cy="177" r="2.5" fill="#22c55e"/>
+<circle cx="357" cy="177" r="2.5" fill="#2f855a"/>
+<rect x="342.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="365.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="388.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="434.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="457.0" y="192" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="242" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Access Switch</text>
+<text x="410.0" y="257" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Snooping + DAI</text>
+<path d="M 352 329 L 352 381 A 58.0 11 0 0 0 468 381 L 468 329 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 352 347.2 A 58.0 9.35 0 0 0 468 347.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 352 365.4 A 58.0 9.35 0 0 0 468 365.4" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="410.0" cy="329" rx="58.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="410.0" y="408" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Binding Table</text>
+<text x="410.0" y="423" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC | IP | VLAN | Port</text>
+<rect x="615" y="160" width="150" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 615 178 L 615 169 Q 615 160 624 160 L 756 160 Q 765 160 765 169 L 765 178 Z" fill="#e8eef5"/>
+<line x1="615" y1="178" x2="765" y2="178" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="627" cy="169" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="637" cy="169" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="647" cy="169" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="625" y="194" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ dhclient eth0</text>
+<text x="625" y="209" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">IP: 192.168.10.50</text>
+<text x="625" y="224" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">MAC: 00:11:22:33</text>
+<text x="690.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">DHCP Client</text>
+<text x="690.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Port: UNTRUSTED</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">DAI validates every ARP packet on untrusted ports against the DHCP snooping binding database</text>
 </svg>

@@ -1,42 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-label="Three rows show the same 10 Mbit/s bottleneck. Row one: a single FIFO, where packets from four bulk flows and a sparse voice flow share one long queue; the sparse flow&#x27;s median delay is 385 ms and nothing is dropped. Row two: a single FIFO managed by CoDel, which measures each packet&#x27;s sojourn time at dequeue and starts dropping, at a rate that grows with interval over the square root of count, once the delay has stayed above the 5 ms target for a 100 ms interval; the sparse flow&#x27;s median delay is 12.4 ms. Row three: FQ-CoDel hashes every flow into its own queue, each with its own CoDel, and a deficit round robin scheduler serves the new-flows list before the old-flows list; the sparse flow&#x27;s median delay is 0.8 ms. A side note says CAKE combines the same ideas, an AQM called COBALT plus per-flow and per-host fairness, with a built-in shaper set slightly below the line rate so that the queue forms in Linux instead of in the modem." color-scheme="dark">
-<rect width="960" height="480" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="480.0" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">One 10 Mbit/s bottleneck, three queue disciplines (lab: sparse-flow median delay)</text>
-<rect x="30" y="55" width="130" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="95.0" y="84.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">4 bulk flows</text>
-<text x="95.0" y="100.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">+ 1 sparse flow</text>
-<text x="95.0" y="116.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">(200 B / 20 ms)</text>
-<rect x="220" y="55" width="420" height="80" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="430.0" y="92.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">FIFO, 1000 packets, tail drop</text>
-<text x="430.0" y="108.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">sparse waits behind every bulk packet</text>
-<rect x="700" y="55" width="230" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="815.0" y="92.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">sparse p50 385 ms</text>
-<text x="815.0" y="108.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">0 drops: TCP never told</text>
-<rect x="30" y="175" width="130" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="95.0" y="220.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">same traffic</text>
-<rect x="220" y="175" width="420" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="430.0" y="204.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">FIFO + CoDel (RFC 8289)</text>
-<text x="430.0" y="220.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">drop at head when sojourn &gt; 5 ms for 100 ms</text>
-<text x="430.0" y="236.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">next drop after interval / sqrt(count)</text>
-<rect x="700" y="175" width="230" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="815.0" y="212.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">sparse p50 12.4 ms</text>
-<text x="815.0" y="228.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">bulk p50 13.0 ms</text>
-<rect x="30" y="295" width="130" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="95.0" y="340.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">same traffic</text>
-<rect x="220" y="295" width="420" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="430.0" y="324.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">FQ-CoDel (RFC 8290)</text>
-<text x="430.0" y="340.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">hash -&gt; per-flow queue + own CoDel</text>
-<text x="430.0" y="356.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">DRR 1514 B: new_flows before old_flows</text>
-<rect x="700" y="295" width="230" height="80" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="815.0" y="332.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">sparse p50 0.8 ms</text>
-<text x="815.0" y="348.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">bulk p50 14.2 ms</text>
-<rect x="30" y="400" width="900" height="60" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="480.0" y="427.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">CAKE = COBALT (CoDel + BLUE) + DRR++ per flow/host + shaper: set bandwidth just below line rate</text>
-<text x="480.0" y="443.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">so the queue forms in Linux, not in the modem</text>
-<line x1="160" y1="95" x2="220" y2="95" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="640" y1="95" x2="700" y2="95" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="160" y1="215" x2="220" y2="215" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="640" y1="215" x2="700" y2="215" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="160" y1="335" x2="220" y2="335" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="640" y1="335" x2="700" y2="335" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Three rows show the same 10 Mbit/s bottleneck. Row one: a single FIFO, where packets from four bulk flows and a sparse voice flow share one long queue; the sparse flow&#x27;s median delay is 385 ms and nothing is dropped. Row two: a single FIFO managed by CoDel, which measures each packet&#x27;s sojourn time at dequeue and starts dropping, at a rate that grows with interval over the square root of count, once the delay has stayed above the 5 ms target for a 100 ms interval; the sparse flow&#x27;s median delay is 12.4 ms. Row three: FQ-CoDel hashes every flow into its own queue, each with its own CoDel, and a deficit round robin scheduler serves the new-flows list before the old-flows list; the sparse flow&#x27;s median delay is 0.8 ms. A side note says CAKE combines the same ideas, an AQM called COBALT plus per-flow and per-host fairness, with a built-in shaper set slightly below the line rate so that the queue forms in Linux instead of in the modem." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#1c2129"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">FIFO vs. CoDel vs. FQ-CoDel &amp; CAKE</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">10 Mbit/s bottleneck: 4 bulk flows + 1 sparse voice flow (200 B / 20 ms)</text>
+<path d="M 584 117 H 612" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<path d="M 584 219 H 612" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 584 321 H 612" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="44" y="78" width="540" height="78" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="58" y="67" width="248" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="182.0" y="81.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">1 · FIFO (1000 pkts, tail drop)</text>
+<text x="66" y="108" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Shared Long Queue</text>
+<text x="66" y="126" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Sparse flow waits behind every bulk packet</text>
+<text x="66" y="145" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">0 drops: TCP never told to slow down</text>
+<rect x="612" y="80" width="164" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 612 98 L 612 89 Q 612 80 621 80 L 767 80 Q 776 80 776 89 L 776 98 Z" fill="#363d4a"/>
+<line x1="612" y1="98" x2="776" y2="98" stroke="#475569" stroke-width="0.9"/>
+<circle cx="624" cy="89" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="634" cy="89" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="644" cy="89" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="622" y="114" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">sparse p50:</text>
+<text x="622" y="129" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">  385.0 ms</text>
+<text x="622" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">0 drops</text>
+<rect x="44" y="180" width="540" height="78" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="58" y="169" width="219" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="167.5" y="183.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">2 · FIFO + CoDel (RFC 8289)</text>
+<text x="66" y="210" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Sojourn-Time AQM</text>
+<text x="66" y="228" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Drop at head when sojourn &gt; 5 ms for 100 ms</text>
+<text x="66" y="247" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Next drop after interval / sqrt(count)</text>
+<rect x="612" y="182" width="164" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 612 200 L 612 191 Q 612 182 621 182 L 767 182 Q 776 182 776 191 L 776 200 Z" fill="#363d4a"/>
+<line x1="612" y1="200" x2="776" y2="200" stroke="#475569" stroke-width="0.9"/>
+<circle cx="624" cy="191" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="634" cy="191" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="644" cy="191" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="622" y="216" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">sparse p50:</text>
+<text x="622" y="231" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">   12.4 ms</text>
+<text x="622" y="246" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">bulk p50: 13.0 ms</text>
+<rect x="44" y="282" width="540" height="78" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="58" y="271" width="190" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="153.0" y="285.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">3 · FQ-CoDel (RFC 8290)</text>
+<text x="66" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Per-Flow Queues + DRR</text>
+<text x="66" y="330" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Hash → per-flow queue + own CoDel</text>
+<text x="66" y="349" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">DRR 1514 B: new_flows served before old_flows</text>
+<rect x="612" y="284" width="164" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 612 302 L 612 293 Q 612 284 621 284 L 767 284 Q 776 284 776 293 L 776 302 Z" fill="#363d4a"/>
+<line x1="612" y1="302" x2="776" y2="302" stroke="#475569" stroke-width="0.9"/>
+<circle cx="624" cy="293" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="634" cy="293" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="644" cy="293" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="622" y="318" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">sparse p50:</text>
+<text x="622" y="333" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">    0.8 ms</text>
+<text x="622" y="348" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">bulk p50: 14.2 ms</text>
+<rect x="44" y="384" width="732" height="66" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="58" y="373" width="312" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="214.0" y="387.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">CAKE (Common Applications Kept Enhanced)</text>
+<text x="66" y="414" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">COBALT (CoDel + BLUE) + DRR++ + Built-in Shaper</text>
+<text x="66" y="432" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Set bandwidth slightly below line rate so the queue forms in Linux, not in the modem</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Lab measurements on a 10 Mbit/s bottleneck: per-flow isolation cuts sparse p50 from 385 ms to 0.8 ms</text>
 </svg>

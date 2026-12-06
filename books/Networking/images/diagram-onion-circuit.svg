@@ -1,30 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 291" role="img" aria-label="Client, guard, middle, exit and public catalog, with a circuit ending at the exit and TLS ending at the catalog." color-scheme="light">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#d0d9e4" stroke-width=".65"/></pattern>
-<marker id="arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#25699f"/></marker></defs>
-<rect width="760" height="291" rx="12" fill="#eef2f7"/><rect width="760" height="291" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif" fill="#2a3542">
-<text x="32" y="38" text-anchor="start" font-size="21" font-weight="650" fill="#2a3542">A Tor exit circuit carrying HTTPS</text>
-<line x1="131" y1="110" x2="166" y2="110" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="284" y1="110" x2="319" y2="110" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="437" y1="110" x2="472" y2="110" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<line x1="590" y1="110" x2="625" y2="110" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="16" y="86" width="114" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="73.0" y="115.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Client</text>
-<rect x="169" y="86" width="114" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="226.0" y="115.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Guard</text>
-<rect x="322" y="86" width="114" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="379.0" y="115.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Middle</text>
-<rect x="475" y="86" width="114" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="532.0" y="115.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Exit</text>
-<rect x="628" y="86" width="114" height="48" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="685.0" y="115.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">Catalog</text>
-<line x1="73" y1="179" x2="532" y2="179" stroke="#76578e" stroke-width="2"/>
-<line x1="73" y1="173" x2="73" y2="185" stroke="#76578e" stroke-width="2"/>
-<line x1="532" y1="173" x2="532" y2="185" stroke="#76578e" stroke-width="2"/>
-<text x="302.5" y="169" text-anchor="middle" font-size="16" font-weight="650" fill="#76578e">Tor circuit to the exit</text>
-<line x1="73" y1="235" x2="685" y2="235" stroke="#76578e" stroke-width="2"/>
-<line x1="73" y1="229" x2="73" y2="241" stroke="#76578e" stroke-width="2"/>
-<line x1="685" y1="229" x2="685" y2="241" stroke="#76578e" stroke-width="2"/>
-<text x="379.0" y="225" text-anchor="middle" font-size="16" font-weight="650" fill="#76578e">Browser TLS to the catalog</text>
-<text x="380" y="273" text-anchor="middle" font-size="15" font-weight="400" fill="#2a3542">The catalog receives the connection from the exit and decrypts HTTPS itself.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Client, guard, middle, exit and public catalog, with a circuit ending at the exit and TLS ending at the catalog." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Tor Onion Circuit &amp; Observer Visibility</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Three-hop encrypted circuit from Client through Guard, Middle, and Exit to a public HTTPS catalog</text>
+<path d="M 152 192 H 198" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 302 192 H 354" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 458 192 H 510" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 614 192 H 666" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 93 136 V 104 H 562 V 136" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="5 4"/>
+<rect x="179.0" y="88.0" width="298" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="328" y="107.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Tor Circuit (3-layer onion encryption)</text>
+<path d="M 93 280 V 312 H 726 V 280" fill="none" stroke="#2f855a" stroke-width="1.6"/>
+<rect x="178.0" y="296.0" width="464" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="410" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">End-to-End HTTPS / TLS (Exit sees destination, not plaintext)</text>
+<rect x="88.0" y="351.0" width="168" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="172" y="370.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Guard sees Client IP</text>
+<text x="172" y="384.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">not destination</text>
+<rect x="552.5" y="351.0" width="183" height="46" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="644" y="370.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Exit &amp; Catalog see</text>
+<text x="644" y="384.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">each other, not Client</text>
+<rect x="34" y="154" width="118" height="76" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 172 L 34 163 Q 34 154 43 154 L 143 154 Q 152 154 152 163 L 152 172 Z" fill="#e8eef5"/>
+<line x1="34" y1="172" x2="152" y2="172" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="163" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="163" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="163" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="188" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Tor Client</text>
+<text x="44" y="203" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">3-layer key</text>
+<text x="44" y="218" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">TLS + Onion</text>
+<text x="93.0" y="246" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client</text>
+<text x="93.0" y="261" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Knows full path</text>
+<rect x="198" y="157" width="104" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="250.0" cy="192.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 238.0 192.0 H 262.0 M 250.0 180.0 V 204.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="212" cy="169" r="2.2" fill="#22c55e"/>
+<circle cx="220" cy="169" r="2.2" fill="#3b82f6"/>
+<text x="250.0" y="243" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Guard Relay</text>
+<text x="250.0" y="258" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Entry hop</text>
+<rect x="354" y="157" width="104" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="406.0" cy="192.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 394.0 192.0 H 418.0 M 406.0 180.0 V 204.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="368" cy="169" r="2.2" fill="#22c55e"/>
+<circle cx="376" cy="169" r="2.2" fill="#3b82f6"/>
+<text x="406.0" y="243" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Middle Relay</text>
+<text x="406.0" y="258" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Blind relay</text>
+<rect x="510" y="157" width="104" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="562.0" cy="192.0" r="22" fill="#e8eef5" stroke="#b7791f" stroke-width="1.4"/>
+<path d="M 550.0 192.0 H 574.0 M 562.0 180.0 V 204.0" stroke="#b7791f" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="524" cy="169" r="2.2" fill="#22c55e"/>
+<circle cx="532" cy="169" r="2.2" fill="#3b82f6"/>
+<text x="562.0" y="243" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Exit Relay</text>
+<text x="562.0" y="258" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Egress hop</text>
+<rect x="666" y="154" width="120" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="678" y="165" width="96" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="683" y1="168" x2="683" y2="174" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="688" y1="168" x2="688" y2="174" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="693" y1="168" x2="693" y2="174" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="698" y1="168" x2="698" y2="174" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="708" y="167.5" width="46" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="768" cy="171" r="2.3" fill="#22c55e"/>
+<rect x="678" y="183" width="96" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="683" y1="186" x2="683" y2="192" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="688" y1="186" x2="688" y2="192" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="693" y1="186" x2="693" y2="192" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="698" y1="186" x2="698" y2="192" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="708" y="185.5" width="46" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="768" cy="189" r="2.3" fill="#3b82f6"/>
+<rect x="678" y="201" width="96" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="683" y1="204" x2="683" y2="210" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="688" y1="204" x2="688" y2="210" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="693" y1="204" x2="693" y2="210" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="698" y1="204" x2="698" y2="210" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="708" y="203.5" width="46" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="768" cy="207" r="2.3" fill="#2f855a"/>
+<text x="726.0" y="246" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Public Catalog</text>
+<text x="726.0" y="261" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">HTTPS / TLS</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">No single relay sees both the client IP and the destination catalog; IP traceroute cannot list circuit hops</text>
+</svg>

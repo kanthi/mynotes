@@ -4,178 +4,99 @@ title: 'Transport: TCP and UDP'
 
 # Transport: TCP and UDP
 
-The **transport layer** delivers data to the correct **process** on a host using **ports**, with different reliability and connection models.
+Layer 3 (IP) delivers packets best-effort between hosts: packets can arrive out of order, duplicated, corrupted, or not at all. Layer 4 (Transport) multiplexes traffic across applications on the same host using 16-bit **port numbers** and provides either a reliable, ordered byte stream (**TCP**, RFC 9293) or a minimal, message-oriented datagram service (**UDP**, RFC 768).
 
 ![TCP connection lifecycle showing three-way handshake, ESTABLISHED data transfer, four-way FIN close with TIME_WAIT, and RST abort compared with stateless UDP datagrams](../../images/diagram-tcp-state-machine.svg)
 
-## Learning goals
+## Port Multiplexing and Socket Tuples
 
-- Explain 5-tuples and port roles
-- Contrast TCP and UDP services
-- Read basic TCP handshake and teardown signals
-- Use `ss` to inspect listeners and connections
-
-## Ports and sockets
-
-- Port: 16-bit number (0–65535)
-- **Well-known** ports (e.g. 22 SSH, 53 DNS, 80 HTTP) vs **ephemeral** client ports
-- Socket: local address + port (+ protocol), often with peer
-
-**5-tuple:** protocol, src IP, src port, dst IP, dst port — identifies a conversation.
-
-```bash
-ss -tulpn
-ss -tan
-ss -uan
-```
-
-## UDP
-
-| Property | UDP |
-|----------|-----|
-| Connection | None |
-| Reliability | None (app may add) |
-| Ordering | Not guaranteed |
-| Header | Lightweight |
-| Use cases | DNS, DHCP, many tunnels, telemetry, real-time |
-
-```bash
-# one-shot listener / client ideas
-nc -u -l -p 9999
-nc -u <peer> 9999
-```
-
-## TCP
-
-| Property | TCP |
-|----------|-----|
-| Connection | Yes (stateful) |
-| Reliability | Ack, retransmit |
-| Ordering | Byte stream reassembly |
-| Flow / congestion control | Yes |
-| Use cases | SSH, HTTP, BGP, config APIs |
-
-### Three-way handshake (must know)
-
-1. Client → Server: **SYN**
-2. Server → Client: **SYN-ACK**
-3. Client → Server: **ACK**
-
-Then data can flow. Teardown uses **FIN**/**ACK** (or **RST** for abort).
-
-```bash
-tcpdump -ni eth1 'tcp port 22'
-```
-
-### States (operator view)
-
-| State | Meaning |
-|-------|---------|
-| LISTEN | Waiting for connections |
-| SYN-SENT / SYN-RECV | Handshake in progress |
-| ESTABLISHED | Data transfer |
-| TIME-WAIT | Waiting to be sure old segments die |
-| CLOSE-WAIT / FIN-WAIT | Teardown in progress |
-
-## TCP vs UDP selection
-
-| Need | Prefer |
-|------|--------|
-| Reliable byte stream | TCP |
-| Simple request/response, app handles loss | UDP |
-| Multicast / lightweight tunnel outer | Often UDP |
-| Head-of-line sensitivity | Design carefully (HTTP/2 vs QUIC later topics) |
-
-## NAT and transports (preview)
-
-NAT devices track **transport** state (especially TCP). UDP mappings time out differently. Edge/NAT chapter expands this.
-
-## Security basics
-
-- **Do not** expose admin TCP ports to untrusted networks without policy
-- Spoofing and scan noise are normal on open nets
-- TLS usually rides **on TCP** (or QUIC on UDP)—app layer crypto
-
-## TCP state machine (operator view)
+A **UDP socket** is typically identified by a 2-tuple or 4-tuple, whereas an established **TCP connection** is uniquely identified by its **4-tuple** (plus protocol):
 
 ```text
-CLOSED → SYN_SENT → ESTABLISHED → FIN_WAIT_* → TIME_WAIT → CLOSED
-              ↘ (listen) LISTEN → SYN_RCVD → ESTABLISHED → CLOSE_WAIT → LAST_ACK → CLOSED
+(protocol, source_ip, source_port, destination_ip, destination_port)
 ```
 
-| State you see (`ss` / `netstat`) | Meaning |
-|----------------------------------|---------|
-| `LISTEN` | Server bound, waiting for SYN |
-| `ESTAB` / `ESTABLISHED` | Data can flow |
-| `TIME-WAIT` | Local side closed; holding tuple so delayed segments die (normal after busy services) |
-| `CLOSE-WAIT` | Peer closed; **your app** must close its side (often a bug if stuck) |
-| `SYN-SENT` | Client waiting for SYN-ACK (firewall/blackhole if stuck) |
+Port ranges follow IANA conventions and Linux ephemeral allocation:
 
-**Flow control vs congestion control:** window advertisements limit *receiver* buffer pressure; congestion control (slow start, Reno/CUBIC, …) limits *network* load. Both shrink effective throughput; do not “tune sysctls” before measuring.
+- `0–1023`: Well-known / system ports (historically privileged on Unix; controlled by `net.ipv4.ip_unprivileged_port_start`, default `1024`).
+- `1024–49151`: Registered ports.
+- `32768–60999`: Default Linux ephemeral client port range (`net.ipv4.ip_local_port_range`).
 
-**UDP:** no handshake, no stream—each datagram is independent. Good for DNS, DHCP, QUIC’s outer path, and lab pings of custom apps. Reliability, if needed, is **your** application’s job.
+Because TCP identifies each connection by the full 4-tuple, a server listening on `10.0.1.10:443` can serve hundreds of thousands of concurrent clients simultaneously, and a client can open multiple connections to `10.0.1.10:443` as long as each uses a distinct local ephemeral port (or distinct local IP).
 
-## Three-way handshake and teardown (why captures look busy)
+## TCP Connection Lifecycle and State Machine
 
-1. Client → Server: `SYN` (seq=c)
-2. Server → Client: `SYN-ACK` (seq=s, ack=c+1)
-3. Client → Server: `ACK` (ack=s+1)
+TCP is connection-oriented and stateful. Both endpoints maintain sequence numbers, receive windows, and congestion state.
 
-Teardown is often four segments (`FIN`/`ACK` each way) or `RST` on abort. In labs, filter `tcp.flags.syn==1 or tcp.flags.fin==1 or tcp.flags.reset==1` in Wireshark/tshark to see only control.
+### Three-Way Handshake (`SYN` → `SYN-ACK` → `ACK`)
 
-## Lab sketch
+1. Client sends `SYN` with an initial sequence number (`ISN_c`), MSS option, Window Scale (`wscale`), SACK Permitted, and Timestamps (`TSval`).
+2. Server allocates a lightweight **request sock** in the **SYN backlog** (`net.ipv4.tcp_max_syn_backlog`), replies with `SYN-ACK` carrying `ISN_s`, `ack = ISN_c + 1`, and its own options, and enters `SYN_RECV`.
+3. Client replies with `ACK` (`ack = ISN_s + 1`) and enters `ESTABLISHED`.
+4. Server moves the completed socket from the SYN queue to the **accept queue** (`net.core.somaxconn`, capped by the application's `listen(backlog)` argument) until the application calls `accept()`.
 
-1. `ss -tulpn` on a node before/after starting SSH
-2. Capture handshake for SSH (`tcpdump -ni any port 22`)
-3. `nc` UDP echo between two lab hosts
-4. Force a stuck `CLOSE-WAIT` by killing only one side of a netcat TCP session; observe with `ss -tan`
-5. Note `TIME-WAIT` count after many short connections (`ss -tan state time-wait | wc -l`)
+> [!WARNING]
+> If the application calls `accept()` too slowly and the accept queue fills, Linux drops incoming `ACK`s (or sends `RST` if `tcp_abort_on_overflow=1`), causing `ListenOverflows` and `ListenDrops` to increment in `nstat -az TcpExt*`. Always size both `listen(backlog)` and `net.core.somaxconn` (default `4096` on modern kernels) for bursty traffic.
 
-## TCP reliability is a byte-stream service
+### Graceful Close (`FIN`) vs. Abort (`RST`)
 
-TCP numbers bytes, not application messages. If a segment starts at sequence 1001 and contains 500 bytes, the next in-order byte begins at 1501; an ACK of 1501 means the receiver has accepted all preceding bytes in sequence. SYN and FIN each consume one sequence number. Sequence values wrap modulo 2³². An ACK confirms transport receipt, not that the receiving application processed or stored the data. TCP preserves byte order but does not preserve `write()` boundaries: an application must frame its own messages. See [RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html).
+- **Four-way `FIN` close**: Each direction closes independently. The side sending `FIN` first (active closer) transitions through `FIN_WAIT_1` → `FIN_WAIT_2` → `TIME_WAIT` (or `CLOSING` on simultaneous close). The passive closer enters `CLOSE_WAIT` until its application calls `close()`, then sends `FIN` and waits in `LAST_ACK`.
+- **`TIME_WAIT` (2 * MSL, fixed 60 s on Linux)**: Only the active closer enters `TIME_WAIT`. It serves two purposes: ensuring the final `ACK` reaches the peer (or re-ACKing a retransmitted `FIN`), and preventing delayed packets from the old connection from being accepted by a new connection reusing the same 4-tuple.
+- **`RST` abort**: Immediately tears down the connection without `TIME_WAIT`, discarding any unread or unsent buffered data. Triggered by connecting to a closed port, process crash/kill without draining, or `SO_LINGER` with `l_linger = 0`.
 
-The receiver advertises a **receive window** for available buffering. The sender also maintains a **congestion window**, reflecting its estimate of what the network can sustain. The effective amount of unacknowledged data is constrained by both, along with implementation and application behavior. Retransmission can follow a timer or loss inference; duplicate ACKs, selective acknowledgments, and modern loss-recovery algorithms help the sender identify missing data. Loss is not the only cause of a stalled application: a zero receive window, congestion, server processing, DNS, or policy can all matter.
+> [!CAUTION]
+> Never enable `net.ipv4.tcp_tw_recycle` (removed in Linux 4.12) and avoid `tcp_tw_reuse = 1` on servers behind NAT without understanding timestamps. On servers, `TIME_WAIT` entries cost only ~200 bytes of kernel memory; `TIME_WAIT` port exhaustion normally hits **outbound** proxy/load-balancer clients connecting to a single backend IP:port, which is solved by expanding `ip_local_port_range`, adding client source IPs, or using HTTP keep-alive / connection pooling.
 
-### Read a handshake and a failure
+### Flow Control, Congestion Control, and Loss Recovery
 
-A SYN proposes an initial sequence number and may carry options such as MSS, window scaling, and SACK support. The SYN-ACK acknowledges that SYN and supplies the peer's initial sequence number; the final ACK completes the normal handshake. A listener can exist while a firewall drops SYNs; a reset may indicate a closed port or a device actively rejecting traffic. A handshake proves that a TCP connection was established at that point, not that TLS, HTTP, or the application request succeeded.
+TCP separates **flow control** (protecting the receiver) from **congestion control** (protecting the network):
 
-FIN closes one direction of the byte stream; the peer may still send in the other direction. RST aborts a connection. TIME-WAIT supports safe connection closure and limits confusion with delayed packets; its presence alone is not a fault. UDP preserves datagram boundaries but provides no delivery, ordering, or duplicate suppression guarantee. Applications using UDP must handle their own requirements, including congestion behavior.
+- **Flow control (`rwnd`)**: The receiver advertises its available receive buffer space in every header (`win` scaled by `wscale`). If the application stops reading, `rwnd` shrinks to `0` (`ZeroWindow`), halting the sender until a `Window Update` arrives.
+- **Congestion control (`cwnd`)**: The sender limits bytes in flight to `min(cwnd, rwnd)`. Modern Linux production fleets default to **CUBIC** or **BBR** (`net.ipv4.tcp_congestion_control`). BBR estimates bottleneck bandwidth and minimum RTT rather than treating packet loss alone as congestion, dramatically improving throughput on high-BDP (bandwidth-delay product) and lossy WAN paths.
+- **Loss recovery**: Selective Acknowledgments (**SACK**, RFC 2018) allow the receiver to report non-contiguous received blocks so the sender retransmits only missing segments rather than the entire window. **RACK-TLP** (RFC 8985, default in modern Linux) uses time-based loss detection rather than counting 3 duplicate ACKs, recovering tail drops much faster.
 
-**Try it:** capture a TCP connection with `tcpdump -ni eth1 -nn -S 'tcp port 8080'`. Identify the SYN, SYN-ACK, final ACK, a data segment, and an ACK. With absolute sequence numbers shown by `-S`, calculate the next expected byte. Compare capture points if offload or retransmission makes the trace surprising.
+## UDP: Unreliable, Message-Oriented Datagrams
 
+UDP adds only an 8-byte header (source port, destination port, length, checksum) on top of IP:
 
-## How TCP estimates time, capacity, and loss
+- **No handshake, no connection state, no ordering, no built-in retransmission**: Each `sendto()` maps 1:1 to an IP datagram (unless segmented via UDP GSO).
+- **Message boundaries preserved**: Reading a UDP socket returns one complete datagram per `recvfrom()`, or truncates if the user buffer is smaller.
+- **Checksum**: Mandatory in IPv6; strongly recommended (default on) in IPv4.
 
-An RTT sample measures the interval between sending data and receiving an acknowledgment that covers it. That interval includes both directions, receiver behavior, and queueing; it is not a direct measurement of a single link's propagation delay. TCP maintains smoothed RTT and variation estimates to set a retransmission timeout. A sudden queue can increase RTT variation even when the physical distance is unchanged. When an acknowledgment is missing, the sender cannot immediately distinguish a lost data segment, a lost ACK, reordering, and a slow path.
+UDP is the foundation for protocols that require low latency, custom reliability, or multicast: **DNS**, **NTP**, **WireGuard**, **VXLAN**, **RTP/WebRTC**, and **QUIC (HTTP/3)**. QUIC moves handshake, encryption (TLS 1.3), stream multiplexing, and BBR/CUBIC congestion control into userspace (or kernel-assisted GSO/GRO) over UDP port 443 to eliminate TCP head-of-line blocking across multiplexed streams.
 
-Consider bytes 1001–2000 sent in one segment and 2001–3000 in the next. If the first segment is missing and the second arrives, a cumulative ACK can continue to request byte 1001. With selective acknowledgment negotiated, the receiver can also report the later byte range it has received, helping the sender avoid retransmitting data unnecessarily. A timer expiration can trigger retransmission; implementations can also infer loss from subsequent acknowledgments. The retransmission timer is backed off after expiry. See [RFC 6298](https://www.rfc-editor.org/rfc/rfc6298.html) and [RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html).
+## Inspecting Sockets and Transport Queues on Linux
 
-### Bandwidth-delay product and the windows
+Use `ss` (from `iproute2`) rather than deprecated `netstat`:
 
-At 100 Mb/s with 40 ms RTT, the bandwidth-delay product is approximately `100,000,000 × 0.040 / 8 = 500,000 bytes`. Roughly that much data must be in flight to fill an otherwise uncongested path at that rate. If the permitted flight size were only 64,000 bytes, a rough window/RTT upper bound would be about 12.8 Mb/s, before other limits. This is a teaching estimate, not a promise of throughput: congestion, packet loss, receiver processing, application pacing, and protocol overhead also matter.
+```bash
+# Summary of socket counts by state and protocol
+ss -s
 
-The advertised receive window reflects receiver capacity; the sender's congestion window limits traffic in response to network conditions. Window scaling, negotiated during the handshake, permits advertised windows larger than the unscaled 16-bit field. A zero receive window points toward receiver-side buffering or consumption, whereas a small congestion window concerns sender behavior and inferred path conditions. Use `ss -tin` on Linux to inspect available TCP statistics, but field names and support depend on the kernel; correlate them with captures and application timing.
+# Show listening TCP and UDP sockets with owning process and queue depths
+ss -tulnp
 
-**Check yourself:** if a receiver acknowledges through byte 2000 but has not yet received 2001–3000, the next cumulative ACK is 2001. An ACK is an endpoint's claim about bytes accepted in sequence, not proof of application processing or disk persistence.
+# Show established TCP sockets with internal RTT, cwnd, congestion algorithm, and retransmits
+ss -tin state established
 
+# Filter by destination port and show memory usage (skmem)
+ss -tinm 'dport = :443'
+```
 
-Use [the short-read lab](../09-lab-workbook/69-tcp-and-udp-short-reads.md) to account for the unread bytes after the same receiver-buffer limit on TCP and UDP.
+Reading `ss -tin` output:
+- `Recv-Q` / `Send-Q` on `LISTEN` sockets: `Recv-Q` is the current accept queue depth; `Send-Q` is the configured backlog (`somaxconn` cap).
+- `Recv-Q` / `Send-Q` on `ESTABLISHED` sockets: bytes queued unread by the application (`Recv-Q`) or unacknowledged/unsent in the kernel send buffer (`Send-Q`).
+- `rtt:12.4/1.2`, `cwnd:10`, `bytes_retrans:1460`, `bbr:(bw:125Mbps,mrtt:11.8)`: Direct visibility into transport health without running `tcpdump`.
 
-## Checkpoint
+## Failure Modes Comparison
 
-A client opens HTTPS to a server. Name protocol numbers/fields for: Ethernet type, IP protocol, TCP ports (client ephemeral + 443), and where TLS sits.
-
-## Next
-
-- Deep dive: [Small Writes in TCP: Nagle's Algorithm, Delayed ACKs, and the 40 ms Stall](../08-transport-and-applications/09b-tcp-nagle-and-delayed-ack.md)
-- [Common Application Protocols](10-common-application-protocols.md)
-
-## Practice: reason from the trace
-
-A client sends 100 bytes starting at sequence 4001. The server receives all of them and returns `ACK 4101`. What has been acknowledged? If the application wrote those 100 bytes in two calls, can you infer that from the wire? If the ACK arrives but the application displays no response, which layer is proven to have made progress?
-
-The ACK covers bytes 4001 through 4100. It says nothing about how the sending application divided its writes, and it does not prove that the receiving application processed the request. It does show that the remote TCP endpoint acknowledged those bytes. Continue by checking the application protocol and server behavior.
+| Failure Mode | TCP Symptom | UDP Symptom | Primary Metric / Command |
+| --- | --- | --- | --- |
+| Slow application `accept()` or `read()` | `Recv-Q` climbs to `Send-Q` on `LISTEN`; `ZeroWindow` on `ESTABLISHED` | Kernel `Recv-Q` hits `rmem_max`; `RcvbufErrors` increments | `ss -lnt`, `nstat -az Udp* TcpExt*` |
+| Intermediate firewall drops idle state | Long-lived idle connections silently blackhole on next write | NAT/firewall mapping expires; server replies dropped | Enable TCP keepalives or app heartbeats |
+| Undersized `SYN` or `accept` backlog | `SYN` drops / retransmissions during traffic spikes | N/A | `nstat -az TcpExtListenOverflows TcpExtListenDrops` |
+| Oversized UDP datagrams + PMTUD failure | N/A (TCP clamps MSS) | IP fragmentation loss or silent drops on DF | `ip -s link`, `ping -M do -s <size>` |
 
 A socket is the operating system interface that lets an application send and receive data through a transport protocol. For TCP, a connection is identified by its local and remote addresses and ports; UDP sockets can exchange datagrams without establishing the same connection state. When debugging an application, distinguish the socket API, the transport connection, and the application protocol carried inside it. The [socket overview](https://soykot2910.medium.com/understanding-sockets-the-backbone-of-network-communication-39af33b7303f) introduces this relationship.
+
+See [Sockets, Ports, NAT, and Conntrack](18-sockets-ports-nat-and-conntrack.md) for how stateful firewalls and `nf_conntrack` track both TCP states and pseudo-stateful UDP flows, and [Common Application Protocols](10-common-application-protocols.md) for how HTTP, DNS, TLS, and SSH layer onto TCP and UDP.

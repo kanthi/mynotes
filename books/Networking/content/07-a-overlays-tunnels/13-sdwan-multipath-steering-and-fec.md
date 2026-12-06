@@ -4,111 +4,109 @@ title: '13. SD-WAN, Multi-Path Steering, and Forward Error Correction'
 
 # SD-WAN, Multi-Path Steering, and Forward Error Correction
 
-Traditional active/passive WAN failover waits for a circuit to go completely dark—often 10–30 seconds of BGP hold timers or static SLA tracking—before moving traffic. That leaves voice, video, and interactive SSH sessions suffering through 3% packet loss or 200 ms jitter on a "technically up" link. **SD-WAN** abstracts multiple heterogeneous underlays (MPLS, business fiber broadband, 5G/LTE, Starlink) into encrypted overlays, continuously measures per-path SLA health, and steers or protects flows dynamically.
+Traditional branch routing treats WAN circuits as active/standby pairs: an MPLS line carries production traffic while a broadband or 5G link sits idle until BGP or an IP SLA dead-timer expires—often taking 10 to 30 seconds to fail over. **SD-WAN (Software-Defined WAN)** turns heterogeneous transports (fiber broadband, DIA, MPLS, 5G/LTE, LEO satellite) into a single virtual overlay fabric by building encrypted tunnels across every available underlay link, continuously probing per-path quality, and steering applications dynamically on a per-flow or per-packet basis.
 
-![SD-WAN multipath application steering and XOR Forward Error Correction over dual WAN links](../../images/diagram-net-sdwan-multipath-fec.svg)
+![SD-WAN edge steering flows across dual WAN links using per-packet latency probes and XOR forward error correction parity blocks.](../../images/diagram-net-sdwan-multipath-fec.svg)
 
-## Learning goals
+## Underlay Probing and SLA Telemetry
 
-By the end of this chapter you can:
+Static routing reacts only to link-down events. In real WANs, links rarely fail cleanly; they brown out with 2% packet loss, bufferbloat jitter spikes, or asymmetric congestion. SD-WAN edges detect brownouts within sub-second windows using bidirectional active probes (typically BFD over each IPsec/WireGuard tunnel or lightweight UDP echo probes at 10–100 ms intervals) combined with passive inline sequence-number tracking.
 
-- Separate SD-WAN **management**, **control (OMP/BGP overlay)**, and **data planes (IPsec/GRE tunnels)**
-- Configure **continuous SLA probing** (BFD / TWAMP) with brownout thresholds and anti-flap dampening
-- Choose between **per-flow application steering**, **packet duplication**, and **XOR / Reed-Solomon FEC** based on bandwidth vs. latency cost
-- Budget tunnel **MTU overhead** (IPsec + outer IP + SD-WAN metadata) so TCP/QUIC apps do not silently fragment
-- Reproduce and verify XOR FEC recovery and SLA brownout steering locally using `tc netem` and Python
+Each tunnel path tracks four rolling metrics:
 
-## Control, Management, and Data-Plane Separation
+- **One-way / Round-Trip Latency (RTT)**: Measured via probe timestamps; detects path rerouting or queue buildup.
+- **Jitter (RFC 3550 inter-arrival variance)**: Critical for voice/video; high jitter forces large jitter buffers and choppy audio even when average RTT looks acceptable.
+- **Packet Loss (%)**: Computed over sliding windows (for example, last 100 packets or 1 second) to trigger path steering or FEC before TCP collapses its congestion window.
+- **Effective Throughput / Headroom**: Estimated from interface shaping rates or TCP BBR-style pacing feedback.
 
-Modern SD-WAN architectures decouple routing intelligence from packet forwarding:
+> [!IMPORTANT]
+> Always separate **control-plane tunnel liveness** (BFD dead-timer, e.g. `3 × 300 ms = 900 ms`) from **SLA brownout steering**. If you tear down a BGP/overlay adjacency on transient packet loss, you trigger route churn across the entire hub-and-spoke mesh. Keep the tunnel up and simply shift the forwarding preference away from the degraded path.
 
-```text
-Management Plane (Orchestrator / vManage / Prisma)
-   └── Intent policies, SLA profiles, templates, zero-touch onboarding (ZTP)
+## Multi-Path Steering Strategies
 
-Control Plane (Overlay Controllers / Route Reflectors)
-   └── Distributes reachability (TLOCs / next-hops), IPsec keys, and steering rules
+Once the SD-WAN edge has live SLA metrics for WAN-1 (e.g., DIA fiber) and WAN-2 (e.g., 5G/broadband), it applies application-aware steering policies based on L7 DPI / first-packet classification or DSCP markings:
 
-Data Plane (Branch SD-WAN Edge <-> Hub / Cloud Edge)
-   ├── Tunnel 1 (Fiber Broadband) -- BFD/TWAMP Probe: 18 ms RTT, 0.0% loss  [Voice / SSH]
-   └── Tunnel 2 (5G / LTE)        -- BFD/TWAMP Probe: 65 ms RTT, 1.2% loss  [Bulk + FEC]
-```
+| Traffic Class | Steering Mode | Behavior |
+| :--- | :--- | :--- |
+| Real-time Voice / Video | **Packet Duplication** or **FEC + Lowest-Jitter** | Sends identical packets on both WAN-1 and WAN-2 (zero failover loss), or steers to the lowest-jitter link with parity recovery. |
+| Interactive SaaS / SSH / RDP | **Dynamic SLA Steering** | Pins each flow to the best-scoring link; migrates to WAN-2 mid-flow if WAN-1 breaches latency/loss thresholds. |
+| Bulk Backup / Replication | **Weighted Per-Flow ECMP** | Spreads flows across both links proportionally to available bandwidth to aggregate capacity. |
 
-Each WAN interface on the branch edge builds encrypted overlay tunnels (typically **IPsec ESP** over UDP/4500 NAT-T or DTLS/QUIC) to regional hubs and peer branches. Unlike legacy DMVPN where routing only reacts to interface up/down or IGP hello loss, the SD-WAN edge maintains a live **path quality table** for every tunnel color (`biz-internet`, `mpls`, `lte`).
+### Per-Flow vs. Per-Packet Steering
 
-## Continuous SLA Probing and Brownout Mitigation
+Per-flow hashing (5-tuple hash) preserves packet ordering inside a TCP stream, preventing spurious duplicate ACKs and fast-retransmit halving of `cwnd`. Per-packet load balancing across two links with different latencies (for example, 15 ms fiber + 45 ms 5G) scrambles packet arrival order, causing TCP receivers to report out-of-order segments and throttling throughput unless the receiving SD-WAN edge runs a **resequencing buffer** (at the cost of adding the latency delta to every packet).
 
-1. **Active Probing (BFD / TWAMP):** Edges exchange lightweight probe packets every 100–1000 ms to compute rolling **one-way/round-trip latency, jitter, and packet loss**.
-2. **Brownout vs. Blackout Detection:**
-   - **Blackout:** Consecutive probes drop (e.g., 3 × 300 ms = 900 ms) → tunnel marked `DOWN` and all flows move immediately.
-   - **Brownout:** Tunnel remains `UP`, but rolling 5-second packet loss exceeds `1.0%` or jitter exceeds `30 ms` → only latency-sensitive classes (Voice `EF`, Video `AF41`) fail over to an alternate tunnel while bulk traffic (`BE`) stays put.
-3. **Hysteresis and Hold-Down Timers:** Switching an active TCP/RTP flow back and forth every 2 seconds causes out-of-order packets and call glitches. Production SLA policies require **hold-down / dampen timers** (e.g., a recovered primary link must stay cleanly under threshold for 30–60 seconds before flows move back).
+## Forward Error Correction (FEC) for Lossy Links
 
-> [!WARNING]
-> **Asymmetric steering trap:** If Branch A steers a flow onto Tunnel 2 (5G) because of outbound congestion, while Hub B still sends return packets down Tunnel 1 (Broadband), stateful firewalls or NAT bindings on the path may drop return traffic, and one-way SLA metrics diverge. Always coordinate symmetric path preference or embed path-selection metadata in tunnel headers when symmetric return paths are required.
+Retransmission (ARQ) works for bulk TCP, but for real-time RTP media or high-BDP (Bandwidth-Delay Product) links, waiting a full RTT for a retransmission is too slow. **Forward Error Correction (FEC)** trades a small amount of extra bandwidth for zero-RTT packet recovery by transmitting redundant parity packets alongside data packets.
 
-## Application-Aware Steering, Duplication, and FEC
+In a simple **XOR block code** with block size $k$ (for example, $k = 4$):
 
-| Mechanism | How It Works | Bandwidth Overhead | Best Fit |
-|---|---|---|---|
-| **SLA-Based Per-Flow Steering** | First-packet DPI / DSCP classification pins a flow to the best compliant tunnel; re-pins only on SLA breach | 0% | General enterprise SaaS, SSH, RDP, bulk transfers |
-| **Per-Packet Load Balancing** | Sprays packets across multiple tunnels + sequence numbers for reassembly | ~1–2% header overhead | Aggregating two slow DSL/LTE links into one high-throughput VPN |
-| **Packet Duplication** | Clones every packet simultaneously onto 2+ independent tunnels; receiver deduplicates by sequence number | **100%** (2× bandwidth) | Ultra-critical low-bitrate flows: VoIP (`EF`), financial ticks, tele-operation |
-| **Forward Error Correction (FEC)** | Emits $k$ data packets + $m$ parity packets (e.g., 4+1 XOR = 25% overhead, or Reed-Solomon for burst loss) | **15%–25%** | Lossy broadband/5G/satellite video conferencing where retransmission RTT is unacceptable |
+- The sender transmits 4 original packets: $P_1, P_2, P_3, P_4$.
+- The sender computes a single parity packet $R = P_1 \oplus P_2 \oplus P_3 \oplus P_4$ (padding shorter packets with zeros to the block's max length) and transmits $R$ on the wire (25% bandwidth overhead).
+- If any **one** packet in the block is lost (say $P_2$), the receiver reconstructs it immediately without retransmission: $P_2 = P_1 \oplus R \oplus P_3 \oplus P_4$.
 
-### Why FEC Beats TCP Retransmission for Real-Time Media
+For bursty wireless or satellite links where multiple consecutive packets drop, production SD-WAN appliances use **Reed-Solomon** or **interleaved XOR** matrices so that a burst of $m$ lost packets across a block can be recovered as long as any $k$ of $k+m$ packets arrive.
 
-TCP and QUIC recover lost packets via ARQ (retransmission), which adds at least **1 RTT** (plus jitter buffer inflation) and triggers congestion-window backoff. With **XOR FEC** over a 4-packet block (`4 data + 1 parity`), any single dropped packet in the block is mathematically reconstructed at the receiving SD-WAN edge using the remaining 3 data packets and the parity packet—delivering **zero retransmission delay**.
+### Runnable XOR FEC Demonstration
 
-> [!TIP]
-> Enable **adaptive FEC** rather than unconditional static FEC: activate FEC only when tunnel loss crosses ~0.5%–1% so you do not waste 20% WAN capacity during clean link conditions.
-
-## Overlay MTU and TCP MSS Clamping
-
-Every SD-WAN tunnel wraps the original user packet in outer headers:
-
-```text
-[Outer IP (20B)] + [UDP NAT-T (8B)] + [ESP Header+IV (16B)] + [SD-WAN Seq/Meta (8B)] + [ESP ICV/Pad (~18B)]
-```
-
-That adds **~65–75 bytes** on IPv4 (and ~20 bytes more on IPv6), shrinking an underlying 1500-byte Ethernet WAN MTU to roughly **1400–1420 bytes**. If you combine SD-WAN over LTE/PPPoE (`MTU 1492` or `1420`), inner 1500-byte packets will silently drop when `DF=1` unless you:
-
-1. Set the tunnel interface MTU explicitly (e.g., `1380`–`1400`).
-2. Clamp TCP `MSS` on transit SYN packets to `1340`–`1360` bytes at the SD-WAN edge.
-
-## XOR FEC Recovery Lab & `tc netem` Brownout Simulation
-
-Verify how a single XOR parity packet recovers any lost packet in a 4-packet FEC block without waiting for an RTT:
+The Python script below demonstrates an exact $(k=4, 1)$ XOR FEC encoder/decoder recovering a lost packet without retransmission:
 
 ```python
-packets = [b"pkt0-hdr", b"pkt1-voip", b"pkt2-voip", b"pkt3-end"]
-# Compute byte-wise XOR parity across the 4-packet block
-parity = bytes(a ^ b ^ c ^ d for a, b, c, d in zip(*packets))
+#!/usr/bin/env python3
+"""Demonstrate (4, 1) XOR Forward Error Correction packet recovery."""
 
-# Simulate packet 2 dropped on a lossy 5G link -> reconstruct from {0, 1, 3, parity}
-recovered_pkt2 = bytes(
-    a ^ b ^ d ^ p for a, b, d, p in zip(packets[0], packets[1], packets[3], parity)
-)
-assert recovered_pkt2 == packets[2]
-print("Recovered dropped packet via XOR FEC:", recovered_pkt2)
+
+def xor_bytes(packets: list[bytes]) -> bytes:
+    max_len = max(len(p) for p in packets)
+    padded = [p.ljust(max_len, b"\x00") for p in packets]
+    result = bytearray(max_len)
+    for pkt in padded:
+        for i, b in enumerate(pkt):
+            result[i] ^= b
+    return bytes(result)
+
+
+def main() -> None:
+    originals = [
+        b"seq=1:voice-frame-alpha",
+        b"seq=2:voice-frame-bravo",
+        b"seq=3:voice-frame-charlie",
+        b"seq=4:voice-frame-delta",
+    ]
+    lengths = [len(p) for p in originals]
+    parity = xor_bytes(originals)
+
+    # Simulate loss of packet index 1 (originals[1]) on the WAN
+    received = [originals[0], originals[2], originals[3], parity]
+    recovered_padded = xor_bytes(received)
+    recovered = recovered_padded[: lengths[1]]
+
+    assert recovered == originals[1], "FEC recovery failed"
+    print(f"Lost packet recovered via XOR parity: {recovered.decode()}")
+
+
+if __name__ == "__main__":
+    main()
 ```
-
-Simulate a WAN brownout on a Linux test interface (`veth-wan1`) using `tc netem` to verify SLA probe thresholds and failover timing:
 
 ```bash
-# Inject 3% packet loss and 80ms +/- 25ms jitter on Tunnel 1
-sudo tc qdisc add dev veth-wan1 root netem delay 80ms 25ms distribution normal loss 3%
-
-# Observe probe degradation with mtr or sockperf
-mtr -n -i 0.2 -c 50 10.255.0.1
-
-# Clear impairment when finished
-sudo tc qdisc del dev veth-wan1 root
+python3 xor_fec_demo.py
 ```
 
-## Related reading
+```text
+Lost packet recovered via XOR parity: seq=2:voice-frame-bravo
+```
 
-- [Why Encapsulate](01-why-encapsulate.md)
-- [Route-Based IPsec: XFRM Interfaces, VTI and eBGP Failover](02h-route-based-ipsec-vti-xfrm-with-bgp.md)
-- [WireGuard and MTU: Where the 1420 Comes From, Padding, and Silent Fragmentation](02e-wireguard-mtu-and-fragmentation.md)
-- [Service Mesh, mTLS, and SD-WAN Architecture](../07-d-dataplanes-and-traffic-delivery/04-service-mesh-mtls-and-sdwan.md)
+## Adaptive FEC and Failure Modes
+
+Enabling static FEC everywhere wastes 20–25% of WAN capacity on clean fiber links and can *worsen* congestion if the link is already saturated—adding parity packets to an over-subscribed queue increases bufferbloat and drops both data and parity packets.
+
+Modern SD-WAN edges apply **adaptive FEC**:
+
+- Keep FEC disabled (`0%` overhead) while measured loss is `< 0.5%`.
+- Engage `1:4` or `1:5` FEC automatically when loss crosses `0.5%–3%` on voice/video/interactive classes, and disable it or steer away if the link enters severe congestion (`> 5%` loss + rising RTT).
+- **Packet duplication** (`1:1` across two independent WANs) is reserved strictly for critical low-bandwidth flows (VoIP signaling/media, financial order entry) because it doubles egress bandwidth consumption.
+
+> [!CAUTION]
+> **MTU and fragmentation with FEC + IPsec**: Adding an SD-WAN overlay header (IPsec ESP + UDP encapsulation) plus a 4–8 byte FEC sequence header shrinks the usable inner MTU to roughly **1360–1400 bytes**. Always clamp TCP MSS (`ip tcp adjust-mss 1360` or `nftables tcp option maxseg size set rt mtu`) on the branch LAN-to-WAN boundary; otherwise outer UDP/ESP fragmentation will double packet loss rates under FEC.

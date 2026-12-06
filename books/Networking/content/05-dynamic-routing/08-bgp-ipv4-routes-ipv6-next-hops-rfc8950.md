@@ -4,340 +4,138 @@ title: 'IPv4 Routes over IPv6 Next Hops: BGP Extended Next Hop (RFC 8950)'
 
 # IPv4 Routes over IPv6 Next Hops: BGP Extended Next Hop (RFC 8950)
 
-A BGP route says two things: *where* (the prefix) and *through whom* (the next hop). For years the address family of the prefix fixed the family of the next hop: IPv4 prefixes got IPv4 next hops. RFC 8950 (which replaced RFC 5549 in 2020) breaks that link. An IPv4 prefix can carry an **IPv6 next hop**, so a link, or a whole core, can run with IPv6 addresses only and still forward IPv4. This is what makes "BGP unnumbered" fabrics work. Two routers peer over IPv6 link-local addresses and swap IPv4 routes, and nobody hands out a /31 per link. This chapter encodes the two wire pieces by hand: the **Extended Next Hop Encoding capability** and an **MP_REACH_NLRI** with a 32-octet next hop. It then builds the forwarding result in a Linux network namespace, an IPv4 route `via inet6`, and shows that the kernel finds the next hop's MAC address with IPv6 neighbour discovery, not ARP. Last comes the FRR configuration for a two-router containerlab lab.
+In modern dual-stack and IPv6-only underlays (such as Clos data-center fabrics and ISP cores), maintaining IPv4 `/30` or `/31` transit addresses on every point-to-point link wastes address space, doubles interface configuration, and forces dual-stack BGP peering. Yet tenants and edge services still require IPv4 reachability (`AFI=1, SAFI=1`).
 
-## Learning goals
+**RFC 8950** (obsoleting RFC 5549) solves this by allowing a BGP speaker to advertise **IPv4 Network Layer Reachability Information (NLRI)** with an **IPv6 Next Hop** inside a single BGP session running over IPv6—often using **unnumbered IPv6 link-local** addresses (`fe80::/64`) via Router Advertisements (RA). Every transit link in the fabric becomes IPv6-only (or link-local-only), while IPv4 prefixes are carried end-to-end across the BGP control plane and installed in the kernel/ASIC with IPv6 next-hops.
 
-- Say why a next hop's address family doesn't have to match the prefix's
-- Encode and decode capability code 5 and its `<NLRI AFI, NLRI SAFI, Nexthop AFI>` triples
-- Read an MP_REACH_NLRI and use the **next-hop length** to decide whether the next hop is IPv4, IPv6 or VPN-IPv6
-- Know what changed from RFC 5549: VPN next hops are 24 or 48 octets with a zero RD, and IPv4 multicast VPN (1/129) is allowed
-- Install and inspect an IPv4 route with an IPv6 gateway on Linux, and see neighbour discovery resolve it
-- Configure FRR for extended next hop, on both interface (link-local) peers and global-address peers
+![RFC 8950 on a single link showing Extended Next Hop capability negotiation in OPEN, MP_REACH_NLRI encoding, receiver next-hop family selection, and kernel IPv4-via-IPv6 route installation](../../images/diagram-bgp-rfc8950-ipv6-next-hop.svg)
 
-## Thesis
+## Protocol Mechanics: Capability Negotiation and `MP_REACH_NLRI`
 
-A next hop is not a destination. It is a **neighbour to hand the frame to**. A router forwarding an IPv4 packet needs only a layer-2 address for that neighbour, and IPv6 neighbour discovery gives one as well as ARP does. RFC 8950 is the BGP half of that idea: a way to *say* "IPv6 next hop" for IPv4 routes, and a capability that makes sure the peer understands it before you say it.
+Standard BGP-4 (RFC 4271) hardcodes IPv4 next-hop semantics in the `NEXT_HOP` path attribute (Type 3, always 4 bytes). To carry IPv4 prefixes with 16-byte (or 32-byte link-local + global) IPv6 next-hops, BGP uses **Multiprotocol Extensions (RFC 4760)** combined with the **Extended Next Hop Encoding Capability (Capability Code 5)**.
 
-## Mental model
+### 1. Capability Advertisement in `BGP OPEN`
 
-![RFC 8950 on one link: the capability in OPEN, the MP_REACH_NLRI layout, how the receiver decides the next-hop family, and the IPv4 route the kernel installs](../../images/diagram-bgp-rfc8950-ipv6-next-hop.svg)
+During session establishment, both peers must advertise **Capability Code 5** (`Extended Next Hop Encoding`) in their `OPEN` message. Each tuple in Capability Code 5 specifies `(NLRI AFI, NLRI SAFI, Nexthop AFI)`:
 
-Keep three layers apart:
+- `(AFI=1, SAFI=1, Nexthop AFI=2)`: IPv4 Unicast (`1/1`) routes may carry an IPv6 (`2`) next-hop.
+- `(AFI=1, SAFI=128, Nexthop AFI=2)`: MPLS-VPN IPv4 (`1/128`) routes may carry an IPv6 next-hop.
+- `(AFI=1, SAFI=4, Nexthop AFI=2)`: IPv4 Labeled Unicast (`1/4`) routes may carry an IPv6 next-hop.
 
-1. **Negotiation.** In OPEN, each speaker lists the NLRI families for which it accepts an IPv6 next hop. No capability, no IPv6 next hop: RFC 8950 §4 says a speaker MUST NOT send one until the peer has advertised support for that AFI/SAFI.
-2. **Encoding.** The IPv4 route moves out of the classic IPv4-only UPDATE fields into the multiprotocol attribute MP_REACH_NLRI (RFC 4760). That attribute has its own next-hop field with an explicit length.
-3. **Forwarding.** The RIB entry `198.51.100.0/24 via fe80::2` needs a data plane that can resolve an IPv6 gateway for an IPv4 route. On Linux, that is the `RTA_VIA` route attribute.
+If either peer omits Capability Code 5 for `(1, 1, 2)`, the session still comes up (if IPv4 Unicast is negotiated), but the sender **must not** encode IPv6 next-hops in IPv4 `MP_REACH_NLRI` updates.
 
-## Concepts
+### 2. Wire Encoding in `MP_REACH_NLRI` (Attribute 14)
 
-### Why the classic NEXT_HOP can't do it
-
-The original BGP-4 UPDATE (RFC 4271) carries IPv4 prefixes in its NLRI field and the next hop in the NEXT_HOP path attribute, type 3. That attribute is exactly four octets: an IPv4 address. There is no room for 16 octets. Multiprotocol BGP (RFC 4760) added MP_REACH_NLRI, type 14. It carries `AFI, SAFI, length of next hop, next hop, reserved octet, NLRI`, so any family can say any next hop as long as the receiver knows how to read the length. RFC 8950 uses MP_REACH_NLRI with AFI 1 (IPv4) and says which lengths are legal.
-
-### The length rule (RFC 8950 §3)
-
-The receiver decides the next hop's family from the **Length of Next Hop Address** field:
-
-| NLRI AFI/SAFI | Length | Next hop is |
-|---|---|---|
-| 1/1 unicast, 1/2 multicast, 1/4 labeled | 4 | IPv4 (the old case) |
-| 1/1, 1/2, 1/4 | 16 | IPv6 global |
-| 1/1, 1/2, 1/4 | 32 | IPv6 global, then IPv6 link-local |
-| 1/128 VPN, 1/129 VPN multicast | 12 | VPN-IPv4 (8-octet RD + IPv4) |
-| 1/128, 1/129 | 24 | VPN-IPv6, RD set to zero |
-| 1/128, 1/129 | 48 | VPN-IPv6 global + VPN-IPv6 link-local, RDs zero |
-
-The 32-octet form follows RFC 2545 §3, the same rule IPv6 BGP uses: global address first, link-local second. A router that shares the link uses the link-local address to forward.
-
-### What changed from RFC 5549
-
-RFC 8950 §2 lists two changes. First, for VPN-IPv4 (1/128), RFC 5549 had said the next hop was a plain 16- or 32-octet IPv6 address. Deployed code actually sent a **VPN-IPv6** address, 24 or 48 octets with a zero route distinguisher, matching how VPNv4 over IPv4 and VPNv6 over IPv6 already worked (erratum 5253). RFC 8950 writes down what the implementations did. Second, IPv4 multicast VPN (1/129) gets the same treatment. Plain IPv4 unicast didn't change, so a 5549-era unicast speaker and an 8950 speaker interoperate.
-
-### The capability (RFC 8950 §4)
-
-Capability code **5**, *Extended Next Hop Encoding*, rides in the OPEN message's Capabilities optional parameter (RFC 5492). Its value is a list of 6-octet triples:
+When advertising an IPv4 prefix over an IPv6 link, the speaker does **not** put the prefix in the legacy BGP-4 NLRI field and does **not** include the legacy `NEXT_HOP` (Type 3) attribute. Instead, it encodes everything in `MP_REACH_NLRI` (Type 14):
 
 ```text
-+--------------------+---------------------+-----------------------+
-| NLRI AFI (2 octets)| NLRI SAFI (2 octets)| Nexthop AFI (2 octets)|  ...repeated
-+--------------------+---------------------+-----------------------+
+MP_REACH_NLRI (Path Attribute Type 14):
+  AFI:                1 (IPv4)
+  SAFI:               1 (Unicast)
+  Length of Next Hop: 16 (global IPv6) or 32 (global IPv6 + link-local fe80::)
+  Network Address of Next Hop:
+    [16 bytes: Global/ULA IPv6 address, or :: if link-local only]
+    [16 bytes: Link-local fe80:: address, present when length == 32]
+  Reserved:           0x00 (1 byte)
+  NLRI:               [prefix_len=24, 192.0.2.0]  (192.0.2.0/24)
 ```
 
-RFC 8950 allows only NLRI AFI 1, NLRI SAFI 1, 2, 4, 128 or 129, and Nexthop AFI 2. The capability doesn't *enable* an address family. That is still the job of the Multiprotocol Extensions capability (code 1). It only says how a family that is already enabled may encode its next hop. It isn't meant for families that already allow both next-hop types. IPv6 prefixes with IPv4 next hops, for instance, have their own older mechanism (RFC 4798, RFC 4659).
+> [!NOTE]
+> **Why 32-byte Next Hops Happen**: On an eBGP session over link-local IPv6 (`fe80::`), RFC 2545 / RFC 8950 rules allow the sender to place a global/ULA address (or `::` if none exists) in the first 16 bytes and the `fe80::` link-local address in the second 16 bytes. The receiver extracts the link-local address for on-link ARP/ND resolution and recursive forwarding.
 
-### Route reflectors and mixed peers (RFC 8950 §5)
+## Data-Plane Forwarding: How Linux and ASICs Route IPv4 via IPv6
 
-A route reflector passes the next hop on unchanged, and RFC 8950 says its encoding MUST NOT change. If one client can't take IPv6 next hops (it didn't send capability 5 for that family), the reflector **can't send it that route at all**. It doesn't translate. In practice, every client of a reflector that carries RFC 8950 routes needs the capability.
+RFC 8950 does **not** encapsulate IPv4 packets inside IPv6 (there is no IPv6 header added on the wire). The packet on the wire remains a native **IPv4 packet** (`EtherType 0x0800`).
 
-## Lab 1: the bytes, by hand (run here)
+The router simply resolves the IPv4 destination prefix to an **IPv6 Neighbor Discovery (ND)** adjacency:
+1. Ingress lookup matches IPv4 `192.0.2.0/24` in the IPv4 FIB.
+2. The FIB entry points to an IPv6 next-hop (`fe80::1` on `eth0`).
+3. The router looks up `fe80::1` in the IPv6 Neighbor Table (`ip -6 neigh`), obtains the peer's destination MAC address, decrements the IPv4 TTL, recomputes the IPv4 header checksum, and transmits the native IPv4 Ethernet frame.
 
-`enh.py` builds the capability and an MP_REACH_NLRI for two IPv4 prefixes with a global + link-local IPv6 next hop. It then decodes them the way a receiver would, using only the length to pick the next-hop family. It is plain Python 3, standard library only.
+On Linux (kernel $\ge 5.x$), this is visible directly in `ip route` using the `via inet6` syntax:
 
-```python
-"""Encode and decode the RFC 8950 pieces of a BGP session by hand."""
-import ipaddress, struct
-
-AFI = {1: "IPv4", 2: "IPv6"}
-SAFI = {1: "unicast", 2: "multicast", 4: "labeled", 128: "VPN", 129: "VPN multicast"}
-
-def ext_nh_capability(triples):
-    """Capability code 5: a list of <NLRI AFI, NLRI SAFI, Nexthop AFI>, 2 octets each."""
-    value = b"".join(struct.pack("!HHH", a, s, n) for a, s, n in triples)
-    return struct.pack("!BB", 5, len(value)) + value
-
-def decode_capability(blob):
-    code, length = blob[0], blob[1]
-    assert code == 5, code
-    out = []
-    for i in range(2, 2 + length, 6):
-        a, s, n = struct.unpack("!HHH", blob[i:i + 6])
-        out.append(f"NLRI {AFI[a]}/{SAFI[s]} may use an {AFI[n]} next hop")
-    return out
-
-def mp_reach_ipv4_unicast(next_hops, prefixes):
-    """MP_REACH_NLRI (type 14) for AFI 1 / SAFI 1 with one or two IPv6 next hops."""
-    nh = b"".join(ipaddress.IPv6Address(h).packed for h in next_hops)
-    nlri = b""
-    for p in prefixes:
-        net = ipaddress.IPv4Network(p)
-        nbytes = (net.prefixlen + 7) // 8
-        nlri += bytes([net.prefixlen]) + net.network_address.packed[:nbytes]
-    value = struct.pack("!HBB", 1, 1, len(nh)) + nh + b"\x00" + nlri
-    # flags 0x80 = optional, non-transitive; type code 14
-    return struct.pack("!BBB", 0x80, 14, len(value)) + value
-
-def decode_mp_reach(attr):
-    flags, typ, length = attr[0], attr[1], attr[2]
-    v = attr[3:3 + length]
-    afi, safi, nhlen = struct.unpack("!HBB", v[:4])
-    nh = v[4:4 + nhlen]
-    pos = 4 + nhlen + 1          # skip the reserved octet
-    prefixes = []
-    while pos < len(v):
-        plen = v[pos]; nbytes = (plen + 7) // 8
-        raw = v[pos + 1:pos + 1 + nbytes] + b"\x00" * (4 - nbytes)
-        prefixes.append(f"{ipaddress.IPv4Address(raw)}/{plen}")
-        pos += 1 + nbytes
-    # RFC 8950 section 3: the length alone says which protocol the next hop is
-    kinds = {4: "IPv4", 16: "IPv6 global", 32: "IPv6 global + link-local",
-             12: "VPN-IPv4", 24: "VPN-IPv6 (RD 0)", 48: "VPN-IPv6 global + link-local"}
-    hops = []
-    if nhlen in (16, 32):
-        hops = [str(ipaddress.IPv6Address(nh[i:i + 16])) for i in range(0, nhlen, 16)]
-    return {"afi/safi": f"{afi}/{safi}", "nh length": nhlen,
-            "nh kind": kinds.get(nhlen, "invalid for this AFI/SAFI"),
-            "next hops": hops, "nlri": prefixes}
-
-if __name__ == "__main__":
-    cap = ext_nh_capability([(1, 1, 2), (1, 128, 2)])
-    print("capability bytes:", cap.hex(" "))
-    for line in decode_capability(cap):
-        print("  ", line)
-
-    attr = mp_reach_ipv4_unicast(["2001:db8:12::2", "fe80::2"],
-                                 ["198.51.100.0/24", "203.0.113.128/25"])
-    print("MP_REACH_NLRI bytes:", attr.hex(" "))
-    for k, val in decode_mp_reach(attr).items():
-        print(f"   {k:10} {val}")
-
-    single = mp_reach_ipv4_unicast(["2001:db8:12::2"], ["10.0.0.0/8"])
-    d = decode_mp_reach(single)
-    print("global-only next hop:", d["nh length"], "octets ->", d["nh kind"], d["next hops"])
+```bash
+# Inspect IPv4 routes installed with IPv6 next-hops on Linux
+ip -4 route show
 ```
-
-```console
-$ python3 enh.py
-capability bytes: 05 0c 00 01 00 01 00 02 00 01 00 80 00 02
-   NLRI IPv4/unicast may use an IPv6 next hop
-   NLRI IPv4/VPN may use an IPv6 next hop
-MP_REACH_NLRI bytes: 80 0e 2e 00 01 01 20 20 01 0d b8 00 12 00 00 00 00 00 00 00 00 00 02 fe 80 00 00 00 00 00 00 00 00 00 00 00 00 00 02 00 18 c6 33 64 19 cb 00 71 80
-   afi/safi   1/1
-   nh length  32
-   nh kind    IPv6 global + link-local
-   next hops  ['2001:db8:12::2', 'fe80::2']
-   nlri       ['198.51.100.0/24', '203.0.113.128/25']
-global-only next hop: 16 octets -> IPv6 global ['2001:db8:12::2']
-```
-
-Read the capability bytes left to right: `05` is the code, `0c` the length (12 octets, two triples), then `00 01 00 01 00 02` (IPv4 unicast may use an IPv6 next hop) and `00 01 00 80 00 02` (VPN-IPv4, SAFI 128 = `0x80`). In the attribute, `80 0e 2e` is flags (optional, non-transitive), type 14, and a value length of 46. Then come AFI `00 01` and SAFI `01`, and **`20`, the next-hop length: 32**. After it sit the two 16-octet addresses, the reserved `00`, and the NLRI: `18 c6 33 64` is /24 198.51.100 and `19 cb 00 71 80` is /25 203.0.113.128. Nothing in the attribute says "IPv6" outright. The length of 32 is the whole signal.
-
-## Lab 2: an IPv4 route with an IPv6 gateway (run here, no sudo)
-
-This is what bgpd hands the kernel once it accepts such a route. `unshare -rn` gives an unprivileged user a private network namespace in which they're root, so the lab touches nothing on the host. A veth pair stands in for the link, and **v0 gets no IPv4 address at all**. (A `dummy` interface would be simpler, but loading its kernel module needs real root, so a veth pair it is.) `nh.py` sends one UDP datagram to 198.51.100.7 and listens on the far end, v1, for whatever v0 sends to find the next hop.
-
-```sh
-#!/bin/sh
-# Run as: unshare -rn sh lab.sh   (a private network namespace, no sudo)
-ip link add v0 type veth peer name v1
-ip link set lo up; ip link set v0 up; ip link set v1 up
-ip addr add 192.0.2.1/32 dev lo            # a source address for our own packets
-ip -6 addr add 2001:db8:12::1/64 dev v0 nodad
-ip route add 198.51.100.0/24 via inet6 2001:db8:12::2 dev v0
-echo "--- ipv4 routes";  ip -4 route show
-echo "--- route lookup"; ip -4 route get 198.51.100.7
-echo "--- ipv4 addresses on v0"; ip -4 addr show dev v0
-sleep 1
-python3 nh.py                              # send one UDP datagram, watch v1
-echo "--- ipv6 neighbours on v0"; ip -6 neigh show dev v0
-echo "--- ipv4 neighbours on v0"; ip -4 neigh show dev v0
-```
-
-```python
-"""Send one IPv4 datagram to 198.51.100.7 and report how v0 resolves the next hop."""
-import socket, struct
-
-cap = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0003))  # all frames
-cap.bind(("v1", 0))          # the far end of the veth pair sees what v0 transmits
-cap.settimeout(3)
-
-socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"hello", ("198.51.100.7", 9))
-
-while True:
-    try:
-        f = cap.recv(2048)
-    except socket.timeout:
-        print("nothing seen"); break
-    src, ethertype = f[6:12], struct.unpack("!H", f[12:14])[0]
-    if ethertype == 0x0806:
-        print(f"{src.hex(':')} sent an ARP request"); break
-    # IPv6 (0x86dd), next header 58 = ICMPv6, ICMPv6 type 135 = neighbour solicitation
-    if ethertype == 0x86dd and len(f) >= 78 and f[20] == 58 and f[54] == 135:
-        target = socket.inet_ntop(socket.AF_INET6, f[62:78])
-        if not target.startswith("fe80"):          # skip the link-local DAD noise
-            print(f"{src.hex(':')} -> {f[:6].hex(':')} ICMPv6 neighbour solicitation"
-                  f" for {target}")
-            break
-```
-
-```console
-$ unshare -rn sh lab.sh
---- ipv4 routes
-198.51.100.0/24 via inet6 2001:db8:12::2 dev v0
---- route lookup
-198.51.100.7 via inet6 2001:db8:12::2 dev v0 src 192.0.2.1 uid 0
-    cache
---- ipv4 addresses on v0
-ce:c8:07:ce:15:7e -> 33:33:ff:00:00:02 ICMPv6 neighbour solicitation for 2001:db8:12::2
---- ipv6 neighbours on v0
-2001:db8:12::2 INCOMPLETE
---- ipv4 neighbours on v0
-```
-
-Three things to notice:
-
-- `ip route` takes `via inet6 <addr>` on an IPv4 route. iproute2 sends this as the `RTA_VIA` attribute, and Linux has accepted IPv6 gateways for IPv4 routes since kernel 5.2. This run used kernel 6.12 with iproute2 6.15.
-- v0 has **no IPv4 address**, and the lookup still works. The source address, 192.0.2.1, comes from the loopback, the way a router uses its loopback /32 in an unnumbered fabric.
-- To send the IPv4 datagram, the kernel sent an **ICMPv6 neighbour solicitation** to the solicited-node multicast group of 2001:db8:12::2 (`33:33:ff:00:00:02`). The IPv4 neighbour table stays empty, because no ARP is involved. (`INCOMPLETE` is expected: nobody owns ::2 on this veth.)
-
-In a real fabric, bgpd installs the link-local form, `via inet6 fe80::2 dev eth1`. A link-local gateway is only meaningful together with the interface, which is why the route always names the device.
-
-## Lab 3: two FRR routers in containerlab (from the docs)
-
-Running containers needs a container runtime and root, which this book's build box doesn't have. The topology below follows the containerlab topology-file format, and the FRR commands come from the FRR BGP documentation. Run it yourself and compare against the checks below.
-
-`rfc8950.clab.yml`:
-
-```yaml
-name: rfc8950
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - r1/daemons:/etc/frr/daemons
-        - r1/frr.conf:/etc/frr/frr.conf
-    r2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - r2/daemons:/etc/frr/daemons
-        - r2/frr.conf:/etc/frr/frr.conf
-  links:
-    - endpoints: ["r1:eth1", "r2:eth1"]
-```
-
-`r1/daemons` sets `bgpd=yes` (zebra always runs). `r1/frr.conf`, an **interface peer** with no addresses on eth1 at all:
 
 ```text
-frr defaults datacenter
-!
-interface lo
- ip address 192.0.2.1/32
-!
-router bgp 65001
- bgp router-id 192.0.2.1
- no bgp ebgp-requires-policy
- neighbor eth1 interface remote-as external
+192.0.2.0/24 via inet6 fe80::5054:ff:fe12:3456 dev eth0 proto bgp metric 20
+```
+
+> [!WARNING]
+> **ICMP Error Generation on IPv4-Only Transit Links**: If a router must generate an **ICMPv4 Time Exceeded** or **Fragmentation Needed** (PMTUD) message for a transit IPv4 packet on a link that has no IPv4 address configured, Linux uses a configured IPv4 loopback address as the ICMPv4 source IP (RFC 1812). If the router has *zero* IPv4 addresses on any interface (not even `lo`), ICMPv4 generation fails silently, breaking `traceroute` and Path MTU Discovery. Always configure an IPv4 `/32` on `lo` even in an IPv6-only underlay.
+
+## Production Configuration: BGP Unnumbered (FRRouting & Arista EOS)
+
+Combining **IPv6 Router Advertisements (RA)** with **RFC 8950** yields **BGP Unnumbered**: zero IPv4 or IPv6 interface addressing required on fabric links.
+
+### FRRouting (FRR 10.x) on Linux
+
+1. Enable IPv6 forwarding and fast RA intervals on the transit interface (FRR's `zebra` or `radvd` sends RAs):
+
+```text
+interface eth0
+ no ipv6 nd suppress-ra
+ ipv6 nd ra-interval 10
+```
+
+2. Configure BGP to peer directly with the interface name and enable `capability extended-nexthop`:
+
+```text
+router bgp 65101
+ bgp router-id 10.255.0.1
+ no bgp default ipv4-unicast
+ neighbor FABRIC peer-group
+ neighbor FABRIC remote-as external
+ neighbor FABRIC capability extended-nexthop
+ neighbor eth0 interface peer-group FABRIC
  !
  address-family ipv4 unicast
-  network 192.0.2.1/32
+  neighbor FABRIC activate
+  redistribute connected
  exit-address-family
-!
+ !
+ address-family ipv6 unicast
+  neighbor FABRIC activate
+ exit-address-family
 ```
 
-`r2` is the same with AS 65002, router ID and loopback 198.51.100.1, and `network 198.51.100.0/24` backed by a static `ip route 198.51.100.0/24 blackhole`.
-
-What FRR does for you here, per its documentation:
-
-- `neighbor eth1 interface` peers over the IPv6 **link-local** address it learns from the other side's router advertisements. bgpd asks zebra to send RAs on that interface (the `bgp ipv6-auto-ra` behaviour, on by default).
-- On a link-local peering, FRR turns **`capability extended-nexthop` on automatically**. For a peer reached by a *global* IPv6 address you set it yourself: `neighbor 2001:db8:12::2 capability extended-nexthop`. That's what lets bgpd install IPv4 routes with IPv6 next hops when the interfaces have no IPv4.
-
-Checks to run after `containerlab deploy -t rfc8950.clab.yml`:
+### Arista EOS
 
 ```text
-docker exec clab-rfc8950-r1 vtysh -c "show bgp neighbors eth1"   # look for the Extended nexthop line: advertised and received, IPv4 Unicast
-docker exec clab-rfc8950-r1 vtysh -c "show ip route bgp"         # 198.51.100.0/24 via fe80::..., eth1
-docker exec clab-rfc8950-r1 ip -4 route show proto bgp           # ... via inet6 fe80::... dev eth1
-docker exec clab-rfc8950-r1 ip -4 neigh show dev eth1            # empty: no ARP on this link
+interface Ethernet1
+   no switchport
+   ipv6 enable
+!
+router bgp 65101
+   router-id 10.255.0.1
+   neighbor eth1-peer peer group
+   neighbor eth1-peer remote-as 65102
+   neighbor interface Ethernet1 peer-group eth1-peer
+   !
+   address-family ipv4
+      neighbor eth1-peer activate
+      neighbor eth1-peer next-hop address-family ipv6 originate
 ```
 
-If the neighbour output shows the capability **advertised but not received**, the peer won't accept IPv6 next hops for IPv4, and per RFC 8950 §4 your router must not send them. On a global-address peer, the usual cause is a missing `capability extended-nexthop` on the far side.
+## Verification and Failure Modes
 
-## Case: an unnumbered leaf-spine
+Verify capability negotiation first:
 
-A leaf-spine fabric with 64 leaves and 4 spines has 256 links. Numbered with IPv4 /31s, that's 256 /31s to allocate, document and keep consistent in two configs per link. With RFC 8950 and interface peering, each switch needs one IPv4 /32 on its loopback (for sourcing and management) and nothing on its links: IPv6 link-local addresses come up on their own. The price is a hard dependency on IPv6 being enabled on every fabric port. You also have to watch three things:
+```bash
+# FRR: check that Extended Next Hop (Code 5) is both advertised and received
+vtysh -c "show bgp neighbors eth0" | grep -A 5 "Extended Next Hop"
+```
 
-- **Traceroute** replies come from the loopback (or whatever the vendor picks), because the link has no IPv4 address to answer from.
-- **Out-of-band tools** that assume an IPv4 next hop in BGP (old collectors, some BMP pipelines) may print the IPv6 next hop oddly, or drop the route.
-- **Every reflector client** needs the capability (RFC 8950 §5), so one old box can quietly miss routes.
+```text
+  Extended Next Hop Encoding: advertised and received
+    Address family IPv4 Unicast: advertised and received
+```
 
-## The trap
-
-**"The session is up, so the routes will be fine."** Capability 5 is negotiated per family, and only if *both* sides advertise it. A global-address IPv6 session with IPv4 unicast activated, but no `capability extended-nexthop` on one end, comes up fine and exchanges IPv6 routes. The IPv4 routes then fail to install, or are never sent. Check the capability line in the neighbour output, not just `Established`.
-
-**Second trap:** the 32-octet next hop is global *then* link-local. A hand-built decoder, or a filter that reads only the first 16 octets, gets the global address. That's fine for a multihop peer, but on a shared link the router actually forwards to the link-local one.
-
-## The boring rule
-
-Peer over interfaces where you can, so the capability is on automatically. Turn it on explicitly for global-address IPv6 peers that carry IPv4. Then verify three things: capability received, the IPv4 route installed `via inet6`, and the IPv4 neighbour table empty on the link.
-
-## Try this
-
-1. Change `mp_reach_ipv4_unicast` in `enh.py` to send a 24-octet next hop for AFI/SAFI 1/1. What does `decode_mp_reach` call it? What should a real receiver do with it? (RFC 8950 §3 and RFC 7606 on malformed attributes.)
-2. Add a third triple, `(2, 1, 1)`: IPv6 unicast with an IPv4 next hop. Why does RFC 8950 §4 rule it out?
-3. In Lab 2, add `2001:db8:12::2/64` on v1 and re-run. What changes in `ip -6 neigh`, and why does `nh.py` now see a different frame?
-4. Re-run Lab 2 with `fe80::2` as the gateway. Why does `ip route add 198.51.100.0/24 via inet6 fe80::2` fail without `dev v0`?
-
-## Next
-
-Use this with route reflectors (RFC 8950 §5): a reflector won't translate next-hop encodings for a client that lacks the capability.
-
-## Verification
-
-- `enh.py` was run with Python 3 (standard library only). The capability and MP_REACH_NLRI bytes and decodes shown are its real output.
-- Lab 2 (`lab.sh` + `nh.py`) was run unprivileged with `unshare -rn` on Linux 6.12 with iproute2 6.15. The routes, the lookup, the neighbour-solicitation capture and the neighbour tables are genuine output. MAC addresses are random per run.
-- Lab 3 (containerlab + FRR) was **not run**: it needs a container runtime and root. It is written from the containerlab and FRR documentation, and the expected output is described, not pasted.
-
-## Sources
-
-- RFC 8950, *Advertising IPv4 Network Layer Reachability Information (NLRI) with an IPv6 Next Hop*: <https://www.rfc-editor.org/rfc/rfc8950>. §2 changes from RFC 5549, §3 next-hop lengths, §4 capability, §5 operations.
-- RFC 4760, *Multiprotocol Extensions for BGP-4* (MP_REACH_NLRI): <https://www.rfc-editor.org/rfc/rfc4760>
-- RFC 5492, *Capabilities Advertisement with BGP-4*: <https://www.rfc-editor.org/rfc/rfc5492>
-- RFC 2545, *Use of BGP-4 Multiprotocol Extensions for IPv6 Inter-Domain Routing* (global + link-local next hop): <https://www.rfc-editor.org/rfc/rfc2545>
-- RFC 4271, *A Border Gateway Protocol 4* (NEXT_HOP attribute): <https://www.rfc-editor.org/rfc/rfc4271>
-- IANA, BGP Capability Codes (code 5): <https://www.iana.org/assignments/capability-codes/>
-- FRR documentation, BGP (`capability extended-nexthop`, interface peers, `bgp ipv6-auto-ra`): <https://docs.frrouting.org/en/latest/bgp.html>
-- containerlab documentation, topology definition: <https://containerlab.dev/manual/topo-def-file/>
-- iproute2 `ip-route(8)` (`via [ FAMILY ] ADDRESS`): <https://man7.org/linux/man-pages/man8/ip-route.8.html>
+| Failure Mode | Symptom | Root Cause | Fix |
+| :--- | :--- | :--- | :--- |
+| **Prefixes received, 0 routes in FIB** | `show bgp ipv4 unicast` shows valid path, `ip -4 route` is empty | Older kernel/ASIC lacks `via inet6` IPv4-over-IPv6 nexthop support, or `net.ipv4.ip_forward=0` | Verify Linux kernel $\ge 5.4$ and ASIC profile; enable `net.ipv4.ip_forward=1` |
+| **BGP session up, no IPv4 routes exchanged** | IPv6 routes work, IPv4 table stays empty | One side lacks `capability extended-nexthop` in `OPEN` | Confirm `Extended Next Hop Encoding: advertised and received` on both peers |
+| **`traceroute` shows `* * *` at fabric hops** | Data plane passes traffic, but `traceroute` times out at transit switches | No IPv4 address on `lo` (or `icmp` source) to source ICMPv4 Time Exceeded | Assign an IPv4 `/32` on `lo` on every fabric node |
+| **Asymmetric next-hop `0.0.0.0` or invalid** | Peer rejects `UPDATE` with `MP_REACH_NLRI` error | Middlebox or route-reflector strips/rewrites next-hop without RFC 8950 support | Ensure all RRs and peers in the path negotiate Capability Code 5 |

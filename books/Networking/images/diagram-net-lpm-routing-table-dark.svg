@@ -1,27 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 230" role="img" aria-label="IP Longest Prefix Match lookup in kernel FIB selecting most specific CIDR route" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-  </defs>
-  <rect width="820" height="230" fill="#11161d" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">IP Forwarding Engine: Longest Prefix Match (LPM) in the Kernel FIB</text>
-  <rect x="30" y="70" width="205" height="105" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
-  <text x="132.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Incoming Packet</text>
-  <text x="132.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Dst IP: 10.24.5.19</text>
-  <text x="132.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">TTL decremented -1</text>
-  <text x="132.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Header checksum</text>
-  <rect x="295" y="70" width="240" height="105" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-  <text x="415.0" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Routing Table (FIB)</text>
-  <text x="415.0" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">0.0.0.0/0 -&gt; gw-inet</text>
-  <text x="415.0" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">10.24.0.0/16 -&gt; eth1</text>
-  <text x="415.0" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">10.24.5.0/24 -&gt; eth2 (WIN!)</text>
-  <rect x="595" y="70" width="195" height="105" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
-  <text x="692.5" y="94" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Next-Hop Resolution</text>
-  <text x="692.5" y="114" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">ARP/NDP resolves MAC</text>
-  <text x="692.5" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Rewrites L2 header</text>
-  <text x="692.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Egress out eth2</text>
-  <line x1="235" y1="122" x2="295" y2="122" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <text x="265" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#ff7b6b">LPM</text>
-  <line x1="535" y1="122" x2="595" y2="122" stroke="#7fa7d9" stroke-width="2" marker-end="url(#arrow)"/>
-  <text x="565" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#7fa7d9">/24</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="IP Longest Prefix Match lookup in kernel FIB selecting most specific CIDR route" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">IP Longest Prefix Match (LPM) in Kernel FIB</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">When multiple routes match 10.20.4.15, the kernel selects the longest CIDR mask</text>
+<path d="M 198 152 H 286" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="194.0" y="112.0" width="96" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="242" y="131.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">10.20.4.15</text>
+<path d="M 424 134 H 460 V 106 H 500" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<path d="M 424 152 H 500" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<path d="M 424 170 H 460 V 296 H 500" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="360.5" y="280.0" width="111" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="416" y="299.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">WINNER (/24)</text>
+<rect x="34" y="114" width="164" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 132 L 34 123 Q 34 114 43 114 L 189 114 Q 198 114 198 123 L 198 132 Z" fill="#363d4a"/>
+<line x1="34" y1="132" x2="198" y2="132" stroke="#475569" stroke-width="0.9"/>
+<circle cx="46" cy="123" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="123" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="123" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">IPv4 Packet</text>
+<text x="44" y="163" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">dst = 10.20.4.15</text>
+<text x="44" y="178" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">FIB Route Lookup</text>
+<text x="116.0" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Packet Header</text>
+<text x="116.0" y="221" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Destination IP</text>
+<rect x="286" y="116" width="138" height="74" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="355.0" cy="153.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 343.0 153.0 H 367.0 M 355.0 141.0 V 165.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="300" cy="128" r="2.2" fill="#4ade80"/>
+<circle cx="308" cy="128" r="2.2" fill="#60a5fa"/>
+<text x="355.0" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Kernel FIB</text>
+<text x="355.0" y="221" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Trie / LPM Lookup</text>
+<rect x="500" y="74" width="286" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
+<rect x="514" y="63" width="140" height="22" rx="5" fill="#2a3140" stroke="#6b7c90" stroke-width="1.2"/>
+<text x="584.0" y="77.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">CANDIDATE 1 (/0)</text>
+<text x="522" y="104" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">0.0.0.0/0 -&gt; via eth0 (gw)</text>
+<text x="522" y="122" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">0 bits match (default route)</text>
+<rect x="500" y="166" width="286" height="66" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="514" y="155" width="147" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="587.5" y="169.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">CANDIDATE 2 (/16)</text>
+<text x="522" y="196" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">10.20.0.0/16 -&gt; via eth1</text>
+<text x="522" y="214" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">16 bits match (subnet summary)</text>
+<rect x="500" y="258" width="286" height="72" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="514" y="247" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="579.0" y="261.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">SELECTED (/24)</text>
+<text x="522" y="288" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">10.20.4.0/24 -&gt; via eth2</text>
+<text x="522" y="306" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">24 bits match -&gt; FORWARD ON eth2</text>
+<rect x="34" y="372" width="752" height="68" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="48" y="361" width="168" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="132.0" y="375.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">LPM TIE-BREAKER RULE</text>
+<text x="56" y="402" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Most specific CIDR prefix (highest mask length) always wins regardless of table order</text>
+<text x="56" y="420" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Match /24 (24 bits) &gt; /16 (16 bits) &gt; /0 (default)</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Longest Prefix Match picks 10.20.4.0/24 over 10.20.0.0/16 and 0.0.0.0/0.</text>
 </svg>

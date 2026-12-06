@@ -1,127 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="dark" aria-label="Side-by-side comparison of Sidecar Service Mesh where App traffic passes through per-Pod Envoy sidecars with mTLS versus Ambient Sidecarless Service Mesh where traffic flows from App through a shared node ztunnel for L4 mTLS and an optional Waypoint proxy for L7 policies">
-  <defs>
-    <pattern id="grid-mesh" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#60a5fa"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#4ade80"/>
-    </marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#fbbf24"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.4px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.8px; fill: #c5d0dc; }
-      .flow-blue { fill: none; stroke: #60a5fa; stroke-width: 1.9; marker-end: url(#arr-blue); }
-      .flow-green { fill: none; stroke: #4ade80; stroke-width: 2; marker-end: url(#arr-green); }
-      .flow-amber { fill: none; stroke: #fbbf24; stroke-width: 1.8; stroke-dasharray: 4 3; marker-end: url(#arr-amber); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#1c2129"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-mesh)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#3a4452"/>
-
-  <text x="420" y="28" text-anchor="middle" class="title">Service Mesh Architectures: Sidecar vs Ambient (Sidecarless)</text>
-  <text x="420" y="44" text-anchor="middle" class="muted">Sidecar meshes inject an L4/L7 proxy into every Pod; Ambient splits node-level L4 mTLS (ztunnel) from optional L7 Waypoint proxies</text>
-
-  <!-- LEFT PANEL: Classic Sidecar Mesh -->
-  <rect x="24" y="62" width="384" height="326" rx="12" fill="#232a35" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="40" y="82" class="label">1. Classic Sidecar Mesh (Istio Sidecar / Linkerd)</text>
-
-  <!-- Pod A -->
-  <rect x="40" y="94" width="352" height="82" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="52" y="111" class="label">Client Pod A (2 containers)</text>
-  <rect x="52" y="119" width="126" height="46" rx="7" fill="#1c2129" stroke="#6b7c90" stroke-width="1.2"/>
-  <text x="115" y="137" text-anchor="middle" class="label">App A</text>
-  <text x="115" y="153" text-anchor="middle" class="mono">plaintext TCP</text>
-  <rect x="234" y="119" width="146" height="46" rx="7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.3"/>
-  <text x="307" y="137" text-anchor="middle" class="label">Envoy Sidecar</text>
-  <text x="307" y="153" text-anchor="middle" class="mono">L4 mTLS + L7 HTTP</text>
-  <path class="flow-blue" d="M178,142 H232"/>
-  <text x="205" y="135" text-anchor="middle" class="muted">lo / eBPF</text>
-
-  <!-- mTLS tunnel between sidecars -->
-  <path class="flow-green" d="M307,176 V224"/>
-  <rect x="232" y="191" width="150" height="20" rx="10" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.1"/>
-  <text x="307" y="204" text-anchor="middle" class="mono">mTLS 1.3 (SPIFFE SVID)</text>
-  <text x="130" y="204" text-anchor="middle" class="muted">L7 parsed on every hop</text>
-
-  <!-- Pod B -->
-  <rect x="40" y="226" width="352" height="82" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="52" y="243" class="label">Backend Pod B (2 containers)</text>
-  <rect x="52" y="251" width="126" height="46" rx="7" fill="#1c2129" stroke="#6b7c90" stroke-width="1.2"/>
-  <text x="115" y="269" text-anchor="middle" class="label">App B</text>
-  <text x="115" y="285" text-anchor="middle" class="mono">plaintext TCP</text>
-  <rect x="234" y="251" width="146" height="46" rx="7" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.3"/>
-  <text x="307" y="269" text-anchor="middle" class="label">Envoy Sidecar</text>
-  <text x="307" y="285" text-anchor="middle" class="mono">L4 mTLS + L7 AuthZ</text>
-  <path class="flow-blue" d="M234,274 H180"/>
-  <text x="207" y="267" text-anchor="middle" class="muted">lo / eBPF</text>
-
-  <!-- Sidecar Tradeoffs -->
-  <rect x="40" y="324" width="352" height="52" rx="8" fill="#3f3119" stroke="#fbbf24" stroke-width="1.2"/>
-  <text x="52" y="341" class="mono">+ Strong per-Pod isolation (1 key per proxy)</text>
-  <text x="52" y="356" class="muted">- High RAM/CPU tax (50-100 MB x N Pods)</text>
-  <text x="52" y="369" class="muted">- Proxy upgrades require restarting app Pods</text>
-
-  <!-- RIGHT PANEL: Ambient / Sidecarless Mesh -->
-  <rect x="432" y="62" width="384" height="326" rx="12" fill="#232a35" stroke="#60a5fa" stroke-width="1.6"/>
-  <text x="448" y="82" class="label">2. Ambient / Sidecarless Mesh (Istio Ambient)</text>
-
-  <!-- Node A -->
-  <rect x="448" y="94" width="352" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="460" y="109" class="muted">Worker Node A</text>
-  <rect x="460" y="115" width="114" height="36" rx="7" fill="#1c2129" stroke="#6b7c90" stroke-width="1.2"/>
-  <text x="517" y="131" text-anchor="middle" class="label">Pod A (App)</text>
-  <text x="517" y="144" text-anchor="middle" class="mono">No sidecar</text>
-  <rect x="614" y="115" width="174" height="36" rx="7" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.3"/>
-  <text x="701" y="131" text-anchor="middle" class="label">Node ztunnel (L4)</text>
-  <text x="701" y="144" text-anchor="middle" class="mono">Shared Rust mTLS proxy</text>
-  <path class="flow-blue" d="M574,133 H612"/>
-
-  <!-- Optional L7 Waypoint Proxy -->
-  <rect x="448" y="182" width="246" height="50" rx="9" fill="#3f3119" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="5 3"/>
-  <text x="460" y="200" class="label">Optional Waypoint Proxy (L7)</text>
-  <text x="460" y="215" class="mono">Envoy per-namespace / service</text>
-  <text x="460" y="226" class="muted">Only if HTTP routing / retries / L7 AuthZ</text>
-
-  <!-- Direct L4 path (bypassing Waypoint) -->
-  <path class="flow-green" d="M750,151 V275"/>
-  <rect x="702" y="196" width="96" height="22" rx="10" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.1"/>
-  <text x="750" y="210" text-anchor="middle" class="mono">L4 HBONE mTLS</text>
-
-  <!-- Optional L7 path through Waypoint -->
-  <path class="flow-amber" d="M648,151 V180"/>
-  <path class="flow-amber" d="M648,232 V275"/>
-  <text x="640" y="172" text-anchor="end" class="muted">opt. L7</text>
-
-  <!-- Node B -->
-  <rect x="448" y="256" width="352" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="460" y="271" class="muted">Worker Node B</text>
-  <rect x="460" y="277" width="114" height="36" rx="7" fill="#1c2129" stroke="#6b7c90" stroke-width="1.2"/>
-  <text x="517" y="293" text-anchor="middle" class="label">Pod B (App)</text>
-  <text x="517" y="306" text-anchor="middle" class="mono">No sidecar</text>
-  <rect x="614" y="277" width="174" height="36" rx="7" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.3"/>
-  <text x="701" y="293" text-anchor="middle" class="label">Node ztunnel (L4)</text>
-  <text x="701" y="306" text-anchor="middle" class="mono">mTLS decrypt + L4 AuthZ</text>
-  <path class="flow-blue" d="M614,295 H576"/>
-
-  <!-- Ambient Tradeoffs -->
-  <rect x="448" y="330" width="352" height="46" rx="8" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.2"/>
-  <text x="460" y="347" class="mono">+ Minimal per-Pod RAM; zero Pod restart to upgrade</text>
-  <text x="460" y="362" class="muted">+ Pay L7 parsing cost only where Waypoint is attached</text>
-
-  <!-- Legend footer -->
-  <line x1="30" y1="414" x2="60" y2="414" stroke="#60a5fa" stroke-width="1.9" marker-end="url(#arr-blue)"/>
-  <text x="68" y="417" class="muted">Local Pod/Node redirect (plaintext)</text>
-  <line x1="274" y1="414" x2="304" y2="414" stroke="#4ade80" stroke-width="2" marker-end="url(#arr-green)"/>
-  <text x="312" y="417" class="muted">Encrypted mTLS (SPIFFE identity)</text>
-  <line x1="518" y1="414" x2="548" y2="414" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-amber)"/>
-  <text x="556" y="417" class="muted">Optional L7 Waypoint path (Ambient)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Side-by-side comparison of Sidecar Service Mesh where App traffic passes through per-Pod Envoy sidecars with mTLS versus Ambient Sidecarless Service Mesh where traffic flows from App through a shared node ztunnel for L4 mTLS and an optional Waypoint proxy for L7 policies" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Service Mesh: Sidecar vs. Ambient (Sidecarless)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Sidecar couples L4+L7 in per-Pod Envoy proxies; Ambient splits shared node ztunnel (L4 mTLS) from optional Waypoint (L7)</text>
+<rect x="22" y="78" width="376" height="360" rx="12" fill="#2a3140" fill-opacity="0.45" stroke="#3a4452" stroke-width="1.3"/>
+<rect x="34" y="67" width="226" height="22" rx="6" fill="#363d4a" stroke="#60a5fa" stroke-width="1.2"/>
+<text x="146.8" y="82" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Sidecar Mesh (Per-Pod Envoy)</text>
+<rect x="422" y="78" width="376" height="360" rx="12" fill="#2a3140" fill-opacity="0.45" stroke="#3a4452" stroke-width="1.3"/>
+<rect x="434" y="67" width="211" height="22" rx="6" fill="#363d4a" stroke="#4ade80" stroke-width="1.2"/>
+<text x="539.6" y="82" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#e8eef5">Ambient Mesh (Sidecarless)</text>
+<rect x="44" y="110" width="332" height="104" rx="10" fill="#363d4a" stroke="#6b7c90" stroke-width="1.3"/>
+<text x="58" y="128" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#9aa8b8">Pod A</text>
+<rect x="44" y="294" width="332" height="104" rx="10" fill="#363d4a" stroke="#6b7c90" stroke-width="1.3"/>
+<text x="58" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#9aa8b8">Pod B</text>
+<path d="M 176 164 H 232" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 294 202 V 316" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="224.0" y="240.0" width="140" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="294" y="259.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">mTLS + L7 Policy</text>
+<path d="M 232 350 H 176" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 121.0 140.0 L 149.0 154.0 L 121.0 168.0 L 93.0 154.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 93.0 154.0 L 121.0 168.0 L 121.0 196.0 L 93.0 182.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 149.0 154.0 L 121.0 168.0 L 121.0 196.0 L 149.0 182.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="121.0" cy="154.0" r="3.5" fill="#60a5fa"/>
+<text x="121" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">App A</text>
+<rect x="232" y="134" width="124" height="64" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="294.0" cy="166.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 282.0 166.0 H 306.0 M 294.0 154.0 V 178.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="246" cy="146" r="2.2" fill="#4ade80"/>
+<circle cx="254" cy="146" r="2.2" fill="#60a5fa"/>
+<text x="294" y="206" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Envoy Sidecar</text>
+<path d="M 121.0 324.0 L 149.0 338.0 L 121.0 352.0 L 93.0 338.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 93.0 338.0 L 121.0 352.0 L 121.0 380.0 L 93.0 366.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 149.0 338.0 L 121.0 352.0 L 121.0 380.0 L 149.0 366.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="121.0" cy="338.0" r="3.5" fill="#60a5fa"/>
+<text x="121" y="390" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">App B</text>
+<rect x="232" y="318" width="124" height="64" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="294.0" cy="350.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 282.0 350.0 H 306.0 M 294.0 338.0 V 362.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="246" cy="330" r="2.2" fill="#4ade80"/>
+<circle cx="254" cy="330" r="2.2" fill="#60a5fa"/>
+<text x="294" y="390" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Envoy Sidecar</text>
+<path d="M 516 168 V 222" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 576 254 H 644" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="562.0" y="216.0" width="96" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="610" y="235.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">HBONE mTLS</text>
+<path d="M 610 254 V 312" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<path d="M 704 222 V 168" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 516.0 107.0 L 544.0 121.0 L 516.0 135.0 L 488.0 121.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 488.0 121.0 L 516.0 135.0 L 516.0 163.0 L 488.0 149.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 544.0 121.0 L 516.0 135.0 L 516.0 163.0 L 544.0 149.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="516.0" cy="121.0" r="3.5" fill="#4ade80"/>
+<text x="516.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">App A (No sidecar)</text>
+<path d="M 704.0 107.0 L 732.0 121.0 L 704.0 135.0 L 676.0 121.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 676.0 121.0 L 704.0 135.0 L 704.0 163.0 L 676.0 149.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 732.0 121.0 L 704.0 135.0 L 704.0 163.0 L 732.0 149.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="704.0" cy="121.0" r="3.5" fill="#4ade80"/>
+<text x="704.0" y="184" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">App B (No sidecar)</text>
+<rect x="446" y="222" width="130" height="58" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="456" y="232" width="110" height="14" rx="3" fill="#363d4a"/>
+<circle cx="464" cy="239" r="2.5" fill="#4ade80"/>
+<circle cx="473" cy="239" r="2.5" fill="#4ade80"/>
+<rect x="458.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="476.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="494.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="512.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="530.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="548.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="511.0" y="296" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">ztunnel (Node 1)</text>
+<text x="511.0" y="311" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">L4 mTLS</text>
+<rect x="644" y="222" width="130" height="58" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="654" y="232" width="110" height="14" rx="3" fill="#363d4a"/>
+<circle cx="662" cy="239" r="2.5" fill="#4ade80"/>
+<circle cx="671" cy="239" r="2.5" fill="#4ade80"/>
+<rect x="656.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="674.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="692.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="710.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="728.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="746.0" y="254" width="16.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="709.0" y="296" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">ztunnel (Node 2)</text>
+<text x="709.0" y="311" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">L4 mTLS</text>
+<rect x="532" y="312" width="156" height="64" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="544" y="323" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="549" y1="326" x2="549" y2="332" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="554" y1="326" x2="554" y2="332" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="559" y1="326" x2="559" y2="332" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="564" y1="326" x2="564" y2="332" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="574" y="325.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="670" cy="329" r="2.3" fill="#4ade80"/>
+<rect x="544" y="341" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="549" y1="344" x2="549" y2="350" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="554" y1="344" x2="554" y2="350" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="559" y1="344" x2="559" y2="350" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="564" y1="344" x2="564" y2="350" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="574" y="343.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="670" cy="347" r="2.3" fill="#60a5fa"/>
+<rect x="544" y="359" width="132" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="549" y1="362" x2="549" y2="368" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="554" y1="362" x2="554" y2="368" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="559" y1="362" x2="559" y2="368" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="564" y1="362" x2="564" y2="368" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="574" y="361.5" width="82" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="670" cy="365" r="2.3" fill="#a78bfa"/>
+<text x="610.0" y="392" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Waypoint Proxy (Optional)</text>
+<text x="610.0" y="407" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">L7 Authz · Traffic Split</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Ambient eliminates per-Pod sidecar memory/CPU overhead while keeping SPIFFE L4 mTLS for every workload.</text>
 </svg>

@@ -4,359 +4,162 @@ title: Fabric with FRR
 
 # Fabric with FRR
 
-This chapter turns the Clos model into an **FRR-operable fabric kit**: config layout, unnumbered eBGP option, verification scripts, and failure drills. Open stack only—Containerlab + FRR + Alpine (mid-2026). Overlay remains optional on leaves.
+**FRRouting (FRR)** is the standard open-source routing control plane on Linux, powering network operating systems (SONiC, Cumulus Linux, VyOS) as well as virtualized Containerlab/Netlab topologies. FRR runs a multi-daemon architecture where protocol daemons (`bgpd`, `ospfd`, `bfdd`, `pimd`) compute routes independently and push best paths into `zebra`, which arbitrates administrative distance and programs the Linux kernel FIB via Netlink.
 
-## Learning goals
+Building a Clos leaf-spine fabric with FRR in production or a lab relies on **BGP Unnumbered (RFC 5549 / RFC 8950)** with **EVPN**, eliminating manual `/31` IPv4 interface addressing while delivering sub-second BFD failover and multi-tenant L2/L3 virtualization.
 
-By the end of this chapter you can:
+## FRR Daemon Architecture and Linux Kernel Integration
 
-- Organize a fabric lab repo for N leaves × M spines
-- Implement OSPF or eBGP underlay consistently on FRR
-- Use `maximum-paths` and read multipath in RIB/FIB
-- Smoke-test a fabric with a single `verify.sh`
-- Know where to bolt VXLAN/EVPN on leaves later
+Before configuring a fabric node, verify which daemons are enabled in `/etc/frr/daemons`. Only enabled daemons start under `watchfrr`:
 
-## Lab repo layout
-
-```text
-labs/fabric-frr/
-  clos22.clab.yml
-  addressing.md
-  config/
-    s1/frr.conf daemons
-    s2/...
-    l1/...
-    l2/...
-  scripts/
-    render.sh      # optional template expander
-    verify.sh
-    fail-spine.sh
-  captures/
-  README.md
+```ini
+# /etc/frr/daemons (minimal leaf/spine BGP + BFD + EVPN setup)
+zebra=yes
+bgpd=yes
+bfdd=yes
+ospfd=no
+pimd=no
+staticd=yes
 ```
 
-Templating (jinja/make/python) pays off at 4×4; 2×2 can be hand-written.
+`zebra` acts as the sole writer to the Linux kernel routing table. When `bgpd` installs an ECMP route with 4 spine nexthops, `zebra` sends a single multipath `RTM_NEWROUTE` Netlink message to the kernel, which populates the kernel FIB (and on SONiC/Cumulus switches, `switchd` mirrors that Netlink event into ASIC hardware tables).
 
-## Design defaults for this book
+> [!NOTE]
+> Enable `frr-reload` (`systemctl reload frr`) rather than `systemctl restart frr` when applying incremental config changes in production; `frr-reload.py` diffs the running configuration and applies deltas without tearing down established BGP sessions.
 
-| Choice | Default |
-|--------|---------|
-| Size | 2 spine × 2 leaf |
-| Underlay | OSPF area 0 p2p **or** eBGP |
-| Loopbacks | 10.0.0.x/32 |
-| Hosts | one per leaf, /24 |
-| Overlay | off (underlay first) |
-| Images | `quay.io/frrouting/frr:10.2.1` + `alpine:3.20` |
+## BGP Unnumbered Leaf-Spine Underlay
 
-## eBGP unnumbered (modern fabric style)
+In a BGP Unnumbered fabric, leaf-to-spine links carry **no static IPv4 or IPv6 addresses**. Instead:
 
-When link-local + IPv6 RA or RFC5549-style patterns available, unnumbered BGP reduces IP inventory. FRR support has matured—verify on your image:
+1. Each interface enables IPv6 Router Advertisements (`ipv6 nd ra-interval 10`) so neighbors discover each other's IPv6 link-local (`fe80::/64`) addresses automatically.
+2. `bgpd` establishes an eBGP session over the interface name (`neighbor eth1 interface peer-group SPINE`) using the peer's link-local IPv6 address.
+3. With **RFC 8950** (`capability extended-nexthop`), IPv4 unicast prefixes (such as leaf loopbacks) are advertised over the IPv6 BGP session with an IPv6 link-local nexthop, and the Linux kernel routes IPv4 packets directly over those IPv6 nexthops.
 
-```text
-interface eth1
- ip address 10.1.1.1/30
-!
-router bgp 65101
- neighbor fabric peer-group
- neighbor fabric remote-as external
- neighbor fabric capability extended-nexthop
- neighbor eth1 interface peer-group fabric
- !
- address-family ipv4 unicast
-  neighbor fabric activate
-  network 10.0.0.11/32
- exit-address-family
-```
+### Spine Configuration (`spine1`)
 
-If interface peering is painful in your build, use explicit `/30` neighbors (Clos chapter)—**same topology math**.
-
-## Numbered eBGP fabric (reliable teaching)
-
-| Node | ASN |
-|------|-----|
-| s1 | 65100 |
-| s2 | 65100 |
-| l1 | 65101 |
-| l2 | 65102 |
-
-Spines same ASN (or not—both designs exist). Leaves unique.
-
-### Spine s1 excerpt
+All spines share ASN `65000`. Using `bgp listen range` or explicit `interface` peer-groups accepts any leaf without hardcoding leaf ASNs (`external` keyword):
 
 ```text
-hostname s1
+! /etc/frr/frr.conf on spine1
+frr defaults datacenter
+hostname spine1
+log syslog informational
 !
 interface lo
- ip address 10.0.0.1/32
+ ip address 10.255.0.1/32
 !
 interface eth1
- ip address 10.1.1.2/30
+ ipv6 nd ra-interval 10
+ no ipv6 nd suppress-ra
 !
 interface eth2
- ip address 10.1.3.2/30
+ ipv6 nd ra-interval 10
+ no ipv6 nd suppress-ra
 !
-router bgp 65100
- bgp router-id 10.0.0.1
- neighbor 10.1.1.1 remote-as 65101
- neighbor 10.1.3.1 remote-as 65102
+router bgp 65000
+ bgp router-id 10.255.0.1
+ bgp bestpath as-path multipath-relax
+ neighbor LEAF peer-group
+ neighbor LEAF remote-as external
+ neighbor LEAF bfd
+ neighbor LEAF capability extended-nexthop
+ neighbor eth1 interface peer-group LEAF
+ neighbor eth2 interface peer-group LEAF
  !
  address-family ipv4 unicast
-  network 10.0.0.1/32
-  neighbor 10.1.1.1 activate
-  neighbor 10.1.3.1 activate
-  maximum-paths 4
+  network 10.255.0.1/32
+  maximum-paths 64
  exit-address-family
-!
-line vty
+ !
+ address-family l2vpn evpn
+  neighbor LEAF activate
+ exit-address-family
 ```
 
-### Leaf l1 excerpt
+### Leaf Configuration (`leaf1`)
+
+Each leaf uses a unique ASN (`65101`, `65102`, ...) and advertises its loopback plus VXLAN VTEP IP. Setting `frr defaults datacenter` automatically tunes BGP timers (`3 9`), `log-neighbor-changes`, and `bgp bestpath as-path multipath-relax`:
 
 ```text
-hostname l1
+! /etc/frr/frr.conf on leaf1
+frr defaults datacenter
+hostname leaf1
+log syslog informational
 !
 interface lo
- ip address 10.0.0.11/32
+ ip address 10.255.1.1/32
 !
 interface eth1
- ip address 10.1.1.1/30
+ ipv6 nd ra-interval 10
+ no ipv6 nd suppress-ra
 !
 interface eth2
- ip address 10.1.2.1/30
-!
-interface eth3
- ip address 192.168.1.1/24
+ ipv6 nd ra-interval 10
+ no ipv6 nd suppress-ra
 !
 router bgp 65101
- bgp router-id 10.0.0.11
- neighbor 10.1.1.2 remote-as 65100
- neighbor 10.1.2.2 remote-as 65100
+ bgp router-id 10.255.1.1
+ bgp bestpath as-path multipath-relax
+ neighbor SPINE peer-group
+ neighbor SPINE remote-as external
+ neighbor SPINE bfd
+ neighbor SPINE capability extended-nexthop
+ neighbor eth1 interface peer-group SPINE
+ neighbor eth2 interface peer-group SPINE
  !
  address-family ipv4 unicast
-  network 10.0.0.11/32
-  network 192.168.1.0/24
-  neighbor 10.1.1.2 activate
-  neighbor 10.1.2.2 activate
-  maximum-paths 4
+  network 10.255.1.1/32
+  maximum-paths 64
  exit-address-family
-!
-line vty
+ !
+ address-family l2vpn evpn
+  neighbor SPINE activate
+  advertise-all-vni
+ exit-address-family
 ```
 
-`daemons`: `zebra=yes`, `bgpd=yes`.
+> [!IMPORTANT]
+> **`bgp bestpath as-path multipath-relax`** is mandatory in eBGP Clos fabrics when leaves have unique ASNs and traffic traverses multiple spines or pods. Without it, BGP only installs ECMP paths with identical AS-PATH sequences; with it, paths of equal AS-PATH *length* qualify for ECMP.
 
-## OSPF alternate (same wiring)
+## Adding the Linux VXLAN Data Plane
 
-Reuse Clos chapter OSPF configs; add:
-
-```text
-router ospf
- maximum-paths 4
-```
-
-## Declarative Fabric with Netlab (Fast & Scalable)
-
-For Clos fabrics, authoring individual router configs and IPAM spreadsheets for every spine and leaf switch quickly becomes error-prone. With [Netlab](https://netlab.tools/) (`provider: clab`), you declare the leaf/spine roles, ASNs, and links; Netlab generates the entire underlay, assigns loopback/transit IPs, enables ECMP multipath, and runs automated health checks:
-
-```yaml
-# topology.yml
----
-provider: clab
-defaults.device: frr
-module: [ bgp, bfd ]
-
-nodes:
-  s1: { role: spine, bgp.as: 65100 }
-  s2: { role: spine, bgp.as: 65100 }
-  l1: { role: leaf,  bgp.as: 65101 }
-  l2: { role: leaf,  bgp.as: 65102 }
-  h1: { device: linux }
-  h2: { device: linux }
-
-links:
-  - l1:
-    s1:
-  - l1:
-    s2:
-  - l2:
-    s1:
-  - l2:
-    s2:
-  - h1:
-    l1:
-  - h2:
-    l2:
-
-validate:
-  bgp_established:
-    description: "Verify each leaf has 2 active eBGP sessions to spines"
-    nodes: [ l1, l2 ]
-    plugin: bgp_neighbor(count=2, state='Established')
-  end_to_end_hosts:
-    description: "Verify host-to-host traffic traverses the fabric"
-    nodes: [ h1 ]
-    exec:
-      ping_h2: ping -c 3 10.0.0.6
-```
-
-### Deploy and Verify with Netlab
+On a Linux leaf node, FRR learns remote MAC/IP routes via `l2vpn evpn` and programs them into the Linux bridge FDB automatically when a VXLAN interface is attached to a VLAN-aware bridge:
 
 ```bash
-# Generate configs, calculate IPAM, and deploy in Containerlab
-netlab up
+# Create a VLAN-aware bridge and VXLAN VTEP bound to leaf1's loopback
+sudo ip link add br100 type bridge vlan_filtering 1 stp_state 0
+sudo ip link add vxlan100 type vxlan \
+  id 10100 \
+  dstport 4789 \
+  local 10.255.1.1 \
+  nolearning
 
-# Run automated validation across all BGP sessions and host pings
-netlab validate
-
-# Inject link failure drill: drop link between leaf1 and spine1
-netlab tc set l1 eth1 --loss 100%
-netlab validate
-netlab tc clear l1 eth1
+sudo ip link set vxlan100 master br100 up
+sudo ip link set br100 up
 ```
 
----
+Note `nolearning` on `vxlan100`: data-plane flood-and-learn is disabled because FRR's `bgpd` + `zebra` populates remote VTEP FDB entries directly from EVPN Type-2 routes.
 
-## Manual Containerlab & FRR Implementation
+## Verification and Troubleshooting
 
-If deploying without Netlab, you must manage individual configuration files and volume mounts. Below is the manual configuration pattern for reference and deep-dive troubleshooting.
-
-### Containerlab topology (`clos22.clab.yml`)
-
-Same as Clos chapter `clos22`—keep one file, swap configs via binds.
-
-## Operational show kit
+Run these commands inside `vtysh` (or via `vtysh -c "..."`) to verify underlay and overlay convergence:
 
 ```bash
-# sessions / neighbors
-docker exec clab-clos22-l1 vtysh -c 'show bgp summary'
-docker exec clab-clos22-l1 vtysh -c 'show ip ospf neighbor'
+# 1. Verify BGP unnumbered sessions (both IPv4 Unicast and L2VPN EVPN)
+vtysh -c "show bgp summary"
 
-# multipath
-docker exec clab-clos22-l1 vtysh -c 'show ip route 192.168.2.0/24'
-docker exec clab-clos22-l1 ip route show 192.168.2.0/24
+# 2. Verify BFD sub-second liveness sessions
+vtysh -c "show bfd peers"
 
-# loopback mesh
-for d in 10.0.0.1 10.0.0.2 10.0.0.11 10.0.0.12; do
-  docker exec clab-clos22-l1 ping -c1 -W1 $d || echo fail $d
-done
+# 3. Verify ECMP underlay routes to remote leaf loopbacks
+vtysh -c "show ip route 10.255.1.2/32"
 
-# hosts
-docker exec clab-clos22-h1 ping -c2 192.168.2.10
+# 4. Inspect EVPN Type-2 (MAC/IP) and Type-3 (IMET) routes
+vtysh -c "show bgp l2vpn evpn"
 ```
 
-## verify.sh
+### Common Failure Modes
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
-P=clab-clos22
-
-docker exec $P-l1 ping -c1 -W1 10.0.0.12 || fail "l1->l2 lo"
-docker exec $P-l1 ping -c1 -W1 10.0.0.1 || fail "l1->s1 lo"
-docker exec $P-h1 ping -c2 -W1 192.168.2.10 || fail "h1->h2"
-docker exec $P-h2 ping -c2 -W1 192.168.1.10 || fail "h2->h1"
-
-# multipath soft check: at least one route line with multiple nexthops or two entries
-R=$(docker exec $P-l1 vtysh -c 'show ip route 192.168.2.0/24' || true)
-echo "$R" | grep -Eq '192.168.2.0|via' || fail "no route to h2 subnet"
-
-echo OK-FABRIC
-```
-
-## Failure scripts
-
-```bash
-#!/usr/bin/env bash
-# fail-spine.sh s1
-set -euo pipefail
-SP=${1:-s1}
-docker exec clab-clos22-$SP ip link set eth1 down
-docker exec clab-clos22-$SP ip link set eth2 down
-echo "$SP uplinks down; run ping/traceroute; then restore"
-```
-
-```bash
-#!/usr/bin/env bash
-# restore-spine.sh s1
-SP=${1:-s1}
-docker exec clab-clos22-$SP ip link set eth1 up
-docker exec clab-clos22-$SP ip link set eth2 up
-```
-
-### Predict → observe → fix
-
-| Drill | Predict | Observe |
-|-------|---------|---------|
-| Spine down | Paths via other spine | single nexthop |
-| Leaf uplink down | Still works | 1 BGP/OSPF neighbor |
-| Wrong ASN | Session down | `show bgp summary` Active/Idle |
-| Missing network stmt | Host subnet absent | RIB missing |
-
-## Policy on fabric (light)
-
-Even underlays need hygiene:
-
-```text
-# do not accept default from random peers in fabric
-# do not advertise lab management prefixes
-ip prefix-list FABRIC-LO seq 5 permit 10.0.0.0/24 le 32
-route-map EXPORT-FABRIC permit 10
- match ip address prefix-list FABRIC-LO
-```
-
-Apply out toward spines if you practice policy discipline.
-
-## Adding overlay later (hook points)
-
-On each leaf:
-
-1. Keep underlay BGP/OSPF as-is
-2. Add VTEP on loopback
-3. EVPN AF on BGP or static VXLAN to other leaf loopbacks
-4. Spines remain ignorant of VNIs
-
-```text
-leaf = underlay router + VTEP + (optional) IRB
-spine = underlay router only
-```
-
-## Scale checklist 2×2 → 4×4
-
-| Item | Action |
-|------|--------|
-| IP plan | Spreadsheet / `addressing.md` generator |
-| Configs | Templates |
-| RAM | FRR light; watch host memory |
-| verify | Loop all leaf pairs |
-| Cabling matrix | Automate clab links generation |
-
-## Observability
-
-- Enable FRR logging to bound files
-- Graph: `containerlab graph -t clos22.clab.yml`
-- Optional: scrape with your ops chapter tools
-
-## Optional SONiC / SR Linux leaf
-
-Replace one leaf image with community NOS; keep underlay protocol same. Document CLI mapping for `show bgp` / `show ip route`. Goal: **multi-implementation confidence** (next chapter deepens this).
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Spines advertising host defaults weirdly | Traffic trombones |
-| maximum-paths left at 1 | No ECMP |
-| Overlay on spine | Operational regret |
-| No cold deploy test | Config drift in running only |
-| Same router-id | BGP/OSPF chaos |
-
-## Summary
-
-- FRR is enough to run a real teaching fabric underlay
-- Standardize repo layout, ASNs, and verify scripts
-- Prove ECMP and spine loss before overlays
-- Leaves are the VTEP attachment point later
-- Policy-light underlays still need prefix discipline
-
-Next: **multi-implementation lab**—FRR + Linux + optional SR Linux in one topology.
+- **BGP stuck in `Active` on unnumbered links**: `ipv6 nd suppress-ra` is still enabled (default on some distros) or `net.ipv6.conf.<iface>.disable_ipv6=1` is set in sysctl. Unnumbered BGP requires link-local IPv6 and Router Advertisements to discover the peer's link-local address.
+- **IPv4 routes rejected with `Missing extended-nexthop`**: Both sides must negotiate `capability extended-nexthop`, and Linux kernel must support IPv4-via-IPv6 nexthops (supported in all modern kernels >= 5.x).
+- **EVPN routes visible in BGP, missing from bridge FDB**: Verify `vxlan100` is enslaved to `br100`, `br100` is `UP`, and `advertise-all-vni` is configured under `address-family l2vpn evpn`.

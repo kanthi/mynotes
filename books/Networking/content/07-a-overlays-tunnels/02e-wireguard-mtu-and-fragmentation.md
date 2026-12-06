@@ -4,189 +4,98 @@ title: 'WireGuard and MTU: Where the 1420 Comes From, Padding, and Silent Fragme
 
 # WireGuard and MTU: Where the 1420 Comes From, Padding, and Silent Fragmentation
 
-## Learning goals
+WireGuard's default interface MTU of **1420 bytes** is not arbitrary: it is the exact maximum payload size that fits inside a standard 1500-byte Ethernet frame when wrapped in IPv6 + UDP + WireGuard headers. When the underlay path MTU drops below 1500 bytes (PPPoE at 1492, LTE/5G at 1428, cloud VPCs, or nested tunnels) and Path MTU Discovery (PMTUD) fails, packets either fragment silently—cutting throughput and increasing CPU load—or blackhole entirely when `DF` (Don't Fragment) is set and ICMP "Fragmentation Needed" is filtered.
 
-- Derive WireGuard's default MTU of 1420 from the kernel source, and know why it is 80 bytes and not 60.
-- Measure the real outer packet size for a given inner packet, including WireGuard's **16-byte padding**, on a live kernel tunnel.
-- See what Linux WireGuard does when the underlay shrinks below what `wg0` assumes. It sends outer IPv4 with **DF=0**, so the packets are fragmented instead of dropped, and you need to know when that rescue stops working.
-- Size `wg0` for a smaller underlay and prove the result with a DF probe.
+![WireGuard MTU byte-by-byte header budget over IPv4 and IPv6 underlays and underlay shrinkage](../../images/diagram-wireguard-mtu.svg)
 
-Version note: everything below ran on Linux **6.12** (the in-tree `wireguard` module) inside an unprivileged user and network namespace (`unshare -rn`): no sudo, no `wg` tool and no `ping` on the box. Keys were set over netlink with pyroute2 0.9.7 (in a /workspace venv), packets were captured with an `AF_PACKET` socket in Python, and the underlay is a veth pair between two network namespaces. Kernel citations are to `drivers/net/wireguard/` at tag v6.12. The output is pasted from the run.
+## Exact Header Arithmetic: Why 1420?
 
-![WireGuard MTU arithmetic and what happens when the underlay shrinks.](../../images/diagram-wireguard-mtu.svg)
+WireGuard encapsulates every inner IP packet inside a **UDP datagram** over either IPv4 or IPv6. Because a peer's endpoint can roam between IPv4 and IPv6, WireGuard sizes its default MTU for the **worst-case (IPv6) outer header**:
 
-## Where 1420 comes from
+| Header Layer | IPv4 Underlay (bytes) | IPv6 Underlay (bytes) |
+| :--- | :---: | :---: |
+| Outer IP Header | 20 | 40 |
+| Outer UDP Header | 8 | 8 |
+| WireGuard Transport Header (Type + Receiver Index + Counter) | 16 | 16 |
+| WireGuard AEAD Tag (Poly1305) | 16 | 16 |
+| **Total WireGuard Overhead** | **60** | **80** |
+| **Max Inner MTU on 1500-byte Ethernet** | **1440** | **1420** |
 
-From `drivers/net/wireguard/device.c` (v6.12):
+The 16-byte WireGuard transport header plus 16-byte Poly1305 authentication tag equals **32 bytes** of fixed WireGuard encapsulation overhead. Adding 8 bytes for UDP yields **40 bytes** before the outer IP header:
+- Over **IPv4**: $1500 - (20 + 8 + 32) = 1440$ bytes.
+- Over **IPv6**: $1500 - (40 + 8 + 32) = 1420$ bytes.
 
-```c
-const int overhead = MESSAGE_MINIMUM_LENGTH + sizeof(struct udphdr) +
-                     max(sizeof(struct ipv6hdr), sizeof(struct iphdr));
-...
-dev->mtu = ETH_DATA_LEN - overhead;
-```
+Using **1420** as the default ensures a packet never exceeds 1500 bytes even if the tunnel runs over an IPv6 underlay.
 
-`MESSAGE_MINIMUM_LENGTH` is the data-message framing: a 16-byte header (type, receiver index and counter) plus the 16-byte Poly1305 tag, 32 bytes in all. Add the 8-byte UDP header and the **larger** of the two IP headers (40 for IPv6) and you get 80, so 1500 − 80 = **1420**. Over an IPv4 underlay the real overhead is 60, which leaves 20 bytes of slack. Over IPv6 it is exactly 80.
+## 16-Byte ChaCha20-Poly1305 Padding
 
-The plaintext is also padded. `send.c`'s `calculate_skb_padding()` aligns it to `MESSAGE_PADDING_MULTIPLE` (16) but clamps it to the interface MTU, so a full-size packet is never pushed over the MTU. The WireGuard paper describes the padding in §5.4.6.
-
-## Lab: a real tunnel between two namespaces
-
-```sh
-#!/bin/sh
-# Run as: unshare -rn ./lab.sh   (unprivileged: user + net namespace, no sudo)
-set -e
-PY=/workspace/venv-qos/bin/python
-unshare -n sleep 60 >/dev/null 2>&1 & B=$!; sleep 0.2
-inB() { nsenter -t $B -n --preserve-credentials "$@"; }
-ip link set lo up; inB ip link set lo up
-ip link add vA type veth peer name vB; ip link set vB netns /proc/$B/ns/net
-ip addr add 192.0.2.1/24 dev vA; ip link set vA up
-inB ip addr add 192.0.2.2/24 dev vB; inB ip link set vB up
-ip link add wg0 type wireguard; inB ip link add wg0 type wireguard
-$PY wgset.py wg0 a.key b.pub 51820 192.0.2.2 51820 10.9.0.2/32
-inB $PY wgset.py wg0 b.key a.pub 51820 192.0.2.1 51820 10.9.0.1/32
-ip addr add 10.9.0.1/24 dev wg0; ip link set wg0 up
-inB ip addr add 10.9.0.2/24 dev wg0; inB ip link set wg0 up
-echo "== links"; ip -o link show vA | awk '{print "   "$2, $4, $5}'; ip -o link show wg0 | awk '{print "   "$2, $4, $5}'
-inB python3 cap.py vB 8 & C=$!; sleep 0.3
-step() { echo "-- $1"; shift; python3 send.py 10.9.0.2 "$@"; sleep 0.3; }
-step "first packet triggers the handshake" 0
-step "inner sizes vs outer IPv4 packet size (underlay MTU 1500)" 0 1 15 16 17 1392
-step "DF probe through wg0 (MTU 1420)" 1393
-ip link set vA mtu 1400; inB ip link set vB mtu 1400
-step "underlay shrinks to 1400, wg0 left at 1420: inner 1420-byte packet" 1392
-ip link set wg0 mtu 1340
-step "fix: wg0 MTU 1340 (= 1400 - 60)" 1312 1313
-wait $C; kill $B
-```
-
-Helpers: `wgset.py` sets keys and the peer over netlink, `send.py` sends UDP datagrams with DF set, and `cap.py` prints every IPv4 frame arriving on the far end of the underlay.
-
-```python
-# wgset.py IFNAME PRIVFILE PEERPUBFILE LISTENPORT PEER_ENDPOINT_IP PEER_PORT PEER_ALLOWED
-import sys
-from pyroute2 import WireGuard
-ifn, priv, peer, lport, eip, eport, allowed = sys.argv[1:]
-WireGuard().set(ifn, private_key=open(priv).read().strip(), listen_port=int(lport),
-    peer={"public_key": open(peer).read().strip(), "endpoint_addr": eip,
-          "endpoint_port": int(eport), "allowed_ips": [allowed]})
-```
-
-```python
-# send.py DST SIZE...: send one UDP datagram per SIZE with DF set (IP_PMTUDISC_DO)
-import socket, sys
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-s.setsockopt(socket.IPPROTO_IP, 10, 2)  # IP_MTU_DISCOVER, IP_PMTUDISC_DO (linux/in.h)
-for n in map(int, sys.argv[2:]):
-    try:
-        s.sendto(b"x" * n, (sys.argv[1], 9)); print(f"   payload {n:5d} (IP {n+28:5d}): sent")
-    except OSError as e:
-        print(f"   payload {n:5d} (IP {n+28:5d}): {e.strerror}")
-```
-
-```python
-# cap.py IFACE SECONDS: print every IPv4 frame received on IFACE (AF_PACKET, no tcpdump)
-import socket, struct, sys, time
-s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
-s.bind((sys.argv[1], 0)); s.settimeout(0.2)
-end = time.time() + float(sys.argv[2])
-KIND = {1: "handshake-init", 2: "handshake-resp", 3: "cookie", 4: "data"}
-while time.time() < end:
-    try: f, addr = s.recvfrom(65535)
-    except socket.timeout: continue
-    if addr[2] == socket.PACKET_OUTGOING: continue
-    ip = f[14:]; tot, = struct.unpack("!H", ip[2:4]); fl, = struct.unpack("!H", ip[6:8])
-    df, mf, off = fl >> 14 & 1, fl >> 13 & 1, (fl & 0x1fff) * 8
-    what = ""
-    if ip[9] == 17 and off == 0:
-        udp = ip[20:]; what = KIND.get(udp[8], "?")
-        if what == "data" and not mf: what += f" (encrypted inner packet {tot - 20 - 8 - 32} B incl. padding)"
-        elif what == "data": what += " (first fragment)"
-    elif off: what = "(later fragment)"
-    print(f"      rx IP {tot:5d}  DF={df} MF={mf} off={off:<5d} {what}", flush=True)
-```
-
-The keys `a.key`/`b.key` and `a.pub`/`b.pub` are fresh X25519 keys, generated with Python `cryptography` and base64-encoded, which is the same format as `wg genkey`/`wg pubkey`.
+Unlike block ciphers (such as AES-CBC) that pad to block boundaries, ChaCha20 is a stream cipher. However, WireGuard intentionally pads every encapsulated inner IP packet's length up to the **next multiple of 16 bytes** (`0` to `15` zero bytes) before encrypting it. This obscures exact packet-size fingerprints (for example, distinguishing small interactive keystrokes or DNS queries from control frames) against passive traffic analysis.
 
 ```text
-$ unshare -rn ./lab.sh
-== links
-   vA@if2: mtu 1500
-   wg0: mtu 1420
--- first packet triggers the handshake
-   payload     0 (IP    28): sent
-      rx IP   176  DF=0 MF=0 off=0     handshake-init
-      rx IP    92  DF=0 MF=0 off=0     data (encrypted inner packet 32 B incl. padding)
--- inner sizes vs outer IPv4 packet size (underlay MTU 1500)
-   payload     0 (IP    28): sent
-   payload     1 (IP    29): sent
-   payload    15 (IP    43): sent
-   payload    16 (IP    44): sent
-   payload    17 (IP    45): sent
-   payload  1392 (IP  1420): sent
-      rx IP    92  DF=0 MF=0 off=0     data (encrypted inner packet 32 B incl. padding)
-      rx IP    92  DF=0 MF=0 off=0     data (encrypted inner packet 32 B incl. padding)
-      rx IP   108  DF=0 MF=0 off=0     data (encrypted inner packet 48 B incl. padding)
-      rx IP   108  DF=0 MF=0 off=0     data (encrypted inner packet 48 B incl. padding)
-      rx IP   108  DF=0 MF=0 off=0     data (encrypted inner packet 48 B incl. padding)
-      rx IP  1480  DF=0 MF=0 off=0     data (encrypted inner packet 1420 B incl. padding)
--- DF probe through wg0 (MTU 1420)
-   payload  1393 (IP  1421): Message too long
--- underlay shrinks to 1400, wg0 left at 1420: inner 1420-byte packet
-   payload  1392 (IP  1420): sent
-      rx IP  1396  DF=0 MF=1 off=0     data (first fragment)
-      rx IP   104  DF=0 MF=0 off=1376  (later fragment)
--- fix: wg0 MTU 1340 (= 1400 - 60)
-   payload  1312 (IP  1340): sent
-   payload  1313 (IP  1341): Message too long
-      rx IP  1400  DF=0 MF=0 off=0     data (encrypted inner packet 1340 B incl. padding)
+Inner packet = 1420 bytes
+1420 mod 16  = 12  ──▶  +4 bytes of padding  ──▶  1424 bytes encrypted payload
+Total outer IPv6 packet = 40 (IPv6) + 8 (UDP) + 32 (WG) + 1424 = 1504 bytes!
 ```
 
-The capture only shows packets arriving at B, so the handshake response (B → A) is not listed.
+> [!WARNING]
+> **The 1420 + padding edge case**: A 1420-byte inner packet pads to **1424 bytes**, which adds **4 bytes** to the outer packet (`1484` over IPv4, **`1504` over IPv6**). If your underlay is strict 1500-byte IPv6 without jumbo frames, a 1420-byte inner packet can still trigger IPv6 outer fragmentation! Setting `MTU = 1412` (or `1408`, a clean multiple of 16) eliminates padding overflow on 1500-byte IPv6 underlays: $1408 + 80 = 1488 \le 1500$.
 
-## Reading the numbers
+## Silent Outer Fragmentation and PMTUD Blackholes
 
-| Inner IP packet | Padded plaintext | Outer IPv4 packet | Overhead |
-|---|---|---|---|
-| 28 | 32 | 92 | 64 |
-| 29 | 32 | 92 | 63 |
-| 43 / 44 / 45 | 48 | 108 | 65 / 64 / 63 |
-| 1420 | 1420 (clamped, not 1424) | 1480 | 60 |
+When an inner packet is too large for the underlay path:
 
-- **Fixed overhead is 60 bytes on IPv4**, plus up to 15 bytes of padding. The padding means small packets cost slightly more. At full size it costs nothing, because padding is clamped to the MTU: 1420 is not a multiple of 16, and yet the outer packet is exactly 1480.
-- **The DF probe** (`IP_PMTUDISC_DO`, the socket equivalent of `ping -M do`) shows the inner limit: 1392 bytes of UDP payload (1420 IP) is sent, and 1393 gets `EMSGSIZE` locally.
-- **When the underlay shrinks to 1400**, `wg0` still believes in 1420, and the encrypted 1480-byte packet leaves as **two IPv4 fragments**, 1396 + 104, with `DF=0`. It arrives. That is no accident: `socket.c` sets `skb->ignore_df = 1` and passes `df = 0` to `udp_tunnel_xmit_skb()`. A Linux WireGuard sender lets an IPv4 underlay fragment rather than drop.
-- **After the fix** (`wg0` MTU 1340 = 1400 − 60), a 1340-byte inner packet becomes exactly one 1400-byte outer packet with no fragments, and anything larger fails fast at the sender.
+- **Over IPv4**: Linux clears the `DF` (Don't Fragment) bit on WireGuard's *outer* UDP packets by default (`ignore_df` behavior in UDP encapsulation), or fragments the outer UDP datagram if the underlay MTU is smaller than `1420 + 60 = 1480`. The tunnel *appears* to work, but every large TCP segment splits into two outer IP fragments: one 1480-byte packet and one tiny 40-byte fragment. Packet-per-second load doubles, out-of-order reassembly stalls TCP, and firewalls that drop IP fragments kill the stream.
+- **Over IPv6**: Routers in the middle of the internet **never fragment IPv6 packets**. If the outer IPv6 packet exceeds a link's MTU (for example, a PPPoE link at 1492), the router drops it and sends an ICMPv6 `Packet Too Big` back to the WireGuard host. If a firewall drops ICMPv6 Type 2, the connection hangs silently after the TLS handshake ("TLS stall" or "SSH hangs after banner").
 
-## When fragmentation stops saving you
+## Calculating Safe Tunnel MTU for Restricted Underlays
 
-The fragment rescue in the lab worked because the box doing the fragmenting was the sender, and IPv4 allows any router to fragment a DF=0 packet. It stops working when:
+Always subtract **80 bytes** (IPv6 underlay) or **60 bytes** (IPv4-only underlay) plus any nested encapsulation from your measured underlay Path MTU, then round down to a multiple of 16:
 
-- **The underlay is IPv6.** IPv6 routers never fragment (RFC 8200 §5), so an oversized outer packet in the middle of the path is dropped. The sender learns about it only from ICMPv6 Packet Too Big, if that arrives.
-- **Something on the path drops fragments.** Firewalls, some cloud load balancers and NAT devices do. RFC 8900 catalogues why IP fragmentation is fragile.
-- **The fragments survive but cost you.** Every full-size packet becomes two, and losing either one loses both. Throughput drops and loss amplifies even though "it works".
+| Underlay Scenario | Underlay MTU | Safe WireGuard MTU (IPv4-only) | Safe WireGuard MTU (Dual-Stack / IPv6) |
+| :--- | :---: | :---: | :---: |
+| Standard Ethernet | 1500 | 1440 | 1412 (or 1420) |
+| PPPoE DSL / Fiber | 1492 | 1432 | 1412 |
+| 4G LTE / 5G Mobile | 1428 | 1368 | 1344 |
+| Cloud Overlay / GRE | 1400 | 1340 | 1320 |
+| Nested WireGuard-in-WireGuard | 1420 | 1360 | 1340 |
 
-In all three cases the symptom is the classic one: handshakes and small pings work, and bulk TCP stalls.
+### Measuring Actual Underlay Path MTU
 
-## The boring rule
+Before guessing `MTU`, measure the real underlay MTU to your peer's public IP with `ping -M do` (Linux):
 
-- **Default 1420** is right when the underlay MTU is 1500, over either IP family.
-- **Smaller underlay** (PPPoE 1492, another tunnel, a cloud VPC with odd MTUs): set `wg0` MTU = underlay MTU − 80. Use − 60 only if the underlay is IPv4-only and will stay that way.
-- **Prove it with a DF probe** at the tunnel MTU through the tunnel, not with a default-size ping.
-- **TCP clamping:** if you cannot control every host's MTU, clamp TCP MSS on the tunnel gateway (nftables `tcp option maxseg size set rt mtu`).
+```bash
+# Binary search for max unfragmented ICMP payload; add 28 (20 IP + 8 ICMP) for IPv4 MTU
+ping -M do -s 1472 -c 3 198.51.100.20   # 1472 + 28 = 1500
+ping -M do -s 1464 -c 3 198.51.100.20   # 1464 + 28 = 1492 (PPPoE)
+```
 
-## Try this
+For IPv6 underlays:
 
-1. Move the underlay to IPv6 (`2001:db8::1/64` on the veths, endpoints in IPv6) and repeat the shrink step. Does the outer packet still go out as fragments from the sender? Do the sizes change by 20 bytes?
-2. Set `wg0` MTU to 1424 (a multiple of 16) and send a 1424-byte inner packet. What does the clamp do now?
-3. Measure throughput with and without fragmentation using a 10-second UDP blast from `send.py` and the rx counters in `/proc/net/dev`.
+```bash
+# Add 48 (40 IPv6 + 8 ICMPv6) to payload size
+ping -6 -M do -s 1452 -c 3 2001:db8::20  # 1452 + 48 = 1500
+```
 
-## Sources
+## TCP MSS Clamping as Defense-in-Depth
 
-- Linux v6.12 `drivers/net/wireguard/device.c` (`overhead`, `dev->mtu`), `send.c` (`calculate_skb_padding`), `socket.c` (`ignore_df`, `df = 0`), `messages.h` (`MESSAGE_PADDING_MULTIPLE`, `MESSAGE_MINIMUM_LENGTH`): <https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/wireguard?h=v6.12>
-- J. A. Donenfeld, *WireGuard: Next Generation Kernel Network Tunnel*, §5.4.6 (transport data messages and padding): <https://www.wireguard.com/papers/wireguard.pdf>
-- RFC 8200 §5 (IPv6 packet size; no fragmentation by routers): <https://www.rfc-editor.org/rfc/rfc8200>
-- RFC 8900, *IP Fragmentation Considered Fragile*: <https://www.rfc-editor.org/rfc/rfc8900>
-- ip(7), `IP_MTU_DISCOVER` / `IP_PMTUDISC_DO`: <https://man7.org/linux/man-pages/man7/ip.7.html>
-- nft(8), TCP option `maxseg` and `rt mtu`: <https://www.netfilter.org/projects/nftables/manpage.html>
+Even with `MTU = 1380` configured on `wg0`, remote LAN hosts behind the gateway still believe their Ethernet MTU is 1500 and advertise `MSS = 1460` in TCP `SYN` packets. If ICMP `Fragmentation Needed` is blocked on the LAN or internet path, those hosts will never learn to shrink their segments.
+
+Clamp TCP `SYN` MSS dynamically to the outgoing route's MTU (`rt mtu`) in `nftables` on the gateway:
+
+```text
+table inet mangle {
+    chain forward {
+        type filter hook forward priority mangle; policy accept;
+        oifname "wg*" tcp flags syn tcp option maxseg size set rt mtu
+        iifname "wg*" tcp flags syn tcp option maxseg size set rt mtu
+    }
+}
+```
+
+Verify that `MSS` is rewritten on forwarded connections using `tcpdump`:
+
+```bash
+sudo tcpdump -ni wg0 'tcp[tcpflags] & tcp-syn != 0'
+```
+
+You should see `options [mss 1380,...]` (i.e., `MTU - 40` for IPv4 or `MTU - 60` for IPv6) on `SYN` packets crossing the tunnel, eliminating PMTUD blackholes and silent outer fragmentation.

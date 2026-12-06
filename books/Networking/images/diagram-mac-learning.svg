@@ -1,84 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" role="img" aria-label="Ethernet switch MAC learning: learn source, forward or flood destination">
-  <defs>
-    <pattern id="grid-mac" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-<marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#3b82c4"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 600; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 1.7; marker-end: url(#arr); }
-      .flood { fill: none; stroke: #c47a3b; stroke-width: 1.5; stroke-dasharray: 4 3; marker-end: url(#arr-flood); opacity: 0.9; }
-    </style>
-    <marker id="arr-flood" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="#c47a3b"/>
-    </marker>
-  </defs>
-
-  <rect width="720" height="400" rx="16" fill="#f4f7fb"/>
-  <rect width="720" height="400" rx="16" fill="url(#grid-mac)"/>
-  <rect x="8" y="8" width="704" height="384" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="360" y="32" text-anchor="middle" class="title">MAC learning on a bridge / switch</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">Learn from source · forward known destination · flood unknown unicast / broadcast</text>
-
-  <!-- Hosts -->
-  <g>
-    <rect x="40" y="160" width="100" height="70" rx="8" fill="#e8eef5" stroke="#9aabbd" stroke-width="1.4"/>
-  </g>
-  <text x="90" y="190" text-anchor="middle" class="label">Host A</text>
-  <text x="90" y="208" text-anchor="middle" class="mono">aa:aa:…:01</text>
-  <text x="90" y="250" text-anchor="middle" class="muted">port 1</text>
-
-  <g>
-    <rect x="310" y="300" width="100" height="70" rx="8" fill="#e8eef5" stroke="#9aabbd" stroke-width="1.4"/>
-  </g>
-  <text x="360" y="330" text-anchor="middle" class="label">Host B</text>
-  <text x="360" y="348" text-anchor="middle" class="mono">bb:bb:…:02</text>
-  <text x="360" y="388" text-anchor="middle" class="muted">port 2</text>
-
-  <g>
-    <rect x="580" y="160" width="100" height="70" rx="8" fill="#e8eef5" stroke="#9aabbd" stroke-width="1.4"/>
-  </g>
-  <text x="630" y="190" text-anchor="middle" class="label">Host C</text>
-  <text x="630" y="208" text-anchor="middle" class="mono">cc:cc:…:03</text>
-  <text x="630" y="250" text-anchor="middle" class="muted">port 3</text>
-
-  <!-- Switch -->
-  <g>
-    <rect x="250" y="120" width="220" height="100" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
-    <rect x="262" y="132" width="196" height="12" rx="2" fill="#e8eef5"/>
-    <rect x="262" y="150" width="196" height="12" rx="2" fill="#e8eef5"/>
-    <rect x="262" y="168" width="196" height="12" rx="2" fill="#e8eef5"/>
-    <rect x="262" y="186" width="196" height="12" rx="2" fill="#e8eef5"/>
-  </g>
-  <text x="360" y="108" text-anchor="middle" class="label">L2 switch · FDB / MAC table</text>
-
-  <!-- FDB chip -->
-  <g>
-    <rect x="500" y="70" width="190" height="72" rx="10" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
-  </g>
-  <text x="595" y="92" text-anchor="middle" class="label">FDB (after traffic)</text>
-  <text x="514" y="112" class="mono">aa:aa…01 → port 1</text>
-  <text x="514" y="128" class="mono">bb:bb…02 → port 2</text>
-
-  <!-- Links -->
-  <path class="link" d="M140,195 H250"/>
-  <path class="link" d="M360,220 V300"/>
-  <path class="link" d="M470,195 H580"/>
-
-  <!-- Frame annotation -->
-  <g>
-    <rect x="150" y="70" width="200" height="56" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.2"/>
-  </g>
-  <text x="250" y="92" text-anchor="middle" class="label">Frame from A → B</text>
-  <text x="250" y="110" text-anchor="middle" class="mono">src=aa…01  dst=bb…02</text>
-
-  <text x="90" y="140" text-anchor="middle" class="muted">1. Learn src on ingress</text>
-  <text x="360" y="280" text-anchor="middle" class="muted">2. Known dst → unicast out port 2</text>
-  <text x="630" y="140" text-anchor="middle" class="muted">Unknown dst would flood</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Ethernet switch MAC learning: learn source, forward or flood destination" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Ethernet Switch MAC Learning</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Learn source MAC on ingress port; forward known destination or flood unknown</text>
+<path d="M 165 167 H 330" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="202.5" y="95.0" width="89" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="247" y="114.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">src=aa:aa</text>
+<text x="247" y="128.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">dst=bb:bb</text>
+<path d="M 490 155 H 555 V 116 H 655" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="505.0" y="74.0" width="140" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="575" y="93.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Unicast if known</text>
+<path d="M 490 178 H 555 V 256 H 655" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="505.0" y="266.0" width="140" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="575" y="285.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Flood if unknown</text>
+<rect x="35" y="130" width="130" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 35 148 L 35 139 Q 35 130 44 130 L 156 130 Q 165 130 165 139 L 165 148 Z" fill="#e8eef5"/>
+<line x1="35" y1="148" x2="165" y2="148" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="47" cy="139" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="57" cy="139" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="67" cy="139" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="45" y="164" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ frame out</text>
+<text x="45" y="179" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  src aa:aa</text>
+<text x="100.0" y="220" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Host A</text>
+<text x="100.0" y="235" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC aa:aa (Port 1)</text>
+<rect x="330" y="135" width="160" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="340" y="145" width="140" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="348" cy="152" r="2.5" fill="#22c55e"/>
+<circle cx="357" cy="152" r="2.5" fill="#2f855a"/>
+<rect x="342.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="365.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="388.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="434.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="457.0" y="167" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="215" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Ethernet Switch</text>
+<text x="410.0" y="230" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC Table</text>
+<rect x="655" y="80" width="130" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 655 98 L 655 89 Q 655 80 664 80 L 776 80 Q 785 80 785 89 L 785 98 Z" fill="#e8eef5"/>
+<line x1="655" y1="98" x2="785" y2="98" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="667" cy="89" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="677" cy="89" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="687" cy="89" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="665" y="114" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ recv frame</text>
+<text x="665" y="129" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  dst bb:bb</text>
+<text x="720.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Host B</text>
+<text x="720.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC bb:bb (Port 2)</text>
+<rect x="655" y="220" width="130" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 655 238 L 655 229 Q 655 220 664 220 L 776 220 Q 785 220 785 229 L 785 238 Z" fill="#e8eef5"/>
+<line x1="655" y1="238" x2="785" y2="238" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="667" cy="229" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="677" cy="229" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="687" cy="229" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="665" y="254" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ flooded?</text>
+<text x="665" y="269" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  if unknown</text>
+<text x="720.0" y="308" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Host C</text>
+<text x="720.0" y="323" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MAC cc:cc (Port 3)</text>
+<rect x="130" y="318" width="560" height="98" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="144" y="307" width="132" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="210.0" y="321.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">CAM / MAC TABLE</text>
+<text x="152" y="348" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">1. Learn Source   2. Lookup Destination</text>
+<text x="152" y="366" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">aa:aa -&gt; Port 1  (learned on ingress)</text>
+<text x="152" y="385" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Known dst (e.g. bb:bb -&gt; Port 2): unicast forward to Port 2 only.</text>
+<text x="152" y="400" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Unknown dst or ff:ff:ff:ff:ff:ff: flood out all ports except Port 1.</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Stale MAC entries age out; host moves update the port mapping</text>
 </svg>

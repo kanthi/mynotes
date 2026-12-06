@@ -4,102 +4,109 @@ title: Packets, Frames, Encapsulation
 
 # Packets, Frames, Encapsulation
 
-Data is **wrapped** in headers as it descends the stack and **unwrapped** on the way up. Clear names prevent confusion in captures and design talks.
+As application data moves down the network stack, each layer wraps the payload from above in its own control header (and, at Layer 2, a trailing checksum). This process is **encapsulation**. At the receiver—and partially at every intermediate switch or router—headers are validated and stripped in reverse order (**decapsulation**).
 
-## Learning goals
+## Encapsulation and Protocol Demultiplexing
 
-- Use correct terms: data, segment/datagram, packet, frame
-- Sketch encapsulation for a simple TCP and UDP flow
-- Read a tcpdump line and identify outer headers
-- Explain how tunnels add outer encapsulations
+Every header includes a **next-protocol field** that tells the receiver which parser to invoke next:
 
-## Vocabulary
-
-| Term | Layer (typical) | Meaning |
-|------|-----------------|---------|
-| **Data / payload** | Application | What the app cares about |
-| **Segment** | TCP | TCP header + payload |
-| **Datagram** | UDP (and sometimes IP) | UDP header + payload |
-| **Packet** | IP | IP header + payload |
-| **Frame** | Link | Ethernet (or other) header + payload + FCS |
-
-People say “packet” loosely; in precise talk, **frame** is L2 and **packet** is L3.
-
-## Encapsulation path (send)
-
-1. Application writes bytes
-2. Transport adds **src/dst ports** (TCP adds seq/ack/flags)
-3. IP adds **src/dst IP**, TTL, protocol
-4. Ethernet adds **src/dst MAC**, Ethertype
-5. Bits go on the wire (or veth)
-
-```
- Application data
-+------------------+
-| TCP/UDP header   |
-+------------------+
-| IP header        |
-+------------------+
-| Ethernet header  |
-+------------------+
+```text
+┌──────────────┬──────────────┬──────────────┬──────────────────┬─────────┐
+│ Ethernet II  │     IPv4     │     TCP      │  Application     │  Eth    │
+│ Header (14B) │ Header (20B) │ Header (20B) │  Payload (HTTP)  │ FCS(4B) │
+└──────────────┴──────────────┴──────────────┴──────────────────┴─────────┘
+  EtherType:       Protocol:      Dst Port:
+  0x0800 (IPv4)    6 (TCP)        443 (HTTPS)
 ```
 
-## Decapsulation path (receive)
+- **Ethernet II `EtherType`**: `0x0800` (IPv4), `0x0806` (ARP), `0x86DD` (IPv6), `0x8100` (802.1Q VLAN tag).
+- **IPv4 `Protocol` / IPv6 `Next Header`**: `1` (ICMP), `6` (TCP), `17` (UDP), `47` (GRE), `58` (ICMPv6), `89` (OSPF).
+- **TCP/UDP Destination Port**: `22` (SSH), `53` (DNS), `443` (HTTPS/QUIC), `179` (BGP), `4789` (VXLAN).
 
-Reverse order: FCS check → MAC → Ethertype → IP → protocol → ports → app.
+Intermediate **Layer 2 switches** inspect only the Ethernet header (and optional 802.1Q tag), leaving IP and TCP untouched. **Layer 3 routers** strip the old Ethernet header, decrement IPv4 `TTL` (or IPv6 `Hop Limit`), recompute the IPv4 header checksum, and wrap the packet in a **new** Ethernet header for the next hop.
 
-## Maximum sizes and MTU
+## Header Sizes and Byte Layout
 
-- **MTU**: max IP packet size a link will accept (commonly 1500 on Ethernet)
-- Oversized IPv4 packets may be fragmented if allowed, or dropped with fragmentation-needed feedback; IPv6 routers return Packet Too Big rather than fragmenting.
-- Tunnel encapsulation consumes underlay capacity; a VLAN tag increases frame size and does not necessarily reduce IP MTU when the link supports tagged frames.
+Knowing exact header sizes is essential for capacity math, tunnel sizing, and packet-capture decoding:
 
-Details and labs: Layer 3 ICMP/PMTU chapter later; foundations need the idea.
+| Header | Minimum Size | Maximum Size | Key Fields for Troubleshooting |
+| :--- | :--- | :--- | :--- |
+| **Ethernet II** | 14 B (+ 4 B FCS) | 18 B (+ 4 B FCS with 802.1Q) | `Dst MAC`, `Src MAC`, `EtherType` |
+| **IPv4** | 20 B (`IHL=5`) | 60 B (`IHL=15`, with options) | `Total Length`, `Flags (DF/MF)`, `TTL`, `Protocol`, `Src/Dst IP` |
+| **IPv6** | 40 B (fixed) | 40 B + Extension Headers | `Payload Length`, `Next Header`, `Hop Limit`, `Src/Dst IP` |
+| **TCP** | 20 B (`Data Offset=5`) | 60 B (with options) | `Src/Dst Port`, `Seq`, `Ack`, `Flags`, `Window`, `MSS` |
+| **UDP** | 8 B (fixed) | 8 B | `Src/Dst Port`, `Length`, `Checksum` |
 
-## Captures: reading the onion
+## MTU, MSS, and Overlay Overhead Math
+
+**MTU (Maximum Transmission Unit)** is the largest Layer 3 IP packet (including IP header) that a link can carry without fragmentation. Standard Ethernet defaults to an IP MTU of **1500 bytes** (corresponding to a 1514-byte frame before FCS, or 1518 bytes with FCS).
+
+**MSS (Maximum Segment Size)** is the largest Layer 4 TCP payload inside a single IP packet, negotiated in the `SYN` / `SYN-ACK` handshake:
+
+$$\text{TCP MSS (IPv4)} = \text{MTU} - 20\text{ B (IPv4)} - 20\text{ B (TCP)} = 1460\text{ bytes}$$
+
+$$\text{TCP MSS (IPv6)} = \text{MTU} - 40\text{ B (IPv6)} - 20\text{ B (TCP)} = 1440\text{ bytes}$$
+
+### Overlay Encapsulation Tax
+
+Modern cloud VPCs, Kubernetes CNIs, EVPN fabrics, and VPNs encapsulate inner frames inside outer IP/UDP headers, shrinking the available inner MTU:
+
+| Encapsulation / Tunnel | Typical Outer Overhead (IPv4) | Resulting Safe Inner IPv4 MTU | Safe Inner TCP MSS |
+| :--- | :--- | :--- | :--- |
+| **802.1Q VLAN** | 4 B (L2) | 1500 B (if switch L2 MTU ≥ 1518/1522) | 1460 B |
+| **VXLAN** (Outer Eth + IP + UDP + VXLAN) | 50 B | 1450 B | 1410 B |
+| **Geneve** (minimum, no options) | 50 B+ | ≤ 1450 B | ≤ 1410 B |
+| **WireGuard** (IPv4 outer) | 60 B | 1440 B (1420 B over PPPoE/IPv6) | 1400 B |
+| **IPsec ESP (Tunnel, NAT-T)** | 58–74 B | 1420 B | 1380 B |
+
+> [!IMPORTANT]
+> Never assume an overlay tunnel has a 1500-byte inner MTU unless the underlying physical fabric runs jumbo frames (e.g., MTU `1600+` or `9000`).
+
+## Inspecting Encapsulated Bytes Live
+
+Capture a single DNS or HTTPS packet with full link-layer and hex/ASCII payload headers:
 
 ```bash
-# On a Linux lab node
-tcpdump -ni eth1 -vv
-tcpdump -ni eth1 icmp
-tcpdump -ni eth1 'tcp port 22'
+# Capture 1 IPv4 TCP packet with Ethernet header (-e) and hex/ASCII dump (-XX)
+sudo tcpdump -ni eth0 -e -XX -c 1 'tcp port 443'
+
+# Query the kernel's cached Path MTU to a remote destination
+ip route get 1.1.1.1
 ```
 
-What you see first is the **outer** header. Inner headers appear after decap or when capturing on the right interface.
+To test the exact end-to-end Path MTU without fragmentation (`-M do` sets the IPv4 `DF` bit):
 
-## Tunnels and overlays (preview)
+```bash
+# 1472 bytes ICMP payload + 20B IP + 8B ICMP = 1500B total IP packet
+ping -M do -s 1472 -c 3 1.1.1.1
 
-Overlays wrap an **inner** packet in an **outer** IP/UDP (or GRE) packet. Underlay routers only need to forward the outer packet. Full treatment: Overlays part.
-
+# Test a 1420B tunnel path (1420 - 28 = 1392B payload)
+ping -M do -s 1392 -c 3 1.1.1.1
 ```
-[ Outer Eth | Outer IP | Outer UDP | VXLAN | Inner Eth | Inner IP | … ]
-```
 
-## Lab sketch (two nodes)
+## Failure-Mode Analysis
 
-1. Deploy two Linux nodes on one L2 segment
-2. Capture while `ping` runs — ICMP inside IP inside Ethernet
-3. Capture `nc` or `curl` — TCP three-way handshake fields
+### Path MTU Discovery (PMTUD) Blackhole
 
-## Worked packet walk: local and remote destinations
+- **Symptom**: `ping` and SSH login succeed, but `scp`, `git clone`, or TLS certificate exchange hangs indefinitely after the initial handshake.
+- **Cause**: The sender sets `DF=1` (`Don't Fragment`) and transmits 1500-byte packets. An intermediate tunnel link (e.g., MTU 1420) drops them and returns `ICMP Type 3 Code 4 (Fragmentation Needed)` (or `ICMPv6 Type 2 Packet Too Big`), which a misconfigured firewall blocks before it reaches the sender.
+- **Fix**: Permit ICMP `frag-needed` / ICMPv6 `packet-too-big` in firewall policies, and configure **TCP MSS clamping** on tunnel gateways (`iptables`/`nftables` `tcp option maxseg size set rt mtu`).
 
-Assume host A is `192.0.2.10/24`, its gateway is `192.0.2.1`, and host B is `198.51.100.20`. A chooses the gateway because B is outside the connected prefix. It resolves **192.0.2.1**, not B, with ARP. Its Ethernet frame has A's source MAC and the gateway's destination MAC, while the IP header still has A and B as source and destination. At the router the incoming frame is removed and a new outgoing frame is constructed. The IP source and destination normally stay unchanged, but TTL decreases; NAT or tunneling can change the observed headers.
+### Fragmentation Reassembly & ECMP Failures
 
-If B were `192.0.2.20`, A would normally resolve B directly and send a frame to B's MAC. A frame's destination MAC is a next-hop address on one link; it is not a globally meaningful end-to-end address. Switches forward the existing frame within a broadcast domain, while routers create a new link-layer frame for the next link.
+- **Symptom**: Large UDP packets (such as DNSSEC responses or unfragmented-MTU IKEv2) fail intermittently across multi-path networks.
+- **Cause**: Only the first IPv4 fragment carries the Layer 4 UDP/TCP ports. ECMP routers hashing on 5-tuple route fragment 1 and fragment 2 differently, or stateful firewalls drop non-initial fragments; losing any single fragment invalidates the entire datagram.
+- **Fix**: Avoid IP fragmentation entirely by sizing application payloads and tunnel MTUs cleanly, and in IPv6 note that routers never fragment in flight (see [IPv6 Extension Headers and Fragmentation](06c-ipv6-extension-headers-and-fragmentation.md)).
 
-### Size arithmetic and capture caveats
+### Silent Drops from Missing 802.1Q / Overlay Headroom
 
-With an IPv4 MTU of 1500 and no IPv4 or TCP options, at most 1460 bytes remain for TCP data in one IP packet: `1500 − 20 IPv4 − 20 TCP = 1460`. IPv6's base header is 40 bytes, so the equivalent is 1440 before extension headers or TCP options. Ethernet headers and FCS are outside that IP MTU. A VLAN tag increases Ethernet frame overhead; whether it reduces available IP MTU depends on the link's supported frame size. Tunnels add outer headers, so their inner MTU must fit the underlay.
+- **Symptom**: Untranslated frames pass fine, but VLAN-tagged or VXLAN-encapsulated frames drop silently at full 1500-byte packet sizes.
+- **Cause**: Adding a 4-byte 802.1Q tag or 50-byte VXLAN header pushes the frame past a switch port's hard L2 MTU limit.
+- **Fix**: Configure underlay switch ports for jumbo frames (MTU `9000` or `9216`) in any fabric carrying VLANs, QinQ, or VXLAN.
 
-IPv4 routers may fragment when allowed, but a packet with Don't Fragment set must instead be dropped if too large, normally with an ICMP fragmentation-needed message. IPv6 routers do not fragment packets; the source uses Packet Too Big feedback and may fragment at the source. Blocking that feedback can create a path-MTU black hole. See [RFC 8200](https://www.rfc-editor.org/rfc/rfc8200.html) and [RFC 8900](https://www.rfc-editor.org/rfc/rfc8900.html).
+## Related Chapters
 
-A host capture may show packets before segmentation or after receive aggregation because of offloads, and apparent checksum errors can occur before hardware completes a checksum. Ethernet FCS is often not supplied to the capture at all. Capture at both endpoints or on an intermediate link before assuming the capture is a literal wire image.
-
-
-## Checkpoint
-
-Draw encapsulation for **DNS over UDP** and **SSH over TCP** from host A to B on the same Ethernet. Label every header.
-
-## Next
-
+- [TCP/IP and the Layered Stack](02-tcpip-and-layered-models.md)
 - [Link Layer and Ethernet](04-link-layer-and-ethernet.md)
+- [IPv6 Extension Headers and Fragmentation](06c-ipv6-extension-headers-and-fragmentation.md)
+- [ICMP and Path Diagnostics](08-icmp-and-path-diagnostics.md)

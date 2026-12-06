@@ -1,28 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 285" role="img" aria-label="Two Kubernetes clusters connected by Cilium ClusterMesh WireGuard/VXLAN tunnels with global services, CiliumNetworkPolicy enforcement, and Hubble eBPF flow telemetry." color-scheme="light">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
-<style>.t{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#1f2933}.l{font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;fill:#1f2933}.n{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#52606d}</style></defs>
-<rect width="100%" height="100%" fill="#ffffff"/>
-<text class="t" x="20" y="28">Cilium ClusterMesh and Hubble eBPF Observability</text>
-<rect x="20" y="55" width="280" height="110" rx="8" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
-<text class="l" x="160.0" y="90.0" text-anchor="middle">Cluster A (10.1.0.0/16)</text>
-<text class="l" x="160.0" y="106.0" text-anchor="middle">Pod -&gt; eBPF sockops (no kube-proxy)</text>
-<text class="l" x="160.0" y="122.0" text-anchor="middle">CiliumNetworkPolicy L3/L4/L7</text>
-<text class="l" x="160.0" y="138.0" text-anchor="middle">Service: api.prod (global: true)</text>
-<rect x="420" y="55" width="280" height="110" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
-<text class="l" x="560.0" y="90.0" text-anchor="middle">Cluster B (10.2.0.0/16)</text>
-<text class="l" x="560.0" y="106.0" text-anchor="middle">api.prod Endpoints (Ready)</text>
-<text class="l" x="560.0" y="122.0" text-anchor="middle">CiliumNetworkPolicy Enforced</text>
-<text class="l" x="560.0" y="138.0" text-anchor="middle">Local Endpoint Failover</text>
-<rect x="200" y="195" width="320" height="70" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
-<text class="l" x="360.0" y="226.0" text-anchor="middle">Hubble Relay &amp; UI (eBPF Ring Buffer)</text>
-<text class="l" x="360.0" y="242.0" text-anchor="middle">Live DNS, HTTP, and DROPPED verdict telemetry</text>
-<line x1="300" y1="100" x2="420" y2="100" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="360.0" y="94.0" text-anchor="middle">ClusterMesh</text>
-<line x1="420" y1="125" x2="300" y2="125" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="360.0" y="119.0" text-anchor="middle">WireGuard</text>
-<line x1="160" y1="165" x2="270" y2="195" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="215.0" y="174.0" text-anchor="middle">flows</text>
-<line x1="560" y1="165" x2="450" y2="195" stroke="#2563eb" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="505.0" y="174.0" text-anchor="middle">flows</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Two Kubernetes clusters connected by Cilium ClusterMesh WireGuard/VXLAN tunnels with global services, CiliumNetworkPolicy enforcement, and Hubble eBPF flow telemetry." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Cilium ClusterMesh and Hubble eBPF Observability</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Cross-cluster pod routing via WireGuard/VXLAN, identity-aware eBPF policy, and Hubble telemetry</text>
+<path d="M 245 130 H 340" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 575 130 H 480" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 145 220 V 242 H 675 V 220" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="282.5" y="219.0" width="255" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="410" y="238.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">WireGuard / VXLAN Overlay Tunnel</text>
+<text x="410" y="252.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Global Service Load-Balancing</text>
+<path d="M 285 335 H 320" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 535 335 H 500" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="45" y="92" width="200" height="86" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="57" y="102" width="176" height="18" rx="4" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="145.0" y="114.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">kube-apiserver</text>
+<rect x="57.0" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="84.3" cy="140" r="4" fill="#22c55e"/>
+<rect x="63.0" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<rect x="117.7" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="145.0" cy="140" r="4" fill="#22c55e"/>
+<rect x="123.7" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<rect x="178.3" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="205.7" cy="140" r="4" fill="#22c55e"/>
+<rect x="184.3" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<text x="145.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Cluster 1 (us-east)</text>
+<text x="145.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pod CIDR 10.1.0.0/16</text>
+<path d="M 410.0 104.0 L 438.0 118.0 L 410.0 132.0 L 382.0 118.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 382.0 118.0 L 410.0 132.0 L 410.0 160.0 L 382.0 146.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 438.0 118.0 L 410.0 132.0 L 410.0 160.0 L 438.0 146.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="410.0" cy="118.0" r="3.5" fill="#7c3aed"/>
+<text x="410.0" y="188" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ClusterMesh API</text>
+<text x="410.0" y="203" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Global Service Sync</text>
+<rect x="575" y="92" width="200" height="86" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="587" y="102" width="176" height="18" rx="4" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="675.0" y="114.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#3d4f5f">kube-apiserver</text>
+<rect x="587.0" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="614.3" cy="140" r="4" fill="#22c55e"/>
+<rect x="593.0" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<rect x="647.7" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="675.0" cy="140" r="4" fill="#22c55e"/>
+<rect x="653.7" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<rect x="708.3" y="128" width="54.7" height="34" rx="5" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<circle cx="735.7" cy="140" r="4" fill="#22c55e"/>
+<rect x="714.3" y="149" width="42.7" height="6" rx="2" fill="#ffffff"/>
+<text x="675.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Cluster 2 (us-west)</text>
+<text x="675.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Pod CIDR 10.2.0.0/16</text>
+<rect x="45" y="286" width="240" height="104" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="59" y="275" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="124.0" y="289.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">eBPF + POLICY</text>
+<text x="67" y="316" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">CiliumNetworkPolicy</text>
+<text x="67" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">L3 / L4 / L7 identity-aware</text>
+<text x="67" y="353" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Enforced in kernel XDP / tc</text>
+<text x="67" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Cross-cluster security identity</text>
+<rect x="320" y="294" width="180" height="84" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 320 312 L 320 303 Q 320 294 329 294 L 491 294 Q 500 294 500 303 L 500 312 Z" fill="#e8eef5"/>
+<line x1="320" y1="312" x2="500" y2="312" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="332" cy="303" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="342" cy="303" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="352" cy="303" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="330" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ hubble observe</text>
+<text x="330" y="343" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  FORWARDED :443</text>
+<text x="330" y="358" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  c1-pod -&gt; c2-svc</text>
+<text x="410.0" y="394" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Hubble eBPF Telemetry</text>
+<text x="410.0" y="409" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Zero-sidecar flow metrics</text>
+<rect x="535" y="286" width="240" height="104" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="549" y="275" width="130" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="614.0" y="289.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">OBSERVABILITY</text>
+<text x="557" y="316" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Hubble Relay &amp; UI</text>
+<text x="557" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">DNS, HTTP, TCP &amp; Drop verdicts</text>
+<text x="557" y="353" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Aggregates per-node eBPF ringbuf</text>
+<text x="557" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Traces cross-cluster service flows</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Cilium maps pods to security identities in eBPF so policy and Hubble visibility span clusters seamlessly</text>
 </svg>

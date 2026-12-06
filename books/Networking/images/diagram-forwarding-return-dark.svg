@@ -1,1 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="Two hosts on separate subnets connected through a router"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/></pattern><style>.title{font:700 16px sans-serif;fill:#e8eef5}.label{font:600 14px sans-serif;fill:#e8eef5}.small{font:12px sans-serif;fill:#9aa8b8}.node{fill:#2a3140;stroke:#6b7c90;stroke-width:1.6}.bubble{fill:#332a42;stroke:#8b7aa8}</style></defs><rect width="720" height="250" rx="16" fill="#1c2129"/><rect width="720" height="250" rx="16" fill="url(#g)"/><rect x="8" y="8" width="704" height="234" rx="12" fill="none" stroke="#3a4452"/><text class="title" x="360" y="32" text-anchor="middle">Forwarding and the return path</text><path d="M155 123H302 M418 123H565" fill="none" stroke="#60a5fa" stroke-width="2"/><rect class="node" x="40" y="95" width="115" height="56" rx="8"/><rect class="node" x="302" y="95" width="116" height="56" rx="8"/><rect class="node" x="565" y="95" width="115" height="56" rx="8"/><text class="label" x="97" y="128" text-anchor="middle">H1 · c1</text><text class="label" x="360" y="128" text-anchor="middle">Router</text><text class="label" x="622" y="128" text-anchor="middle">H2 · c2</text><rect class="bubble" x="52" y="168" width="145" height="25" rx="12"/><text class="small" x="124" y="185" text-anchor="middle">10.10.1.10/24</text><rect class="bubble" x="228" y="168" width="125" height="25" rx="12"/><text class="small" x="290" y="185" text-anchor="middle">r1 · 10.10.1.1</text><rect class="bubble" x="367" y="168" width="125" height="25" rx="12"/><text class="small" x="429" y="185" text-anchor="middle">r2 · 10.10.2.1</text><rect class="bubble" x="523" y="168" width="145" height="25" rx="12"/><text class="small" x="595" y="185" text-anchor="middle">10.10.2.10/24</text><text class="small" x="360" y="224" text-anchor="middle">Each host needs a route for the other subnet</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Two hosts on separate subnets connected through a router" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Forwarding and the Return Path</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Two hosts on separate subnets connected through a router — both directions need routes</text>
+<path d="M 200 198 H 348" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="215.0" y="156.0" width="118" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="274" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">r1: 10.10.1.1</text>
+<path d="M 472 198 H 620" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="487.0" y="156.0" width="118" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="546" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">r2: 10.10.2.1</text>
+<path d="M 696 288 V 336 H 124 V 288" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<rect x="228.5" y="320.0" width="363" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="410" y="339.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Return path requires route back to 10.10.1.0/24</text>
+<rect x="48" y="168" width="152" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 48 186 L 48 177 Q 48 168 57 168 L 191 168 Q 200 168 200 177 L 200 186 Z" fill="#363d4a"/>
+<line x1="48" y1="186" x2="200" y2="186" stroke="#475569" stroke-width="0.9"/>
+<circle cx="60" cy="177" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="70" cy="177" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="80" cy="177" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="58" y="202" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">c1</text>
+<text x="58" y="217" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.10.1.10/24</text>
+<text x="58" y="232" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">gw 10.10.1.1</text>
+<text x="124.0" y="262" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H1</text>
+<text x="124.0" y="277" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Subnet 10.10.1.0/24</text>
+<rect x="348" y="172" width="124" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="208.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 398.0 208.0 H 422.0 M 410.0 196.0 V 220.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="362" cy="184" r="2.2" fill="#4ade80"/>
+<circle cx="370" cy="184" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="260" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Router</text>
+<text x="410.0" y="275" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">r1 .1.1 | r2 .2.1</text>
+<rect x="620" y="168" width="152" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 620 186 L 620 177 Q 620 168 629 168 L 763 168 Q 772 168 772 177 L 772 186 Z" fill="#363d4a"/>
+<line x1="620" y1="186" x2="772" y2="186" stroke="#475569" stroke-width="0.9"/>
+<circle cx="632" cy="177" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="642" cy="177" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="652" cy="177" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="630" y="202" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">c2</text>
+<text x="630" y="217" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">10.10.2.10/24</text>
+<text x="630" y="232" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">gw 10.10.2.1</text>
+<text x="696.0" y="262" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Host H2</text>
+<text x="696.0" y="277" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Subnet 10.10.2.0/24</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Each host needs a route for the other subnet · NAT or stateful ACLs track this tuple</text>
+</svg>

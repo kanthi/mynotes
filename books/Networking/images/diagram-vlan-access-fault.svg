@@ -1,1 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="H1 and H2 connect to ports p1 and p2 of a VLAN aware bridge. Both ports start in VLAN 10; p2 is moved to VLAN 20 for the fault."><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/></pattern><style>.title{font:700 16px sans-serif;fill:#2a3542}.label{font:600 14px sans-serif;fill:#2a3542}.small{font:12px sans-serif;fill:#5c6b7a}.node{fill:#f7fafc;stroke:#7d8fa3;stroke-width:1.6}.bubble{fill:#ebe0f4;stroke:#b39bc9}</style></defs><rect width="720" height="240" rx="16" fill="#eef2f7"/><rect width="720" height="240" rx="16" fill="url(#g)"/><rect x="8" y="8" width="704" height="224" rx="12" fill="none" stroke="#d0d9e4"/><text class="title" x="360" y="32" text-anchor="middle">Access VLAN membership</text><path d="M160 110H280M440 110H560" fill="none" stroke="#3b82c4" stroke-width="2"/><rect class="node" x="45" y="82" width="115" height="56" rx="8"/><rect class="node" x="280" y="82" width="160" height="56" rx="8"/><rect class="node" x="560" y="82" width="115" height="56" rx="8"/><text class="label" x="102" y="115" text-anchor="middle">H1 · h1e</text><text class="label" x="360" y="115" text-anchor="middle">bridge br0</text><text class="label" x="617" y="115" text-anchor="middle">H2 · h2e</text><rect class="bubble" x="183" y="148" width="125" height="25" rx="12"/><text class="small" x="245" y="165" text-anchor="middle">p1 · VLAN 10</text><rect class="bubble" x="411" y="148" width="125" height="25" rx="12"/><text class="small" x="473" y="165" text-anchor="middle">p2 · VLAN 10</text><text class="small" x="360" y="208" text-anchor="middle">Fault: move p2 to VLAN 20, then restore VLAN 10</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="H1 and H2 connect to ports p1 and p2 of a VLAN aware bridge. Both ports start in VLAN 10; p2 is moved to VLAN 20 for the fault." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">VLAN Access Membership: Normal vs. Mismatched PVID Fault</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Moving port p2 from VLAN 10 to VLAN 20 isolates H1 and H2 at Layer 2 despite matching IP subnets</text>
+<path d="M 350 188 C 300 225, 240 245, 200 256" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="163.0" y="198.0" width="154" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="240" y="217.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">p1: Access VLAN 10</text>
+<path d="M 470 188 C 520 225, 580 245, 620 256" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="478.0" y="198.0" width="204" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="580" y="217.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">p2: VLAN 10 -&gt; 20 (Fault)</text>
+<rect x="320" y="78" width="180" height="68" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="330" y="88" width="160" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="338" cy="95" r="2.5" fill="#22c55e"/>
+<circle cx="347" cy="95" r="2.5" fill="#3b82c4"/>
+<rect x="332.0" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="358.3" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="384.7" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="437.3" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="463.7" y="110" width="24.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="162" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VLAN-Aware Bridge (br0)</text>
+<text x="410.0" y="177" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">vlan_filtering=1</text>
+<rect x="56" y="224" width="140" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 56 242 L 56 233 Q 56 224 65 224 L 187 224 Q 196 224 196 233 L 196 242 Z" fill="#e8eef5"/>
+<line x1="56" y1="242" x2="196" y2="242" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="68" cy="233" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="78" cy="233" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="88" cy="233" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="66" y="258" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ ip addr</text>
+<text x="66" y="273" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.10.10.1/24</text>
+<text x="66" y="288" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ping 10.10.10.2</text>
+<text x="126.0" y="310" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">H1</text>
+<text x="126.0" y="325" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Port p1 (VLAN 10)</text>
+<rect x="624" y="224" width="140" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 624 242 L 624 233 Q 624 224 633 224 L 755 224 Q 764 224 764 233 L 764 242 Z" fill="#e8eef5"/>
+<line x1="624" y1="242" x2="764" y2="242" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="636" cy="233" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="646" cy="233" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="656" cy="233" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="634" y="258" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ ip addr</text>
+<text x="634" y="273" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.10.10.2/24</text>
+<text x="634" y="288" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ARP unanswered</text>
+<text x="694.0" y="310" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">H2</text>
+<text x="694.0" y="325" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Port p2 (VLAN 20)</text>
+<rect x="42" y="348" width="356" height="92" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="56" y="337" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="121.0" y="351.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">Working State</text>
+<text x="64" y="378" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">p1 = VLAN 10, p2 = VLAN 10</text>
+<text x="64" y="396" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">bridge vlan add dev p1/p2 vid 10 pvid untagged</text>
+<text x="64" y="415" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Both ports share broadcast domain; ARP &amp; ping pass.</text>
+<rect x="422" y="348" width="356" height="92" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="436" y="337" width="130" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="501.0" y="351.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">Fault State</text>
+<text x="444" y="378" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">p2 moved to VLAN 20</text>
+<text x="444" y="396" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">bridge vlan add dev p2 vid 20 pvid untagged</text>
+<text x="444" y="415" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Bridge drops cross-VLAN frames; IP subnet unchanged.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Access ports enforce PVID isolation in the bridge forwarding database; repair by restoring p2 to VLAN 10</text>
+</svg>

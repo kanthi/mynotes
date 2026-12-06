@@ -1,34 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 246" role="img" aria-label="Ansible network inventory hierarchy merging group_vars and host_vars into reusable roles applied against target network operating systems" style="color-scheme:light">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
-  </defs>
-  <rect width="860" height="246" fill="#ffffff" rx="8"/>
-  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Ansible Network Inventory, Group/Host Variables &amp; Role Execution Flow</text>
-  <rect x="24" y="52" width="235" height="118" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="141.5" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">1. Inventory Hierarchy</text>
-  <text x="141.5" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">all -&gt; fabric -&gt; spines / leafs</text>
-  <text x="141.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">group_vars/all.yml (NTP, DNS)</text>
-  <text x="141.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">group_vars/leafs.yml (BGP ASN)</text>
-  <text x="141.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">host_vars/leaf1.yml (Loopback)</text>
-  <rect x="308" y="52" width="245" height="118" rx="8" fill="#fff8e8" stroke="#b7791f" stroke-width="1.8"/>
-  <text x="430.5" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">2. Playbook + Roles</text>
-  <text x="430.5" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Matches hosts: leafs</text>
-  <text x="430.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Loads roles/bgp_underlay/</text>
-  <text x="430.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">tasks/ + templates/*.j2 + handlers/</text>
-  <text x="430.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Idempotent resource modules</text>
-  <rect x="602" y="52" width="234" height="118" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
-  <text x="719.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">3. Target NOS (Containerlab)</text>
-  <text x="719.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">network_cli / netconf / httpapi</text>
-  <text x="719.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">--check --diff dry-run first</text>
-  <text x="719.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">EOS / SR Linux / IOS-XE / Junos</text>
-  <text x="719.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Post-change assert verification</text>
-  <line x1="259" y1="110" x2="306" y2="110" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arr)"/>
-  <text x="282.5" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3b5b85">merges</text>
-  <line x1="553" y1="110" x2="600" y2="110" stroke="#2e7d32" stroke-width="1.8" marker-end="url(#arr-green)"/>
-  <text x="576.5" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#2e7d32">applies</text>
-  <rect x="24" y="196" width="812" height="32" rx="6" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.2"/>
-  <text x="430.0" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">Design rule: put shared intent in group_vars, device-unique IPs in host_vars, and zero hardcoded IPs inside roles</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Ansible network inventory hierarchy merging group_vars and host_vars into reusable roles applied against target network operating systems" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Inventory, Variables &amp; Role Execution Flow</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Inventory groups merge group_vars &amp; host_vars into modular roles targeting multi-vendor NOS</text>
+<path d="M 174 131 H 255 V 205 H 335" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="210.5" y="132.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="255" y="151.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Host List</text>
+<path d="M 170 302 H 255 V 233 H 335" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="203.0" y="270.0" width="104" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="255" y="289.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Merged Vars</text>
+<path d="M 475 205 H 540 V 123 H 605" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="492.0" y="132.0" width="96" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="540" y="151.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">eAPI / CLI</text>
+<path d="M 475 233 H 540 V 301 H 620" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="481.0" y="270.0" width="118" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="540" y="289.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">NETCONF / CLI</text>
+<path d="M 50 106 L 50 156 A 62.0 11 0 0 0 174 156 L 174 106 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 50 123.5 A 62.0 9.35 0 0 0 174 123.5" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 50 141.0 A 62.0 9.35 0 0 0 174 141.0" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="112.0" cy="106" rx="62.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="112.0" y="183" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Inventory</text>
+<text x="112.0" y="198" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">hosts.yml / Dynamic</text>
+<rect x="54" y="265" width="116" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="112.0" cy="302.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="112.0" cy="302.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="121.0" y1="302.0" x2="128.0" y2="302.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="112.0" y1="311.0" x2="112.0" y2="318.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="103.0" y1="302.0" x2="96.0" y2="302.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="112.0" y1="293.0" x2="112.0" y2="286.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="112.0" y="355" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">group_vars / host_vars</text>
+<text x="112.0" y="370" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">ASN · VLANs · NTP</text>
+<path d="M 405.0 191.0 L 433.0 205.0 L 405.0 219.0 L 377.0 205.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 377.0 205.0 L 405.0 219.0 L 405.0 247.0 L 377.0 233.0 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 433.0 205.0 L 405.0 219.0 L 405.0 247.0 L 433.0 233.0 Z" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="405.0" cy="205.0" r="3.5" fill="#7c3aed"/>
+<text x="405.0" y="276" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Roles &amp; Playbook</text>
+<text x="405.0" y="291" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">tasks/ · templates/</text>
+<rect x="605" y="92" width="146" height="62" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="615" y="102" width="126" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="623" cy="109" r="2.5" fill="#22c55e"/>
+<circle cx="632" cy="109" r="2.5" fill="#3b82c4"/>
+<rect x="617.0" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="637.7" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="658.3" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="679.0" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="699.7" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="720.3" y="124" width="18.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="678.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Arista EOS</text>
+<text x="678.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">spine / leaf group</text>
+<rect x="620" y="266" width="116" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="678.0" cy="301.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 666.0 301.0 H 690.0 M 678.0 289.0 V 313.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="634" cy="278" r="2.2" fill="#22c55e"/>
+<circle cx="642" cy="278" r="2.2" fill="#3b82f6"/>
+<text x="678.0" y="352" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">IOS-XE / NX-OS</text>
+<text x="678.0" y="367" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">wan / core group</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">ansible_network_os selects vendor collections while host_vars override group-level defaults</text>
 </svg>

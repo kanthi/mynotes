@@ -4,324 +4,82 @@ title: Multi-Area OSPF
 
 # Multi-Area OSPF
 
-Single-area OSPF is the right first lab. Multi-area OSPF exists to **bound flooding, summarize, and structure large domains**. This chapter extends FRR OSPF into a small multi-area topology in Containerlab (mid-2026 free path)—useful for campus/WAN; fabrics often prefer BGP underlays instead.
+OSPFv2 (IPv4, RFC 2328) and OSPFv3 (IPv6/multi-AF, RFC 5340) are link-state IGPs: every router in an area floods Link-State Advertisements (LSAs) describing its interfaces and neighbors, builds an identical Link-State Database (LSDB), and runs Dijkstra's Shortest Path First (SPF) algorithm independently. As an autonomous system grows past a few hundred routers or spans unstable WAN links, keeping every router in a single flat area causes frequent full-SPF recalculations and large LSDBs. **Multi-area OSPF** partitions the topology into a hierarchy centered on a mandatory backbone area.
 
-## Learning goals
+## Area Hierarchy and Router Roles
 
-By the end of this chapter you can:
+Multi-area OSPF enforces a strict two-tier hub-and-spoke area topology:
 
-- Explain area, ABR, ASBR, and LSA-type roles at operator level
-- Build a three-router multi-area lab (backbone 0 + spoke area)
-- Summarize at an ABR and predict reachability holes
-- Contrast stub-ish ideas without drowning in edge-case flags
-- Verify with database, route, and failure drills
+- **Area 0 (`0.0.0.0`, Backbone Area)**: All non-backbone areas must connect directly to Area 0. Inter-area traffic between Area 1 and Area 2 must transit Area 0—OSPF forbids direct routing between two non-backbone areas to guarantee loop-free inter-area forwarding without running SPF across area boundaries.
+- **Internal Router**: All interfaces belong to a single area; maintains one LSDB.
+- **Area Border Router (ABR)**: Has interfaces in Area 0 and one or more non-backbone areas; maintains a separate LSDB per attached area and translates intra-area topology into inter-area summaries.
+- **Autonomous System Boundary Router (ASBR)**: Injects external routes (BGP, static, connected) into OSPF via Type 5 (or Type 7 in NSSAs) LSAs.
 
-## Concepts
+> [!IMPORTANT]
+> **Avoid Virtual Links in production**: If Area 0 becomes partitioned or a new non-backbone area cannot physically reach Area 0, OSPF defines Virtual Links (`area <transit> virtual-link <router-id>`) as an emergency bridge. Virtual links complicate convergence, cannot traverse stub areas, and are fragile under link flaps—use GRE/IPsec tunnels in Area 0 or redesign physical connectivity instead.
 
-### Why areas
+## LSA Types and Route Summarization
 
-| Single area | Multi-area |
-|-------------|------------|
-| Every router full topology | Topology flooding scoped |
-| SPF on full graph | Smaller SPF domains |
-| Simple | Needs backbone rules |
+Each OSPF area isolates **Type 1 (Router)** and **Type 2 (Network)** LSAs. A link flap inside Area 1 triggers a full SPF run only on routers inside Area 1; ABRs simply withdraw or update a **Type 3 (Summary)** LSA into Area 0 without forcing other areas to rerun full SPF.
 
-### Backbone rule (practical)
+| LSA Type | Name | Flood Scope | Originator | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| Type 1 | Router LSA | Intra-area | Every router | Lists router's links, prefixes, and costs within its area. |
+| Type 2 | Network LSA | Intra-area | DR (broadcast only) | Lists routers attached to a multi-access broadcast segment. |
+| Type 3 | Summary LSA | Inter-area | ABR | Advertises summarized or individual prefixes from one area into another. |
+| Type 4 | ASBR Summary | Inter-area | ABR | Advertises reachability to an ASBR's Router ID across areas. |
+| Type 5 | External LSA | Domain-wide (except Stub/NSSA) | ASBR | Injects external routes into OSPF (E1 or E2 metric). |
+| Type 7 | NSSA External | Intra-NSSA (translated to Type 5 at ABR) | ASBR in NSSA | Allows external redistribution inside a Not-So-Stubby Area. |
 
-- Area **0** is the backbone
-- Non-backbone areas attach via **ABRs** that touch area 0
-- Virtual links exist for scars—not for greenfield labs
+### Summarization at the ABR
 
-### Roles
+By default, an ABR generates a separate Type 3 LSA for every `/24` or `/31` subnet in an area, which defeats the stability benefit of multi-area design. Configuring `area <id> range <prefix>` on the ABR collapses all member subnets into a single summary Type 3 LSA and installs a local `Null0` / `blackhole` discard route on the ABR to prevent routing loops for unassigned addresses within the summary block.
 
-| Role | Meaning |
-|------|---------|
-| **ABR** | Router with interfaces in multiple areas; can summarize |
-| **ASBR** | Injects external routes (redistribution) |
-| **Internal** | All interfaces one area |
+## Stub, Totally Stubby, and NSSA Areas
 
-### LSA awareness (not flash cards)
+Edge areas with a single exit (or dual ABRs to Area 0) do not need thousands of external Type 5 LSAs or inter-area Type 3 LSAs:
 
-| Type idea | Carries |
-|-----------|---------|
-| Router / network | Topology inside area |
-| Summary (ABR) | Inter-area prefixes |
-| External | From outside OSPF |
+- **Stub Area**: Blocks Type 4 and Type 5 LSAs. ABRs inject a single `0.0.0.0/0` Type 3 default route.
+- **Totally Stubby Area** (`area <id> stub no-summary`): Blocks Type 3, Type 4, and Type 5 LSAs, leaving only intra-area Type 1/2 LSAs plus the ABR's `0.0.0.0/0` default.
+- **Not-So-Stubby Area (NSSA)**: Blocks Type 5 LSAs from Area 0, but permits a local ASBR inside the area to originate **Type 7** external LSAs, which the ABR translates into Type 5 LSAs toward Area 0.
 
-You operate with: `show ip ospf database`, `show ip ospf border-routers`, `show ip route`.
+## Multi-Area FRR Configuration Example
 
-### Summarization
-
-ABR can advertise `10.1.0.0/16` instead of many `/24`s. Mis-summary → **blackholes** if holes exist inside the aggregate.
-
-## Topology
+The configuration below shows an ABR (`rtr-abr1`) bridging Area 0 (`10.0.0.0/24`) and Area 1 (`10.10.0.0/16` summarized from `/24` leaf subnets), using `point-to-point` network types to eliminate Type 2 LSAs and DR elections:
 
 ```text
-        area 1              area 0              area 2
-   h1--r1---------------abr-r2---------------r3--h2
-       (1.1.1.1)         (2.2.2.2)          (3.3.3.3)
-```
-
-| Node | Areas | Notes |
-|------|-------|-------|
-| r1 | 1 only | internal |
-| r2 | 0 + 1 + 2 | ABR |
-| r3 | 2 only | internal |
-
-Links:
-
-| Link | Subnet | Area |
-|------|--------|------|
-| r1–r2 | 10.0.12.0/24 | 1 |
-| r2–r3 | 10.0.23.0/24 | 2 |
-| r1 LAN | 192.168.1.0/24 | 1 |
-| r3 LAN | 192.168.3.0/24 | 2 |
-| r2 lo | 2.2.2.2/32 | 0 |
-
-Optional second area-0 link later; one ABR is enough to learn.
-
-## Topology YAML
-
-```yaml
-name: ospf-ma
-
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r1:/etc/frr
-    r2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r2:/etc/frr
-    r3:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/r3:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.1.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.1.1
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.3.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.3.1
-
-  links:
-    - endpoints: ["r1:eth1", "r2:eth1"]
-    - endpoints: ["r2:eth2", "r3:eth1"]
-    - endpoints: ["h1:eth1", "r1:eth2"]
-    - endpoints: ["h2:eth1", "r3:eth2"]
-```
-
-## FRR configs
-
-### r1 (area 1)
-
-```text
-hostname r1
-!
-interface lo
- ip address 1.1.1.1/32
- ip ospf area 1
+! /etc/frr/frr.conf on ABR1
+router ospf
+ ospf router-id 10.255.0.1
+ passive-interface default
+ no passive-interface eth0
+ no passive-interface eth1
+ ! Summarize Area 1 prefixes into Area 0
+ area 1 range 10.10.0.0/16
+ !
+interface eth0
+ description Backbone link to Core (Area 0)
+ ip ospf area 0.0.0.0
+ ip ospf network point-to-point
+ ip ospf bfd
 !
 interface eth1
- ip address 10.0.12.1/24
- ip ospf area 1
-!
-interface eth2
- ip address 192.168.1.1/24
- ip ospf area 1
-!
-router ospf
- ospf router-id 1.1.1.1
- passive-interface eth2
-!
-line vty
+ description Access aggregation link (Area 1)
+ ip ospf area 0.0.0.1
+ ip ospf network point-to-point
+ ip ospf bfd
 ```
 
-### r3 (area 2)
+## Operational Failure Modes
 
-Mirror with `3.3.3.3`, `10.0.23.2/24` area 2, LAN `192.168.3.1/24` area 2.
-
-### r2 (ABR)
-
-```text
-hostname r2
-!
-interface lo
- ip address 2.2.2.2/32
- ip ospf area 0
-!
-interface eth1
- ip address 10.0.12.2/24
- ip ospf area 1
-!
-interface eth2
- ip address 10.0.23.1/24
- ip ospf area 2
-!
-router ospf
- ospf router-id 2.2.2.2
- area 1 range 192.168.0.0/16
- area 2 range 192.168.0.0/16
-!
-line vty
-```
-
-**Careful:** broad `192.168.0.0/16` summary is a teaching weapon—it can hide holes. Prefer tight ranges:
-
-```text
- area 1 range 192.168.1.0/24
- area 2 range 192.168.3.0/24
-```
-
-Or summarize only when you own contiguous blocks.
-
-## Deploy and baseline
+1. **Discontiguous Area 0**: Splitting Area 0 across two islands separated by Area 1 causes ABRs to ignore Type 3 LSAs received from a non-backbone area when computing inter-area paths, resulting in silent blackholes.
+2. **Area Type / Stub Flag Mismatch**: OSPF Hello packets encode the `E` (ExternalRoutingCapability) and `N` (NSSA) bits. If one router on a link is configured as `stub` and its peer is normal, the adjacency stays stuck in `DOWN` / `INIT` forever.
+3. **MTU Mismatch**: Routers exchange `Database Description (DBD)` packets during `EXSTART`. If one side has jumbo frames (`MTU 9000`) and the other has `MTU 1500`, the adjacency stalls in `EXSTART` / `EXCHANGE` unless `ip ospf mtu-ignore` is configured (or physical MTUs are aligned).
+4. **Asymmetric Sub-optimal Exit**: When two ABRs summarize the same Area 1 differently, or one ABR loses its Area 0 link while retaining Area 1 connectivity, traffic toward the summary can blackhole at the disconnected ABR. Always maintain a direct Area 0 link between redundant ABRs.
 
 ```bash
-sudo containerlab deploy -t ospf-ma.clab.yml
-
-docker exec clab-ospf-ma-r2 vtysh -c 'show ip ospf neighbor'
-docker exec clab-ospf-ma-r2 vtysh -c 'show ip ospf border-routers'
-docker exec clab-ospf-ma-r1 vtysh -c 'show ip ospf database'
-docker exec clab-ospf-ma-r1 vtysh -c 'show ip route'
-docker exec clab-ospf-ma-h1 ping -c 3 192.168.3.10
+# Verify OSPF neighbor states, area LSDB counts, and ABR summary routes in FRR
+vtysh -c "show ip ospf neighbor"
+vtysh -c "show ip ospf database"
+vtysh -c "show ip route ospf"
 ```
-
-### Predict
-
-- r2 has neighbors in area 1 and 2
-- r1 sees inter-area path to 192.168.3.0/24 via r2
-- Database on r1 does **not** contain full area 2 topology detail (summary only)
-
-### Observe
-
-Compare `show ip ospf database` on r1 vs r2. r2 should show more topology.
-
-## Drill 1 — Summarization blackhole
-
-On r2:
-
-```text
-area 1 range 192.168.0.0/16
-```
-
-Do **not** put a real 192.168.99.0/24 anywhere, but inject a static on r1 into OSPF… or simpler: summarize too wide then withdraw a component.
-
-Teaching sequence:
-
-1. Advertise 192.168.1.0/24 only.
-2. Add `area 1 range 192.168.0.0/16`.
-3. On r3, install a static to 192.168.99.1 via null or missing next hop and redistribute—or ping 192.168.99.1 from r3 side expecting blackhole from r1 if summary exists without component.
-
-Simpler blackhole lab:
-
-```bash
-# r2 summarizes 192.168.0.0/16 from area 1 while only .1.0/24 exists
-# from r3 ping 192.168.1.10 works; ping 192.168.50.10 fails (good)
-# If r3 thinks 192.168.50.0 is under summary toward area1, traffic blackholes at ABR
-```
-
-### Predict
-
-Summaries without covering specifics attract traffic to ABR then drop.
-
-### Fix
-
-Tight ranges; discard routes; or don’t summarize.
-
-## Drill 2 — ABR failure
-
-```bash
-docker stop clab-ospf-ma-r2
-docker exec clab-ospf-ma-h1 ping -c 5 192.168.3.10
-```
-
-### Predict
-
-Total partition—single ABR is SPOF.
-### Design lesson
-
-Redundant ABRs for real campus; dual attachment to area 0.
-
-## Drill 3 — Area mismatch
-
-Put r1 eth1 in area 0 by mistake:
-
-```text
-interface eth1
- ip ospf area 0
-```
-
-### Predict
-
-Adjacency fails or forms wrong; routes missing.
-### Observe
-
-`show ip ospf neighbor` empty/wrong.
-### Fix
-
-Restore area 1 both sides.
-
-## Stub area ideas (awareness)
-
-Stub/totally stubby/NSSA reduce external LSAs into an area. FRR supports variants—use when external flood is noisy. For this chapter, know **why** (less type-5 in area) more than every flag combo.
-
-```text
-router ospf
- area 1 stub
-```
-
-Retest default injection behavior when you try it.
-
-## Multi-area vs fabric BGP
-
-| Multi-area OSPF | Clos eBGP underlay |
-|-----------------|--------------------|
-| Campus/WAN hierarchy | DC scale-out |
-| ABR summarization | Prefix + policy at leaves |
-| Flooding domains | AS boundary policy |
-
-Do not force multi-area OSPF onto a leaf-spine if eBGP underlay is the house style.
-
-## Verification checklist
-
-| Check | Command |
-|-------|---------|
-| Neighbors per area | `show ip ospf neighbor` |
-| ABR role | `show ip ospf border-routers` |
-| DB scope | `show ip ospf database` |
-| Inter-area routes | `show ip route` IA flags |
-| Data plane | ping h1↔h2 |
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Discontiguous area 0 | Weird inter-area failures |
-| Summary too broad | Blackholes |
-| Expecting full topology remote area | Confusion reading DB |
-| Redistribute without filters | Loops/externals everywhere |
-| Single ABR production | Outage on maintenance |
-
-## Summary
-
-- Multi-area OSPF bounds flooding and enables ABR summarization
-- Area 0 backbone rules still matter in greenfield design
-- Always verify **database scope** and **inter-area routes**, not only neighbors
-- Summaries can blackhole—tight ranges and drills
-- Prefer BGP fabrics for Clos; multi-area OSPF for hierarchical campus/WAN
-
-Next: **fabric with FRR**—package a tighter leaf-spine implementation path and verification kit.

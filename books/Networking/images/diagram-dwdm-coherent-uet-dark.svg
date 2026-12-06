@@ -1,62 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="DWDM coherent optical transport mux/ROADM line system paired with Ultra Ethernet Transport (UET) packet spraying and out-of-order RDMA delivery" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/></marker>
-  </defs>
-  <rect width="860" height="320" fill="#11161d" rx="8"/>
-  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">Coherent DWDM Optical Transport and Ultra Ethernet Transport (UET)</text>
-
-  <!-- Top band: DWDM Coherent Line System -->
-  <rect x="24" y="46" width="812" height="122" rx="8" fill="#151c26" stroke="#2c3a4f" stroke-width="1.5"/>
-  <text x="40" y="66" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#7fa7d9">Layer 1: Coherent DWDM Optical Transport (400ZR / 800ZR+)</text>
-
-  <rect x="40" y="80" width="150" height="72" rx="6" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="115" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Switch ZR+ Optic</text>
-  <text x="115" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">DSP + 16-QAM</text>
-  <text x="115" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">lambda 1..N (C-band)</text>
-
-  <rect x="235" y="80" width="140" height="72" rx="6" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="305" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">MUX / ROADM</text>
-  <text x="305" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">75/100 GHz grid</text>
-  <text x="305" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">WSS wavelength add</text>
-
-  <rect x="425" y="80" width="140" height="72" rx="6" fill="#1a2330" stroke="#ff7b6b" stroke-width="1.8"/>
-  <text x="495" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">EDFA Line Amp</text>
-  <text x="495" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">All-optical 1550 nm</text>
-  <text x="495" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">80-120 km spans</text>
-
-  <rect x="615" y="80" width="200" height="72" rx="6" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.8"/>
-  <text x="715" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">DEMUX + Coherent RX</text>
-  <text x="715" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">Dispersion comp + oFEC</text>
-  <text x="715" y="136" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">OSNR >= 20 dB target</text>
-
-  <line x1="190" y1="116" x2="233" y2="116" stroke="#7fa7d9" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="375" y1="116" x2="423" y2="116" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-  <line x1="565" y1="116" x2="613" y2="116" stroke="#ff7b6b" stroke-width="2" marker-end="url(#arrow-accent)"/>
-
-  <!-- Bottom band: Ultra Ethernet Transport (UET) -->
-  <rect x="24" y="182" width="812" height="122" rx="8" fill="#151c26" stroke="#2c3a4f" stroke-width="1.5"/>
-  <text x="40" y="202" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#4ade80">Layer 2-4: Ultra Ethernet Transport (UET) Multi-Path Spraying</text>
-
-  <rect x="40" y="216" width="190" height="72" rx="6" fill="#1a2330" stroke="#4ade80" stroke-width="1.8"/>
-  <text x="135" y="238" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Sender UET NIC</text>
-  <text x="135" y="256" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">Rotates UDP SrcPort / EV</text>
-  <text x="135" y="272" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">Packets 1..4 sprayed</text>
-
-  <rect x="290" y="214" width="160" height="32" rx="5" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-  <text x="370" y="234" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Spine Path A (pkt 1,3)</text>
-
-  <rect x="290" y="256" width="160" height="32" rx="5" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-  <text x="370" y="276" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#e6edf5">Spine Path B (pkt 2,4)</text>
-
-  <rect x="510" y="216" width="305" height="72" rx="6" fill="#1a2330" stroke="#4ade80" stroke-width="1.8"/>
-  <text x="662" y="238" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">Receiver UET NIC (PDS + SES)</text>
-  <text x="662" y="256" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">Out-of-order RDMA write to HBM</text>
-  <text x="662" y="272" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#9fb0c3">Selective ACK + ECN trim (no PFC needed)</text>
-
-  <line x1="230" y1="242" x2="288" y2="230" stroke="#4ade80" stroke-width="1.8" marker-end="url(#arrow-green)"/>
-  <line x1="230" y1="262" x2="288" y2="272" stroke="#4ade80" stroke-width="1.8" marker-end="url(#arrow-green)"/>
-  <line x1="450" y1="230" x2="508" y2="242" stroke="#4ade80" stroke-width="1.8" marker-end="url(#arrow-green)"/>
-  <line x1="450" y1="272" x2="508" y2="262" stroke="#4ade80" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="DWDM coherent optical transport mux/ROADM line system paired with Ultra Ethernet Transport (UET) packet spraying and out-of-order RDMA delivery" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Coherent DWDM Optical Transport &amp; Ultra Ethernet (UET)</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">400ZR/800ZR+ DWDM wavelengths span metro fiber; UET sprays packets across AI fabric paths</text>
+<path d="M 190 108 H 330" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="222.0" y="72.0" width="76" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="260" y="91.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">path 1</text>
+<path d="M 190 134 H 330" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="222.0" y="138.0" width="76" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="260" y="157.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">path 2</text>
+<path d="M 490 108 H 630" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 490 134 H 630" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="504.5" y="138.0" width="111" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="560" y="157.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">OOO delivery</text>
+<path d="M 184 301 H 355" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="232.0" y="262.0" width="76" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="270" y="281.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">λ1..λN</text>
+<path d="M 465 301 H 636" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="484.0" y="262.0" width="132" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="550" y="281.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">DWDM fiber span</text>
+<rect x="42" y="82" width="148" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="53.0" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="85.5" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="118.0" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="150.5" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="53.0" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="85.5" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="118.0" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="150.5" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="53" y="145" width="126" height="7" rx="2" fill="#a78bfa" opacity="0.35"/>
+<text x="116.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">AI GPU Node A</text>
+<text x="116.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">UET Packet Spray</text>
+<rect x="330" y="88" width="160" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="340" y="98" width="140" height="14" rx="3" fill="#363d4a"/>
+<circle cx="348" cy="105" r="2.5" fill="#4ade80"/>
+<circle cx="357" cy="105" r="2.5" fill="#60a5fa"/>
+<rect x="342.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="365.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="388.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="434.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="457.0" y="120" width="21.0" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Clos Leaf / Spine</text>
+<text x="410.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">per-packet spray (no ECMP)</text>
+<rect x="630" y="82" width="148" height="78" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="641.0" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="673.5" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="706.0" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="738.5" y="92.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="641.0" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="673.5" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="706.0" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="738.5" y="119.0" width="28.0" height="23.0" rx="2.5" fill="#363d4a" stroke="#a78bfa" stroke-width="1"/>
+<rect x="641" y="145" width="126" height="7" rx="2" fill="#a78bfa" opacity="0.35"/>
+<text x="704.0" y="176" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">AI GPU Node B</text>
+<text x="704.0" y="191" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">OOO RDMA Reorder</text>
+<rect x="48" y="265" width="136" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="116.0" cy="301.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 104.0 301.0 H 128.0 M 116.0 289.0 V 313.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="62" cy="277" r="2.2" fill="#4ade80"/>
+<circle cx="70" cy="277" r="2.2" fill="#60a5fa"/>
+<text x="116.0" y="353" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">400ZR+ Transceiver</text>
+<text x="116.0" y="368" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">coherent DSP</text>
+<path d="M 410.0 273.0 L 438.0 287.0 L 410.0 301.0 L 382.0 287.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 382.0 287.0 L 410.0 301.0 L 410.0 329.0 L 382.0 315.0 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M 438.0 287.0 L 410.0 301.0 L 410.0 329.0 L 438.0 315.0 Z" fill="#363d4a" stroke="#6b7c90" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="410.0" cy="287.0" r="3.5" fill="#4ade80"/>
+<text x="410.0" y="356" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">ROADM / MUX</text>
+<text x="410.0" y="371" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">C-band lambdas</text>
+<rect x="636" y="265" width="136" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="704.0" cy="301.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 692.0 301.0 H 716.0 M 704.0 289.0 V 313.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="650" cy="277" r="2.2" fill="#4ade80"/>
+<circle cx="658" cy="277" r="2.2" fill="#60a5fa"/>
+<text x="704.0" y="353" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">400ZR+ Transceiver</text>
+<text x="704.0" y="368" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">coherent DSP</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">UET eliminates ECMP hash polarization &amp; PFC deadlocks; 400ZR/800ZR+ scales DCI over DWDM</text>
 </svg>

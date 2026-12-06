@@ -1,45 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-label="Top row: the validator&#x27;s trust anchor store holds DS or DNSKEY data for key tags 20326 and 38696. An arrow labelled &#x27;matches&#x27; goes to the root DNSKEY RRset, which contains two KSKs with flags 257 (tags 20326 and 38696) and one ZSK with flags 256 (tag 8763). Since 11 October 2026 the RRSIG over that RRset is made by tag 38696 only. The ZSK signs the rest of the root zone, including the DS records for com, org and the other TLDs, which continue the chain downwards. Bottom row: a timeline. 11 January 2025, KSK-2024 published. 10 February 2025, trusted by RFC 5011 resolvers after the 30-day add hold-down. 11 October 2026, rollover: KSK-2024 signs and KSK-2017 stops. 11 January 2027, KSK-2017 published with the REVOKE bit (flags 385, which changes its key tag to 20454). 22 March 2027, KSK-2017 removed. A red note says a validator holding only tag 20326 has been failing since 11 October 2026, and RFC 5011 can no longer rescue it because the old key no longer signs anything." color-scheme="light">
-<rect width="960" height="470" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="480.0" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">Root trust anchor -&gt; KSK -&gt; DNSKEY RRset -&gt; ZSK -&gt; zone, and the 2025-2027 rollover</text>
-<rect x="30" y="60" width="220" height="90" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="140.0" y="94.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">validator trust anchors</text>
-<text x="140.0" y="110.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">DS 20326 (KSK-2017)</text>
-<text x="140.0" y="126.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">DS 38696 (KSK-2024)</text>
-<rect x="330" y="50" width="330" height="120" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="495.0" y="83.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">root DNSKEY RRset</text>
-<text x="495.0" y="99.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">257 20326 KSK-2017 (not signing)</text>
-<text x="495.0" y="115.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">257 38696 KSK-2024</text>
-<text x="495.0" y="131.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">256  8763 ZSK</text>
-<text x="495.0" y="147.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">RRSIG by 38696 only</text>
-<rect x="740" y="60" width="190" height="90" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="835.0" y="94.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">rest of root zone</text>
-<text x="835.0" y="110.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">SOA, NS</text>
-<text x="835.0" y="126.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">DS com., DS org. ...</text>
-<rect x="30" y="240" width="160" height="70" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="110.0" y="272.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2025-01-11</text>
-<text x="110.0" y="288.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">KSK-2024 published</text>
-<rect x="215" y="240" width="160" height="70" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="295.0" y="272.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2025-02-10</text>
-<text x="295.0" y="288.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">trusted (5011, +30 d)</text>
-<rect x="400" y="240" width="160" height="70" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="480.0" y="272.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2026-10-11 14:00 UTC</text>
-<text x="480.0" y="288.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">roll: 38696 signs</text>
-<rect x="585" y="240" width="160" height="70" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="665.0" y="272.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2027-01-11</text>
-<text x="665.0" y="288.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">20326 REVOKE: 385/20454</text>
-<rect x="770" y="240" width="160" height="70" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="850.0" y="272.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">2027-03-22</text>
-<text x="850.0" y="288.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">KSK-2017 removed</text>
-<rect x="30" y="350" width="900" height="60" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="480.0" y="385.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">anchor 20326 only: BOGUS since 2026-10-11 -&gt; SERVFAIL</text>
-<line x1="250" y1="105" x2="330" y2="105" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="660" y1="130" x2="740" y2="110" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="190" y1="275" x2="215" y2="275" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="375" y1="275" x2="400" y2="275" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="560" y1="275" x2="585" y2="275" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="745" y1="275" x2="770" y2="275" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="290" y="95" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">matches</text>
-<text x="700" y="100" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">ZSK signs</text>
-<text x="480" y="440" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">RFC 5011 cannot recover it: the old key no longer signs anything</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Top row: validator trust anchor matches root DNSKEY RRset (tags 20326 and 38696), RRSIG by 38696 since 11 Oct 2026, ZSK signs DS for TLDs. Bottom row: 2025-2027 timeline and warning for tag 20326." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">2026 Root KSK Rollover &amp; RFC 5011 Trust Anchors</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Validator trust anchor verifies Root DNSKEY RRset; hard-coding only KSK-2017 (20326) breaks after 11 Oct 2026</text>
+<path d="M 186 128 H 264" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="187.0" y="92.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="225" y="111.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">matches</text>
+<path d="M 548 128 H 632" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="545.5" y="92.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="590" y="111.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">ZSK signs</text>
+<rect x="36" y="90" width="150" height="76" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="111.0" cy="128.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="111.0" cy="128.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="120.0" y1="128.0" x2="127.0" y2="128.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="111.0" y1="137.0" x2="111.0" y2="144.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="102.0" y1="128.0" x2="95.0" y2="128.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="111.0" y1="119.0" x2="111.0" y2="112.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="111.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Validator Trust Anchor</text>
+<text x="111.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Tags 20326 &amp; 38696</text>
+<rect x="264" y="78" width="284" height="118" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="278" y="67" width="147" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="351.5" y="81.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">Root DNSKEY RRset</text>
+<text x="286" y="108" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">KSK-2017 (257/20326) + KSK-2024 (257/38696)</text>
+<text x="286" y="126" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">ZSK (flags 256, tag 8763)</text>
+<text x="286" y="145" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">RRSIG by tag 38696 only (since 11 Oct 2026)</text>
+<path d="M 632 101 L 632 155 A 74.0 11 0 0 0 780 155 L 780 101 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 632 119.9 A 74.0 9.35 0 0 0 780 119.9" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 632 138.8 A 74.0 9.35 0 0 0 780 138.8" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="706.0" cy="101" rx="74.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="706.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Root Zone &amp; TLDs</text>
+<text x="706.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">DS for .com, .org, ...</text>
+<line x1="65" y1="304" x2="755" y2="304" stroke="#8b9bb0" stroke-width="2.2"/>
+<circle cx="85" cy="304" r="7" fill="#ffffff" stroke="#3b82c4" stroke-width="2.5"/>
+<text x="85" y="284" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#2a3542">11 Jan 2025</text>
+<text x="85" y="326" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#3b82c4">KSK-2024</text>
+<text x="85" y="341" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">published</text>
+<circle cx="240" cy="304" r="7" fill="#ffffff" stroke="#2f855a" stroke-width="2.5"/>
+<text x="240" y="284" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#2a3542">10 Feb 2025</text>
+<text x="240" y="326" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#2f855a">RFC 5011</text>
+<text x="240" y="341" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">trusted (+30d)</text>
+<circle cx="410" cy="304" r="7" fill="#ffffff" stroke="#b7791f" stroke-width="2.5"/>
+<text x="410" y="284" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#2a3542">11 Oct 2026</text>
+<text x="410" y="326" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#b7791f">Rollover:</text>
+<text x="410" y="341" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">38696 signs only</text>
+<circle cx="580" cy="304" r="7" fill="#ffffff" stroke="#7c3aed" stroke-width="2.5"/>
+<text x="580" y="284" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#2a3542">11 Jan 2027</text>
+<text x="580" y="326" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#7c3aed">KSK-2017</text>
+<text x="580" y="341" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">REVOKE (385/20454)</text>
+<circle cx="735" cy="304" r="7" fill="#ffffff" stroke="#5c6b7a" stroke-width="2.5"/>
+<text x="735" y="284" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700" fill="#2a3542">22 Mar 2027</text>
+<text x="735" y="326" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#5c6b7a">KSK-2017</text>
+<text x="735" y="341" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#5c6b7a">removed</text>
+<rect x="52" y="372" width="716" height="58" rx="9" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.4"/>
+<text x="410" y="395" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#742a2a">Hard-coded tag 20326 failure: Validators holding only 20326 have failed since 11 Oct 2026.</text>
+<text x="410" y="414" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#742a2a">RFC 5011 can no longer rescue them because KSK-2017 (20326) no longer signs the DNSKEY RRset.</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Keep automated RFC 5011 trust anchor updates enabled or ship updated root-anchors.xml before rollover.</text>
 </svg>

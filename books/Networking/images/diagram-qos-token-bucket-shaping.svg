@@ -1,128 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="light" aria-label="Comparison of single-rate and two-rate three-color token bucket policing versus traffic shaping with a finite egress queue and smoothed rate profile">
-  <defs>
-    <pattern id="grid-qos" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b91c1c"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .sub { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; font-weight: 700; fill: #2f3b4a; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.3px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.8px; fill: #3d4f5f; }
-      .flow { fill: none; stroke: #3b82c4; stroke-width: 1.8; marker-end: url(#arr-blue); }
-      .drop-line { fill: none; stroke: #b91c1c; stroke-width: 1.6; stroke-dasharray: 4 3; marker-end: url(#arr-red); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-qos)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">Token Bucket Metering: Policing (srTCM / trTCM) vs. Traffic Shaping</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Policing drops or re-marks excess immediately; shaping buffers bursts in a finite queue to smooth egress</text>
-
-  <!-- LEFT PANEL: POLICING -->
-  <rect x="24" y="62" width="388" height="320" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="40" y="82" class="label">Policer (srTCM RFC 2697 / trTCM RFC 2698)</text>
-
-  <!-- Offered Traffic -->
-  <rect x="38" y="96" width="104" height="54" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="90" y="118" text-anchor="middle" class="sub">Offered Flow</text>
-  <text x="90" y="135" text-anchor="middle" class="mono">Burst &gt; CIR</text>
-
-  <!-- C-Bucket -->
-  <rect x="164" y="96" width="106" height="72" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
-  <rect x="166" y="138" width="102" height="28" rx="6" fill="#dcfce7"/>
-  <text x="217" y="114" text-anchor="middle" class="sub">C-Bucket (Bc)</text>
-  <text x="217" y="129" text-anchor="middle" class="mono">Refill: CIR</text>
-  <text x="217" y="156" text-anchor="middle" class="mono">Committed</text>
-
-  <!-- E/P-Bucket -->
-  <rect x="284" y="96" width="114" height="72" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
-  <rect x="286" y="138" width="110" height="28" rx="6" fill="#fef3c7"/>
-  <text x="341" y="114" text-anchor="middle" class="sub">E/P-Bucket</text>
-  <text x="341" y="128" text-anchor="middle" class="mono">srTCM: overflow</text>
-  <text x="341" y="156" text-anchor="middle" class="mono">trTCM: PIR (Bp)</text>
-
-  <path class="flow" d="M142,123 H162"/>
-  <path class="flow" d="M270,123 H282"/>
-  <path class="flow" d="M217,168 V196"/>
-
-  <!-- 3-Color Outcomes -->
-  <rect x="38" y="198" width="360" height="44" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.3"/>
-  <text x="50" y="216" class="sub">Green (Conform): C-Bucket has tokens</text>
-  <text x="50" y="232" class="mono">Action: Transmit as-is (preserve DSCP)</text>
-
-  <rect x="38" y="252" width="360" height="44" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/>
-  <text x="50" y="270" class="sub">Yellow (Exceed): C empty, E/P has tokens</text>
-  <text x="50" y="286" class="mono">Action: Transmit + re-mark lower DSCP (AFx2/AFx3)</text>
-
-  <rect x="38" y="306" width="360" height="44" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.3"/>
-  <text x="50" y="324" class="sub">Red (Violate): both buckets empty</text>
-  <text x="50" y="340" class="mono">Action: Drop immediately (zero queue delay)</text>
-
-  <text x="218" y="370" text-anchor="middle" class="muted">Zero buffering delay | Hard drops trigger TCP sawtooth</text>
-
-  <!-- RIGHT PANEL: SHAPING -->
-  <rect x="428" y="62" width="388" height="320" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.5"/>
-  <text x="444" y="82" class="label">Shaper (TBF / HTB + Egress Queue)</text>
-
-  <!-- Bursty Input -->
-  <rect x="442" y="96" width="96" height="52" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="490" y="118" text-anchor="middle" class="sub">Bursty Input</text>
-  <text x="490" y="134" text-anchor="middle" class="mono">Peaks &gt; CIR</text>
-
-  <!-- Egress Queue -->
-  <rect x="558" y="96" width="116" height="52" rx="8" fill="#dbeafe" stroke="#3b82c4" stroke-width="1.5"/>
-  <text x="616" y="116" text-anchor="middle" class="sub">Egress Queue</text>
-  <text x="616" y="132" text-anchor="middle" class="mono">FIFO / FQ-CoDel</text>
-
-  <!-- Shaper Token Bucket -->
-  <rect x="694" y="96" width="108" height="62" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
-  <rect x="696" y="132" width="104" height="24" rx="6" fill="#dcfce7"/>
-  <text x="748" y="114" text-anchor="middle" class="sub">Token Gate</text>
-  <text x="748" y="128" text-anchor="middle" class="mono">Rate: CIR</text>
-  <text x="748" y="148" text-anchor="middle" class="mono">Burst: Bc</text>
-
-  <path class="flow" d="M538,122 H556"/>
-  <path class="flow" d="M674,122 H692"/>
-
-  <!-- Queue Overflow Drop -->
-  <path class="drop-line" d="M616,148 V174"/>
-  <rect x="536" y="176" width="160" height="24" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.2"/>
-  <text x="616" y="191" text-anchor="middle" class="mono">Tail / AQM Drop (Queue Full)</text>
-
-  <!-- Rate vs Time Chart -->
-  <rect x="442" y="216" width="360" height="134" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.3"/>
-  <text x="456" y="234" class="sub">Rate vs. Time: Burst Smoothed to CIR</text>
-
-  <!-- Axes -->
-  <line x1="464" y1="326" x2="786" y2="326" stroke="#8b9bb0" stroke-width="1.2"/>
-  <line x1="464" y1="244" x2="464" y2="326" stroke="#8b9bb0" stroke-width="1.2"/>
-
-  <!-- CIR Threshold Line -->
-  <line x1="464" y1="286" x2="784" y2="286" stroke="#15803d" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="782" y="281" text-anchor="end" class="mono">CIR ceiling</text>
-
-  <!-- Offered burst polyline (red) -->
-  <polyline fill="none" stroke="#b91c1c" stroke-width="1.8" points="468,324 494,324 510,250 538,250 554,324 590,324 606,256 632,256 648,324 776,324"/>
-  <!-- Shaped egress polyline (blue) -->
-  <polyline fill="none" stroke="#3b82c4" stroke-width="2.2" points="468,322 496,322 508,286 584,286 594,322 604,286 678,286 690,322 776,322"/>
-
-  <!-- Mini Chart Legend -->
-  <line x1="468" y1="340" x2="490" y2="340" stroke="#b91c1c" stroke-width="1.8"/>
-  <text x="496" y="343" class="muted">Offered microburst (&gt; CIR)</text>
-  <line x1="630" y1="340" x2="652" y2="340" stroke="#3b82c4" stroke-width="2.2"/>
-  <text x="658" y="343" class="muted">Shaped egress (buffered)</text>
-
-  <text x="622" y="370" text-anchor="middle" class="muted">Smooths bursts, TCP-friendly | Adds bounded queue delay</text>
-
-  <!-- Footer -->
-  <text x="420" y="410" text-anchor="middle" class="muted">Placement rule: Police on ingress at untrusted edges; Shape on egress toward slower sub-rate WAN links</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Comparison of single-rate and two-rate three-color token bucket policing versus traffic shaping with a finite egress queue and smoothed rate profile" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">QoS: Token Bucket Policing vs. Traffic Shaping</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Policing drops or remarks excess bursts immediately; shaping buffers bursts in a finite queue to smooth egress</text>
+<rect x="22" y="78" width="376" height="372" rx="12" fill="#ffffff" fill-opacity="0.45" stroke="#d0d9e4" stroke-width="1.3"/>
+<rect x="34" y="67" width="197" height="22" rx="6" fill="#e8eef5" stroke="#c53030" stroke-width="1.2"/>
+<text x="132.4" y="82" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2a3542">Policing (srTCM / trTCM)</text>
+<rect x="422" y="78" width="376" height="372" rx="12" fill="#ffffff" fill-opacity="0.45" stroke="#d0d9e4" stroke-width="1.3"/>
+<rect x="434" y="67" width="254" height="22" rx="6" fill="#e8eef5" stroke="#2f855a" stroke-width="1.2"/>
+<text x="561.2" y="82" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2a3542">Traffic Shaping (Queue + Bucket)</text>
+<path d="M 105 142 H 158" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="88.0" y="106.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="126" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Burst</text>
+<path d="M 262 128 H 302" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 262 146 H 302" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 262 164 H 302" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="34" y="114" width="72" height="56" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 132 L 34 123 Q 34 114 43 114 L 97 114 Q 106 114 106 123 L 106 132 Z" fill="#e8eef5"/>
+<line x1="34" y1="132" x2="106" y2="132" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="123" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="123" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="123" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">In</text>
+<text x="44" y="163" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Burst</text>
+<rect x="158" y="108" width="104" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="210.0" cy="144.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="210.0" cy="144.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="219.0" y1="144.0" x2="226.0" y2="144.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="210.0" y1="153.0" x2="210.0" y2="160.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="201.0" y1="144.0" x2="194.0" y2="144.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="210.0" y1="135.0" x2="210.0" y2="128.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="210.0" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Token Bucket</text>
+<text x="210.0" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">CIR / PIR · CBS</text>
+<rect x="290.0" y="108.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="342" y="127.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Green: Pass</text>
+<rect x="286.5" y="132.0" width="111" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="342" y="151.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Yellow: Mark</text>
+<rect x="297.5" y="156.0" width="89" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="342" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">Red: Drop</text>
+<rect x="48" y="252" width="324" height="150" rx="8" fill="#e8eef5" stroke="#d0d9e4" stroke-width="1"/>
+<line x1="66" y1="310" x2="358" y2="310" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="354" y="302" text-anchor="end" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#b7791f">CIR</text>
+<path d="M 68 380 L 118 380 L 143 274 L 193 274 L 218 380 L 268 380 L 288 286 L 323 286 L 346 380" fill="none" stroke="#c53030" stroke-width="1.5" stroke-dasharray="3 3"/>
+<path d="M 68 380 L 118 380 L 130 310 L 206 310 L 218 380 L 268 380 L 278 310 L 333 310 L 346 380" fill="none" stroke="#3b82c4" stroke-width="2.2"/>
+<text x="210.0" y="395" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#5c6b7a">Hard clip at CIR/PIR (excess dropped immediately)</text>
+<path d="M 498 142 H 536" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 624 142 H 656" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 728 142 H 756" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="434" y="114" width="66" height="56" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 434 132 L 434 123 Q 434 114 443 114 L 491 114 Q 500 114 500 123 L 500 132 Z" fill="#e8eef5"/>
+<line x1="434" y1="132" x2="500" y2="132" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="446" cy="123" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="456" cy="123" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="466" cy="123" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="444" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">In</text>
+<text x="444" y="163" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Burst</text>
+<rect x="536" y="114" width="88" height="56" rx="8" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.5"/>
+<rect x="544" y="124" width="14" height="36" rx="2.5" fill="#3b82c4" opacity="0.75"/>
+<rect x="563" y="124" width="14" height="36" rx="2.5" fill="#3b82c4" opacity="0.75"/>
+<rect x="582" y="124" width="14" height="36" rx="2.5" fill="#3b82c4" opacity="0.75"/>
+<rect x="601" y="124" width="14" height="36" rx="2.5" fill="#b7791f" opacity="0.75"/>
+<text x="580" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Egress Queue</text>
+<text x="580" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Tail-drop if full</text>
+<rect x="656" y="114" width="72" height="56" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="692.0" cy="142.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="692.0" cy="142.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="701.0" y1="142.0" x2="708.0" y2="142.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="692.0" y1="151.0" x2="692.0" y2="158.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="683.0" y1="142.0" x2="676.0" y2="142.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="692.0" y1="133.0" x2="692.0" y2="126.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="692.0" y="186" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Shaper</text>
+<text x="692.0" y="201" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">CIR</text>
+<rect x="724.0" y="126.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="762" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Smooth</text>
+<rect x="448" y="252" width="324" height="150" rx="8" fill="#e8eef5" stroke="#d0d9e4" stroke-width="1"/>
+<line x1="466" y1="310" x2="758" y2="310" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="754" y="302" text-anchor="end" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" fill="#b7791f">CIR</text>
+<path d="M 468 380 L 518 380 L 543 274 L 593 274 L 618 380" fill="none" stroke="#5c6b7a" stroke-width="1.5" stroke-dasharray="3 3"/>
+<path d="M 468 380 L 518 380 L 530 310 L 708 310 L 730 380 L 753 380" fill="none" stroke="#2f855a" stroke-width="2.4"/>
+<text x="610.0" y="395" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#5c6b7a">Buffered burst drains smoothly at CIR (+delay)</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Policing trades packet loss for zero buffering delay; shaping trades queueing delay for smooth egress.</text>
 </svg>

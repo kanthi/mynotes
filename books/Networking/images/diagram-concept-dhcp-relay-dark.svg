@@ -1,1 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" color-scheme="dark" aria-label="A DHCP client broadcasts to a relay, which sends a request with giaddr to the server; the response returns through the relay"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="none" stroke="#a8bfd6" stroke-width="1.3"/></marker></defs><g fill="none" stroke="#a8bfd6" stroke-width="2"><rect x="25" y="65" width="150" height="65" rx="10"/><rect x="285" y="65" width="150" height="65" rx="10"/><rect x="545" y="65" width="150" height="65" rx="10"/><path d="M175 85H285M435 85H545M545 112H435M285 112H175" marker-end="url(#arrow)"/></g><g fill="#a8bfd6" font-family="sans-serif" text-anchor="middle" font-size="14"><text x="100" y="103">Client</text><text x="360" y="103">Relay</text><text x="620" y="103">Server</text><text x="230" y="55">broadcast</text><text x="490" y="55">request + giaddr</text><text x="360" y="168">Response returns through the relay</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="A DHCP client broadcasts to a relay, which sends a request with giaddr to the server; the response returns through the relay" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">DHCPv4 Relay Agent and giaddr</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">A relay converts local L2 broadcasts into routed unicast with giaddr so a central server can pick the right pool</text>
+<path d="M 195 190 H 350" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="184.0" y="117.0" width="176" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="272" y="136.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. Broadcast Discover</text>
+<text x="272" y="150.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">255.255.255.255:67</text>
+<path d="M 470 190 H 625" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="470.0" y="117.0" width="154" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="547" y="136.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">2. Unicast Request</text>
+<text x="547" y="150.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">giaddr = 10.10.1.1</text>
+<path d="M 625 224 H 470" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="448.5" y="282.0" width="197" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="547" y="301.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3. Unicast Offer/ACK</text>
+<text x="547" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">dst = giaddr (10.10.1.1)</text>
+<path d="M 350 224 H 195" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="191.5" y="282.0" width="161" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="272" y="301.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">4. Relay to Client</text>
+<text x="272" y="315.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">yiaddr = 10.10.1.50</text>
+<rect x="45" y="168" width="150" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 45 186 L 45 177 Q 45 168 54 168 L 186 168 Q 195 168 195 177 L 195 186 Z" fill="#363d4a"/>
+<line x1="45" y1="186" x2="195" y2="186" stroke="#475569" stroke-width="0.9"/>
+<circle cx="57" cy="177" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="67" cy="177" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="77" cy="177" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="55" y="202" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">0.0.0.0:68</text>
+<text x="55" y="217" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">MAC aa:bb:cc:11</text>
+<text x="120.0" y="260" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">DHCP Client</text>
+<text x="120.0" y="275" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Subnet 10.10.1.0/24</text>
+<rect x="350" y="170" width="120" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="206.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 398.0 206.0 H 422.0 M 410.0 194.0 V 218.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="364" cy="182" r="2.2" fill="#4ade80"/>
+<circle cx="372" cy="182" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="258" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">DHCP Relay</text>
+<text x="410.0" y="273" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ip helper-address</text>
+<rect x="625" y="168" width="150" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="637" y="179" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="642" y1="182" x2="642" y2="188" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="182" x2="647" y2="188" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="652" y1="182" x2="652" y2="188" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="182" x2="657" y2="188" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="667" y="181.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="185" r="2.3" fill="#4ade80"/>
+<rect x="637" y="197" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="642" y1="200" x2="642" y2="206" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="200" x2="647" y2="206" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="652" y1="200" x2="652" y2="206" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="200" x2="657" y2="206" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="667" y="199.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="203" r="2.3" fill="#60a5fa"/>
+<rect x="637" y="215" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="642" y1="218" x2="642" y2="224" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="647" y1="218" x2="647" y2="224" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="652" y1="218" x2="652" y2="224" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="218" x2="657" y2="224" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="667" y="217.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="757" cy="221" r="2.3" fill="#4ade80"/>
+<text x="700.0" y="260" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">DHCP Server</text>
+<text x="700.0" y="275" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.20.0.50 · Pool 10.10.1/24</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">giaddr tells the server both which subnet pool to allocate from and where to return the unicast reply</text>
+</svg>

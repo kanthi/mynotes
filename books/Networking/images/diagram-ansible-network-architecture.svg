@@ -1,61 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Ansible network automation architecture from control node through persistent connection plugins to multi-vendor devices">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
-    </marker>
-    <style>
-      .bg { fill: #f8fafc; stroke: #cbd5e1; }
-      .box-ctrl { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.8; }
-      .box-conn { fill: #fffbeb; stroke: #d97706; stroke-width: 1.8; }
-      .box-dev { fill: #ecfdf5; stroke: #059669; stroke-width: 1.8; }
-      .title { font: 700 14px system-ui, -apple-system, sans-serif; fill: #0f172a; }
-      .sub { font: 500 11.5px system-ui, -apple-system, sans-serif; fill: #334155; }
-      .mono { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1e293b; }
-      .line { stroke: #2563eb; stroke-width: 1.8; fill: none; marker-end: url(#arr); }
-    </style>
-  </defs>
-  <rect x="6" y="6" width="848" height="308" rx="12" class="bg"/>
-  <text x="26" y="34" class="title">Ansible Control-Node Execution for Network Devices</text>
-
-  <rect x="28" y="60" width="210" height="226" rx="10" class="box-ctrl"/>
-  <text x="133" y="88" text-anchor="middle" class="title">Control Node</text>
-  <text x="133" y="108" text-anchor="middle" class="sub">Linux / macOS / AWX EE</text>
-  <rect x="44" y="124" width="178" height="34" rx="6" fill="#ffffff" stroke="#93c5fd"/>
-  <text x="133" y="145" text-anchor="middle" class="mono">Inventory + group_vars</text>
-  <rect x="44" y="168" width="178" height="34" rx="6" fill="#ffffff" stroke="#93c5fd"/>
-  <text x="133" y="189" text-anchor="middle" class="mono">Playbooks + Roles + J2</text>
-  <rect x="44" y="212" width="178" height="54" rx="6" fill="#ffffff" stroke="#93c5fd"/>
-  <text x="133" y="234" text-anchor="middle" class="mono">Modules Run Locally</text>
-  <text x="133" y="252" text-anchor="middle" class="sub">(No Python on device)</text>
-
-  <rect x="308" y="60" width="214" height="62" rx="10" class="box-conn"/>
-  <text x="415" y="86" text-anchor="middle" class="mono">network_cli (SSH :22)</text>
-  <text x="415" y="106" text-anchor="middle" class="sub">Persistent PTY + cliconf</text>
-
-  <rect x="308" y="142" width="214" height="62" rx="10" class="box-conn"/>
-  <text x="415" y="168" text-anchor="middle" class="mono">netconf (SSH :830)</text>
-  <text x="415" y="188" text-anchor="middle" class="sub">XML / YANG + commit</text>
-
-  <rect x="308" y="224" width="214" height="62" rx="10" class="box-conn"/>
-  <text x="415" y="250" text-anchor="middle" class="mono">httpapi (HTTPS :443)</text>
-  <text x="415" y="270" text-anchor="middle" class="sub">REST / JSON-RPC API</text>
-
-  <rect x="596" y="60" width="236" height="62" rx="10" class="box-dev"/>
-  <text x="714" y="86" text-anchor="middle" class="title">Cisco IOS-XE / NX-OS / EOS</text>
-  <text x="714" y="106" text-anchor="middle" class="sub">Campus, Core &amp; DC Switches</text>
-
-  <rect x="596" y="142" width="236" height="62" rx="10" class="box-dev"/>
-  <text x="714" y="168" text-anchor="middle" class="title">Juniper Junos / IOS-XR</text>
-  <text x="714" y="188" text-anchor="middle" class="sub">WAN Edge &amp; Service Provider</text>
-
-  <rect x="596" y="224" width="236" height="62" rx="10" class="box-dev"/>
-  <text x="714" y="250" text-anchor="middle" class="title">Fortinet FortiOS / eAPI</text>
-  <text x="714" y="270" text-anchor="middle" class="sub">Perimeter Firewalls &amp; APIs</text>
-
-  <path d="M 238 140 L 304 91" class="line"/>
-  <path d="M 238 173 L 304 173" class="line"/>
-  <path d="M 238 206 L 304 255" class="line"/>
-  <path d="M 522 91 L 592 91" class="line"/>
-  <path d="M 522 173 L 592 173" class="line"/>
-  <path d="M 522 255 L 592 255" class="line"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Ansible network automation architecture from control node through persistent connection plugins to multi-vendor devices" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Ansible Network Automation Architecture</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Agentless control node executes modules locally and pushes config over standard device APIs</text>
+<path d="M 188 217 H 296" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="183.0" y="176.0" width="118" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="242" y="195.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Python Module</text>
+<path d="M 436 202 H 508 V 113 H 580" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="460.0" y="126.0" width="96" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="508" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">SSH / eAPI</text>
+<path d="M 436 217 H 597" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="460.5" y="201.0" width="111" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="516" y="220.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">NETCONF :830</text>
+<path d="M 436 232 H 508 V 348 H 577" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="452.5" y="286.0" width="111" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="508" y="305.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">HTTPS / REST</text>
+<rect x="44" y="178" width="144" height="78" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="56" y="189" width="120" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="61" y1="192" x2="61" y2="198" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="66" y1="192" x2="66" y2="198" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="71" y1="192" x2="71" y2="198" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="76" y1="192" x2="76" y2="198" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="86" y="191.5" width="70" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="170" cy="195" r="2.3" fill="#22c55e"/>
+<rect x="56" y="207" width="120" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="61" y1="210" x2="61" y2="216" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="66" y1="210" x2="66" y2="216" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="71" y1="210" x2="71" y2="216" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="76" y1="210" x2="76" y2="216" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="86" y="209.5" width="70" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="170" cy="213" r="2.3" fill="#3b82f6"/>
+<rect x="56" y="225" width="120" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="61" y1="228" x2="61" y2="234" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="66" y1="228" x2="66" y2="234" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="71" y1="228" x2="71" y2="234" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="76" y1="228" x2="76" y2="234" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="86" y="227.5" width="70" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="170" cy="231" r="2.3" fill="#7c3aed"/>
+<text x="116.0" y="272" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Control Node</text>
+<text x="116.0" y="287" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Ansible + Collections</text>
+<rect x="296" y="179" width="140" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="307.0" y="188.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="370.0" y="188.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="307.0" y="221.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="370.0" y="221.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="366.0" y="271" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Connection Plugins</text>
+<text x="366.0" y="286" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">network_cli · netconf</text>
+<rect x="580" y="82" width="150" height="62" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="590" y="92" width="130" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="598" cy="99" r="2.5" fill="#22c55e"/>
+<circle cx="607" cy="99" r="2.5" fill="#2f855a"/>
+<rect x="592.0" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="613.3" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="634.7" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="656.0" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="677.3" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="698.7" y="114" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="655.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Data Center Switch</text>
+<text x="655.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">EOS / NX-OS / SONiC</text>
+<rect x="597" y="190" width="116" height="68" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="655.0" cy="224.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 643.0 224.0 H 667.0 M 655.0 212.0 V 236.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="611" cy="202" r="2.2" fill="#22c55e"/>
+<circle cx="619" cy="202" r="2.2" fill="#3b82f6"/>
+<text x="655.0" y="274" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Core / Edge Router</text>
+<text x="655.0" y="289" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">IOS-XR / Junos</text>
+<path d="M 612.1 371.5 H 699.9 C 717.4 371.5 727.1 360.7 727.1 348.0 C 727.1 336.2 717.4 328.1 703.8 328.1 C 698.9 316.3 684.2 311.8 668.6 315.4 C 658.9 310.9 639.4 311.8 631.6 324.5 C 614.0 320.9 598.5 329.9 598.5 344.4 C 586.8 346.2 582.9 355.2 586.8 363.4 C 590.6 369.7 600.4 371.5 612.1 371.5 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="621.0" y="343.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="646.0" y="343.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="671.0" y="343.56" width="18" height="14" rx="3" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="655.0" y="402" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Firewall / Cloud</text>
+<text x="655.0" y="417" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">PAN-OS / Virtual</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">No agent runs on network hardware — modules execute on the control node and speak native protocols</text>
 </svg>

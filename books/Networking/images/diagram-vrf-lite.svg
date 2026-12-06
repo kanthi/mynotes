@@ -1,31 +1,123 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="One switch with two VRFs and overlapping host addresses">
-  <defs>
-    <pattern id="grid-light" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-light)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">VRF-lite · overlapping addresses</text><text x="420" y="52" text-anchor="middle" class="muted">Same numbers · two routing tables</text>
-<rect x="320" y="190" width="200" height="90" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="332" y="202" width="176" height="8" rx="2" fill="#dfe7f0"/><text x="420.0" y="230" text-anchor="middle" class="label">sw</text><text x="420.0" y="248" text-anchor="middle" class="muted">cEOS</text>
-<rect x="40" y="80" width="160" height="70" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="52" y="92" width="136" height="8" rx="2" fill="#dfe7f0"/><text x="120.0" y="120" text-anchor="middle" class="label">h-a1</text><text x="120.0" y="138" text-anchor="middle" class="muted">10.1.1.10</text>
-<rect x="40" y="340" width="160" height="70" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="52" y="352" width="136" height="8" rx="2" fill="#dfe7f0"/><text x="120.0" y="380" text-anchor="middle" class="label">h-a2</text><text x="120.0" y="398" text-anchor="middle" class="muted">10.2.2.10</text>
-<rect x="640" y="80" width="160" height="70" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="652" y="92" width="136" height="8" rx="2" fill="#dfe7f0"/><text x="720.0" y="120" text-anchor="middle" class="label">h-b1</text><text x="720.0" y="138" text-anchor="middle" class="muted">10.1.1.10</text>
-<rect x="640" y="340" width="160" height="70" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="652" y="352" width="136" height="8" rx="2" fill="#dfe7f0"/><text x="720.0" y="380" text-anchor="middle" class="label">h-b2</text><text x="720.0" y="398" text-anchor="middle" class="muted">10.2.2.10</text>
-<path class="link" d="M200,115 L340,210"/>
-<path class="link" d="M200,375 L340,260"/>
-<path class="link" d="M640,115 L500,210"/>
-<path class="link" d="M640,375 L500,260"/>
-<rect x="180" y="160" width="110" height="26" rx="8" fill="#ebe0f4" stroke="#b39bc9"/><text x="235.0" y="177" text-anchor="middle" class="mono">VRF A</text>
-<rect x="540" y="160" width="110" height="26" rx="8" fill="#ebe0f4" stroke="#b39bc9"/><text x="595.0" y="177" text-anchor="middle" class="mono">VRF B</text>
-<text x="420" y="500" text-anchor="middle" class="muted">h-a1 reaches h-a2 · h-a1 does not reach h-b2</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="One switch with two VRFs and overlapping host addresses" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">VRF-Lite: Isolated Routing Tables on One Switch</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Two VRFs allow identical overlapping IPv4 subnets (10.0.0.0/24) without address conflicts</text>
+<path d="M 176 132 H 324" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="191.0" y="96.0" width="118" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="250" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">VRF Red (et1)</text>
+<path d="M 176 268 C 240 268, 280 165, 326 150" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="212.0" y="214.0" width="76" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="250" y="233.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">et2</text>
+<path d="M 496 132 H 644" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="507.5" y="96.0" width="125" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="570" y="115.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">VRF Blue (et3)</text>
+<path d="M 644 268 C 580 268, 540 165, 494 150" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="532.0" y="214.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="570" y="233.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">et4</text>
+<rect x="330" y="96" width="160" height="68" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="340" y="106" width="140" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="348" cy="113" r="2.5" fill="#22c55e"/>
+<circle cx="357" cy="113" r="2.5" fill="#7c3aed"/>
+<rect x="342.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="365.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="388.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="434.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="457.0" y="128" width="21.0" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">VRF-Lite Switch</text>
+<text x="410.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">RIB Red | RIB Blue</text>
+<rect x="40" y="98" width="134" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 40 116 L 40 107 Q 40 98 49 98 L 165 98 Q 174 98 174 107 L 174 116 Z" fill="#e8eef5"/>
+<line x1="40" y1="116" x2="174" y2="116" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="52" cy="107" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="107" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="107" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">VRF Red</text>
+<text x="50" y="147" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.0.0.10/24</text>
+<text x="107.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Red-Host-1</text>
+<text x="107.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">et1</text>
+<rect x="40" y="234" width="134" height="66" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="52" y="245" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="248" x2="57" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="248" x2="62" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="248" x2="67" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="248" x2="72" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="247.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="156" cy="251" r="2.3" fill="#22c55e"/>
+<rect x="52" y="263" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="266" x2="57" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="266" x2="62" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="266" x2="67" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="266" x2="72" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="265.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="156" cy="269" r="2.3" fill="#3b82f6"/>
+<rect x="52" y="281" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="284" x2="57" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="284" x2="62" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="284" x2="67" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="284" x2="72" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="283.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="156" cy="287" r="2.3" fill="#c53030"/>
+<text x="107.0" y="316" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Red-Host-2</text>
+<text x="107.0" y="331" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.0.20/24</text>
+<rect x="646" y="98" width="134" height="66" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 646 116 L 646 107 Q 646 98 655 98 L 771 98 Q 780 98 780 107 L 780 116 Z" fill="#e8eef5"/>
+<line x1="646" y1="116" x2="780" y2="116" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="658" cy="107" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="668" cy="107" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="678" cy="107" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="656" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">VRF Blue</text>
+<text x="656" y="147" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.0.0.10/24</text>
+<text x="713.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Blue-Host-1</text>
+<text x="713.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">et3</text>
+<rect x="646" y="234" width="134" height="66" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="658" y="245" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="248" x2="663" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="248" x2="668" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="248" x2="673" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="248" x2="678" y2="254" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="247.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="251" r="2.3" fill="#22c55e"/>
+<rect x="658" y="263" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="266" x2="663" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="266" x2="668" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="266" x2="673" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="266" x2="678" y2="272" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="265.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="269" r="2.3" fill="#3b82f6"/>
+<rect x="658" y="281" width="110" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="663" y1="284" x2="663" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="668" y1="284" x2="668" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="673" y1="284" x2="673" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="678" y1="284" x2="678" y2="290" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="688" y="283.5" width="60" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="762" cy="287" r="2.3" fill="#3b82c4"/>
+<text x="713.0" y="316" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Blue-Host-2</text>
+<text x="713.0" y="331" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.0.20/24</text>
+<rect x="40" y="344" width="352" height="92" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="54" y="333" width="130" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="119.0" y="347.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">VRF Red</text>
+<text x="62" y="374" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Independent RIB / FIB (Table 100)</text>
+<text x="62" y="392" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">10.0.0.0/24 -&gt; dev et1, et2 (isolated)</text>
+<text x="62" y="411" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Red-Host-1 reaches Red-Host-2 only.</text>
+<rect x="428" y="344" width="352" height="92" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="442" y="333" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="507.0" y="347.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">VRF Blue</text>
+<text x="450" y="374" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Independent RIB / FIB (Table 200)</text>
+<text x="450" y="392" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">10.0.0.0/24 -&gt; dev et3, et4 (isolated)</text>
+<text x="450" y="411" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Identical IPs coexist with zero conflict.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Each VRF maintains its own routing table and ARP cache; traffic cannot cross VRFs without explicit leaking</text>
 </svg>

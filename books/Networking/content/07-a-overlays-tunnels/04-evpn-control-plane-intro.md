@@ -4,271 +4,124 @@ title: EVPN Control-Plane Intro
 
 # EVPN Control-Plane Intro
 
-EVPN (Ethernet VPN) is a **BGP-based control plane** for overlay reachability—most often paired with VXLAN data planes in modern fabrics. This chapter is an **introduction to models and lab reality on free stacks** (FRR EVPN/VXLAN where available, optional SR Linux community). Syntax shifts; objects do not.
+Data-plane flood-and-learn VXLAN (covered in [VXLAN Data Plane](03-vxlan-data-plane.md)) relies on flooding ARP broadcasts and unknown unicast frames across every VTEP to discover where MAC addresses live. **Ethernet VPN (EVPN)**—standardized in [RFC 7432](https://datatracker.ietf.org/doc/html/rfc7432) and extended to VXLAN/NVGRE in [RFC 8365](https://datatracker.ietf.org/doc/html/rfc8365)—replaces data-plane flooding with **Multiprotocol BGP (MP-BGP)** control-plane distribution of MAC, IP, and VTEP reachability.
 
-## Learning goals
+## MP-BGP EVPN Address Family
 
-By the end of this chapter you can:
+EVPN uses a dedicated MP-BGP address family:
 
-- Explain what EVPN advertises versus what VXLAN carries
-- Name core route types at a practical level (2, 3, 5—awareness)
-- Relate RD/RT-style membership ideas to “who joins which VNI”
-- Sketch an FRR EVPN + VXLAN lab and know how to verify BGP EVPN tables
-- Predict failure when underlay OK but EVPN session down
+- **AFI `25`** (L2VPN)
+- **SAFI `70`** (EVPN)
 
-## Why EVPN exists
+Each leaf switch (or host-based VTEP running FRRouting) peers via MP-BGP—typically over eBGP or iBGP route reflectors on the underlay—and exchanges **EVPN Network Layer Reachability Information (NLRI)** routes. Just like L3VPNs, every tenant Layer 2 domain (**MAC-VRF** / EVI) carries:
 
-Data-plane-only VXLAN:
+- **Route Distinguisher (RD)**: A unique 8-byte prefix (commonly `<router-id>:<vni>`) that makes identical MAC/IP addresses in different tenants globally unique inside BGP.
+- **Route Target (RT)**: An 8-byte extended community (commonly `<asn>:<vni>`) controlling which VTEPs import a given route into which local VNI bridge.
+- **Encapsulation Extended Community (`0x08`)**: Signals VXLAN encapsulation (`tunnel-type = 8`) so receiving VTEPs program `bridge fdb` entries with the BGP next-hop as the remote VTEP IP.
 
-- Floods BUM to all peers
-- Learns MAC reactively
-- Scales poorly; slow on moves
+## The Five Core EVPN Route Types
 
-EVPN:
+EVPN defines a single unified NLRI format whose **Route Type** byte determines the payload:
 
-- Distributes MAC/IP bindings and VTEP locations via BGP
-- Reduces unknown flooding (in good designs)
-- Supports L2 and L3 (IRB) services in one framework
+| Type | Name | Primary Purpose |
+| :--- | :--- | :--- |
+| **Type 1** | Ethernet Auto-Discovery (AD) | Multihoming mass withdrawal, aliasing, and split-horizon ([details](04b-evpn-multihoming-esi-df-election.md)) |
+| **Type 2** | MAC/IP Advertisement | Advertises host MACs and optional `/32` or `/128` IPs for unicast forwarding and ARP suppression |
+| **Type 3** | Inclusive Multicast Ethernet Tag (IMET) | Discovers all VTEPs participating in a VNI to build the BUM replication list |
+| **Type 4** | Ethernet Segment (ES) | Discovers multihomed VTEP peers on a shared link and elects the Designated Forwarder |
+| **Type 5** | IP Prefix Route | Advertises external or inter-subnet IP prefixes (`/0`–`/32`, `/0`–`/128`) for L3 routing ([details](04c-evpn-symmetric-irb-and-type5-routes.md)) |
 
-```text
-  BGP EVPN  (control)     VXLAN/GRE/...  (data)
-       │                        │
-       └──── same fabric intent─┘
+### Type 3: Automatic BUM Replication Lists
+
+When a VTEP configures VNI `10010`, it originates a **Type-3 IMET** route containing its VTEP loopback IP (the PMSI Tunnel Attribute with Ingress Replication) and imports Type-3 routes matching the VNI's Route Target. The control plane automatically programs the `00:00:00:00:00:00` flood entries into the VXLAN FDB—eliminating manual `bridge fdb append` commands and underlay PIM multicast.
+
+### Type 2: MAC and MAC+IP Advertisement
+
+When a host (`52:54:00:aa:bb:01`, `10.10.10.11`) attaches to Leaf-1:
+
+1. Leaf-1's local bridge learns the MAC (and snoops ARP/ND to learn the IP).
+2. FRRouting reads the netlink notification and originates a **Type-2** BGP EVPN route containing:
+   - MAC address (`52:54:00:aa:bb:01`)
+   - Optional IP address (`10.10.10.11`)
+   - L2 VNI (`10010`) and optional L3 VNI
+   - Next-hop (`10.0.0.1`, Leaf-1's VTEP IP)
+   - **MAC Mobility** extended community (sequence number)
+3. Leaf-2 imports the Type-2 route and programs `52:54:00:aa:bb:01 dst 10.0.0.1` directly into its kernel VXLAN FDB. Unicast traffic is routed to the exact remote VTEP from the very first packet without unknown-unicast flooding.
+
+## ARP and ND Suppression
+
+Broadcast ARP requests (`Who has 10.10.10.11?`) are a major source of east-west noise in large L2 overlays. Because Type-2 routes carry both the **MAC and IP** of every active host, VTEPs perform **ARP/ND suppression** locally:
+
+1. Host A on Leaf-2 sends an ARP Request for `10.10.10.11`.
+2. Leaf-2 intercepts the ARP frame before encapsulating it into the VXLAN BUM list.
+3. Leaf-2 checks its local EVPN neighbor cache (populated by Leaf-1's Type-2 route) and replies directly to Host A with a proxy ARP Reply containing `52:54:00:aa:bb:01`.
+4. Only if the IP is unknown in the EVPN control plane does Leaf-2 flood the ARP request over Type-3 IMET peers.
+
+On Linux, ARP suppression is enabled per VXLAN port on the bridge via `bridge link set dev vxlan10010 neigh_suppress on`.
+
+## MAC Mobility and Duplicate MAC Detection
+
+When a VM live-migrates from Leaf-1 to Leaf-2, its MAC appears on Leaf-2 while Leaf-1 still holds the old FDB entry. EVPN resolves this deterministically using the **MAC Mobility Extended Community** (`sequence` counter):
+
+- Leaf-1 originally advertised the MAC with `seq=0` (or no mobility community).
+- Leaf-2 sees a local move for a MAC it previously learned remotely, increments the sequence number (`seq=1`), and re-advertises the Type-2 route.
+- Leaf-1 receives `seq=1 > seq=0`, withdraws its stale route, and updates its FDB to point to Leaf-2.
+
+If two hosts accidentally share the same MAC (a configuration loop or spoofing), the sequence number bounces rapidly between Leaf-1 and Leaf-2. EVPN **duplicate MAC detection** freezes the MAC after a threshold (typically 5 moves within 180 seconds in FRR) and logs an operator alert to prevent control-plane churn.
+
+## Linux + FRRouting (FRR) Configuration Example
+
+Configure the Linux VXLAN device with `nolearning` and `neigh_suppress` so FRR owns the control plane:
+
+```bash
+# Create VRF/bridge and VXLAN device for VNI 10010
+ip link add br10010 type bridge
+ip link set br10010 addrgenmode none
+ip link set br10010 up
+
+ip link add vxlan10010 type vxlan \
+  id 10010 \
+  local 10.0.0.1 \
+  dstport 4789 \
+  nolearning
+
+ip link set vxlan10010 master br10010
+ip link set vxlan10010 up
+
+# Disable local flooding of learned MACs and enable proxy ARP/ND suppression
+bridge link set dev vxlan10010 learning off
+bridge link set dev vxlan10010 neigh_suppress on
 ```
 
-## Objects (vendor-agnostic)
-
-| Object | Role |
-|--------|------|
-| **VTEP IP** | Underlay endpoint |
-| **VNI** | L2 segment id in data plane |
-| **MAC-VRF / EVI** | Service instance |
-| **RD** | Disambiguates routes |
-| **RT (route target)** | Import/export membership |
-| **Type-2 route** | MAC (/IP) advertisement |
-| **Type-3 route** | Inclusive multicast / flood tree membership ideas |
-| **Type-5 route** | IP prefix (L3 VPN style overlay) |
-| **IRB / L3 VNI** | Inter-subnet routing in fabric |
-
-You do not need full RFC memorization to operate: **session up → EVPN routes present → data plane VNI up → hosts pass**.
-
-## Control vs data verification split
-
-| Layer | Healthy signs |
-|-------|----------------|
-| Underlay | VTEP loopbacks ping; ECMP present |
-| BGP EVPN | Neighbors Established; AFI/SAFI EVPN negotiated |
-| EVPN RIB | Type-2 for host MACs; correct next-hop VTEP |
-| Data plane | VXLAN encap; host ping; FDB consistent |
-
-## Minimal design story — 2 leaf
+Enable `l2vpn evpn` in `/etc/frr/frr.conf` using BGP unnumbered or loopback peering:
 
 ```text
-   h1--leaf1----spine----leaf2--h2
-         \      underlay     /
-          BGP EVPN (often via spine route-reflector or eBGP unnumbered fabric)
-```
-
-Common free lab patterns:
-
-1. **iBGP EVPN** to a route reflector (spine or dedicated).
-2. **eBGP EVPN** unnumbered on fabric links (advanced; FRR supports variants).
-
-Start with **iBGP + RR** mentally even if your first lab is two leaves peering directly.
-
-## FRR capability note (mid-2026)
-
-FRR continues to expand EVPN/VXLAN integration. Treat the following as **structural config**—verify against your image’s `vtysh` help and docs:
-
-```text
-# daemons: zebra, bgpd, staticd (and platform vxlan integration)
-router bgp 65000
+router bgp 65101
  bgp router-id 10.0.0.1
- neighbor 10.0.0.3 remote-as 65000
- neighbor 10.0.0.3 update-source lo
+ no bgp default ipv4-unicast
+ neighbor SPINE peer-group
+ neighbor SPINE remote-as external
+ neighbor 10.0.0.254 peer-group SPINE
+ neighbor 10.0.0.254 update-source lo
  !
  address-family l2vpn evpn
-  neighbor 10.0.0.3 activate
+  neighbor SPINE activate
   advertise-all-vni
  exit-address-family
-!
-# VNI / bridge mapping is platform-specific:
-# Linux FRR may integrate with kernel bridge/vxlan via zebra
 ```
 
-**Always** confirm with:
+Verify learned EVPN routes and VNI state in `vtysh`:
 
 ```bash
-vtysh -c 'show bgp l2vpn evpn summary'
-vtysh -c 'show bgp l2vpn evpn'
-vtysh -c 'show evpn vni'
-vtysh -c 'show evpn mac vni all'
+sudo vtysh -c "show bgp l2vpn evpn"
+sudo vtysh -c "show evpn vni 10010"
+sudo vtysh -c "show evpn mac vni 10010"
+sudo vtysh -c "show evpn arp-cache vni 10010"
 ```
 
-If a command is missing, your build differs—fall back to kernel VXLAN static (previous chapter) and read FRR release notes.
+## Failure Modes
 
-## Topology sketch (EVPN lab)
-
-```yaml
-name: evpn-intro
-
-topology:
-  nodes:
-    leaf1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/leaf1:/etc/frr
-    leaf2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/leaf2:/etc/frr
-    rr:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/rr:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-
-  links:
-    - endpoints: ["leaf1:eth1", "rr:eth1"]
-    - endpoints: ["leaf2:eth1", "rr:eth2"]
-    - endpoints: ["h1:eth1", "leaf1:eth2"]
-    - endpoints: ["h2:eth1", "leaf2:eth2"]
-```
-
-Underlay: give leaf1/leaf2/rr loopbacks `10.0.0.1/32`, `.2`, `.3` and point-to-point links with static or OSPF so loopbacks mesh. EVPN BGP between leaves and rr using loopbacks.
-
-## RR config idea
-
-```text
-router bgp 65000
- bgp router-id 10.0.0.3
- neighbor 10.0.0.1 remote-as 65000
- neighbor 10.0.0.1 update-source lo
- neighbor 10.0.0.2 remote-as 65000
- neighbor 10.0.0.2 update-source lo
- address-family l2vpn evpn
-  neighbor 10.0.0.1 activate
-  neighbor 10.0.0.1 route-reflector-client
-  neighbor 10.0.0.2 activate
-  neighbor 10.0.0.2 route-reflector-client
- exit-address-family
-```
-
-## Predict → observe → fix drills
-
-### Drill 1 — Session before service
-
-```bash
-docker exec clab-evpn-intro-leaf1 vtysh -c 'show bgp l2vpn evpn summary'
-```
-
-**Predict:** Established to RR.
-**If Idle:** underlay loopback ping, update-source, firewall, daemons.
-
-### Drill 2 — Host MAC appears as EVPN route
-
-```bash
-docker exec clab-evpn-intro-h1 ping -c 2 10.10.10.20
-docker exec clab-evpn-intro-leaf1 vtysh -c 'show bgp l2vpn evpn'
-docker exec clab-evpn-intro-leaf2 vtysh -c 'show evpn mac vni all'
-```
-
-**Predict:** Type-2-like entries; next-hop remote VTEP.
-**Fix:** VNI advertise config, bridge binding, host traffic to trigger learning if required.
-
-### Drill 3 — Kill EVPN, keep underlay
-
-```bash
-docker exec clab-evpn-intro-leaf1 vtysh -c 'conf t' -c 'router bgp 65000' -c 'neighbor 10.0.0.3 shutdown'
-docker exec clab-evpn-intro-h1 ping -c 5 10.10.10.20
-```
-
-**Predict:** underlay pings between leaves still work; overlay host traffic fails or relies on stale/f flood only.
-**Observe:** BGP down, EVPN table ages out.
-**Fix:** `no neighbor … shutdown`.
-
-### Drill 4 — RT mismatch (concept)
-
-If export/import RTs do not match, routes exist on one leaf but are not imported on the other.
-
-**Predict:** `show bgp l2vpn evpn` has routes locally originated but remote missing or not installed.
-**Fix:** align VRF/VNI RT policy.
-
-## L2 VNI vs L3 VNI (awareness)
-
-| Service | Host experience | EVPN idea |
-|---------|-----------------|-----------|
-| L2 VNI | Same subnet two leaves | MAC routes (type-2) |
-| L3 VNI / IRB | Different subnets routed in fabric | Type-5 prefixes + symmetric/asymmetric IRB models |
-
-Do not implement every IRB mode on day one. Get **same-subnet across two leaves** solid first.
-
-## Optional SR Linux community path
-
-Nokia SR Linux is a common Containerlab free/community kind for EVPN-VXLAN labs. Workflow:
-
-1. Underlay eBGP or OSPF
-2. Overlay BGP EVPN
-3. `mac-vrf` / `vxlan-interface` style objects
-
-Map to the same verification split. Use SR Linux documentation for exact CLI; journal the object mapping:
-
-```text
-VNI ↔ vxlan-interface
-MAC-VRF ↔ bridge table
-bgp-evpn ↔ advertisement
-```
-
-## Security / isolation checklist
-
-- VNI allocation authority
-- RT import discipline (no accidental cross-tenant)
-- Underlay ACL optional for UDP/4789 between VTEPs only
-- Control-plane protection on BGP
-
-## What this intro deliberately skips
-
-- Full multihoming Ethernet segments (ESI) deep dive
-- Complex IRB interop matrices
-- Multicast optimized BUM underlays
-- DCI stretch best practices
-
-Those are fabric/scale topics once the skeleton works.
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| EVPN before underlay | Endless BGP down |
-| Wrong AFI/SAFI | Session up but no EVPN |
-| Data plane VNI ≠ advertised | Control OK, ping fail |
-| Treating EVPN as L2 switch only | Miss L3 service models later |
-| No RR scaling plan | Full mesh pain |
-
-## Summary
-
-- EVPN is BGP control for overlay membership and MAC/IP reachability
-- VXLAN (or similar) remains the data plane
-- Verify **underlay → BGP EVPN → EVPN RIB → host data** in order
-- FRR and SR Linux are free-ish paths to practice; check your image’s feature set
-- Master two-leaf same-subnet before IRB gymnastics
-
-Next: **overlay lab**—a single integrated workout combining underlay, VXLAN, and (if available) EVPN verification.
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [EVPN Control Plane for VXLAN](../09-lab-workbook/19-evpn-vxlan.md)
-
+- **Leaving `learning on` on the VXLAN interface**: If kernel data-plane learning remains enabled alongside EVPN, stale data-plane FDB entries can conflict with BGP-programmed entries during VM migrations. Always set `nolearning` on the `vxlan` interface and `learning off` on its bridge port.
+- **RT/RD mismatch across VTEPs**: If Leaf-1 and Leaf-2 derive different Route Targets for VNI `10010` (for example, due to different ASNs with auto-RT `ASN:VNI` in an eBGP fabric), Type-2 and Type-3 routes are rejected on import. Use `advertise-all-vni` with consistent `autort` or explicit `route-target both <rt>` per VNI, and check `show bgp l2vpn evpn route` for unimported routes.
+- **Silent ARP suppression blackholes**: If a host sends traffic using a silent/static IP without ever sending an ARP or GARP packet, the VTEP never learns its IP for Type-2 advertisement, and `neigh_suppress on` may fail to answer. Ensure hosts send GARP on boot or configure `bridge fdb` / static ARP entries for silent appliances.
+- **eBGP next-hop rewriting**: In eBGP spine-leaf topologies, spine route-servers/switches must **not** overwrite `next-hop` to their own IP when reflecting EVPN routes (`neighbor LEAF next-hop-unchanged` in FRR). Otherwise all VXLAN traffic hairpins through the spine's loopback instead of going leaf-to-leaf.

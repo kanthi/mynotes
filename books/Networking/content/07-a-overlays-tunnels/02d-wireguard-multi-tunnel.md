@@ -4,171 +4,144 @@ title: 'WireGuard Multi-Tunnel: AllowedIPs, Policy Routing, Kill Switch'
 
 # WireGuard Multi-Tunnel: AllowedIPs, Policy Routing, Kill Switch
 
-The cryptokey-routing chapter showed one tunnel and one peer. Real laptops and edge routers often run **several** WireGuard interfaces at once: a full-tunnel VPN to work, a split-tunnel to a lab, maybe a site-to-site mesh peer. The hard part is not key exchange. It is **who owns `0.0.0.0/0`**, how **policy routing** and **fwmarks** keep ciphertext off the wrong table, and how a **kill switch** (which is *not* a WireGuard feature) drops plaintext when the tunnel is down.
+Running multiple WireGuard tunnels simultaneously on a single host—for example, a corporate split-tunnel (`wg-corp`), a privacy exit (`wg-exit` with `0.0.0.0/0`), and a site-to-site link (`wg-lab`)—creates immediate routing conflicts if managed naively. Installing two `0.0.0.0/0` default routes in the main routing table breaks connectivity, and `wg-quick`'s automatic `fwmark` rule only works out of the box when a single full-tunnel interface owns the default route. Production multi-tunnel setups require **Policy-Based Routing (PBR)**, **explicit `fwmark` separation**, and a **leak-proof nftables kill switch**.
 
-This chapter makes those three ideas concrete. Lab notes use Debian 13 ideas and `wireguard-tools` **v1.0.20210914** as found on this host; privileged `ip netns` drills need root and are shown as scripts you run on a disposable machine. No packages are installed in the scout sandbox.
+## Why `wg-quick` Collides on Multi-Tunnel Hosts
 
-```bash
-wg version
-ip -V | head -1
-```
+When `wg-quick` sees `AllowedIPs = 0.0.0.0/0`, it performs three actions automatically:
+1. Assigns a routing table number (`Table = 51820` or an auto-allocated table ID).
+2. Adds `0.0.0.0/0 dev wg0 table 51820`.
+3. Installs two `ip rule` entries so all traffic *not* marked with WireGuard's `FwMark` uses table `51820`, while WireGuard's own encrypted outer UDP packets bypass it via `suppress_prefixlength 0`.
 
-```text
-wireguard-tools v1.0.20210914 - https://git.zx2c4.com/wireguard-tools/
-ip utility, iproute2-6.15.0, libbpf 1.5.0
-```
+When you bring up a *second* tunnel with `0.0.0.0/0` or overlapping CIDRs, `wg-quick` creates competing `ip rule` priorities (`32764`, `32765`), or fails to distinguish which application/subnet belongs to which tunnel.
 
-## Learning goals
+> [!TIP]
+> For multi-tunnel hosts, set `Table = off` in `[Interface]` on your WireGuard configs (or use `systemd-networkd` / `ip` commands directly) and manage `ip rule` + routing tables explicitly so tunnel startup order never changes routing behavior.
 
-By the end of this chapter you can:
+## Policy-Based Routing (PBR) Across Multiple Tunnels
 
-- Explain why two peers both listing `AllowedIPs = 0.0.0.0/0` cannot share one routing story without policy routing
-- Set `fwmark` on a WireGuard interface and steer plaintext with `ip rule` / extra tables (the `wg-quick` pattern)
-- Sketch a kill switch as **filter** rules that drop non-marked traffic, not as a WireGuard knob
-- Know when network namespaces ([wireguard.com/netns](https://www.wireguard.com/netns/)) beat classic route hacks
+Suppose a Linux host or gateway has:
+- `eth0`: Physical WAN (`192.0.2.10/24`, gateway `192.0.2.1`)
+- `wg-corp`: Corporate subnets (`10.100.0.0/16`)
+- `wg-exit1`: Full-tunnel exit A (`0.0.0.0/0`) -> Routing Table `101`
+- `wg-exit2`: Full-tunnel exit B (`0.0.0.0/0`) -> Routing Table `102`
 
-## Concepts in one page
+### Step 1: Assign Distinct `FwMark` Values
 
-```text
-  App traffic (no mark) ──► ip rule: lookup table 2468 ──► default dev wg0
-  wg0 UDP ciphertext     ──► socket marked fwmark 1234 ──► main table / ISP
-
-  Second tunnel wg1 with its own mark + table
-  ──► rules choose table by mark, uid, or fwmark from cgroup/VRF
-```
-
-| Piece | Job |
-|-------|-----|
-| `AllowedIPs` | Cryptokey routing: outbound peer selection **and** inbound source filter |
-| Kernel route to `wg0` | Only gets the packet *onto* the interface |
-| `wg set … fwmark` | Marks WireGuard's **own** UDP so policy routing can exempt it from the tunnel default |
-| `ip rule` + custom table | Sends unmarked (or otherwise classified) traffic into the tunnel table |
-| Kill switch | Firewall (`iptables`/`nftables`) drop of traffic that is neither local nor marked for a live tunnel |
-| Netns physical/init split | Alternative full-tunnel design from the WireGuard site — ciphertext socket stays in the "physical" namespace |
-
-## Worked examples
-
-### Case 1: Two tunnels, one default — the collision
+Each WireGuard tunnel's encrypted outer UDP packets must bypass the tunnel's own routing table to reach `eth0`. Give each interface a distinct `FwMark` in `[Interface]`:
 
 ```ini
-# Bad idea on one host without policy routing:
-# /etc/wireguard/wg0.conf  (work VPN)
-[Peer]
-AllowedIPs = 0.0.0.0/0, ::/0
+# /etc/wireguard/wg-exit1.conf
+[Interface]
+PrivateKey = <KEY_1>
+Address = 10.64.0.2/32
+FwMark = 0x101
+Table = off
 
-# /etc/wireguard/wg1.conf  (personal VPN)
 [Peer]
-AllowedIPs = 0.0.0.0/0, ::/0
+PublicKey = <PEER_1>
+Endpoint = 198.51.100.11:51820
+AllowedIPs = 0.0.0.0/0
 ```
 
-Both interfaces claim the entire Internet in cryptokey routing **and** (via `wg-quick`) typically install default routes. Whichever `wg-quick up` ran last wins the default route; the other peer's `AllowedIPs` still claim destinations they will never see. Symptoms: "VPN is up" in `wg show` but traffic leaks to the wrong peer or blackholes.
+```ini
+# /etc/wireguard/wg-exit2.conf
+[Interface]
+PrivateKey = <KEY_2>
+Address = 10.65.0.2/32
+FwMark = 0x102
+Table = off
 
-**Boring fix:** at most **one** peer on a host with `0.0.0.0/0`. Other tunnels get **split** prefixes (`10.0.0.0/8`, `192.0.2.0/24`, …). If you truly need two full tunnels, separate them with **namespaces**, **VRFs**, or **per-uid / per-mark** policy routing — not two defaults in `main`.
+[Peer]
+PublicKey = <PEER_2>
+Endpoint = 203.0.113.22:51820
+AllowedIPs = 0.0.0.0/0
+```
 
-### Case 2: `fwmark` + policy routing (single full tunnel)
+### Step 2: Populate Dedicated Routing Tables and `ip rule`s
 
-This is the improved rule-based pattern from [Routing & Network Namespaces](https://www.wireguard.com/netns/) — the same idea `wg-quick` uses:
+Route corporate subnets in the `main` table (`wg-corp`), route LAN/VLAN `192.168.10.0/24` through `wg-exit1` (table `101`), and route `192.168.20.0/24` through `wg-exit2` (table `102`):
 
 ```bash
-#!/usr/bin/env bash
-# wg-policy-up.sh — docs-faithful sketch (needs root; not run in scout sandbox)
-set -euo pipefail
-# Assume wg0 already has keys/peers; we only add routing policy.
-wg set wg0 fwmark 1234
-ip route add default dev wg0 table 2468
-ip rule add not fwmark 1234 table 2468
-ip rule add table main suppress_prefixlength 0
+# Corporate split tunnel stays in main table
+ip route replace 10.100.0.0/16 dev wg-corp
+
+# Per-tunnel routing tables
+ip route replace default dev wg-exit1 table 101
+ip route replace default dev wg-exit2 table 102
+
+# Ensure WireGuard outer UDP packets (with FwMark) always use main table (WAN)
+ip rule add priority 100 fwmark 0x101 lookup main
+ip rule add priority 101 fwmark 0x102 lookup main
+
+# Keep local/corporate traffic in main table before matching exit rules
+ip rule add priority 200 to 10.100.0.0/16 lookup main
+
+# Policy rules per source subnet
+ip rule add priority 300 from 192.168.10.0/24 lookup 101
+ip rule add priority 301 from 192.168.20.0/24 lookup 102
 ```
 
-| Step | Meaning |
-|------|---------|
-| `fwmark 1234` on `wg0` | Ciphertext UDP from WireGuard carries mark 1234 |
-| `default dev wg0 table 2468` | Tunnel table sends everything into `wg0` |
-| `not fwmark 1234 table 2468` | Plaintext (unmarked) uses the tunnel table |
-| `suppress_prefixlength 0` | Still allow non-default routes from `main` (LAN) for unmarked packets |
-
-Without the mark exemption, tunnel ciphertext would be routed back into `wg0` (routing loop). With it, only application traffic takes the tunnel default.
+Verify packet paths with `ip route get`:
 
 ```bash
-# Tear-down sketch
-ip rule del not fwmark 1234 table 2468 2>/dev/null || true
-ip rule del table main suppress_prefixlength 0 2>/dev/null || true
-ip route flush table 2468 2>/dev/null || true
-wg set wg0 fwmark 0
+ip route get 1.1.1.1 from 192.168.10.50
+ip route get 1.1.1.1 from 192.168.20.50
+ip route get 10.100.5.10 from 192.168.10.50
 ```
 
-**Verification on this scout host:** commands were **not** executed with root. On a lab VM, `wg show wg0` should list `fwmark: 0x4d2`, and `ip rule` should show the two policy lines.
+### Alternative: `cgroup` or `uid` Routing for Local Applications
 
-### Case 3: Multi-tunnel with distinct marks
+On a workstation or server where specific processes (rather than source subnets) must use `wg-exit2`, tag sockets with `nftables` `meta skuid` or `socket cgroupv2` and match `fwmark` in `ip rule`:
+
+```bash
+# Route all traffic from UID 1001 (e.g., backup service) via table 102
+ip rule add priority 310 uidrange 1001-1001 lookup 102
+```
+
+## Leak-Proof Kill Switch with `nftables`
+
+A routing rule alone is **not** a kill switch. If `wg-exit1` is brought down (`ip link del wg-exit1`), `table 101` becomes empty, and `ip rule` **falls through** to the `main` table—silently leaking unencrypted traffic out `eth0`!
+
+A true kill switch enforces two invariants in `nftables`:
+1. **Only** packets carrying WireGuard's `FwMark` (`0x101` / `0x102`)—plus essential LAN/DHCP—are allowed out the physical WAN interface `eth0`.
+2. Any non-marked traffic attempting to egress `eth0` is dropped (or rejected with `icmp-admin-prohibited` so applications fail fast instead of hanging).
 
 ```text
-  wg0 (work)   fwmark 0x10   table 100   rule: from all fwmark 0x10 lookup 100
-  wg1 (lab)    fwmark 0x20   table 200   rule: from all fwmark 0x20 lookup 200
+table inet killswitch {
+    chain output {
+        type filter hook output priority filter; policy drop;
 
-  Mark traffic deliberately:
-    - systemd: IPAccounting / socket marking via nft / cgroup classifiers
-    - "work browser" runs under a unit that sets mark 0x10
-    - default unmarked traffic: either ISP (no kill switch) or drop (kill switch)
+        # Always allow loopback and established connections
+        oifname "lo" accept
+        ct state established,related accept
+
+        # Allow local LAN discovery / DHCP
+        ip daddr { 192.168.0.0/16, 10.0.0.0/8 } accept
+
+        # Allow WireGuard outer encrypted UDP packets (identified by FwMark)
+        meta mark { 0x101, 0x102 } oifname "eth0" accept
+
+        # Allow traffic entering the tunnel interfaces
+        oifname { "wg-corp", "wg-exit1", "wg-exit2" } accept
+
+        # Drop/reject everything else attempting to leak out eth0
+        reject with icmpx type admin-prohibited
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        iifname "eth1" oifname { "wg-corp", "wg-exit1", "wg-exit2" } accept
+    }
+}
 ```
 
-```bash
-# Sketch — two tunnel tables (root; not run here)
-wg set wg0 fwmark 16
-wg set wg1 fwmark 32
-ip route add default dev wg0 table 100
-ip route add default dev wg1 table 200
-ip rule add fwmark 16 table 100
-ip rule add fwmark 32 table 200
-# Exempt each interface's own ciphertext from its tunnel table using
-# "not fwmark <that-iface-mark>" rules, same idea as Case 2.
-```
+> [!CAUTION]
+> **DNS leaks bypass tunnel-only kill switches** if your local stub resolver (`systemd-resolved` on `127.0.0.53`) forwards queries to an ISP DNS server on the local subnet (`192.168.1.1`) or if IPv6 is unconfigured in WireGuard while `eth0` has a global IPv6 address. Always configure tunnel-scoped DNS (`DNS = ...` or `resolvectl dns wg-exit1 ...`) and block non-tunnel IPv6 egress in `nftables` if your VPN only provides IPv4.
 
-`AllowedIPs` on each peer should match the **prefixes you actually send** into that interface. A work VPN peer might get `0.0.0.0/0` *inside table 100 only*; a lab peer gets `10.50.0.0/16` only.
+## Failure Modes in Multi-Tunnel Setups
 
-### Case 4: Kill switch = firewall, not WireGuard
-
-WireGuard has no `KillSwitch=true`. Operators implement "if the tunnel is down, do not leak" with packet filters:
-
-```bash
-# nftables sketch — drop forwarded/output traffic not marked for a tunnel
-# (illustrative; tighten to your iface list and local subnets before use)
-nft add table inet killswitch
-nft add chain inet killswitch output '{ type filter hook output priority 0; policy drop; }'
-nft add rule  inet killswitch output meta mark 16 accept   # work tunnel mark
-nft add rule  inet killswitch output meta mark 32 accept   # lab tunnel mark
-nft add rule  inet killswitch output oifname "lo" accept
-nft add rule  inet killswitch output ip daddr 192.168.0.0/16 accept  # example LAN
-# cipher path: accept UDP to known endpoints OR accept mark that wg sets on socket
-```
-
-When `wg0` goes down, marks never get applied by your classifier → output drops → no ISP leak. Mis-write the LAN exceptions and you lock yourself out of SSH; test on console.
-
-### Case 5: Namespace alternative for "all traffic through one tunnel"
-
-From the official netns guide: move `eth0` into a `physical` namespace, birth `wg0` there, move `wg0` to init, default-route init through `wg0`. Ciphertext UDP stays in `physical`; ordinary processes never see `eth0`. That design **avoids** half of the `main`-table fights and is often cleaner than multiple full tunnels in one namespace. Multiple *simultaneous* full tunnels still want marks, VRFs, or separate netns per tunnel.
-
-## The trap
-
-- Two `AllowedIPs = 0.0.0.0/0` peers without separate policy domains.
-- Forgetting fwmark exemption → mysterious loss of handshake (ciphertext sucked into the tunnel route).
-- Calling `wg-quick` "the kill switch" — `SaveConfig` / `Table=` help routing; leak prevention is firewall policy.
-- Skipping endpoint / LAN exceptions and bricking remote admin access.
-- Treating X marketing ("multi-tunnel + kill switch") as WireGuard core features — they are **operator composition** on top of cryptokey routing.
-
-## The boring rule
-
-One default owner per routing domain; mark ciphertext; steer plaintext with `ip rule`; implement kill switches in `nftables`/`iptables`; prefer netns when the whole host should only speak through one tunnel.
-
-## Try this
-
-1. On a disposable VM, bring up one `wg-quick` full tunnel and `wg show` / `ip rule` / `ip route show table all` to see marks and tables.
-2. Add a second split-tunnel interface with a narrow `AllowedIPs` and ping across both.
-3. Implement a minimal nft output drop policy and prove that stopping `wg-quick` blocks IPv4 to `1.1.1.1` while LAN still works.
-4. Read [wireguard.com/netns](https://www.wireguard.com/netns/) end-to-end and sketch when you would choose netns over fwmark.
-
-## Sources
-
-- [WireGuard](https://www.wireguard.com/) · [Routing & Network Namespaces](https://www.wireguard.com/netns/)
-- `wg(8)`, `wg-quick(8)`, `ip-rule(8)`, `ip-route(8)`
-- Prior chapter in this book: [cryptokey routing and PSK](02b-wireguard-cryptokey-routing-and-psk.md)
-- Inspiration: [CumulusVPN on X](https://x.com/CumulusVPN/status/2109919655305572707) (AllowedIPs fights, policy routing, fwmarks, kill switch as firewall)
+- **Rule Fall-Through on Interface Flap**: Using `ip rule ... lookup 101` without a `blackhole` fallback or `nftables` kill switch leaks traffic to `main` whenever `wg-exit1` goes down. Adding `ip route replace blackhole default metric 9999 table 101` or an `nftables` drop rule prevents fall-through.
+- **Unmarked Local Replies**: When a host receives an incoming SSH connection on `eth0` while a full tunnel is active, return packets default to the tunnel unless an `ip rule` matches the `eth0` source IP (`ip rule add priority 50 from 192.0.2.10 lookup main`) or `connmark` restores the ingress interface mark.
+- **Duplicate `FwMark`**: Sharing the same `FwMark` across two tunnels works if both simply bypass to `main`, but prevents per-tunnel firewall accounting or per-ISP policy routing of the outer UDP stream.

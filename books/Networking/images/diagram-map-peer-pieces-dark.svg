@@ -1,28 +1,93 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" role="img" aria-label="The directory sends peer addresses to East. North and South have separate data connections to East, which verifies each map piece." color-scheme="dark">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="The directory sends peer addresses to East. North and South have separate data connections to East, which verifies each map piece." color-scheme="dark">
 <defs>
-<marker id="forward" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#83bff0"/></marker>
-<marker id="reply" viewBox="0 0 8 8" markerWidth="5" markerHeight="5" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#d4a9ed"/></marker>
-<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#344454" stroke-width=".65"/></pattern>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
 </defs>
-<rect width="760" height="340" rx="12" fill="#182332"/><rect width="760" height="340" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif">
-<text x="27" y="37" text-anchor="start" font-size="22" font-weight="650" fill="#e3edf6">Finding peers and fetching map pieces</text>
-<rect x="280" y="60" width="200" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="380.0" y="88" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">Directory</text>
-<text x="380.0" y="111" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">North and South addresses</text>
-<rect x="26" y="132" width="200" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="126.0" y="160" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">North</text>
-<text x="126.0" y="183" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">Offers pieces 0 and 1</text>
-<rect x="534" y="132" width="200" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="634.0" y="160" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">South</text>
-<text x="634.0" y="183" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">Offers pieces 1 and 2</text>
-<rect x="245" y="240" width="270" height="68" rx="9" fill="#233346" stroke="#839ab1" stroke-width="1.5"/>
-<text x="380.0" y="268" text-anchor="middle" font-size="18" font-weight="650" fill="#e3edf6">East</text>
-<text x="380.0" y="291" text-anchor="middle" font-size="15" font-weight="400" fill="#e3edf6">Checks each piece digest</text>
-<path d="M380 128V237" stroke="#d4a9ed" stroke-width="2.6" fill="none" marker-end="url(#reply)" stroke-dasharray="6 4"/>
-<text x="392" y="169" text-anchor="start" font-size="15" font-weight="600" fill="#d4a9ed">Peer list</text>
-<path d="M126 200V274H241" stroke="#83bff0" stroke-width="2.6" fill="none" marker-end="url(#forward)"/>
-<path d="M634 200V274H519" stroke="#83bff0" stroke-width="2.6" fill="none" marker-end="url(#forward)"/>
-<text x="176" y="258" text-anchor="middle" font-size="15" font-weight="600" fill="#83bff0">Map data</text>
-<text x="577" y="258" text-anchor="middle" font-size="15" font-weight="600" fill="#83bff0">Map data</text>
-</g></svg>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Peer Discovery &amp; Piece Verification</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Directory supplies peer addresses; East fetches pieces and verifies against manifest</text>
+<path d="M 165 234 H 595" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="252.0" y="211.0" width="226" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="365" y="230.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Peer addresses: North, South</text>
+<text x="365" y="244.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">+ Publisher manifest</text>
+<path d="M 420 118 H 525 V 214 H 595" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="411.5" y="102.0" width="197" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="510" y="121.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Data conn 1: pieces A, B</text>
+<path d="M 420 326 H 525 V 254 H 595" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="411.5" y="310.0" width="197" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="510" y="329.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Data conn 2: pieces C, D</text>
+<path d="M 45 206 L 45 262 A 60.0 11 0 0 0 165 262 L 165 206 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 45 225.6 A 60.0 9.35 0 0 0 165 225.6" fill="none" stroke="#475569" stroke-width="1.2"/>
+<path d="M 45 245.2 A 60.0 9.35 0 0 0 165 245.2" fill="none" stroke="#475569" stroke-width="1.2"/>
+<ellipse cx="105.0" cy="206" rx="60.0" ry="11" fill="#363d4a" stroke="#6b7c90" stroke-width="1.6"/>
+<text x="105.0" y="289" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Directory</text>
+<text x="105.0" y="304" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Peer list + manifest</text>
+<rect x="290" y="82" width="130" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="302" y="93" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="96" x2="307" y2="102" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="96" x2="312" y2="102" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="96" x2="317" y2="102" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="96" x2="322" y2="102" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="95.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="99" r="2.3" fill="#4ade80"/>
+<rect x="302" y="111" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="114" x2="307" y2="120" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="114" x2="312" y2="120" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="114" x2="317" y2="120" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="114" x2="322" y2="120" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="113.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="117" r="2.3" fill="#60a5fa"/>
+<rect x="302" y="129" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="132" x2="307" y2="138" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="132" x2="312" y2="138" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="132" x2="317" y2="138" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="132" x2="322" y2="138" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="131.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="135" r="2.3" fill="#60a5fa"/>
+<text x="355.0" y="170" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">North (Peer)</text>
+<text x="355.0" y="185" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Holds pieces A, B</text>
+<rect x="290" y="290" width="130" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="302" y="301" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="304" x2="307" y2="310" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="304" x2="312" y2="310" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="304" x2="317" y2="310" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="304" x2="322" y2="310" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="303.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="307" r="2.3" fill="#4ade80"/>
+<rect x="302" y="319" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="322" x2="307" y2="328" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="322" x2="312" y2="328" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="322" x2="317" y2="328" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="322" x2="322" y2="328" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="321.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="325" r="2.3" fill="#60a5fa"/>
+<rect x="302" y="337" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="307" y1="340" x2="307" y2="346" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="312" y1="340" x2="312" y2="346" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="317" y1="340" x2="317" y2="346" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="322" y1="340" x2="322" y2="346" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="332" y="339.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="402" cy="343" r="2.3" fill="#a78bfa"/>
+<text x="355.0" y="378" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">South (Peer)</text>
+<text x="355.0" y="393" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Holds pieces C, D</text>
+<rect x="595" y="195" width="180" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 595 213 L 595 204 Q 595 195 604 195 L 766 195 Q 775 195 775 204 L 775 213 Z" fill="#363d4a"/>
+<line x1="595" y1="213" x2="775" y2="213" stroke="#475569" stroke-width="0.9"/>
+<circle cx="607" cy="204" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="617" cy="204" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="627" cy="204" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="605" y="229" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">verify(piece, manifest)</text>
+<text x="605" y="244" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">hash == expected -&gt; OK</text>
+<text x="685.0" y="289" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">East (Receiver)</text>
+<text x="685.0" y="304" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Verifies piece hashes</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Control discovery comes from the directory; piece transfers are direct peer-to-peer</text>
+</svg>

@@ -1,24 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="dark" aria-label="A switch sending a router advertisement to a host">
-  <defs>
-    <pattern id="grid-dark" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#1c2129"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-dark)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#3a4452"/>
-  <text x="420" y="34" text-anchor="middle" class="title">Router advertisements</text><text x="420" y="52" text-anchor="middle" class="muted">The host builds an address from the prefix</text>
-<rect x="140" y="190" width="200" height="90" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="152" y="202" width="176" height="8" rx="2" fill="#363d4a"/><text x="240.0" y="230" text-anchor="middle" class="label">sw</text><text x="240.0" y="248" text-anchor="middle" class="muted">2001:db8:10::1/64</text>
-<rect x="500" y="190" width="200" height="90" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/><rect x="512" y="202" width="176" height="8" rx="2" fill="#363d4a"/><text x="600.0" y="230" text-anchor="middle" class="label">h1</text><text x="600.0" y="248" text-anchor="middle" class="muted">SLAAC</text>
-<path class="link" d="M340,235 L500,235"/>
-<rect x="300" y="140" width="240" height="26" rx="8" fill="#332a42" stroke="#8b7aa8"/><text x="420.0" y="157" text-anchor="middle" class="mono">RA prefix 2001:db8:10::/64</text>
-<text x="420" y="500" text-anchor="middle" class="muted">No address is typed on the host</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="A switch sending a router advertisement to a host" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">IPv6 SLAAC: Router Advertisement Autoconfiguration</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">cEOS switch advertises 2001:db8:10::/64 on VLAN 10; Alpine host derives its IPv6 address &amp; default route</text>
+<path d="M 236 148 H 564" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="244.0" y="99.0" width="312" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="400" y="118.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">ICMPv6 Router Advertisement (Type 134)</text>
+<text x="400" y="132.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Prefix: 2001:db8:10::/64 · Gw: fe80::...</text>
+<path d="M 564 182 H 236" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-blue)"/>
+<rect x="283.5" y="186.0" width="233" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="400" y="205.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Router Solicitation (ff02::2)</text>
+<rect x="72" y="130" width="164" height="70" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="82" y="140" width="144" height="14" rx="3" fill="#363d4a"/>
+<circle cx="90" cy="147" r="2.5" fill="#4ade80"/>
+<circle cx="99" cy="147" r="2.5" fill="#60a5fa"/>
+<rect x="84.0" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="107.7" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="131.3" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="155.0" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="178.7" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="202.3" y="162" width="21.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="154.0" y="216" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">sw (cEOS · Vlan10)</text>
+<text x="154.0" y="231" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">2001:db8:10::1/64 · RA 4s</text>
+<rect x="564" y="126" width="184" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 564 144 L 564 135 Q 564 126 573 126 L 739 126 Q 748 126 748 135 L 748 144 Z" fill="#363d4a"/>
+<line x1="564" y1="144" x2="748" y2="144" stroke="#475569" stroke-width="0.9"/>
+<circle cx="576" cy="135" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="586" cy="135" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="596" cy="135" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="574" y="160" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">accept_ra=2</text>
+<text x="574" y="175" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">autoconf=1</text>
+<text x="574" y="190" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">no static IP</text>
+<text x="656.0" y="218" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">h1 (Alpine Linux)</text>
+<text x="656.0" y="233" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">eth1 · SLAAC /64</text>
+<rect x="54" y="282" width="344" height="112" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="68" y="271" width="190" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="163.0" y="285.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">SWITCH CONFIG (VLAN 10)</text>
+<text x="76" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">ipv6 unicast-routing</text>
+<text x="76" y="330" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">ipv6 nd ra interval 4</text>
+<text x="76" y="349" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Sends periodic RAs with /64 prefix and</text>
+<text x="76" y="364" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">router lifetime on Ethernet1 (VLAN 10).</text>
+<rect x="422" y="282" width="344" height="112" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="436" y="271" width="176" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="524.0" y="285.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">HOST RESULT (h1 eth1)</text>
+<text x="444" y="312" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">2001:db8:10::&lt;IID&gt;/64</text>
+<text x="444" y="330" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">default via fe80::&lt;sw-ll&gt; dev eth1</text>
+<text x="444" y="349" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Runs DAD before marking address preferred;</text>
+<text x="444" y="364" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">retains address until lifetime expires.</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Stopping RAs leaves the host&#x27;s SLAAC address valid until its preferred and valid lifetimes expire</text>
 </svg>

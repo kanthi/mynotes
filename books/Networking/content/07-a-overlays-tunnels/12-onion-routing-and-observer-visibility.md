@@ -1,45 +1,90 @@
 # Onion Routing and Observer Visibility
 
-A library patron reads a public HTTPS catalog through Tor. The access network sees a connection from the patron's device. The catalog sees a connection arrive from a Tor exit. The patron sees the catalog's certificate and page. These observations describe one visit from three positions. Privacy here depends on which observations a party can combine.
+Standard encrypted tunnels (WireGuard, IPsec, TLS) protect **payload confidentiality and integrity**, but they do not hide **who is talking to whom**. Any passive observer on the transit path—an ISP, Wi-Fi operator, or autonomous system—sees both the client's source IP and the destination server's IP in plaintext outer headers.
 
-## A circuit to a public website
+**Onion routing** (implemented in production by **Tor**) separates *identity* from *destination* by building a multi-hop **circuit** of independent relays, wrapping each packet in nested layers of encryption so that **no single relay knows both the client IP and the final destination**.
 
-For an ordinary connection to the public Internet, a Tor client typically builds a circuit through a guard, a middle relay, and an exit. The underlying Internet still routes traffic between adjacent participants. A Tor circuit is an overlay path maintained by the relays. An ordinary IP traceroute toward the catalog describes a different mechanism and cannot list those circuit roles. [Tor protocol overview](https://spec.torproject.org/intro/index.html) · [Tor relay roles](https://community.torproject.org/relay/types-of-relays/)
+## Multi-Hop Circuit Construction and Layer Peeling
+
+A standard Tor exit circuit selects three relays from the signed network consensus:
+
+1. **Guard (Entry) Relay**: Knows the client's real IP address, because it accepts the direct TCP/TLS connection from the client, but sees only an encrypted cell destined for the Middle relay.
+2. **Middle Relay**: Knows only the Guard's IP and the Exit's IP. It cannot identify either the client or the destination server.
+3. **Exit Relay**: Peels the final encryption layer, sees the destination IP/port (and plaintext if the application is not using HTTPS/TLS), and opens the outbound connection—without knowing which client initiated it.
 
 ![A client reaches a public HTTPS site through a guard, middle, and exit. The guard observes the client connection and the site observes the exit connection.](../../images/diagram-onion-circuit.svg)
 
-The client establishes cryptographic state with each relay as it extends the circuit. For outbound relay data, it applies layers so the guard can process its own layer and forward the remainder. The middle does likewise. The exit processes the final circuit layer and opens a connection toward the public service. In the reverse direction the relays add their circuit protection and the client removes the layers. Each relay maintains state for its part of the circuit. No individual relay needs a list of every participant.
+### Telescopic Key Exchange (`ntor`)
 
-A browser's HTTPS session runs across that path. TLS authenticates the catalog to the browser and protects the request path, headers, and response body between TLS endpoints. The exit connects to the destination and can observe the destination and traffic pattern. With unencrypted HTTP it could also read the request and response. With HTTPS, the catalog itself can still read and log the request after terminating TLS.
+The client does not hand all three keys to the Guard at once. Instead, it builds the circuit **telescopically**, one hop at a time, using ephemeral Curve25519 key exchange (`ntor`):
 
-## Fill in the observation table
+1. Client establishes a TLS connection to the **Guard** and performs an `ntor` handshake to derive shared symmetric key $K_1$.
+2. Client sends an `EXTEND2` cell encrypted under $K_1$, asking the Guard to connect to the **Middle** relay and forward the client's `ntor` handshake. The Middle relay responds, and the client derives $K_2$ directly with the Middle relay—the Guard never sees $K_2$.
+3. Client sends another `EXTEND2` cell encrypted under $K_1$ then $K_2$ to extend to the **Exit** relay, deriving $K_3$.
 
-Assume an ordinary three-relay exit circuit, an HTTPS site without a client login, and observers acting independently. The table describes direct observations available at each position. It makes no assumption that an observer is incapable of inference.
+All traffic travels in **fixed-size 514-byte cells** (or 512-byte in legacy v3 link protocols) so packet-size analysis cannot trivially distinguish handshake cells from HTTP data cells.
 
-| Position | Direct observation | Information needed for a stronger attribution |
-|---|---|---|
-| Patron's access network | Client IP, guard IP, traffic times and volumes | A link from that connection to the selected catalog |
-| Guard | Incoming client connection and next relay | Knowledge of the final destination for this stream |
-| Middle | Adjacent relays and circuit traffic | Both client and destination context |
-| Exit | Preceding relay, destination connection, traffic times and volumes | An independent link to the patron's device or identity |
-| Catalog's HTTPS endpoint | Exit IP, HTTP request, cookies, and any submitted identity | Evidence tying the browser to the patron if the request carries no identifying state |
+## What Each Observer Can See
 
-Now change one condition. The patron signs in with a named library account. The source address in the catalog's access log can stay the same while the application now knows whose account is reading. Change a different condition and give an observer records from both ends of the path. Similar timing and volume patterns can support correlation. The separation achieved against a single relay does not guarantee anonymity against this observer.
+Assuming the client visits `https://example.com` over Tor (end-to-end TLS inside the onion circuit):
 
-## What changes for an onion service?
+| Observer | Client IP? | Destination IP / SNI? | Application Payload? |
+| :--- | :--- | :--- | :--- |
+| **Local ISP / Wi-Fi** | **Yes** | No (sees only Guard IP) | No |
+| **Guard Relay** | **Yes** | No (sees only Middle IP) | No |
+| **Middle Relay** | No (sees Guard) | No (sees Exit) | No |
+| **Exit Relay** | No (sees Middle) | **Yes** (DNS/IP/SNI) | **No** if HTTPS; **Yes** if HTTP |
+| **Destination Server** | No (sees Exit IP) | **Yes** (itself) | **Yes** (terminates TLS) |
 
-An onion service offers a service within Tor. Its onion address is tied to the service's public identity key. For a v3 address, the encoded name contains the public key, a checksum, and a version byte. The client must still obtain the intended address through a trustworthy channel. A cryptographically valid address can belong to somebody else. [Onion service overview](https://community.torproject.org/onion-services/overview/)
+> [!WARNING]
+> **Onion routing does not replace end-to-end TLS.** A malicious Exit relay can inspect, inject, or modify **unencrypted HTTP** traffic, perform SSL-stripping attacks, or log DNS queries. Always verify HTTPS (or use `.onion` services, which are end-to-end authenticated and encrypted).
+
+## Onion Services (`.onion`) and the Rendezvous Protocol
+
+When a user connects to a `.onion` address (v3 Onion Services), **neither the client nor the server leaves the Tor network**, and **no Exit relay is used**. A v3 `.onion` address is literally the base32 encoding of the service's 32-byte Ed25519 public identity key (plus a version byte and checksum), making the address **self-authenticating** without external Certificate Authorities or DNS.
 
 ![An introduction passes through the introduction point. Two separate circuits joined at the rendezvous relay carry the resulting application stream in both directions.](../../images/diagram-onion-service-rendezvous.svg)
 
-The service maintains circuits to introduction points and publishes a signed descriptor that lets clients find them. A client selects a rendezvous relay and sends an introduction through one of the advertised points. The service builds its own circuit to the rendezvous relay. The relay joins the two sides and forwards protected traffic. There is no exit connection from the rendezvous relay to a public origin server. The introduction point helps set up contact and does not carry the resulting application stream.
+The 6-step **Rendezvous Protocol** keeps both client IP and server IP hidden:
 
-The term *dark web* often refers to sites intentionally reachable through systems such as onion services. A public HTTPS site visited through a Tor exit remains a public HTTPS site. A password-protected page or an unindexed company wiki can run on ordinary web infrastructure. Search visibility, application access control, and the network path answer different questions.
+1. **Service publishes descriptor**: The onion service builds circuits to several **Introduction Points** and uploads a signed descriptor (encrypted with its `.onion` public key) to the Tor **HSDir** (Hidden Service Directory) hash ring.
+2. **Client fetches descriptor**: The client hashes the `.onion` address, retrieves the descriptor from the HSDir, and learns the service's Introduction Points.
+3. **Client builds Rendezvous circuit**: The client picks a random relay as a **Rendezvous Point (RP)**, builds a 3-hop circuit to it, and sends a one-time `rendezvous_cookie`.
+4. **Client sends `INTRODUCE2` cell**: Through a separate circuit to one of the service's Introduction Points, the client sends an encrypted `INTRODUCE2` message containing the Rendezvous Point's address, the `rendezvous_cookie`, and the client's `ntor` handshake half.
+5. **Service connects to Rendezvous Point**: The service builds its own 3-hop circuit to the Rendezvous Point and presents the `rendezvous_cookie` plus its `ntor` response.
+6. **End-to-end stream**: The Rendezvous Point splices the two 3-hop circuits together (6 hops total). Client and service derive a shared end-to-end session key—not even the Rendezvous Point can decrypt the application stream.
 
-## Compare the observation with a VPN
+## Verifying and Observing Tor Circuits Locally
 
-Suppose the patron instead uses a conventional single-provider VPN with all catalog traffic routed through it. The access network sees a connection to the VPN gateway. The provider can associate the incoming connection with traffic it forwards toward the catalog, and the catalog sees the provider's egress address. HTTPS still protects the content on the path to the catalog. Tor distributes the entry and exit roles across a circuit. In both designs, a signed-in account, persistent application identifier, or endpoint log can identify the session at the application layer.
+You can inspect live Tor circuits and stream attachments on a Linux host running `tor` (with `ControlPort 9051` and `CookieAuthentication 1` enabled in `/etc/tor/torrc`):
 
-As a final exercise, a catalog operator finds two requests from the same exit IP, one authenticated and one anonymous. What can the operator conclude? Both arrived from that exit address, and one supplied a valid account credential. Multiple users can share an exit. Attributing the other request to the account requires additional evidence, such as a common session identifier. This is the same distinction between a network observation and a user identity that matters behind carrier NATs and corporate proxies.
+```bash
+# Query active circuits via Tor's control socket (requires cookie auth or nyx)
+sudo -u debian-tor python3 -c '
+import socket
+with open("/run/tor/control.authcookie", "rb") as f:
+    cookie = f.read().hex()
+s = socket.create_connection(("127.0.0.1", 9051))
+s.sendall(f"AUTHENTICATE {cookie}\r\nGETINFO circuit-status\r\nQUIT\r\n".encode())
+print(s.recv(8192).decode())
+'
+```
 
-For the single-provider case, see [site tunnels](02-site-tunnels.md). For the visibility of fields after each decryption step, see [keys and encryption boundaries](../06-policy-qos-hardening/12-keys-identities-and-encryption-boundaries.md).
+Typical output shows 3-hop `BUILT` circuits with relay fingerprints and nicknames, plus `HS_CLIENT_REND` circuits when accessing `.onion` services:
+
+```text
+250+circuit-status=
+14 BUILT $FINGERPRINT1~GuardRelay,$FINGERPRINT2~MidRelay,$FINGERPRINT3~ExitRelay BUILD_FLAGS=NEED_CAPACITY PURPOSE=GENERAL
+18 BUILT $FINGERPRINT1~GuardRelay,$FINGERPRINT4~MidRelay2,$FINGERPRINT5~RendPoint PURPOSE=HS_CLIENT_REND
+```
+
+Notice that both circuits start with the **same Guard** (`$FINGERPRINT1~GuardRelay`). Tor pins a persistent Guard for 2–3 months specifically to defend against **predecessor attacks**—if a client picked a fresh random entry relay for every circuit, the probability of eventually picking an attacker-controlled entry *and* exit simultaneously would approach 1 over time.
+
+## Threat Model Limits and Failure Modes
+
+1. **Global Passive Adversary (Timing Correlation)**: Tor is a *low-latency* anonymity network; it does **not** add large artificial delays or cover traffic. An adversary able to observe traffic entering the **Guard** and traffic leaving the **Exit** (or arriving at the destination server) simultaneously can correlate packet bursts and inter-packet timing to deanonymize the flow.
+2. **Application-Layer Leaks (DNS / WebRTC / Clock Skew)**: Routing TCP through a local SOCKS5 proxy (`127.0.0.1:9050`) does not protect an application if it resolves hostnames via the host's UDP/53 resolver before connecting. Always use `socks5h://` (remote DNS resolution via Tor) rather than `socks5://`:
+   ```bash
+   curl --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
+   ```
+3. **Exit Node Blacklisting and Captchas**: Because a small pool of Exit relays originates traffic for millions of users, many CDNs rate-limit or block Exit IPs. `.onion` services bypass Exit relays entirely and avoid this bottleneck.

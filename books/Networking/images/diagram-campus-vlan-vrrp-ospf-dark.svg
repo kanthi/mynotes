@@ -1,123 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 560" role="img" color-scheme="dark" aria-label="Campus lab with core router R1, distribution routers D1 and D2, access bridges S1 and S2, and four hosts on VLAN 10 and VLAN 20">
-  <defs>
-    <pattern id="grid-campus-dark" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .canvas { fill: #1c2129; }
-      .frame { fill: none; stroke: #3a4452; }
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.6; }
-      .slot { fill: #363d4a; }
-      .bubble { fill: #332a42; stroke: #8b7aa8; stroke-width: 1; }
-    </style>
-  </defs>
-  <rect class="canvas" width="840" height="560" rx="16"/>
-  <rect width="840" height="560" rx="16" fill="url(#grid-campus-dark)"/>
-  <rect class="frame" x="8" y="8" width="824" height="544" rx="12"/>
-
-  <text x="420" y="34" text-anchor="middle" class="title">Campus lab · two VLANs, split VRRP, OSPF core</text>
-  <text x="420" y="52" text-anchor="middle" class="muted">FRR core and distribution · Linux access bridges · one bridge domain per VLAN</text>
-
-  <path class="link" d="M420,118 L175,168"/>
-  <path class="link" d="M420,118 L665,168"/>
-  <path class="link" d="M175,238 L175,318"/>
-  <path class="link" d="M665,238 L665,318"/>
-  <path class="link" d="M230,210 L610,340"/>
-  <path class="link" d="M610,210 L230,340"/>
-
-  <g>
-    <rect class="node" x="340" y="64" width="160" height="54" rx="10"/>
-    <rect class="slot" x="352" y="76" width="136" height="8" rx="2"/>
-    <rect class="slot" x="352" y="90" width="136" height="8" rx="2"/>
-  </g>
-  <text x="420" y="112" text-anchor="middle" class="label">R1</text>
-
-  <g>
-    <rect class="node" x="90" y="168" width="170" height="70" rx="10"/>
-    <rect class="slot" x="102" y="180" width="146" height="8" rx="2"/>
-    <rect class="slot" x="102" y="194" width="146" height="8" rx="2"/>
-  </g>
-  <text x="175" y="220" text-anchor="middle" class="label">D1</text>
-  <text x="175" y="234" text-anchor="middle" class="muted">VLAN 10 master</text>
-
-  <g>
-    <rect class="node" x="580" y="168" width="170" height="70" rx="10"/>
-    <rect class="slot" x="592" y="180" width="146" height="8" rx="2"/>
-    <rect class="slot" x="592" y="194" width="146" height="8" rx="2"/>
-  </g>
-  <text x="665" y="220" text-anchor="middle" class="label">D2</text>
-  <text x="665" y="234" text-anchor="middle" class="muted">VLAN 20 master</text>
-
-  <g>
-    <rect class="bubble" x="250" y="128" width="108" height="28" rx="8"/>
-  </g>
-  <text x="304" y="146" text-anchor="middle" class="mono">10.1.0.0/30</text>
-
-  <g>
-    <rect class="bubble" x="482" y="128" width="108" height="28" rx="8"/>
-  </g>
-  <text x="536" y="146" text-anchor="middle" class="mono">10.1.0.4/30</text>
-
-  <g>
-    <rect class="node" x="90" y="318" width="170" height="58" rx="10"/>
-    <rect class="slot" x="102" y="330" width="146" height="8" rx="2"/>
-  </g>
-  <text x="175" y="356" text-anchor="middle" class="label">S1</text>
-  <text x="175" y="370" text-anchor="middle" class="muted">bridge · VLAN 10</text>
-
-  <g>
-    <rect class="node" x="580" y="318" width="170" height="58" rx="10"/>
-    <rect class="slot" x="592" y="330" width="146" height="8" rx="2"/>
-  </g>
-  <text x="665" y="356" text-anchor="middle" class="label">S2</text>
-  <text x="665" y="370" text-anchor="middle" class="muted">bridge · VLAN 20</text>
-
-  <g>
-    <rect class="bubble" x="366" y="250" width="108" height="36" rx="8"/>
-  </g>
-  <text x="420" y="265" text-anchor="middle" class="mono">172.16.10.0/24</text>
-  <text x="420" y="278" text-anchor="middle" class="mono">VIP .254</text>
-
-  <g>
-    <rect class="bubble" x="366" y="292" width="108" height="36" rx="8"/>
-  </g>
-  <text x="420" y="307" text-anchor="middle" class="mono">172.16.20.0/24</text>
-  <text x="420" y="320" text-anchor="middle" class="mono">VIP .254</text>
-
-  <path class="link" d="M130,376 L80,448"/>
-  <path class="link" d="M220,376 L270,448"/>
-  <path class="link" d="M620,376 L570,448"/>
-  <path class="link" d="M710,376 L760,448"/>
-
-  <g>
-    <rect class="node" x="30" y="448" width="100" height="48" rx="8"/>
-  </g>
-  <text x="80" y="468" text-anchor="middle" class="label">H1</text>
-  <text x="80" y="484" text-anchor="middle" class="mono">.6</text>
-
-  <g>
-    <rect class="node" x="220" y="448" width="100" height="48" rx="8"/>
-  </g>
-  <text x="270" y="468" text-anchor="middle" class="label">H4</text>
-  <text x="270" y="484" text-anchor="middle" class="mono">.9</text>
-
-  <g>
-    <rect class="node" x="520" y="448" width="100" height="48" rx="8"/>
-  </g>
-  <text x="570" y="468" text-anchor="middle" class="label">H2</text>
-  <text x="570" y="484" text-anchor="middle" class="mono">.7</text>
-
-  <g>
-    <rect class="node" x="710" y="448" width="100" height="48" rx="8"/>
-  </g>
-  <text x="760" y="468" text-anchor="middle" class="label">H3</text>
-  <text x="760" y="484" text-anchor="middle" class="mono">.8</text>
-
-  <text x="420" y="528" text-anchor="middle" class="muted">OSPF on R1–D1 and R1–D2 · VLAN interfaces passive · hosts default to the VRRP VIP</text>
-  <text x="420" y="546" text-anchor="middle" class="muted">H1 and H4 share VLAN 10 · H2 and H3 share VLAN 20 · no trunk square, so no L2 loop</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Campus lab with core router R1, distribution routers D1 and D2, access bridges S1 and S2, and four hosts on VLAN 10 and VLAN 20" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Campus Lab: VLANs, VRRP &amp; OSPF</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Core router R1, redundant distribution D1/D2 with split VRRP masters, access S1/S2, and hosts</text>
+<path d="M 380 164 L 250 182" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="267.0" y="156.0" width="76" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="305" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">OSPF</text>
+<path d="M 440 164 L 570 182" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="477.0" y="156.0" width="76" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="515" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">OSPF</text>
+<path d="M 310 210 H 510" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="354.5" y="194.0" width="111" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="410" y="213.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">VRRP + Trunk</text>
+<path d="M 250 278 V 292" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 570 278 V 292" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 285 278 L 535 292" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 535 278 L 285 292" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<path d="M 225 384 L 145 402" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 275 384 L 315 402" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 545 384 L 505 402" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 595 384 L 675 402" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="352" y="66" width="116" height="56" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="94.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 398.0 94.0 H 422.0 M 410.0 82.0 V 106.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="366" cy="78" r="2.2" fill="#4ade80"/>
+<circle cx="374" cy="78" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="138" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">R1 (Core)</text>
+<text x="410.0" y="153" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">OSPF Area 0</text>
+<rect x="190" y="182" width="120" height="54" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="250.0" cy="209.0" r="22" fill="#363d4a" stroke="#60a5fa" stroke-width="1.4"/>
+<path d="M 238.0 209.0 H 262.0 M 250.0 197.0 V 221.0" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="204" cy="194" r="2.2" fill="#4ade80"/>
+<circle cx="212" cy="194" r="2.2" fill="#60a5fa"/>
+<text x="250.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">D1 (Dist)</text>
+<text x="250.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VRRP Master V10</text>
+<rect x="510" y="182" width="120" height="54" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="570.0" cy="209.0" r="22" fill="#363d4a" stroke="#4ade80" stroke-width="1.4"/>
+<path d="M 558.0 209.0 H 582.0 M 570.0 197.0 V 221.0" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="524" cy="194" r="2.2" fill="#4ade80"/>
+<circle cx="532" cy="194" r="2.2" fill="#60a5fa"/>
+<text x="570.0" y="252" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">D2 (Dist)</text>
+<text x="570.0" y="267" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VRRP Master V20</text>
+<rect x="190" y="292" width="120" height="50" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="200" y="302" width="100" height="14" rx="3" fill="#363d4a"/>
+<circle cx="208" cy="309" r="2.5" fill="#4ade80"/>
+<circle cx="217" cy="309" r="2.5" fill="#60a5fa"/>
+<rect x="202.0" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="218.3" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="234.7" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="251.0" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="267.3" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="283.7" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="250.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">S1 (Access)</text>
+<text x="250.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Trunk 10,20</text>
+<rect x="510" y="292" width="120" height="50" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="520" y="302" width="100" height="14" rx="3" fill="#363d4a"/>
+<circle cx="528" cy="309" r="2.5" fill="#4ade80"/>
+<circle cx="537" cy="309" r="2.5" fill="#4ade80"/>
+<rect x="522.0" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="538.3" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="554.7" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="571.0" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="587.3" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="603.7" y="324" width="14.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="570.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">S2 (Access)</text>
+<text x="570.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Trunk 10,20</text>
+<rect x="85" y="402" width="120" height="36" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.3"/>
+<text x="145" y="424" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600" fill="#e8eef5">h1a · VLAN 10</text>
+<rect x="255" y="402" width="120" height="36" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="315" y="424" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600" fill="#e8eef5">h1b · VLAN 20</text>
+<rect x="445" y="402" width="120" height="36" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.3"/>
+<text x="505" y="424" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600" fill="#e8eef5">h2a · VLAN 10</text>
+<rect x="615" y="402" width="120" height="36" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.3"/>
+<text x="675" y="424" text-anchor="middle" font-family="'IBM Plex Mono', monospace" font-size="10.5" font-weight="600" fill="#e8eef5">h2b · VLAN 20</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Split VRRP masters (D1 for VLAN 10, D2 for VLAN 20) load-balance traffic across OSPF uplinks</text>
 </svg>

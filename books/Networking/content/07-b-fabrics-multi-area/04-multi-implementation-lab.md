@@ -4,253 +4,227 @@ title: Multi-Implementation Lab
 
 # Multi-Implementation Lab
 
-Vendor-agnostic skill means the **same design** survives different CLIs. This capstone-style lab mixes **FRR, Linux endpoints, and optional Nokia SR Linux (community)** in one Containerlab topology (mid-2026 free/community images only).
+Running a single routing implementation in a lab hides protocol ambiguities, default-timer mismatches, and vendor-specific forwarding quirks that only surface when two stacks peer in production. A multi-implementation Clos lab—combining FRRouting (FRR), Arista cEOS, Nokia SR Linux, and Linux kernel hosts inside Containerlab—forces every BGP capability, EVPN route-type encoding, MTU assumption, and ECMP hash to interoperate across independent codebases.
 
-## Learning goals
+## Why Single-Vendor Labs Miss Production Bugs
 
-By the end of this chapter you can:
+Protocol RFCs leave critical operational defaults and edge-case behaviors unspecified or optional. When every node in a testbed runs the same binary, both sides share identical interpretations of ambiguous fields:
 
-- Run a leaf-spine underlay with heterogeneous leaf implementations
-- Map show-command dialects to the same verification questions
-- Keep addressing, ASN, and success metrics identical across nodes
-- Document differences without abandoning models
-- Produce a multi-NOS lab report
+- **ASN and router-ID tie-breaking**: FRR's `datacenter` profile vs. Arista EOS vs. Nokia SR Linux handle eBGP `allowas-in`, `as-override`, and `bgp bestpath as-path multipath-relax` differently by default.
+- **RFC 8950 / RFC 5549 capability negotiation**: Some NOS images require explicit `extended-nexthop` activation per address family, while others negotiate it implicitly when peering over IPv6 link-local addresses.
+- **EVPN Type-2 and Type-5 route attributes**: Route Distinguisher (RD) auto-derivation, MAC mobility extended communities, and symmetric IRB router-MAC (`rmac`) propagation vary across NOS control planes.
+- **Control-plane vs. data-plane MTU**: Linux `veth` pairs default to 1500 bytes, whereas cEOS and SR Linux virtual forwarding planes may enforce 9216-byte or 1500-byte limits differently on VXLAN-encapsulated frames.
 
-## Design principle
+> [!IMPORTANT]
+> Always test failover, graceful restart, and route-reflector or spine reload across at least two distinct NOS implementations before promoting a fabric design to production.
 
-```text
-Same:
-  - topology roles (spine/leaf/host)
-  - ASNs / areas / loopbacks
-  - prefixes advertised
-  - failure drills
+## Reference Multi-Vendor Clos Topology
 
-Different:
-  - config language
-  - show syntax
-  - feature knobs names
-```
+A compact 2-spine, 2-leaf, 2-host fabric is sufficient to exercise multi-implementation eBGP unnumbered, EVPN-VXLAN, and ECMP hashing without exhausting workstation RAM:
 
-If behavior diverges, **stop and explain** (bug, knobs, or design mismatch)—do not “fix it” with silent statics on one leaf only.
+| Role | Node Name | NOS / Image | ASN | Loopback0 |
+| :--- | :--- | :--- | :--- | :--- |
+| Spine 1 | `spine1` | Nokia SR Linux (`ghcr.io/nokia/srlinux`) | `65100` | `10.255.0.1/32` |
+| Spine 2 | `spine2` | FRRouting (`quay.io/frrouting/frr:10.2.1`) | `65100` | `10.255.0.2/32` |
+| Leaf 1 | `leaf1` | Arista cEOS (`ceos:4.33.1F`) | `65101` | `10.255.1.1/32` |
+| Leaf 2 | `leaf2` | FRRouting (`quay.io/frrouting/frr:10.2.1`) | `65102` | `10.255.1.2/32` |
+| Host 1 | `host1` | Alpine Linux (`alpine:3.21`) | — | `10.10.1.10/24` |
+| Host 2 | `host2` | Alpine Linux (`alpine:3.21`) | — | `10.10.2.10/24` |
 
-## Recommended topology
+### Containerlab Topology Definition
 
-```text
-           s1 (FRR)     s2 (FRR)
-           /    \       /    \
-          /      \     /      \
-   l1 (FRR)      l2 (SR Linux community OR FRR)
-      |                 |
-     h1                h2
-```
-
-If SR Linux image pull is unavailable, run **l2 as FRR** and still complete the dual-leaf discipline—or use VyOS/SONiC community kinds if present in your Containerlab kind list. The **process** matters.
-
-## Addressing / ASN (fixed)
-
-| Node | Kind | lo | ASN |
-|------|------|-----|-----|
-| s1 | FRR | 10.0.0.1/32 | 65100 |
-| s2 | FRR | 10.0.0.2/32 | 65100 |
-| l1 | FRR | 10.0.0.11/32 | 65101 |
-| l2 | SR Linux or FRR | 10.0.0.12/32 | 65102 |
-| h1 | Alpine | 192.168.1.10/24 | — |
-| h2 | Alpine | 192.168.2.10/24 | — |
-
-Fabric links: same `/30` map as Clos chapter.
-
-## Topology YAML (FRR + optional srl)
+Save the following topology as `multi-nos-clos.clab.yml`. It wires `spine1` (SR Linux) and `spine2` (FRR) to `leaf1` (cEOS) and `leaf2` (FRR), with Linux hosts attached to each leaf.
 
 ```yaml
-name: multi-imp
-
+name: multi-nos-clos
 topology:
   nodes:
-    s1:
+    spine1:
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:24.10.1
+      startup-config: configs/spine1.cfg
+    spine2:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
-        - ./config/s1:/etc/frr
-    s2:
+        - configs/spine2-daemons:/etc/frr/daemons
+        - configs/spine2-frr.conf:/etc/frr/frr.conf
+    leaf1:
+      kind: arista_ceos
+      image: ceos:4.33.1F
+      startup-config: configs/leaf1.cfg
+    leaf2:
       kind: linux
       image: quay.io/frrouting/frr:10.2.1
       binds:
-        - ./config/s2:/etc/frr
-    l1:
+        - configs/leaf2-daemons:/etc/frr/daemons
+        - configs/leaf2-frr.conf:/etc/frr/frr.conf
+    host1:
       kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/l1:/etc/frr
-    l2:
-      # Option A — all FRR:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/l2:/etc/frr
-      # Option B — SR Linux community (uncomment/adjust per containerlab docs):
-      # kind: nokia_srlinux
-      # image: ghcr.io/nokia/srlinux:latest   # pin a known free tag in real labs
-      # binds: ...
-    h1:
-      kind: linux
-      image: alpine:3.20
+      image: alpine:3.21
       exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.1.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.1.1
-    h2:
+        - ip addr add 10.10.1.10/24 dev eth1
+        - ip route replace default via 10.10.1.1
+    host2:
       kind: linux
-      image: alpine:3.20
+      image: alpine:3.21
       exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.2.10/24 dev eth1 && ip link set eth1 up
-        - ip route add default via 192.168.2.1
+        - ip addr add 10.10.2.10/24 dev eth1
+        - ip route replace default via 10.10.2.1
 
   links:
-    - endpoints: ["l1:eth1", "s1:eth1"]
-    - endpoints: ["l1:eth2", "s2:eth1"]
-    - endpoints: ["l2:eth1", "s1:eth2"]
-    - endpoints: ["l2:eth2", "s2:eth2"]
-    - endpoints: ["h1:eth1", "l1:eth3"]
-    - endpoints: ["h2:eth1", "l2:eth3"]
+    - endpoints: ["spine1:e1-1", "leaf1:eth1"]
+    - endpoints: ["spine1:e1-2", "leaf2:eth1"]
+    - endpoints: ["spine2:eth1", "leaf1:eth2"]
+    - endpoints: ["spine2:eth2", "leaf2:eth2"]
+    - endpoints: ["leaf1:eth3", "host1:eth1"]
+    - endpoints: ["leaf2:eth3", "host2:eth1"]
 ```
 
-**Pin image tags** in real work; `latest` is a lab convenience only. Consult [Containerlab kinds](https://containerlab.dev/manual/kinds/) for current SR Linux free image references.
+> [!NOTE]
+> If you do not have an Arista cEOS image locally, substitute `quay.io/frrouting/frr:10.2.1` or `ghcr.io/srl-labs/sonic-vs` for `leaf1`. See [Clos Leaf-Spine](01-clos-leaf-spine.md) and [Fabric with FRR](03-fabric-with-frr.md) for single-implementation baselines.
 
-## FRR side
+## Aligned Configurations Across Implementations
 
-Reuse fabric-with-FRR spine/leaf configs. Spines must peer to both leaves regardless of leaf NOS.
+Interoperability fails most often when BGP timers, multipath relaxation, or interface IPv6 link-local settings diverge across vendors.
 
-## SR Linux mapping (conceptual)
+### FRRouting (`spine2` and `leaf2`)
 
-| Intent | FRR-ish | SR Linux-ish |
-|--------|---------|--------------|
-| Router id / lo | `interface lo` + BGP router-id | system / network-instance loopback |
-| Interface IP | `ip address` | interface subinterface IPv4 |
-| eBGP neighbor | `neighbor A.B.C.D remote-as` | bgp neighbor under network-instance |
-| Advertise lo + LAN | `network` statements | export policy + prefixes |
-| Multipath | `maximum-paths` | ECMP / multipath knobs |
-| Verify BGP | `show bgp summary` | `show network-instance default protocols bgp …` (version-specific) |
-| Verify route | `show ip route` | `show route` / fib show variants |
+Enable `bgpd` and `zebra` in `configs/spine2-daemons` and `configs/leaf2-daemons`, and apply the `datacenter` BGP profile so FRR uses 3-second keepalive / 9-second hold timers and relaxes AS-path comparison for ECMP:
 
-Exact paths change by SR Linux release—**write the mapping table in your lab README** with the commands that worked for you.
+```text
+zebra=yes
+bgpd=yes
+```
 
-## Verification questions (dialect-free)
+Configure `configs/leaf2-frr.conf` with unnumbered BGP toward both spines and a VRF/VXLAN or routed host subnet:
 
-Answer these on **every** leaf and spine:
+```text
+frr defaults datacenter
+hostname leaf2
+!
+interface lo
+ ip address 10.255.1.2/32
+!
+interface eth3
+ ip address 10.10.2.1/24
+!
+router bgp 65102
+ bgp router-id 10.255.1.2
+ bgp bestpath as-path multipath-relax
+ neighbor SPINES peer-group
+ neighbor SPINES remote-as external
+ neighbor SPINES capability extended-nexthop
+ neighbor eth1 interface peer-group SPINES
+ neighbor eth2 interface peer-group SPINES
+ !
+ address-family ipv4 unicast
+  network 10.255.1.2/32
+  network 10.10.2.0/24
+  maximum-paths 4
+ exit-address-family
+!
+```
 
-1. Are fabric links up at L1/L2?
-2. Is the underlay protocol adjacent to both spines?
-3. Is my loopback in the fabric RIB on the far leaf?
-4. Is the remote host subnet reachable with ECMP?
-5. Do hosts pass bidirectional ICMP?
-6. After killing s1, does traffic continue?
+### Arista cEOS (`leaf1`)
 
-### FRR answers
+On EOS, `service routing protocols model multi-agent` is required for modern BGP/EVPN parity, and `ip routing ipv6 interfaces` enables RFC 8950 unnumbered IPv4-over-IPv6-link-local next hops:
+
+```text
+service routing protocols model multi-agent
+hostname leaf1
+!
+ip routing
+ip routing ipv6 interfaces
+!
+interface Ethernet1
+   no switchport
+   ipv6 enable
+!
+interface Ethernet2
+   no switchport
+   ipv6 enable
+!
+interface Ethernet3
+   no switchport
+   ip address 10.10.1.1/24
+!
+interface Loopback0
+   ip address 10.255.1.1/32
+!
+router bgp 65101
+   router-id 10.255.1.1
+   maximum-paths 4 ecmp 4
+   bgp bestpath as-path multipath-relax
+   neighbor SPINES peer group
+   neighbor SPINES remote-as 65100
+   neighbor SPINES timers 3 9
+   neighbor interface Et1 peer-group SPINES
+   neighbor interface Et2 peer-group SPINES
+   !
+   address-family ipv4
+      neighbor SPINES next-hop address-family ipv6 originate
+      network 10.255.1.1/32
+      network 10.10.1.0/24
+```
+
+### Nokia SR Linux (`spine1`)
+
+SR Linux uses structured JSON/CLI configuration where IPv6 router advertisements and BGP unnumbered (`bgp-unnumbered` or dynamic peer discovery on link-local interfaces) must align with the same `3/9` timers and AS-path multipath behavior:
+
+```text
+set / interface ethernet-1/1 admin-state enable
+set / interface ethernet-1/1 subinterface 0 ipv6 admin-state enable
+set / interface ethernet-1/1 subinterface 0 ipv6 router-advertisement router-role admin-state enable
+set / interface ethernet-1/2 admin-state enable
+set / interface ethernet-1/2 subinterface 0 ipv6 admin-state enable
+set / interface ethernet-1/2 subinterface 0 ipv6 router-advertisement router-role admin-state enable
+set / interface system0 admin-state enable
+set / interface system0 subinterface 0 ipv4 admin-state enable
+set / interface system0 subinterface 0 ipv4 address 10.255.0.1/32
+set / network-instance default protocols bgp autonomous-system 65100
+set / network-instance default protocols bgp router-id 10.255.0.1
+set / network-instance default protocols bgp ebgp-default-policy import-reject-all false
+set / network-instance default protocols bgp ebgp-default-policy export-reject-all false
+set / network-instance default protocols bgp group LEAVES peer-as 65101
+set / network-instance default protocols bgp group LEAVES timers keepalive-interval 3 hold-time 9
+set / network-instance default protocols bgp group LEAVES afi-safi ipv4-unicast admin-state enable
+set / network-instance default protocols bgp group LEAVES afi-safi ipv4-unicast ipv4-unicast advertise-ipv6-next-hops true
+set / network-instance default protocols bgp group LEAVES afi-safi ipv4-unicast ipv4-unicast receive-ipv6-next-hops true
+```
+
+> [!WARNING]
+> SR Linux enforces RFC 8212 (`ebgp-default-policy` rejects all eBGP routes without explicit policies unless `import-reject-all false` and `export-reject-all false` are set or explicit import/export policies are attached). FRR `datacenter` profile disables RFC 8212 by default, while `frr defaults traditional` enables it.
+
+## Automated Interoperability Verification
+
+Deploy the lab and verify control-plane convergence and data-plane ECMP across all implementations using a repeatable script:
 
 ```bash
-docker exec clab-multi-imp-l1 vtysh -c 'show bgp summary'
-docker exec clab-multi-imp-l1 vtysh -c 'show ip route 192.168.2.0/24'
+# Deploy the multi-vendor topology
+sudo containerlab deploy -t multi-nos-clos.clab.yml
+
+# Verify BGP sessions on FRR leaf2 (one session to SR Linux, one to FRR spine2)
+docker exec clab-multi-nos-clos-leaf2 vtysh -c "show bgp ipv4 unicast summary"
+
+# Verify ECMP next-hops on leaf2 toward host1's subnet (10.10.1.0/24)
+docker exec clab-multi-nos-clos-leaf2 ip route show 10.10.1.0/24
+
+# Test end-to-end reachability between host1 and host2
+docker exec clab-multi-nos-clos-host1 ping -c 5 10.10.2.10
 ```
 
-### SR Linux answers (illustrative)
+Expected kernel FIB output on `leaf2` shows two ECMP paths via `eth1` (SR Linux `spine1`) and `eth2` (FRR `spine2`), each using an IPv6 link-local gateway (`via inet6 fe80::...`).
 
-```bash
-# container name pattern depends on clab naming
-docker exec clab-multi-imp-l2 sr_cli 'show interface'
-docker exec clab-multi-imp-l2 sr_cli 'show network-instance default route-table'
-# adjust to your image's CLI entrypoint (sr_cli / srlinux)
-```
+## Failure-Mode Analysis in Multi-Implementation Labs
 
-## predict → observe → fix matrix
+| Failure Mode | Root Cause | Diagnostic Signal | Mitigation |
+| :--- | :--- | :--- | :--- |
+| BGP session stuck in `Active` or `Connect` | One NOS sends IPv6 Router Solicitations/Advertisements on a different interval or lacks `ipv6 enable` on the L3 port | `tcpdump -i eth1 icmp6` shows no RA/RS exchange; `show bgp summary` stays `Active` | Explicitly enable IPv6 link-local and RA on both ends of every fabric link |
+| BGP up, but zero IPv4 routes installed | RFC 8212 default eBGP policy mismatch (`traditional` vs. `datacenter`) or missing `extended-nexthop` | `show bgp neighbors <if> advertised-routes` is empty or `received-routes` shows `Denied due to policy` | Attach explicit `route-map` / routing-policy on every eBGP group across all vendors |
+| Single-path forwarding instead of ECMP | Shared spine ASN (`65100`) rejected or `as-path multipath-relax` disabled when leaf ASNs differ | `ip route show` lists only one `nexthop` despite two BGP paths in `show bgp ipv4 unicast` | Enable `multipath-relax` and `maximum-paths` on every leaf and spine |
+| Asymmetric MTU blackhole on VXLAN | Linux `veth` or virtual NIC drops >1500B encapsulated frames while one NOS reports 9216B | `ping -M do -s 1472` passes, `ping -M do -s 1500` fails silently | Set interface MTU to `9216` on all Containerlab links and `1500` (or `9000` uniformly) on host/overlay interfaces |
+| BFD flap during CPU spike | Control-plane BFD timers (`50ms x 3`) starve in virtualized containers under host load | `show bfd peers` flaps repeatedly during BGP table churn | Use `300ms x 3` in virtual labs; reserve `50ms x 3` for hardware-offloaded ASIC BFD |
 
-| Drill | Predict | FRR observe | SRL observe |
-|-------|---------|-------------|-------------|
-| Deploy cold | all sessions up | bgp summary | bgp show |
-| h1→h2 ping | ok | ping | ping from h2 side |
-| s1 down | ok via s2 | single path | single path |
-| shutdown l2 LAN network | h2 isolated | route gone on l1 | route gone |
-| MTU 1400 fabric | large ping fail | ping -M do | same |
-
-## verify.sh (heterogeneous)
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo "FAIL: $*" >&2; exit 1; }
-P=clab-multi-imp
-
-docker exec $P-h1 ping -c2 -W1 192.168.2.10 || fail "h1->h2"
-docker exec $P-h2 ping -c2 -W1 192.168.1.10 || fail "h2->h1"
-docker exec $P-l1 ping -c1 -W1 10.0.0.12 || fail "l1->l2 lo"
-
-# FRR leaf sessions
-docker exec $P-l1 vtysh -c 'show bgp summary' | grep -q '65100' \
-  || fail "l1 missing spine asn in summary"
-
-echo OK-MULTI
-```
-
-Extend with SRL-specific checks when l2 is SR Linux.
-
-## Overlay optional add-on
-
-Once underlay multipath works on both implementations:
-
-- Static VXLAN between l1 and l2 loopbacks (Linux vxlan on FRR node may need extra tooling; pure FRR leaf might use other integration)
-- Or EVPN only if **both** leaves support it—heterogeneous EVPN is an advanced interop project, not a first lab
-
-Declare non-goals if overlay skipped.
-
-## Hardening gates (reuse part 08)
-
-- [ ] Only fabric prefixes advertised
-- [ ] Mgmt not exposed on fabric links
-- [ ] Image tags pinned
-- [ ] destroy/recreate clean
-
-## Lab report template
-
-```markdown
-# Multi-implementation fabric
-Date:
-Images: FRR x.y, SR Linux z (or FRR-only fallback)
-Underlay: eBGP numbered
-Results:
-- cold verify.sh: PASS/FAIL
-- spine failure: notes
-- CLI mapping table: attached
-Differences found:
-Next improvements:
-```
-
-## When interop hurts
-
-| Symptom | Approach |
-|---------|----------|
-| Session up, no routes | policy / AF / network statements |
-| ECMP one side only | multipath knobs asymmetric |
-| Hosts one-way | RPF, missing return prefix |
-| SRL slow boot | wait; recheck before debug spiral |
-
-Time-box interop: 2 hours then fall back to dual FRR with a written “SRL blocked on X” note.
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Different ASNs than plan | sessions down |
-| Comparing wrong show outputs | false failure |
-| Fixing only FRR side | asymmetric design |
-| Unpinned SRL image | lab broke next month |
-| Skipping host bidirectional test | false green |
-
-## Summary
-
-- Multi-implementation labs prove **models over CLI**
-- Freeze addressing and success metrics; vary only NOS
-- Maintain a personal show-command dictionary
-- Prefer underlay interop first; EVPN interop later
-- FRR-only fallback still completes the fabric curriculum
-
-You now have published depth from edge services through fabrics. Return to ops automation capstones and harden the labs you actually keep.
+> [!TIP]
+> Capture packets directly on a Containerlab link using `sudo ip netns exec clab-multi-nos-clos-leaf2 tcpdump -ni eth1 -w /tmp/spine1-leaf2.pcap` to inspect raw BGP `OPEN` capabilities (`MP-BGP` AFI/SAFI and `Extended Next Hop Encoding` capability code 5).

@@ -4,138 +4,112 @@ title: OSPF Adjacencies and Database Troubleshooting
 
 # OSPF Adjacencies and Database Troubleshooting
 
-An OSPF neighbor table is a sequence of clues, not a connectivity test. Diagnose every relationship in stages: can the routers exchange valid Hellos, should they form a full adjacency, can they synchronize their Link-State Databases (LSDBs), and does the resulting SPF calculation install a working route in the forwarding table (FIB)? This chapter focuses on OSPFv2 for concrete packet fields; OSPFv3 uses IPv6 link-local transport and distinct LSA types, so verify its instance and interface configuration independently.
+When an OSPF-routed path disappears or traffic loops, the root cause sits in one of two places: the **neighbor adjacency state machine** failed to reach `Full`, or the **Link-State Database (LSDB)** contains inconsistent or unresolvable LSAs. Isolating which layer broke turns minutes of guesswork into a deterministic three-command check.
+
+## The OSPF Neighbor State Machine
+
+Every OSPF adjacency progresses through a strict Finite State Machine (FSM) defined in RFC 2328 Section 10.1. Each transition proves that a specific bidirectional capability is working on the wire.
 
 ![OSPF neighbor state machine and common stuck states](../../images/diagram-ospf-fsm-stuck-states.svg)
 
-## OSPF packet types and the full FSM
+| State | Meaning | What Must Succeed to Advance |
+| :--- | :--- | :--- |
+| `Down` | No recent `Hello` received. | Router sends multicast `Hello` (`224.0.0.5` / `ff02::5`). |
+| `Attempt` | NBMA-only unicast polling. | Peer responds to unicast `Hello`. |
+| `Init` | Peer's `Hello` received, but our Router ID is absent from its `Neighbor` list. | Peer receives our `Hello` and lists our Router ID. |
+| `2-Way` | Bidirectional `Hello` confirmed (our Router ID is in peer's `Hello`). | On `broadcast`, DR/BDR election completes; `DROther` peers intentionally stop here. |
+| `ExStart` | Master/Slave role and initial DBD sequence number negotiation. | Both sides agree on interface MTU and Master/Slave via empty DBD packets. |
+| `Exchange` | Routers exchange DBD summaries of their LSDB headers. | All DBD packets acknowledged without sequence or flag errors. |
+| `Loading` | Routers send LSRs for missing or newer LSAs and receive LSUs. | Outstanding LSR list drains to zero. |
+| `Full` | LSDBs are synchronized; neighbor link is advertised in Type 1 Router LSA. | Ongoing `Hello` keepalives and LSA refreshes (`LSRefreshTime` = 1800 s). |
 
-OSPF runs directly over **IP protocol 89** (not TCP or UDP). Five packet types drive neighbor discovery and LSDB synchronization:
+## Diagnosing Stuck Neighbor States
 
-- **Hello (Type 1):** Discovers neighbors on multicast `224.0.0.5` (`AllSPFRouters`), negotiates bidirectional reachability, and elects DR/BDR on multi-access segments.
-- **Database Description — DD (Type 2):** Summarizes LSA headers so peers learn which LSAs the other side is missing or has newer sequence numbers for.
-- **Link State Request — LSR (Type 3):** Requests specific full LSAs identified during DD exchange.
-- **Link State Update — LSU (Type 4):** Carries one or more full **LSAs** (Link-State Advertisements) in response to LSRs or during flooding.
-- **Link State Acknowledgment — LSAck (Type 5):** Confirms receipt of flooded LSAs so they can be removed from the retransmission list.
+### Stuck in `Init`
 
-A healthy point-to-point adjacency transitions rapidly through seven states (eight on NBMA links, which insert `Attempt` between `Down` and `Init`):
+One-way communication exists: you receive the peer's `Hello`, so your inbound path works, but the peer does not include your Router ID in its `Hello`.
 
-1. **Down:** No valid Hello received within the Dead interval. Local router sends Hellos out active (non-passive) interfaces.
-2. **Init:** A valid Hello arrived from the peer, but the local Router-ID is *not* listed in the peer's Active Neighbor field. Communication is currently one-way.
-3. **2-Way:** Both routers see their own Router-ID in the peer's Hello. Bidirectional communication is established; on broadcast/NBMA segments, DR/BDR election runs here.
-4. **ExStart:** Peers elect a Primary/Secondary role (highest Router-ID becomes Primary, historically called Master/Slave prior to RFC 9454) and pick an initial DD sequence number. Interface IP MTU is checked in the DD header.
-5. **Exchange:** Peers exchange DD packets summarizing their LSDB headers. Any newer or missing LSA headers are added to the Link-State Request list.
-6. **Loading:** Peers send LSRs for missing LSAs and receive LSUs until the request list drains to zero.
-7. **Full:** Initial LSDB synchronization is complete for the shared area. SPF runs and installs eligible OSPF routes into the RIB.
-
-> [!NOTE]
-> `Full` does not prove data-plane reachability, nor does it mean two routers hold identical databases across different areas. It only confirms that the two peers synchronized the LSAs scoped to their shared area and link.
-
-## Stuck-state diagnostic matrix
-
-When an adjacency stalls before `Full`, the exact state tells you which protocol check failed:
-
-| Stuck State | Typical Root Causes | Primary Verification |
-|---|---|---|
-| **Down** (no entry) | Area ID mismatch, subnet mask mismatch (broadcast), Hello/Dead timer mismatch, stub/NSSA flag mismatch, authentication failure, passive interface, or L1/L2 down | Capture IP proto 89 on both ends; compare `show ip ospf interface` |
-| **Init** | One-way traffic: asymmetric ACL blocking IP proto 89, multicast `224.0.0.5` dropped by switch IGMP/CoPP policy, or unidirectional fiber/VLAN fault | Check RX/TX Hello counters and interface ACL/CoPP drops on the peer |
-| **2-Way** | **Normal** between two `DROTHER` routers on a broadcast LAN (both are `Full` with DR and BDR). **Fault** if all routers have priority `0` (no DR/BDR can be elected) or a broadcast/point-to-point network-type mismatch exists | Inspect `show ip ospf interface` for network type, priority, and DR/BDR IDs |
-| **ExStart** | **Interface IP MTU mismatch** (most common), duplicate Router-ID on the same segment, unicast IP proto 89 blocked while multicast passes, or broken fragmentation/GRE/VXLAN tunnel MTU | Compare physical/L3 MTU on both ends; inspect DD retransmit counters and logs |
-| **Exchange** | MTU mismatch where only one side's full-size DD exceeds the link path MTU, packet loss corrupting DD sequence numbers, or CPU/CoPP throttling unicast DD packets | Inspect `debug ospf packet dd`, interface errors, and CoPP drop counters |
-| **Loading** | LSR/LSU/LSAck packet loss, corrupted LSA checksum, or hitting a configured `max-lsa` / LSDB overflow limit | Check `show ip ospf neighbor detail` retransmit/request queue counts and syslog |
-
-> [!WARNING]
-> On a broadcast segment with four routers, seeing `2-Way/DROTHER` between two non-DR routers is **expected behavior**. Never clear an OSPF process just because you see `2-Way` — verify whether each router is `Full` with the DR and BDR first.
-
-## Multi-NOS inspection commands
-
-Collect evidence from **both** routers with timestamps before making changes. The commands below show the equivalent inspection views across FRR, Arista cEOS, and Nokia SR Linux.
-
-### FRR (`vtysh`)
+- **Control-plane ACL or firewall:** `iptables`/`nftables` or a switch CoPP policy dropping inbound/outbound IP protocol 89 (`224.0.0.5` or `ff02::5`).
+- **Asymmetric L2 forwarding or VLAN tagging:** One side sends tagged frames while the other expects untagged frames, or a unidirectional fiber break exists.
+- **Verify on Linux:**
 
 ```bash
-# Detailed neighbor state, dead timer, DD retransmit/request queues, and transitions
-vtysh -c "show ip ospf neighbor detail"
-
-# Interface network type, area, timers, MTU, DR/BDR, and passive status
-vtysh -c "show ip ospf interface eth1"
-
-# Live packet debugging (use briefly in maintenance or lab; disable with 'no debug ...')
-vtysh -c "debug ospf packet hello detail"
-vtysh -c "debug ospf packet dd detail"
+sudo tcpdump -ni eth1 -vvv proto 89
 ```
 
-### Arista cEOS / EOS
+Confirm that `Hello` packets appear in **both** directions and that the peer's `Neighbor` field eventually echoes your `Router ID`.
 
-```text
-show ip ospf neighbor detail
-show ip ospf interface Ethernet1
-show ip ospf database router self-originate
-show logging | include OSPF
-```
+### Stuck in `2-Way`
 
-### Nokia SR Linux
+On a `broadcast` network, `DROther` routers intentionally remain in `2-Way` with each other—they only form `Full` adjacencies with the DR and BDR.
 
-```text
-show /network-instance default protocols ospf instance main neighbor
-show /network-instance default protocols ospf instance main area 0.0.0.0 interface ethernet-1/1.0
-show /network-instance default protocols ospf instance main statistics
-```
+- **Abnormal `2-Way`:** If **all** routers on a segment have `ip ospf priority 0`, no DR can be elected, and every router stays in `2-Way` forever.
+- **Unintended DR election on P2P links:** If a `/31` link is left at default `broadcast`, both routers wait 40 seconds (`Wait` timer) before electing a DR. Change both ends to `point-to-point`.
 
-## Production walkthrough: diagnosing an MTU mismatch in ExStart
+### Stuck in `ExStart` or `Exchange`
 
-Consider a point-to-point routed link between `R1` (MTU 9000, configured for jumbo underlay) and `R2` (still at default MTU 1500). Hellos are small (~48 bytes) and pass cleanly, so both routers reach `2-Way` and enter `ExStart`. However, OSPFv2 DD packets carry the sender's **Interface MTU** field in the DD header. When `R2` receives `R1`'s DD advertising MTU `9000`, RFC 2328 requires `R2` to discard it because `9000 > 1500`. The adjacency loops in `ExStart` until the dead timer resets it.
+This is the classic **MTU mismatch** signature. During `ExStart`, each router embeds its interface IP MTU in the DBD packet. If a router receives a DBD advertising an MTU larger than its own interface MTU, it drops the packet and retransmits its own initial DBD until the adjacency resets.
 
-Illustrative FRR output on `R2` (`show ip ospf neighbor detail`):
+- **Fix the root cause:** Align L2/L3 MTU across both endpoints (for example, `9000` bytes on both router ports and any intermediate switches).
+- **Emergency workaround:** `ip ospf mtu-ignore` disables the MTU check in DBD packets, allowing the adjacency to reach `Full`. However, if physical path MTU is actually smaller than large LSUs, `Loading` will still stall on fragmented or dropped packets.
+- **Duplicate Router IDs:** Two routers sharing the same `router-id` on the same link—or anywhere in the same area—will repeatedly tear down `ExStart` or thrash Type 1 LSAs with incrementing sequence numbers.
 
-```text
- Neighbor 10.255.0.1, interface address 10.0.12.1
-    In the area 0.0.0.0 via interface eth1
-    Neighbor priority is 1, State is ExStart, 14 state changes
-    Most recent state change statistics:
-      Progressive change 00:00:12 ago
-    DR is 0.0.0.0, BDR is 0.0.0.0
-    Options 0x42 (*|O|-|-|-|-|E|-)
-    Dead timer due in 00:00:34
-    Database Summary List 0
-    Link State Request List 0
-    Link State Retransmission List 1
-```
+### Stuck in `Loading`
 
-Notice the two telltale clues: `State is ExStart`, a climbing `state changes` counter, and `Link State Retransmission List 1` (the unacknowledged initial DD packet). Running `debug ospf packet dd detail` (illustrative output) confirms the exact field mismatch:
+The neighbor agreed on DBD headers, requested missing LSAs via LSR, and either never received the LSU or rejected it:
 
-```text
-OSPF: RECV[DD]: From 10.255.0.1 via eth1:10.0.12.2
-OSPF: DD MTU 9000 > interface eth1 MTU 1500 -- packet discarded
-```
+- **L2 MTU blackhole for large LSUs:** `Hello` and `DBD` packets are small and pass, but a 1500-byte LSU gets dropped by an intermediate switch with a lower MTU. Test with `ping -M do -s 1472 <peer-ip>` (adjusting for your target MTU).
+- **Corrupt checksum or LSA overflow:** Check `show ip ospf neighbor detail` for `LSA Request list` and `Retransmission list` counts that never drain.
 
-### Correct remediation versus the `mtu-ignore` trap
+> [!WARNING]
+> Never blindly apply `ip ospf mtu-ignore` across a fabric without testing full-sized packets (`ping -M do`). Ignoring the OSPF MTU check hides L2 MTU mismatches that later break large BGP updates, VXLAN frames, or oversized LSUs.
 
-1. **Fix the underlying L2/L3 MTU** on both router interfaces and any intermediate switch trunks or tunnels so both ends match (e.g., `ip link set eth1 mtu 9000` or `mtu 9000` in cEOS).
-2. **Validate data-plane jumbo forwarding** after the adjacency reaches `Full` with a Don't-Fragment ping (`ping -M do -s 8972 10.0.12.1` on Linux).
+## Multi-NOS Triangle Lab Verification
 
-> [!IMPORTANT]
-> Avoid using `ip ospf mtu-ignore` as a permanent fix. Ignoring the DD MTU check lets the control plane reach `Full`, but large LSUs or application packets will still blackhole silently across the mismatched link.
-
-## When `Full` is not enough: post-adjacency route failures
+Consider a three-router Area 0 triangle running mixed network operating systems (such as FRRouting, Arista cEOS, and Nokia SR Linux or BIRD2) over `point-to-point` links.
 
 ![Three-router lab topology](../../images/diagram-multinos-triangle.svg)
 
-Even when every neighbor in a triangle topology reports `Full`, a prefix can still fail to reach the FIB. Walk the pipeline in order:
+Use a consistent verification checklist across all three nodes before declaring the IGP healthy:
 
-1. **No originating LSA:** Check that the source interface is in OSPF (or redistributed), not filtered by area range/policy. Note that `passive-interface` suppresses Hellos on an interface while still advertising its connected prefix in the Router LSA (Type 1).
-2. **LSA in LSDB, but missing from OSPF RIB:** Inspect the LSA's **Advertising Router** and (for Type 5/7 external LSAs) its **Forwarding Address**. If the forwarding address is nonzero and unreachable via an intra-area or inter-area OSPF route, RFC 2328 forbids installing the external route. For external metric and forwarding-address traps, see [Redistribution Design](03b-redistribution-design.md).
-3. **OSPF route exists, but not selected in main RIB:** Another protocol with a better Administrative Distance (for example, eBGP at 20 or a static route at 1 vs. OSPF at 110) or a more-specific prefix (`/25` over `/24`) is winning.
-4. **Selected in RIB, but forwarding fails:** Inspect FIB programming, ARP/ND resolution, egress ACLs, ECMP hash path, and the **return path** from the destination.
+```bash
+# FRRouting / Arista EOS: check neighbor state, dead timer, and interface type
+vtysh -c "show ip ospf neighbor"
+vtysh -c "show ip ospf interface eth1"
 
-## Failure drills
+# Inspect the LSDB for Type 1 Router LSAs and check sequence/age
+vtysh -c "show ip ospf database router"
 
-Start from [OSPF in One Area](../09-lab-workbook/10-ospf-one-area.md). Record baseline neighbor states, LSDB counts, and loopback routes on every router before injecting one fault at a time:
+# Verify that computed OSPF routes match Linux kernel FIB
+vtysh -c "show ip route ospf"
+ip -4 route show proto ospf
+```
 
-1. **Hello parameter mismatch:** Change the OSPF area ID or Hello interval on one side of a link. Confirm the neighbor drops to `Down` (or disappears) and inspect `debug ospf packet hello` for the rejection reason. Restore and verify recovery.
-2. **One-way filtering (`Init`):** Apply an ingress ACL on one router blocking IP protocol 89 from its peer. Observe the unfiltered peer enter `Init` while the filtered peer drops to `Down`. Remove the ACL and confirm recovery.
-3. **DD MTU mismatch (`ExStart`):** Lower the MTU on one side of a point-to-point link from `1500` to `1400`. Observe `ExStart` and rising DD retransmissions, restore matching MTUs, and verify with a DF ping.
-4. **Healthy `2-Way` vs. priority `0`:** On a four-router broadcast segment, verify two `DROTHER` peers stay in `2-Way` with each other while maintaining `Full` with the DR and BDR. Then set all four priorities to `0` and confirm all peers stall in `2-Way`. Restore priorities.
-5. **`Full` with missing route:** Remove OSPF advertisement of a test loopback while keeping transit links `Full`. Confirm the adjacency stays `Full` while the Type 1 LSA and remote RIB entry disappear. Restore and verify end-to-end ping.
+On BIRD2 (`birdc`), the equivalent diagnostics are:
 
-**References:** [OSPFv2, RFC 2328](https://www.rfc-editor.org/rfc/rfc2328.html), [OSPF terminology update, RFC 9454](https://www.rfc-editor.org/rfc/rfc9454.html), and [OSPFv3, RFC 5340](https://www.rfc-editor.org/rfc/rfc5340.html).
+```bash
+sudo birdc show ospf neighbors
+sudo birdc show ospf topology
+sudo birdc show ospf state
+```
+
+> [!NOTE]
+> Look at the `Dead Time` column in `show ip ospf neighbor`. With default `10s/40s` timers, `Dead Time` should hover between `30s` and `40s`. If it counts down below `25s` before resetting, `Hello` packets are dropping intermittently.
+
+## LSDB Forensics: Route in Database, Missing from RIB
+
+A prefix appearing in `show ip ospf database` does not guarantee it enters the routing table. When a route exists in the LSDB but not in `show ip route ospf`, check these four conditions in order:
+
+1. **Network-Type Mismatch:** One peer is `broadcast` (advertising a Type 2 Network LSA link) while the other is `point-to-point` (advertising a Type 1 Point-to-Point link). Dijkstra's two-way check requires both sides of an edge to reference each other consistently; when they disagree, the edge is pruned.
+2. **Unreachable Type 5 / Type 7 Forwarding Address:** An ASBR may set a non-zero `Forwarding Address` (FA) in an external LSA. Every receiving router must have an **intra-area or inter-area OSPF route** to that FA (not a BGP or static route, and not another external route) to install the prefix.
+3. **ABR Without an Active Area 0 Adjacency:** An ABR that has lost all `Full` neighbors in Area 0 stops translating or accepting Type 3 Summary LSAs from other areas to prevent inter-area loops.
+4. **Administrative Distance / Route Preference:** Another source (a static route with AD 1, eBGP with AD 20, or a connected interface) already owns the exact same prefix with a lower Administrative Distance than OSPF (AD 110).
+
+To inspect a specific LSA in full detail on FRR:
+
+```bash
+vtysh -c "show ip ospf database router 10.255.0.2"
+vtysh -c "show ip ospf database external 198.51.100.0"
+```
+
+Check `LS Age` (should never hit `3600` MaxAge unless being flushed), `LS Seq Number` (rapidly incrementing numbers indicate a flapping link or duplicate Router ID), and `Link connected to` fields to confirm symmetric adjacency edges.

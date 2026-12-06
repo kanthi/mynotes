@@ -4,158 +4,97 @@ title: Redistribution Design and Route Provenance
 
 # Redistribution Design and Route Provenance
 
-Redistribution translates routes learned from one routing protocol (or static/connected source) into advertisements for another. At a single boundary router, redistribution is straightforward. At **two or more redundant boundary routers** performing mutual redistribution, a route exported from Domain A into Domain B can re-enter Domain A at the second boundary, lose its original loop-prevention metadata, and trigger suboptimal routing, black holes, or persistent forwarding loops — even while every OSPF and BGP session looks completely healthy.
+Every routing protocol embeds domain-specific metadata to prevent loops: BGP carries `AS_PATH`, OSPF relies on area hierarchy and LSA types, and IS-IS separates Level 1 and Level 2 flooding domains. **Route redistribution** translates prefixes from one protocol's RIB into another at a border router—stripping the source protocol's native loop-prevention metadata in the process.
 
-Start with the [redistribution and route-tag workbook lab](../09-lab-workbook/28-redistribute-and-tag.md) for a single OSPF–BGP boundary, then apply the dual-ASBR design patterns in this chapter.
+Because provenance is lost across the boundary, naive redistribution between two protocols at more than one router creates persistent routing loops, blackholes, and metric oscillation.
+
+## Why Mutual Redistribution Loops Happen
+
+When two protocols exchange routes across a single router, feedback is impossible because that router compares both sources locally using Administrative Distance (AD). When **two or more** border routers perform mutual redistribution, a route injected from Domain A into Domain B at Router 1 can be advertised across Domain B to Router 2 and injected *back* into Domain A.
 
 ![Route feedback across redundant boundaries](../../images/diagram-concept-redistribution-feedback.svg)
 
-## Why mutual redistribution loops happen
+Consider a prefix `10.50.0.0/24` originating in an **EIGRP** (or **RIP** / **iBGP**) domain that connects to an **OSPF** backbone via two redundant Autonomous System Boundary Routers (`R1` and `R2`):
 
-Imagine an enterprise OSPF core (Domain A) connected to a WAN/partner eBGP domain (Domain B) through two redundant ASBRs: **ASBR-1** and **ASBR-2**.
+1. `R1` redistributes `10.50.0.0/24` into OSPF as a Type 5 External LSA (OSPF AD `110`).
+2. `R2` learns `10.50.0.0/24` from OSPF (AD `110`) and from the native domain. If the native domain has a *higher* AD than OSPF—for example, **iBGP** (AD `200`), **EIGRP External** (AD `170`), or **RIP** (AD `120`)—`R2` prefers the OSPF-learned copy over the native path.
+3. `R2` then redistributes its best route (the OSPF-learned copy) back into the native domain with a fresh metric, causing `R1` or downstream routers to flap between the real origin and the looped echo.
 
-1. OSPF originates `10.10.0.0/24` inside Domain A.
-2. **ASBR-1** redistributes `10.10.0.0/24` from OSPF into eBGP toward Domain B.
-3. Domain B advertises `10.10.0.0/24` over eBGP to **ASBR-2**.
-4. **ASBR-2** now holds two candidates for `10.10.0.0/24`: the native OSPF route (AD 110) and the newly learned eBGP route (AD 20).
+> [!CAUTION]
+> Never redistribute iBGP into an IGP (`OSPF` or `IS-IS`) at redundant borders without strict tag-based filtering. Because OSPF (AD `110`) and IS-IS (AD `115`) beat iBGP (AD `200`), a redistributed prefix immediately overrides the iBGP route on the peer border router, creating an instant forwarding loop.
 
-### Administrative Distance inversion
+## Provenance Tracking with Route Tags and Communities
 
-Each router selects its best route in the main RIB by **Administrative Distance (AD)** (also called route preference) *before* deciding what to redistribute:
+To restore lost loop-prevention metadata, stamp every redistributed prefix with an explicit **provenance identifier** at ingress to the target protocol and deny any prefix carrying the peer domain's tag at the reverse boundary.
 
-| Protocol / Route Source | FRR Default AD | Arista EOS Default AD | Loop Risk at Mutual Boundary |
-|---|---:|---:|---|
-| Connected | 0 | 0 | None (local link) |
-| Static | 1 | 1 | High if redistributed without tags |
-| **eBGP** | **20** | **20** | **Severe:** beats OSPF (110), causing AD inversion |
-| **OSPF** (Intra/Inter/Ext) | **110** | **110** | Loses to eBGP (20), beats iBGP (200) |
-| **iBGP** | **200** | **200** | Lower risk than eBGP, but still loops if OSPF fails or splits |
+| Boundary Direction | Action on Entry | Reverse Boundary Guard |
+| :--- | :--- | :--- |
+| **OSPF → BGP** | Match explicit prefix-list; set BGP Large Community `4200000001:10:1` (originated in OSPF). | On **BGP → OSPF**, deny any route carrying `4200000001:10:1`. |
+| **BGP → OSPF** | Match explicit prefix-list; set OSPF External `tag 65001` (originated in BGP). | On **OSPF → BGP**, deny any route carrying `tag 65001`. |
+| **Static → OSPF** | Match static routes tagged `tag 100` (avoid `redistribute static` unfiltered). | Summarize at ASBR or mark with `E2`/`E1` metric explicitly. |
 
-Because eBGP (AD 20) beats OSPF (AD 110), **ASBR-2** replaces its internal OSPF route to `10.10.0.0/24` with the eBGP path pointing *out* toward Domain B. Worse, if ASBR-2 is configured to redistribute BGP back into OSPF, it injects `10.10.0.0/24` as a new OSPF Type 5 external LSA back into Domain A. Packets from Domain A can now bounce between ASBR-2, Domain B, and ASBR-1 in a forwarding loop, or blackhole when the original link in Domain A flaps.
+### OSPF External Metric Types: `E1` vs. `E2`
 
-> [!WARNING]
-> Protocol-native loop prevention cannot save you across a protocol boundary. OSPF does not carry BGP `AS_PATH`, and BGP does not understand OSPF LSAs. Raising or lowering metrics alone will not stop AD inversion — you must control **provenance** with route tags/communities and explicit prefix filters at **every** boundary router.
+When injecting routes into OSPF, choose the external metric type deliberately:
 
-## OSPF external route types: E1 versus E2 traps
+- **Type 2 (`E2`, default):** Carries only the external seed metric (default `20`). Internal OSPF cost to the ASBR is only used as a tie-breaker when two ASBRs advertise identical `E2` metrics.
+- **Type 1 (`E1`):** Adds the internal OSPF path cost to the external seed metric. Use `E1` when multiple ASBRs advertise the same external prefix and traffic should exit via the topologically closest ASBR.
 
-Metrics do not translate across protocols (a BGP MED of 50 is meaningless as an OSPF cost). When redistributing into OSPF, you must choose between **External Type 1 (E1)** and **External Type 2 (E2)** and set an explicit seed metric.
+## Production Configuration Example (FRRouting)
 
-Within OSPF path selection (before AD comparison in the main RIB), the strict preference order is:
-`Intra-area (O) > Inter-area (O IA) > External Type 1 (O E1) > External Type 2 (O E2)`.
+This dual-ASBR FRRouting configuration performs safe, loop-free bidirectional filtering between OSPF and BGP using route tags and BGP Large Communities, bounded by an explicit prefix-list so unintended `/32` host routes or transit prefixes cannot leak across.
 
-- **E2 (default on most NOSes):** Compares **only** the external seed metric first. Internal OSPF cost to reach the ASBR is only used as a tie-breaker when two ASBRs advertise the exact same external metric.
-- **E1:** Adds the internal OSPF cost to the ASBR plus the external seed metric (`total = internal + external`), ensuring routers choose the closest exit point.
-
-Consider a router inside Domain A evaluating two exits for `198.51.100.0/24`:
-
-| Exit ASBR | Internal OSPF Cost | External Seed Metric | E1 Total (`Int + Ext`) | E2 Primary (`Ext` only) |
-|---|---:|---:|---:|---:|
-| ASBR-1 | 10 | 20 | **30** | 20 |
-| ASBR-2 | 50 | 10 | 60 | **10** |
-
-- If both advertise **E1**, ASBR-1 wins (`30 < 60`).
-- If both advertise **E2**, ASBR-2 wins (`10 < 20`) even though it is five times farther away inside the campus!
-- If ASBR-1 advertises **E1 (total 30)** and ASBR-2 advertises **E2 (metric 10)**, **ASBR-1 still wins** because E1 always beats E2 regardless of metric values.
-
-> [!TIP]
-> Prefer **E1** when multiple ASBRs advertise the same external prefixes into a single OSPF domain so internal routers naturally exit via the topologically closest ASBR. Also verify the Type 5 LSA **Forwarding Address**: if nonzero and unreachable via an intra/inter-area OSPF route, the LSA stays in the LSDB but never installs into the RIB.
-
-## Route-tag loop prevention contract
-
-Before touching CLI, write a strict two-way provenance contract and apply it symmetrically on **both** ASBR-1 and ASBR-2:
-
-| Direction | Deny First (Return Filter) | Permit & Stamp Provenance |
-|---|---|---|
-| **OSPF → BGP** | Deny OSPF routes tagged `65002` (originated from BGP) | Permit approved OSPF prefixes; set BGP community `65001:100` |
-| **BGP → OSPF** | Deny BGP routes with community `65001:100` (originated from OSPF) | Permit approved BGP prefixes; set OSPF external tag `65002` and metric-type `1` |
-
-Notice why both **OSPF tags** and **BGP communities** are used: OSPF external LSAs carry a 32-bit numeric tag, while BGP carries communities. Translating and denying the peer domain's marker at every boundary guarantees that no route ever completes a round trip.
-
-### FRR (`vtysh`) mutual redistribution with tags and communities
-
-```cfg
-ip prefix-list PL-OSPF-OWNED seq 10 permit 10.10.0.0/16 le 24
-ip prefix-list PL-BGP-ALLOWED seq 10 permit 198.51.100.0/24 le 24
-
-bgp community-list standard CL-FROM-OSPF permit 65001:100
-
-! --- OSPF -> BGP: block routes that originally came from BGP ---
-route-map RM-OSPF-TO-BGP deny 10
- match tag 65002
+```text
+ip prefix-list PL-OSPF-TO-BGP seq 10 permit 10.20.0.0/16 le 24
+ip prefix-list PL-BGP-TO-OSPF seq 10 permit 172.24.0.0/16 le 24
 !
-route-map RM-OSPF-TO-BGP permit 20
- match ip address prefix-list PL-OSPF-OWNED
- set community 65001:100 additive
+bgp large-community-list standard LC-FROM-OSPF seq 10 permit 4200000001:10:1
 !
-! --- BGP -> OSPF: block routes that originally came from OSPF ---
-route-map RM-BGP-TO-OSPF deny 10
- match community CL-FROM-OSPF
+! --- OSPF -> BGP ---
+route-map RM-OSPF-INTO-BGP deny 10
+ match tag 65001
 !
-route-map RM-BGP-TO-OSPF permit 20
- match ip address prefix-list PL-BGP-ALLOWED
- set metric 20
+route-map RM-OSPF-INTO-BGP permit 20
+ match ip address prefix-list PL-OSPF-TO-BGP
+ set large-community 4200000001:10:1 additive
+ set origin igp
+!
+! --- BGP -> OSPF ---
+route-map RM-BGP-INTO-OSPF deny 10
+ match large-community LC-FROM-OSPF
+!
+route-map RM-BGP-INTO-OSPF permit 20
+ match ip address prefix-list PL-BGP-TO-OSPF
+ set tag 65001
  set metric-type type-1
- set tag 65002
+ set metric 50
 !
 router ospf
- redistribute bgp route-map RM-BGP-TO-OSPF
+ redistribute bgp route-map RM-BGP-INTO-OSPF
 !
 router bgp 65001
  address-family ipv4 unicast
-  redistribute ospf route-map RM-OSPF-TO-BGP
+  redistribute ospf route-map RM-OSPF-INTO-BGP
  exit-address-family
 ```
 
-### Arista cEOS / EOS equivalent
+Verify that redistributed routes carry the expected tags and communities on both border routers:
 
-```cfg
-ip prefix-list PL-OSPF-OWNED
-   seq 10 permit 10.10.0.0/16 le 24
-!
-ip community-list CL-FROM-OSPF permit 65001:100
-!
-route-map RM-OSPF-TO-BGP deny 10
-   match tag 65002
-!
-route-map RM-OSPF-TO-BGP permit 20
-   match ip address prefix-list PL-OSPF-OWNED
-   set community 65001:100 additive
-!
-route-map RM-BGP-TO-OSPF deny 10
-   match community CL-FROM-OSPF
-!
-route-map RM-BGP-TO-OSPF permit 20
-   set metric 20
-   set metric-type type-1
-   set tag 65002
-!
-router ospf 1
-   redistribute bgp route-map RM-BGP-TO-OSPF
-!
-router bgp 65001
-   redistribute ospf route-map RM-OSPF-TO-BGP
+```bash
+sudo vtysh -c "show ip ospf database external" \
+           -c "show bgp ipv4 unicast large-communities 4200000001:10:1"
 ```
 
-> [!IMPORTANT]
-> If the remote eBGP neighbor strips standard communities (common with third-party ISPs), communities alone cannot protect the return path. Pair tags with **disjoint prefix-list allowlists** (Domain A only exports Domain A's space; Domain B only exports Domain B's space) and raise eBGP distance or filter locally originated prefixes inbound on eBGP sessions.
+## Architectural Alternatives to Mutual Redistribution
 
-## External route summarization hazards
+In 2025–2026 production designs, mutual redistribution between two dynamic protocols is treated as a legacy migration tool rather than a steady-state architecture:
 
-Summarization at an ASBR (`summary-address` in OSPF, `aggregate-address` in BGP) reduces LSDB/RIB churn, but introduces two subtle redistribution risks:
+1. **Summarize at the Boundary:** Originate a static aggregate route pointing to `Null0` (`ip route 10.20.0.0/16 Null0`) and advertise it via BGP `network` or OSPF `area range` rather than redistributing dozens of volatile `/24` or `/32` routes.
+2. **Use BGP as the Common Overlay:** Run OSPF or IS-IS strictly for loopback and infrastructure link reachability, and carry all tenant, service, and external prefixes inside MP-BGP (or EVPN).
+3. **One-Way Redistribution + Default Route:** Inject a conditional default route (`default-information originate`) into the stub/edge domain instead of leaking the entire core routing table into it.
 
-1. **Provenance loss:** An aggregate route is newly originated by the ASBR and typically **does not inherit** the tags or communities of its component routes unless explicitly stamped. If ASBR-1 summarizes `10.10.0.0/16` without a tag, ASBR-2's deny-by-tag rule will miss it and re-inject the `/16`.
-2. **Blackhole persistence:** If all component prefixes behind ASBR-1 fail, the summary must be withdrawn immediately (and the local discard/Null0 route must prevent looping packets back to a default route). Never advertise a static summary that outlives its components.
+## Common Failure Modes
 
-## Step-by-step verification checklist
-
-Run these checks on **both** ASBR-1 and ASBR-2 and on one interior router in each domain after every redistribution change:
-
-1. **Inspect RIB and AD ownership:** Confirm Domain A's native prefixes are installed as `O` (AD 110) — not `B` (AD 20) — on both ASBR-1 and ASBR-2 (`show ip route 10.10.0.0/24`).
-2. **Verify provenance tags in OSPF LSDB:** Run `show ip ospf database external 198.51.100.0` and confirm `External Route Tag: 65002` and `Metric Type: 1` (illustrative field names).
-3. **Verify BGP communities on exported routes:** Run `show bgp ipv4 unicast 10.10.0.0/24` on the peer and confirm `Community: 65001:100`.
-4. **Prove the deny clause actually matched:** Check route-map hit counters (`show route-map`) on ASBR-2 to verify the deny sequence incremented — an absent route alone does not prove your tag filter stopped it.
-5. **Test prefix withdrawal:** Withdraw `10.10.0.0/24` inside Domain A. Verify it disappears from both OSPF and BGP within seconds and does **not** stay alive via a stale return copy from ASBR-2.
-6. **Test single-ASBR failover:** Shut down ASBR-1's eBGP uplink, confirm traffic shifts cleanly to ASBR-2 in both directions, then restore ASBR-1 and confirm symmetric reconvergence.
-7. **Test unapproved routes:** Inject a test `/25` outside `PL-OSPF-OWNED` and a `0.0.0.0/0` default route in lab; verify neither leaks across the boundary.
-
-**References:** [OSPFv2 External Route Calculation, RFC 2328](https://www.rfc-editor.org/rfc/rfc2328.html), [FRR OSPF Redistribution](https://docs.frrouting.org/en/stable-8.0/ospfd.html), and [FRR BGP Redistribution](https://docs.frrouting.org/en/latest/bgp.html).
+- **Bare `redistribute connected` Without a Route-Map:** Injects every `/31` point-to-point link and management subnet as Type 5 External LSAs across the entire OSPF domain, bloating the LSDB and triggering full or partial SPF runs whenever an unrelated interface flaps.
+- **Forgetting `bgp redistribute-internal` Traps:** Most BGP implementations block iBGP-to-IGP redistribution by default to prevent loops. Enabling `bgp redistribute-internal` without tag guards across dual border routers causes immediate AD-inversion feedback.
+- **Unreachable OSPF Forwarding Address:** When redistributing a route whose next-hop sits on a shared OSPF-enabled interface, the ASBR sets the `Forwarding Address` in the Type 5 LSA to that external next-hop. If the shared subnet is passive or missing from OSPF, internal routers cannot resolve the Forwarding Address and silently discard the redistributed route.

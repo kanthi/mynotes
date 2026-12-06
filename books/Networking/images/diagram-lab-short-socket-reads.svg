@@ -1,31 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 325" role="img" aria-label="TCP retains the unread bytes of NORTH whereas UDP truncates that first datagram. The next datagram remains EAST." color-scheme="light">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#d0d9e4" stroke-width=".65"/></pattern>
-<marker id="arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="m0 0 8 4-8 4z" fill="#25699f"/></marker></defs>
-<rect width="760" height="325" rx="12" fill="#eef2f7"/><rect width="760" height="325" rx="12" fill="url(#grid)"/>
-<g font-family="system-ui, sans-serif" fill="#2a3542">
-<text x="28" y="36" text-anchor="start" font-size="21" font-weight="650" fill="#2a3542">Two sends, then a three-byte receive buffer</text>
-<text x="240" y="78" text-anchor="middle" font-size="15" font-weight="650" fill="#25699f">At the sender</text>
-<text x="434" y="78" text-anchor="middle" font-size="15" font-weight="650" fill="#25699f">First read</text>
-<text x="648" y="78" text-anchor="middle" font-size="15" font-weight="650" fill="#25699f">Still available</text>
-<text x="33" y="140" text-anchor="start" font-size="18" font-weight="650" fill="#2a3542">TCP</text>
-<rect x="146" y="101" width="178" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="235.0" y="138.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">NORTHEAST</text>
-<line x1="324" y1="133" x2="364" y2="133" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="367" y="101" width="134" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="434.0" y="138.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">NOR</text>
-<line x1="501" y1="133" x2="544" y2="133" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="547" y="101" width="185" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="639.5" y="130.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">THEAST</text>
-<text x="639.5" y="152.0" text-anchor="middle" font-size="14" font-weight="400" fill="#43566a">Six stream bytes</text>
-<text x="33" y="242" text-anchor="start" font-size="18" font-weight="650" fill="#2a3542">UDP</text>
-<rect x="146" y="203" width="178" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="235.0" y="240.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">NORTH  |  EAST</text>
-<line x1="324" y1="235" x2="364" y2="235" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="367" y="203" width="134" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="434.0" y="240.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">NOR</text>
-<line x1="501" y1="235" x2="544" y2="235" stroke="#25699f" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="547" y="203" width="185" height="64" rx="8" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.5"/>
-<text x="639.5" y="232.0" text-anchor="middle" font-size="16" font-weight="650" fill="#2a3542">EAST</text>
-<text x="639.5" y="254.0" text-anchor="middle" font-size="14" font-weight="400" fill="#43566a">One datagram</text>
-<text x="380" y="305" text-anchor="middle" font-size="16" font-weight="400" fill="#2a3542">The unread TH stays queued for TCP. UDP discards it with the first datagram.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="TCP retains the unread bytes of NORTH whereas UDP truncates that first datagram. The next datagram remains EAST." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Lab 69: Short Reads on TCP Stream vs UDP Datagram Sockets</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Sender writes NORTH then EAST; receiver reads 3 bytes (NOR) first</text>
+<path d="M 200 119 H 220" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 600 119 H 620" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="40" y="82" width="160" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 40 100 L 40 91 Q 40 82 49 82 L 191 82 Q 200 82 200 91 L 200 100 Z" fill="#e8eef5"/>
+<line x1="40" y1="100" x2="200" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="52" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="62" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="72" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="50" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">send(&#x27;NORTH&#x27;)</text>
+<text x="50" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">send(&#x27;EAST&#x27;)</text>
+<text x="120.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">TCP Sender</text>
+<text x="120.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">SOCK_STREAM</text>
+<rect x="220" y="82" width="160" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 220 100 L 220 91 Q 220 82 229 82 L 371 82 Q 380 82 380 91 L 380 100 Z" fill="#e8eef5"/>
+<line x1="220" y1="100" x2="380" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="232" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="242" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="252" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="230" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">recv(3)  -&gt; &#x27;NOR&#x27;</text>
+<text x="230" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">recv(16) -&gt; &#x27;THEAST&#x27;</text>
+<text x="300.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">TCP Receiver</text>
+<text x="300.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">0 bytes lost</text>
+<rect x="40" y="220" width="340" height="118" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="54" y="209" width="147" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="127.5" y="223.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">TCP STREAM BUFFER</text>
+<text x="62" y="250" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Unread bytes stay in stream</text>
+<text x="62" y="268" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">read(3) -&gt; &#x27;NOR&#x27;  |  rest: &#x27;THEAST&#x27;</text>
+<text x="62" y="287" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Stream has no message boundaries.</text>
+<text x="62" y="302" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Next read(16) returns &#x27;THEAST&#x27;.</text>
+<rect x="440" y="82" width="160" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 440 100 L 440 91 Q 440 82 449 82 L 591 82 Q 600 82 600 91 L 600 100 Z" fill="#e8eef5"/>
+<line x1="440" y1="100" x2="600" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="452" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="462" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="472" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="450" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">send(&#x27;NORTH&#x27;)</text>
+<text x="450" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">send(&#x27;EAST&#x27;)</text>
+<text x="520.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">UDP Sender</text>
+<text x="520.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">SOCK_DGRAM</text>
+<rect x="620" y="82" width="160" height="74" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 620 100 L 620 91 Q 620 82 629 82 L 771 82 Q 780 82 780 91 L 780 100 Z" fill="#e8eef5"/>
+<line x1="620" y1="100" x2="780" y2="100" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="632" cy="91" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="642" cy="91" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="652" cy="91" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="630" y="116" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">recv(3)  -&gt; &#x27;NOR&#x27;</text>
+<text x="630" y="131" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">recv(16) -&gt; &#x27;EAST&#x27;</text>
+<text x="700.0" y="172" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">UDP Receiver</text>
+<text x="700.0" y="187" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">&#x27;TH&#x27; truncated</text>
+<rect x="440" y="220" width="340" height="118" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="454" y="209" width="154" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="531.0" y="223.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">UDP DATAGRAM QUEUE</text>
+<text x="462" y="250" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Each datagram is atomic</text>
+<text x="462" y="268" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">read(3) -&gt; &#x27;NOR&#x27;  |  &#x27;TH&#x27; discarded!</text>
+<text x="462" y="287" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Short read truncates the 1st datagram.</text>
+<text x="462" y="302" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">2nd datagram (&#x27;EAST&#x27;) stays intact.</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">TCP preserves every unread byte in a continuous stream; UDP discards unread tail bytes of a datagram</text>
+</svg>

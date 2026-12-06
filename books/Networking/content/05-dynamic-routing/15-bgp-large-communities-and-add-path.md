@@ -1,229 +1,129 @@
 # BGP Large Communities and ADD-PATH
 
-Standard BGP communities and Route Reflectors solved the scaling problems of the 1990s, then quietly ran into two structural walls on modern networks. First, RFC 1997 communities only give you two 16-bit integers (`ASN:Value`), which breaks the moment you operate a 32-bit Autonomous System Number (ASN). Second, a Route Reflector advertises only its single best path per prefix, hiding alternate exits from clients—breaking ECMP, slowing failover, and triggering MED oscillation.
+Standard 32-bit BGP communities (`RFC 1997`) break down in networks using 32-bit Autonomous System Numbers (`RFC 6793`) because a 4-byte ASN cannot fit in the 16-bit upper half of an `AA:NN` community. Meanwhile, standard BGP Route Reflectors (`RFC 4456`) advertise only a single best path per prefix, hiding backup paths from clients and causing suboptimal routing, slow failover, and persistent forwarding loops. **BGP Large Communities (RFC 8092)** and **ADD-PATH (RFC 7911)** solve these two orthogonal scaling bottlenecks.
 
-**BGP Large Communities (RFC 8092)** and **BGP ADD-PATH (RFC 7911)** close those two gaps directly in the protocol without hacks or overlay workarounds.
+![BGP Route Reflector single-path hiding versus RFC 7911 ADD-PATH multi-path advertisement](../../images/diagram-bgp-add-path-vs-rr.svg)
 
-## Learning goals
+## BGP Large Communities (RFC 8092)
 
-- Structure an operational RFC 8092 Large Community taxonomy (`GlobalAdmin:LocalData1:LocalData2`) for 32-bit ASNs and enforce stripping at trust boundaries.
-- Diagnose Route Reflector path-hiding, ECMP loss, and MED oscillation, and explain how RFC 7911 32-bit Path Identifiers solve them.
-- Choose between `addpath-tx-all-paths` and `addpath-tx-bestpath-per-AS` based on RIB/FIB scale and topology.
-- Configure and verify Large Communities and ADD-PATH on FRR, Arista cEOS, and Nokia SR Linux.
-
-## RFC 8092 BGP Large Communities
-
-### Why standard and extended communities fall short
-
-A standard community (RFC 1997) is 32 bits split into two 16-bit fields (`ASN:Value`, such as `65001:100`). Once IANA began allocating 32-bit ASNs (RFC 6793, values above `65535`), an operator with ASN `4200000100` literally could not place its own ASN in the first 16 bits. Operators resorted to placeholder ASNs (`23456` or private 16-bit ASNs), which collided across peering exchanges and broke automated filtering.
-
-Extended Communities (RFC 4360) are 64 bits wide, but they carry a 2-octet type/sub-type header, leaving only 6 octets for payload—enough for a 4-byte ASN and a 2-byte local value, not two independent local fields, and their rigid type registry makes ad-hoc routing policy clumsy.
-
-RFC 8092 defines **BGP Large Communities** as an optional transitive path attribute (type code `32`) containing one or more **12-octet (96-bit)** values:
+A BGP Large Community is a 12-byte (96-bit) optional transitive path attribute (Attribute Type Code `32`) formatted as three 32-bit unsigned integers separated by colons:
 
 ```text
- 0                   1                   2                   3
- 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                    Global Administrator (32 bits)             |
-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                     Local Data Part 1 (32 bits)               |
-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-|                     Local Data Part 2 (32 bits)               |
-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+Global Administrator : Local Data Part 1 : Local Data Part 2
+     (4 bytes)       :     (4 bytes)     :     (4 bytes)
+   e.g., 4200000100  :        100        :        200
 ```
 
-The canonical text notation is `GlobalAdmin:LocalData1:LocalData2` (for example, `4200000100:100:2`). Because every field is a full 32-bit unsigned integer, you can encode a 4-byte ASN in `GlobalAdmin`, a function or category code in `LocalData1`, and a target peer, region, or peer 4-byte ASN in `LocalData2`.
+### Why Extended Communities Were Not Enough
 
-### Informational vs action community taxonomy
+Before RFC 8092, operators attempted to use 64-bit Extended Communities (`RFC 4360`) for 4-byte ASNs. However, Extended Communities only allocate 4 bytes to the Global Administrator and 2 bytes to Local Administrator (or vice versa), leaving no clean, uniform way to encode `ASN:Action:Target`—for example, "In AS `4200000100`, do not advertise (`0`) to peer AS `4200000200`". Large Communities give both the originating AS and the target/parameter full 32-bit fields.
 
-Following RFC 8195 (Use of BGP Large Communities), production networks separate Large Communities into two namespaces using `LocalData1`:
+### Production Naming Convention
 
-| Namespace | Example (`GA:LD1:LD2`) | Meaning | Where Set |
-| :--- | :--- | :--- | :--- |
-| **Informational** | `4200000100:100:1` | Route learned from customer (`100`) in region `1` (US-East) | Inbound on edge router |
-| **Informational** | `4200000100:200:2` | Route learned from transit (`200`) in region `2` (EU-West) | Inbound on edge router |
-| **Action (prepend)** | `4200000100:1001:64512` | Prepend our ASN once (`1001`) when advertising to peer `64512` | Customer or internal TE |
-| **Action (no-export)** | `4200000100:1000:64512` | Do not advertise (`1000`) to peer `64512` | Customer or internal TE |
-| **Action (blackhole)** | `4200000100:666:0` | Trigger RTBH / discard next hop | Customer or SOC |
+A widely adopted 2025–2026 convention splits the three fields into **Origin/Owner ASN**, **Function/Category**, and **Value/Target**:
 
-> [!IMPORTANT]
-> **Strip your own communities at every external trust boundary.** On ingress from every eBGP peer, delete all Large Communities matching `<Your-ASN>:*:*` before tagging the route with your own informational communities. If you allow a peer to send your internal informational or blackhole communities (`4200000100:100:*` or `4200000100:666:*`), an external neighbor can spoof customer status, bypass export filters, or blackhole arbitrary prefixes inside your AS. Only explicitly permit documented customer action communities on customer sessions.
+| Large Community | Meaning |
+| :--- | :--- |
+| `65001:1:100` | Informational: learned at PoP/Region `100` |
+| `65001:10:0` | Action: set `LOCAL_PREF` to `80` (customer backup) |
+| `65001:20:4200000200` | Action: prepend 1x to peer AS `4200000200` |
+| `65001:666:0` | Action: Remotely Triggered Blackhole (RTBH) |
+| `65001:0:4200000200` | Action: do not export to peer AS `4200000200` |
 
-For foundational community filtering mechanics and route-map ordering, see [Policy and Filters](03-policy-and-filters.md).
+### FRRouting Large Community Policy Example
 
-## RFC 7911 BGP ADD-PATH
-
-### The Route Reflector path-hiding problem
-
-A standard BGP speaker—including a [Route Reflector](07-bgp-route-reflectors.md)—advertises only **one** best path per NLRI (prefix) to each peer. If a second `UPDATE` arrives for the same prefix, it implicitly replaces the previous path.
-
-In an iBGP design with Route Reflectors, this single-path rule creates three production failure modes:
-
-1. **ECMP loss:** Two edge routers (`R1` and `R2`) both receive `203.0.113.0/24` with identical `LOCAL_PREF`, `AS_PATH` length, and `ORIGIN`. The RR picks `R1` using a tie-breaker (lower IGP metric or lower Router ID) and reflects *only* `R1` to client `R3`. Even if `R3` has `maximum-paths ibgp 4` configured, it only sees one path and cannot load-balance.
-2. **Slow failover:** When `R1` fails, `R3` has no backup path in its Adj-RIB-In. Traffic blackholes until the RR detects the failure, runs best-path recalculation, withdraws `R1`, and advertises `R2`. With ADD-PATH, `R3` already holds `R2` in its RIB and can program a BGP PIC (Prefix Independent Convergence) backup path in hardware.
-3. **MED oscillation:** When multiple exit routers advertise different MED values from different clusters, hiding non-best paths can cause Route Reflectors in different clusters to cycle endlessly between paths (RFC 3345).
-
-![BGP Route Reflector path hiding versus RFC 7911 ADD-PATH](../../images/diagram-bgp-add-path-vs-rr.svg)
-
-### How Path IDs work on the wire
-
-RFC 7911 introduces a BGP capability (Capability Code `69`, negotiated per AFI/SAFI during `OPEN`) with three modes per peer: **Receive only (`1`)**, **Send only (`2`)**, or **Send/Receive (`3`)**.
-
-When negotiated, every NLRI in `UPDATE` and `WITHDRAW` messages is prepended with a **4-octet (32-bit) Path Identifier**:
+FRR supports `large-community-list` natively in route-maps:
 
 ```text
-Standard NLRI:  [ Prefix Length (1B) | Prefix (variable) ]
-ADD-PATH NLRI:  [ Path ID (4B) | Prefix Length (1B) | Prefix (variable) ]
+bgp large-community-list standard LC-PREPEND-PEER permit 65001:20:4200000200
+bgp large-community-list standard LC-NO-EXPORT-PEER permit 65001:0:4200000200
+!
+route-map TO-PEER-4200000200 deny 10
+ match large-community LC-NO-EXPORT-PEER
+!
+route-map TO-PEER-4200000200 permit 20
+ match large-community LC-PREPEND-PEER
+ set as-path prepend 65001
+!
+route-map TO-PEER-4200000200 permit 30
 ```
 
-The Path ID is locally significant to the sending speaker and the specific BGP session. Together, `(Path ID, Prefix)` uniquely identifies a path:
+> [!TIP]
+> Strip your internal informational Large Communities (`65001:1:*`) on outbound eBGP sessions, and **strip all incoming `65001:*:*` communities** on inbound eBGP sessions from untrusted peers so external networks cannot spoof your internal traffic-engineering tags.
 
-- Advertising `(Path-ID 1, 203.0.113.0/24, NH 10.0.0.1)` and `(Path-ID 2, 203.0.113.0/24, NH 10.0.0.2)` installs **both** paths in the receiver's Adj-RIB-In.
-- Withdrawing `(Path-ID 1, 203.0.113.0/24)` removes only the `R1` path while leaving `R2` untouched.
+## The Route Reflector Path-Hiding Problem
 
-### Selecting paths to advertise: `all-paths` vs `bestpath-per-AS`
+In a standard iBGP mesh with a [Route Reflector](07-bgp-route-reflectors.md), the RR runs BGP best-path selection on all received paths and reflects **only the single best path** to its clients. This creates three severe failure modes:
 
-Reflecting every known path for a 1-million-prefix internet table across 10 edge routers multiplies memory and CPU by 10x. Modern BGP implementations let you bound how many paths an RR advertises:
+1. **Slow Failover**: If the single reflected best path fails, clients have no backup path in their Adj-RIB-In. They must wait for the RR to detect the failure, re-run best-path selection, and push a new `UPDATE`—adding seconds of blackholing.
+2. **Suboptimal Routing (Hot-Potato Violation)**: An RR in Region A may pick Exit 1 because Exit 1 is closer in IGP cost to the RR, even though a client in Region B is much closer to Exit 2. Because the RR hides Exit 2, the client in Region B hairpins traffic across the backbone to Region A.
+3. **BGP Oscillation / MED Loops**: When `ALWAYS-COMPARE-MED` is off or deterministic MED interacts with IGP metrics across multiple RRs, hiding non-best paths can cause persistent route oscillation.
 
-| Selection Mode | What the RR Sends | Best Use Case | Memory Impact |
-| :--- | :--- | :--- | :--- |
-| **`tx-all-paths`** | Every valid path in Loc-RIB | Private fabrics, VPNs, small-to-medium prefix counts | High (linear with exit count) |
-| **`tx-bestpath-per-AS`** | Best path from each unique neighbor AS | Internet edge / multi-homed transit RRs | Medium (bounded by upstream AS count) |
-| **`tx-best-N` (`send N`)** | Top `N` paths (commonly `2`–`4`) | Large DFZ tables needing ECMP + 1 backup | Predictable, strictly bounded |
+## ADD-PATH (RFC 7911)
 
-> [!WARNING]
-> **ADD-PATH capability changes reset the BGP session.** Because Capability `69` is negotiated in the `OPEN` message, enabling ADD-PATH on an established peering tears down and re-establishes the session (unless dynamic capability refresh is supported and enabled on both sides). Roll it out in a maintenance window or drain the RR first (see [IGP Maintenance and Graceful Drain](16-igp-maintenance-and-graceful-drain.md)).
+**ADD-PATH** allows a BGP speaker to advertise **multiple paths for the same NLRI** over a single BGP session by prepending a 4-byte **Path Identifier** to each prefix in the `NLRI` (and `MP_REACH_NLRI` / `MP_UNREACH_NLRI`) encoding.
 
-## Configuration examples
+```text
+Standard NLRI:  [ Length (1B) | Prefix (0..4B) ]
+ADD-PATH NLRI:  [ Path ID (4B) | Length (1B) | Prefix (0..4B) ]
+```
 
-### FRR (Route Reflector and Client)
+Because each path carries a unique `(Path ID, Prefix)` tuple, advertising a new backup path does not implicitly overwrite the primary path, and withdrawing `Path ID 2` removes only that specific path without affecting `Path ID 1`.
 
-On the **Route Reflector**, enable Large Community ingress stripping/tagging and ADD-PATH transmit (`bestpath-per-AS` or `all-paths`):
+### Capability Negotiation (Capability Code 69)
 
-```cfg
-bgp large-community-list standard OUR-INTERNAL permit 4200000100:.*:.*
-bgp large-community-list standard CUST-NO-EXPORT permit 4200000100:1000:64512
+ADD-PATH is negotiated per AFI/SAFI using BGP Capability Code `69` with a `Send/Receive` bitmask:
+- `Receive` (`1`): Speaker can parse incoming 4-byte Path IDs.
+- `Send` (`2`): Speaker will transmit 4-byte Path IDs.
+- `Send/Receive` (`3`): Bidirectional ADD-PATH.
 
-route-map EBGP-IN permit 10
- set large-community-list OUR-INTERNAL delete
- set large-community 4200000100:100:1 additive
+> [!CAUTION]
+> **Encoding mismatch risk**: Both peers *must* agree on ADD-PATH capability for an AFI/SAFI during `OPEN` negotiation. If one side sends Path IDs when the other did not negotiate `Receive`, the receiving parser misinterprets the 4-byte Path ID as a prefix length and immediately resets the session with `NOTIFICATION 3/10` (Invalid Network Field).
 
-router bgp 4200000100
- bgp router-id 10.255.0.1
- neighbor CLIENTS peer-group
- neighbor CLIENTS remote-as 4200000100
- neighbor CLIENTS update-source lo
- neighbor 10.255.0.3 peer-group CLIENTS
+### Path Selection Modes for ADD-PATH
+
+Advertising *every* path (`all-paths`) across a large internet table multiplies RR memory and update churn by the number of exits (e.g., 1M prefixes × 6 exits = 6M paths). In production, choose one of two bounded modes:
+
+- **`all-paths`** (or `send all`): Reflects all paths. Appropriate for internal fabrics, EVPN, or small-to-medium prefixes (<100k routes) where maximum diversity is needed.
+- **`tx-addpath` with `best-per-as` / `n-paths`** (e.g., `advertise-best-n 2` or `best-external`): Advertises the best path plus 1–2 diverse backup paths (ideally with distinct `NEXT_HOP` or `ORIGINATOR_ID` values) to enable **BGP PIC Edge** (Prefix Independent Convergence) without exploding client RIB memory.
+
+### FRRouting ADD-PATH Configuration
+
+On the Route Reflector (`65001`), enable ADD-PATH `tx` (or `all`) toward clients and `rx` from edge routers:
+
+```text
+router bgp 65001
+ bgp router-id 10.0.0.1
+ ! Edge routers send multiple paths to RR; RR sends best-2 to clients
+ neighbor 10.0.0.11 remote-as 65001
+ neighbor 10.0.0.11 update-source lo
+ neighbor 10.0.0.12 remote-as 65001
+ neighbor 10.0.0.12 update-source lo
  !
  address-family ipv4 unicast
-  neighbor CLIENTS route-reflector-client
-  neighbor CLIENTS addpath-tx-bestpath-per-AS
-  ! Use `addpath-tx-all-paths` on small fabrics where full visibility is needed
+  neighbor 10.0.0.11 route-reflector-client
+  neighbor 10.0.0.11 addpath-tx-bestpath-per-AS
+  neighbor 10.0.0.12 route-reflector-client
+  neighbor 10.0.0.12 addpath-tx-bestpath-per-AS
  exit-address-family
 ```
 
-On **Client R3**, FRR enables ADD-PATH receive by default on recent releases, and you enable iBGP multipath so the FIB uses the extra paths:
+On the RR clients (`10.0.0.11` and `10.0.0.12`), enable `ebgp` or `ibgp` multipath and accept ADD-PATH from the RR:
 
-```cfg
-router bgp 4200000100
- bgp router-id 10.255.0.3
- neighbor 10.255.0.1 remote-as 4200000100
- neighbor 10.255.0.1 update-source lo
- !
+```text
+router bgp 65001
  address-family ipv4 unicast
   maximum-paths ibgp 4
-  ! Optional: disable receive if a low-memory router should not accept multiple paths
-  ! neighbor 10.255.0.1 disable-addpath-rx
+  ! FRR accepts ADD-PATH receive by default when capability is negotiated;
+  ! explicitly verify with: show bgp ipv4 unicast neighbor 10.0.0.1
  exit-address-family
 ```
 
-### Arista cEOS (EOS)
-
-```cfg
-ip large-community-list OUR-INTERNAL permit 4200000100:*:*
-
-route-map EBGP-IN permit 10
-   set large-community large-community-list OUR-INTERNAL delete
-   set large-community 4200000100:100:1 additive
-
-router bgp 4200000100
-   router-id 10.255.0.1
-   neighbor CLIENTS peer group
-   neighbor CLIENTS remote-as 4200000100
-   neighbor CLIENTS route-reflector-client
-   neighbor CLIENTS bgp additional-paths send any
-   neighbor 10.255.0.3 peer group CLIENTS
-   !
-   address-family ipv4
-      bgp additional-paths receive
-      bgp additional-paths send any
-      maximum-paths 4 ecmp 4
-```
-
-### Nokia SR Linux
-
-```cfg
-set / network-instance default protocols bgp group clients afi-safi ipv4-unicast add-paths receive true
-set / network-instance default protocols bgp group clients afi-safi ipv4-unicast add-paths send true
-set / network-instance default protocols bgp group clients afi-safi ipv4-unicast add-paths send-max 4
-set / network-instance default protocols bgp group clients afi-safi ipv4-unicast route-reflector client true
-
-set / routing-policy community-set our-internal member [ "4200000100:*:*" ]
-set / routing-policy policy ebgp-in statement 10 action policy-result accept
-set / routing-policy policy ebgp-in statement 10 action bgp communities remove our-internal
-set / routing-policy policy ebgp-in statement 10 action bgp communities add customer-region-1
-```
-
-## Verification and troubleshooting
-
-The following commands and outputs are **illustrative** (not captured from a live host).
-
-Verify that Capability `69` (AddPath) negotiated in the expected direction on FRR:
-
-```bash
-vtysh -c "show bgp neighbors 10.255.0.3"
-```
-
-```text
-BGP neighbor is 10.255.0.3, remote AS 4200000100, local AS 4200000100, internal link
-  Neighbor capabilities:
-    4 Byte AS: advertised and received
-    AddPath:
-      IPv4 Unicast: RX advertised IPv4 Unicast and received
-      IPv4 Unicast: TX advertised IPv4 Unicast
-```
-
-Inspect the received paths, Path IDs, and Large Communities on Client `R3`:
+Verify multiple Path IDs are present in the client's Adj-RIB-In and FIB:
 
 ```bash
 vtysh -c "show bgp ipv4 unicast 203.0.113.0/24"
+ip route show 203.0.113.0/24
 ```
 
-```text
-BGP routing table entry for 203.0.113.0/24, version 42
-Paths: (2 available, best #1, table default)
-  Multipath: iBGP
-  4200000200
-    10.0.0.1 (metric 10) from 10.255.0.1 (10.255.0.1)
-      Origin IGP, localpref 100, valid, internal, multipath, best (Router ID)
-      Large Community: 4200000100:100:1
-      Remote AddPath ID: 1
-  4200000200
-    10.0.0.2 (metric 10) from 10.255.0.1 (10.255.0.1)
-      Origin IGP, localpref 100, valid, internal, multipath
-      Large Community: 4200000100:100:1
-      Remote AddPath ID: 2
-```
-
-### Common pitfalls
-
-- **Multipath still shows only 1 FIB next hop:** ADD-PATH only delivers the paths to the RIB. For ECMP installation, both paths must have equal `LOCAL_PREF`, `AS_PATH` (or `bgp bestpath as-path multipath-relax`), `ORIGIN`, `MED`, and equal IGP metric to their respective BGP next hops.
-- **Asymmetric capability negotiation:** If the RR sends `TX` but the client has `disable-addpath-rx`, the RR falls back to standard single-best-path reflection silently. Always verify both `advertised` and `received` in `show bgp neighbors`.
-- **Regex vs exact matching on Large Communities:** In FRR, `standard` large-community-lists match exact `GA:LD1:LD2` values while `expanded` lists evaluate regular expressions. Using `.*` inside a `standard` list fails silently or is rejected—use `expanded` when wildcarding fields.
-
-## Summary
-
-- **RFC 8092 Large Communities** (`GlobalAdmin:LocalData1:LocalData2`) give 32-bit ASN networks a clean 96-bit policy primitive; always separate informational from action namespaces and scrub your own ASN's communities at external borders.
-- **RFC 7911 ADD-PATH** eliminates Route Reflector path-hiding by tagging each candidate path with a 32-bit Path ID, restoring iBGP ECMP, fast PIC failover, and MED stability.
-- Bound memory overhead on large tables with `addpath-tx-bestpath-per-AS` or `send-max N` rather than blindly reflecting every path.
+You should see two or more distinct `next-hop` entries with different `addpath-id` values in `show bgp`, and an ECMP or backup nexthop group in the Linux kernel FIB.

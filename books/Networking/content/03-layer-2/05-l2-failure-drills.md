@@ -4,306 +4,162 @@ title: L2 Failure Drills
 
 # L2 Failure Drills
 
-This chapter is a **practice arena**. You combine Ethernet, VLANs, loop prevention, and aggregation under intentional failure. Competence is measured by evidence and recovery, not by green first pings.
+Layer 2 failures degrade networks faster and more obscurely than Layer 3 routing outages because Ethernet has no TTL, broadcasts amplify across every port in a VLAN, and silent drops inside a link bundle or VLAN trunk leave control-plane hellos intact. Running repeatable fault-injection drills in isolated Linux namespaces builds diagnostic precision before an incident hits production.
 
-## Learning goals
+## Diagnostic Baseline Commands
 
-By the end of this chapter you can:
-
-- Run a structured failure catalog against an L2 lab
-- Collect the minimum evidence set for each class of break
-- Recover cleanly and re-verify
-- Write short incident notes a peer can follow
-- Know when an “L2 issue” is actually L3 or host firewall
-
-## Baseline lab
-
-Use a multi-switch VLAN lab (from the VLANs chapter) with:
-
-- Two switches, trunk between them
-- VLAN 10 and VLAN 20
-- Hosts h1/h3 in VLAN 10, h2/h4 in VLAN 20
-- Optional inter-VLAN router for a subset of drills
-
-Document addressing in `addressing.md`. Ensure `./verify.sh` is green before any inject.
-
-### Evidence kit
+Keep these four inspection primitives ready during every Layer 2 incident:
 
 ```bash
-# Host
-ip -br a
-ip neigh
-ping -c 3 -W 1 <target>
-tcpdump -ni eth1 -e -c 30 arp or icmp
-
-# Switch / bridge
+# 1. Inspect bridge ports, STP states, and VLAN memberships
+bridge -d link show
 bridge vlan show
-bridge fdb show
-ip -s link
-# STP port states if enabled
+
+# 2. Watch real-time MAC learning and flapping events
+bridge monitor fdb
+
+# 3. Inspect NIC hardware counters (CRC, RX/TX drops, pause frames)
+ethtool -S eth0 | grep -iE 'crc|err|drop|miss|pause'
+
+# 4. Capture L2 control protocols (STP BPDUs, LACP, LLDP) with Ethernet headers
+tcpdump -i eth0 -e -nn -vv '(stp or ether proto 0x8809 or ether proto 0x88cc)'
 ```
 
-Save outputs under `journal.md` with timestamps.
+## Drill 1: Broadcast Storm and MAC Flapping
 
-## Drill catalog
+An unmanaged loop—such as a user patching two wall jacks together or a switch with STP disabled—causes broadcast frames to multiply until CPU and link bandwidth hit 100%, while source MAC addresses bounce rapidly between ports.
 
-For each drill: **predict → inject → observe → restore → harden**.
+### Fault Injection
 
-### Drill 1 — Access port wrong VLAN
-
-**Inject:** Move h1’s switch port from VLAN 10 to VLAN 20 (PVID change).
-
-**Predict:** h1 cannot ARP h3; may see wrong subnet peers if any; verify.sh fails.
-
-**Observe:** `bridge vlan show`, tcpdump for ARP who-has never answered by h3.
-
-**Restore:** Correct PVID/untagged VLAN.
-
-**Harden:** Label ports in diagrams; negative test in verify (optional).
-
----
-
-### Drill 2 — Trunk missing VLAN
-
-**Inject:** Remove VLAN 10 from trunk allow list on one switch only.
-
-**Predict:** Local VLAN 10 still works on that switch; cross-switch VLAN 10 dies; VLAN 20 may still work.
-
-**Observe:** Asymmetric “works on same switch only.”
-
-**Restore:** Re-add VID on both ends.
-
-**Harden:** Checklist “both ends allow list.”
-
----
-
-### Drill 3 — Native VLAN mismatch
-
-**Inject:** Native/PVID untagged mapping differs on trunk ends.
-
-**Predict:** Untagged frames land in different broadcast domains; confusing intermittent leaks.
-
-**Observe:** Captures show untagged where you expected tags; wrong FDB.
-
-**Restore:** Align native VLAN; prefer tagged-only user VLANs.
-
-**Harden:** Explicit lab policy: native VLAN unused for data.
-
----
-
-### Drill 4 — Cable / interface down
-
-**Inject:**
-
-```bash
-docker exec clab-l2-vlan-sw1 ip link set eth3 down
-```
-
-**Predict:** Cross-switch traffic dies; FDB ages; local switching may live.
-
-**Observe:** ping loss; interface counters; STP reconvergence if redundant path exists.
-
-**Restore:** `ip link set eth3 up`; wait for learning/STP.
-
-**Harden:** If no redundant path, document single point of failure.
-
----
-
-### Drill 5 — Broadcast storm (controlled)
-
-**Inject:** Temporary bridging loop **without** STP on an isolated lab (very short).
-
-**Predict:** CPU spikes, loss of management responsiveness, exploding counters.
-
-**Observe:** `ip -s link`, host load.
-
-**Restore:** `containerlab destroy --cleanup` immediately if unstable.
-
-**Harden:** STP on; never lab this on a shared prod-like bridge.
-
----
-
-### Drill 6 — STP blocked port confusion
-
-**Inject:** With STP triangle, shut the active root port path.
-
-**Predict:** Alternate port activates; brief loss; new tree.
-
-**Observe:** Port state sysfs or NOS show; ping `-c 50` loss burst.
-
-**Restore:** Bring link up; tree may revert depending on costs.
-
-**Harden:** Note expected reconvergence budget.
-
----
-
-### Drill 7 — MAC move
-
-**Inject:** Move host container link from sw1 to sw2 (redeploy link or migrate veth).
-
-**Predict:** FDB updates; short blackhole until relearn; ARP may refresh.
-
-**Observe:** `bridge fdb show` before/after; neigh on peers.
-
-**Restore:** Stable attachment.
-
-**Harden:** In virtualization, understand port channels / bond moves.
-
----
-
-### Drill 8 — Duplicate IP
-
-**Inject:** Configure h4 temporarily with h3’s IP on VLAN 10 (careful).
-
-**Predict:** Flapping ARP, intermittent delivery, wrong neigh.
-
-**Observe:** `ip neigh` oscillating; tcpdump conflicting ARP replies.
-
-**Restore:** Unique IPs.
-
-**Harden:** Addressing plan ownership; IPAM habit.
-
----
-
-### Drill 9 — Duplicate MAC (advanced)
-
-**Inject:** Spoof MAC on a second host (lab only).
-
-```bash
-ip link set eth1 down
-ip link set eth1 address aa:bb:cc:dd:ee:ff
-ip link set eth1 up
-```
-
-**Predict:** FDB flap; unstable delivery.
-
-**Restore:** Original MAC; destroy/recreate if messy.
-
-**Harden:** Understand L2 trust boundaries.
-
----
-
-### Drill 10 — LAG member down
-
-**Inject:** On a bond/LAG lab, shut one member.
-
-**Predict:** Traffic continues if min-links satisfied; single-flow rate unchanged.
-
-**Observe:** `/proc/net/bonding/bond0`; ping continuity.
-
-**Restore:** Member up.
-
-**Harden:** Alert on member-down even if bond stays up.
-
----
-
-### Drill 11 — Inter-VLAN path mistaken for L2
-
-**Inject:** Delete router inter-VLAN route or shut subinterface.
-
-**Predict:** Same-VLAN ok; cross-VLAN fails—looks like “VLAN broken” if you misread.
-
-**Observe:** traceroute never leaves gateway; ARP to gateway fails or gateway unreachable.
-
-**Restore:** Router config.
-
-**Harden:** Always check same-VLAN baseline before blaming trunk.
-
----
-
-### Drill 12 — Host firewall
-
-**Inject:** On Linux host, drop ICMP.
-
-```bash
-# if nft/iptables available
-iptables -A INPUT -p icmp -j DROP
-```
-
-**Predict:** Others cannot ping in; egress may still work.
-
-**Observe:** Asymmetric ping stories.
-
-**Restore:** Flush rule.
-
-**Harden:** Include host endpoint in the failure picture.
-
-## Incident note template
-
-```markdown
-## Incident: trunk missing VLAN 10 on sw2
-Date:
-Lab: l2-vlan
-
-### User symptom
-h1 cannot reach h3; h1 reaches local same-switch hosts.
-
-### Prediction before fix
-Trunk allow list asymmetry.
-
-### Evidence
-- bridge vlan show sw1/sw2 (paste)
-- tcpdump trunk: no VLAN 10 tags toward sw2
-- ping results
-
-### Root cause
-vid 10 deleted from sw2 eth3
-
-### Fix
-bridge vlan add vid 10 dev eth3
-
-### Prevent
-verify.sh checks cross-switch VLAN 10 and 20
-README allow-list both ends
-```
-
-## Scorecard
-
-Run at least **six** drills across different classes. Check:
-
-| Class | Drills done |
-|-------|-------------|
-| VLAN membership | |
-| Trunk tagging | |
-| Link down | |
-| STP / loop | |
-| Aggregation | |
-| Host/IP mistakes | |
-
-## Combined verify.sh ideas
+Create two Linux bridges wired in a loop with `stp_state 0` (STP disabled) and inject a single ARP broadcast:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-# positive
-docker exec clab-l2-vlan-h1 ping -c 2 -W 1 10.10.10.3
-docker exec clab-l2-vlan-h2 ping -c 2 -W 1 10.10.20.4
-# negative isolation
-if docker exec clab-l2-vlan-h1 ping -c 1 -W 1 10.10.20.4 2>/dev/null; then
-  echo "unexpected inter-VLAN without router" >&2
-  exit 1
-fi
-echo OK
+
+ip netns add storm-lab
+ip netns exec storm-lab bash -c '
+  ip link add br1 type bridge stp_state 0
+  ip link add br2 type bridge stp_state 0
+  ip link add p1a type veth peer name p1b
+  ip link add p2a type veth peer name p2b
+
+  ip link set p1a master br1 && ip link set p2a master br1
+  ip link set p1b master br2 && ip link set p2b master br2
+  for i in br1 br2 p1a p1b p2a p2b; do ip link set "$i" up; done
+
+  # Add a host interface to br1 and send a single broadcast ARP
+  ip link add h1 type veth peer name h1-br
+  ip link set h1-br master br1
+  ip link set h1 up && ip link set h1-br up
+  ip addr add 10.99.0.1/24 dev h1
+  arping -c 1 -I h1 10.99.0.254 &
+'
+sleep 2
 ```
 
-After each restore, re-run.
+### Verification and Recovery
 
-## Checkpoint: L2 competence
+Observe packet rates and MAC table thrashing:
 
-You pass the part when you can:
+```bash
+ip netns exec storm-lab ip -s link show p1a
+ip netns exec storm-lab timeout 2 bridge monitor fdb
+```
 
-1. Deploy multi-switch VLANs from code
-2. Produce evidence for tag/allow-list bugs
-3. Explain and demo loop risk
-4. Fail over a link or LAG member deliberately
-5. Write an incident note with root cause and prevention
+The `TX` and `RX` packet counters on `p1a` and `p1b` will climb into hundreds of thousands of packets per second from a single `arping`, and `bridge monitor fdb` will show `h1`'s MAC address alternating between `p1a` and `p2a`.
 
-## Summary
+Enable STP on `br1` (`ip -n storm-lab link set br1 type bridge stp_state 1`) or shut down one redundant link (`ip -n storm-lab link set p2a down`) to break the loop immediately, then delete the namespace (`ip netns del storm-lab`). In production, configure **storm-control** (e.g., `storm-control broadcast level 5.00`) and **BPDU Guard** on all access ports.
 
-- Failure drills convert L2 theory into ops judgment
-- Always baseline with verify.sh
-- Predict before inject; restore and re-verify after
-- Separate L2, L3, and host causes with evidence
-- Incident notes are part of the curriculum artifact
+## Drill 2: Native VLAN Mismatch and Asymmetric Tagging
 
-Next part: **layer 3**—addressing, routing fundamentals, static labs, ICMP and path MTU.
+When one side of a trunk sends untagged frames for native VLAN `10` and the peer treats untagged frames as VLAN `20`, traffic silently leaks between isolated broadcast domains—or breaks completely when return traffic arrives tagged.
+
+### Fault Injection
+
+Configure a VLAN-aware Linux bridge trunk where `sw1` uses PVID `10` (untagged) and `sw2` uses PVID `20` (untagged):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+ip netns add vsw1
+ip netns add vsw2
+ip link add t1 netns vsw1 type veth peer name t2 netns vsw2
+
+for ns in vsw1 vsw2; do
+  ip -n "$ns" link add br0 type bridge vlan_filtering 1
+  ip -n "$ns" link set br0 up
+done
+
+ip -n vsw1 link set t1 master br0 && ip -n vsw1 link set t1 up
+ip -n vsw2 link set t2 master br0 && ip -n vsw2 link set t2 up
+
+# Mismatched native VLANs (PVID 10 vs PVID 20)
+bridge -n vsw1 vlan add dev t1 vid 10 pvid untagged
+bridge -n vsw1 vlan add dev t1 vid 20
+bridge -n vsw2 vlan add dev t2 vid 20 pvid untagged
+bridge -n vsw2 vlan add dev t2 vid 10
+
+bridge -n vsw1 vlan show
+bridge -n vsw2 vlan show
+```
+
+### Verification and Recovery
+
+In `bridge vlan show`, `t1` displays `10 PVID Egress Untagged` while `t2` displays `20 PVID Egress Untagged`. Packets transmitted untagged from VLAN 10 on `vsw1` are classified into VLAN 20 on `vsw2`.
+
+> [!WARNING]
+> Always verify native VLAN consistency with LLDP (`lldpctl` / `show lldp neighbors detail`) and disable DTP/auto-trunking. Better yet, tag **all** VLANs on inter-switch trunks (`vlan_filtering 1` with no untagged PVID, or a dedicated unused blackhole native VLAN such as `999`).
+
+Clean up with `ip netns del vsw1 && ip netns del vsw2`.
+
+## Drill 3: LACP Partial-Member Blackhole
+
+A physical fiber fault or ACL mismatch that drops data frames on one member of a 2-link LACP bundle while leaving LACPDU control frames intact creates a partial outage: roughly 50% of flows succeed and 50% hang.
+
+### Fault Injection
+
+Using `tc netem`, inject 100% packet loss for IPv4 data traffic on one member of an LACP bond while allowing LACP (`0x8809`) to pass, or drop all traffic on one `veth` peer after LACP converges:
+
+```bash
+# Attach a flower filter on member b1 to drop IPv4 packets (0x0800) while passing LACP (0x8809)
+ip netns exec swB tc qdisc add dev b1 ingress
+ip netns exec swB tc filter add dev b1 ingress protocol ip matchall action drop
+```
+
+### Verification
+
+- `cat /proc/net/bonding/bond0` still reports `MII Status: up` for both `a0` and `a1` because `0x8809` LACPDUs are unaffected.
+- Testing with varying L4 destination ports (`nc -z -w1 10.10.0.2 8001` vs `8002`) reveals deterministic failures on ports hashing to `a1` and instant connections on ports hashing to `a0`.
+- `tcpdump -i a1 -nn` shows outbound SYNs leaving `a1` with zero inbound SYN-ACKs.
+
+## Drill 4: Unidirectional Link and BPDU Starvation
+
+If an STP-blocking port stops receiving BPDUs due to a one-way fiber break, the switch promotes the port to Forwarding once `Max Age` expires, creating a loop.
+
+### Fault Injection and Verification
+
+Simulate one-way BPDU loss on an Alternate/Blocking port `eth32` using `tc`:
+
+```bash
+# Drop inbound STP BPDUs (dst MAC 01:80:c2:00:00:00) on eth32
+ip netns exec sw3 tc qdisc add dev eth32 ingress
+ip netns exec sw3 tc filter add dev eth32 ingress protocol all \
+  u32 match ether dst 01:80:c2:00:00:00 action drop
+```
+
+Watch `bridge -n sw3 -d link show`: after `Max Age` (`20s` in 802.1D, `6s` in RSTP), `eth32` transitions from `blocking` to `forwarding` despite `eth31` still being the active Root Port. On switches with **Loop Guard** enabled, the port instead enters `loop-inconsistent` (`blocking`) and logs a critical syslog alert, preventing the loop.
+
+## Drill 5: MTU Mismatch Across Trunk Links
+
+An L2 link configured with standard `1500`-byte MTU connecting two `9000`-byte jumbo-frame switches passes ARP, ping, SSH, and BGP keepalives without error, but stalls bulk TCP transfers (e.g., iSCSI, NFS, or VXLAN encapsulated packets) because Layer 2 switches do not fragment oversized Ethernet frames or send ICMP `Fragmentation Needed` messages.
+
+Verify end-to-end L2 MTU before putting any trunk into service:
+
+```bash
+# Test 9000-byte jumbo frame end-to-end (8972 payload + 20 IP + 8 ICMP = 9000)
+ping -M do -s 8972 -c 5 10.10.0.2
+```
+
+If `ping -s 1472` succeeds while `ping -s 8972` silently times out (with no ICMP `Frag Needed` reply), inspect `ip link show` and switch interface MTUs across every hop in the L2 path.

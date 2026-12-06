@@ -1,26 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="A host, a cEOS control plane, and a server reached through the router">
-  <defs>
-    <pattern id="grid-light" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-light)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">Control-plane ACL</text><text x="420" y="52" text-anchor="middle" class="muted">For-us ICMP is filtered · transit is not</text>
-<rect x="60" y="200" width="180" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="72" y="212" width="156" height="8" rx="2" fill="#dfe7f0"/><text x="150.0" y="240" text-anchor="middle" class="label">h1</text><text x="150.0" y="258" text-anchor="middle" class="muted">172.16.50.10</text>
-<rect x="330" y="160" width="200" height="100" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="342" y="172" width="176" height="8" rx="2" fill="#dfe7f0"/><text x="430.0" y="200" text-anchor="middle" class="label">r-ceos</text><text x="430.0" y="218" text-anchor="middle" class="muted">system control-plane</text>
-<rect x="620" y="200" width="160" height="78" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/><rect x="632" y="212" width="136" height="8" rx="2" fill="#dfe7f0"/><text x="700.0" y="240" text-anchor="middle" class="label">srv</text><text x="700.0" y="258" text-anchor="middle" class="muted">172.16.60.10</text>
-<path class="link" d="M240,239 L330,220"/>
-<path class="link" d="M530,220 L620,239"/>
-<rect x="300" y="300" width="250" height="26" rx="8" fill="#ebe0f4" stroke="#b39bc9"/><text x="425.0" y="317" text-anchor="middle" class="mono">deny ICMP to the router</text>
-<text x="420" y="500" text-anchor="middle" class="muted">h1 still reaches srv · h1 stops reaching the router</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="A host, a cEOS control plane, and a server reached through the router" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Control-Plane ACL vs. Transit Forwarding</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Packets addressed to the router are punted to CPU; transit traffic forwards in hardware</text>
+<path d="M 178 276 H 345" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="223.0" y="237.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="261" y="256.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">ingress</text>
+<path d="M 475 276 H 630" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="486.0" y="237.0" width="132" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="552" y="256.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">transit ALLOWED</text>
+<path d="M 410 240 V 205 H 525 V 108 H 475" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="451.5" y="156.0" width="147" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="525" y="175.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">punt: ICMP DENIED</text>
+<rect x="38" y="238" width="140" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 38 256 L 38 247 Q 38 238 47 238 L 169 238 Q 178 238 178 247 L 178 256 Z" fill="#e8eef5"/>
+<line x1="38" y1="256" x2="178" y2="256" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="50" cy="247" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="60" cy="247" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="70" cy="247" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="48" y="272" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ ping 10.0.0.1</text>
+<text x="48" y="287" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">  (to router IP)</text>
+<text x="48" y="302" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ ping 10.0.2.10</text>
+<text x="108.0" y="332" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client Host</text>
+<text x="108.0" y="347" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.1.10/24</text>
+<rect x="345" y="72" width="130" height="72" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="356.0" y="81.0" width="50.0" height="23.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="414.0" y="81.0" width="50.0" height="23.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="356.0" y="112.0" width="50.0" height="23.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<rect x="414.0" y="112.0" width="50.0" height="23.0" rx="4" fill="#e8eef5" stroke="#c53030" stroke-width="1.1"/>
+<text x="410.0" y="160" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Control Plane (CPU)</text>
+<text x="410.0" y="175" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">CoPP / CP-ACL</text>
+<rect x="345" y="240" width="130" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="276.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 398.0 276.0 H 422.0 M 410.0 264.0 V 288.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="359" cy="252" r="2.2" fill="#22c55e"/>
+<circle cx="367" cy="252" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="328" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">cEOS Router</text>
+<text x="410.0" y="343" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Data Plane (ASIC)</text>
+<rect x="630" y="238" width="136" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="642" y="249" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="647" y1="252" x2="647" y2="258" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="252" x2="652" y2="258" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="252" x2="657" y2="258" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="252" x2="662" y2="258" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="672" y="251.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="255" r="2.3" fill="#22c55e"/>
+<rect x="642" y="267" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="647" y1="270" x2="647" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="270" x2="652" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="270" x2="657" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="270" x2="662" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="672" y="269.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="273" r="2.3" fill="#3b82f6"/>
+<rect x="642" y="285" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="647" y1="288" x2="647" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="288" x2="652" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="657" y1="288" x2="657" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="662" y1="288" x2="662" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="672" y="287.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="291" r="2.3" fill="#2f855a"/>
+<text x="698.0" y="328" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Target Server</text>
+<text x="698.0" y="343" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.0.2.10/24</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Control-plane ACLs filter punted traffic destined to the router without blocking transit forwarding</text>
 </svg>

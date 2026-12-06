@@ -4,259 +4,96 @@ title: IP Addressing
 
 # IP Addressing
 
-Forwarding starts with **addressing**: structure, masks, subnets, summarization, and enough IPv6 to run dual-stack labs. This chapter is calculation plus lab verification—not exam trick puzzles for their own sake.
+IP addressing provides the hierarchical Layer 3 naming and topological location system that allows routers to aggregate millions of destinations into compact forwarding tables. Every IP address encodes two parts separated by a variable bit boundary: a **network prefix** (used by routers for forwarding) and a **host interface identifier** (used on the local link).
 
-## Learning goals
+## Binary Structure and Longest Prefix Match
 
-By the end of this chapter you can:
+An **IPv4 address** is an unsigned 32-bit integer written as four dotted decimal octets (`192.0.2.10`). An **IPv6 address** is a 128-bit integer written as eight 16-bit hexadecimal groups (`2001:db8:85a3::8a2e:370:7334`), where `::` compresses a single contiguous run of zero groups.
 
-- Convert between prefix length and masks fluently
-- Design subnets for a multi-tier lab without overlaps
-- Summarize contiguous blocks and predict blackholes from bad summaries
-- Configure IPv4 and basic IPv6 on Linux
-- Use documentation ranges and lab hygiene ranges deliberately
+**CIDR (Classless Inter-Domain Routing)** replaces obsolete fixed Class A/B/C boundaries with an explicit `/prefix` length (e.g., `/24` = 24 network bits, 8 host bits). When a router forwards a packet, it evaluates all matching routes in its Forwarding Information Base (FIB) and selects the **Longest Prefix Match (LPM)**—the route with the highest `/prefix` length (most specific match).
 
-## IPv4 structure
+## IPv4 Addressing Ranges and Operational Conventions
 
-An IPv4 address is 32 bits, usually dotted decimal. A **prefix** `address/len` identifies network bits vs host bits.
+| CIDR Range | RFC | Purpose and Operational Notes |
+| :--- | :--- | :--- |
+| `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | RFC 1918 | Private enterprise/campus space; not globally routable |
+| `100.64.0.0/10` | RFC 6598 | Shared Address Space (CGNAT, Tailscale/overlay VPNs) |
+| `127.0.0.0/8` | RFC 1122 | Host-local loopback (`127.0.0.1`) |
+| `169.254.0.0/16` | RFC 3927 | Link-local / APIPA (also AWS/GCP/Azure metadata `169.254.169.254`) |
+| `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | RFC 5737 | Documentation and lab example blocks |
 
-| Prefix | Mask | Hosts (approx usable) |
-|--------|------|------------------------|
-| /32 | 255.255.255.255 | 1 (host route) |
-| /31 | 255.255.255.254 | 2 (P2P often) |
-| /30 | 255.255.255.252 | 2 usable classic |
-| /24 | 255.255.255.0 | 254 usable classic |
-| /16 | 255.255.0.0 | large |
-| /8 | 255.0.0.0 | huge |
+### Point-to-Point Links (`/31`) and Loopbacks (`/32`)
+
+- **`/31` (RFC 3021):** Traditional subnets reserve the first address (network ID) and last address (directed broadcast), leaving a `/30` (`4` addresses) with only `2` usable host IPs (`50%` waste). On point-to-point router links, `/31` uses both addresses (`10.0.0.0` and `10.0.0.1`) as valid host endpoints, doubling address efficiency.
+- **`/32` Host Routes:** Assigned to router **Loopback** interfaces (`lo`) for BGP peering, OSPF/IS-IS Router IDs, and VXLAN VTEP source IPs so the endpoint stays reachable regardless of which physical interface fails.
+
+## IPv6 Addressing Architecture (RFC 4291)
+
+IPv6 eliminates NAT scarcity while enforcing strict prefix-length conventions:
+
+- **Global Unicast Addresses (`2000::/3`):** Internet-routable addresses. Enterprises receive `/48` (or `/32`) allocations from RIRs/ISPs, dedicating bits `48–63` as a 16-bit **Subnet ID** (`65,536` subnets of `/64` each).
+- **Unique Local Addresses (`fc00::/7`, specifically `fd00::/8`):** Private IPv6 space (RFC 4193). Always generate a cryptographically random 40-bit Global ID (`fdXX:XXXX:XXXX::/48`) rather than `fd00::/48` to avoid collisions during VPN peering or mergers.
+- **Link-Local Addresses (`fe80::/10`):** Mandatory on every IPv6-enabled interface (`fe80::/64`). Non-routable off-link; used exclusively for Neighbor Discovery (NDP), SLAAC Router Advertisements, and routing protocol next-hops (OSPFv3, BGP unnumbered). Requires a **zone index** (`fe80::1%eth0`) when referenced from a host.
+- **The `/64` Boundary:** SLAAC (Stateless Address Autoconfiguration) requires a `/64` prefix. Never subnet user LANs smaller than `/64`.
+- **`/127` for Point-to-Point Links (RFC 6164):** Router-to-router links use `/127` (or `/126`) rather than `/64` to prevent **NDP neighbor-cache exhaustion attacks**, where an external scanner pings random addresses inside a `/64` transit subnet and forces routers to queue NDP solicitations for nonexistent hosts.
+- **Interface Identifiers (IIDs):** Legacy **EUI-64** embeds the NIC's 48-bit MAC address directly into the lower 64 bits (leaking hardware identity across networks). Modern Linux/Windows/macOS hosts use **RFC 7217** opaque stable IIDs (hashed per-prefix) for servers and **RFC 8981** temporary privacy addresses for outbound client connections.
+
+## VLSM Subnetting and Route Summarization
+
+Variable Length Subnet Masking (VLSM) allocates prefixes sized to each segment's host count, aligned strictly on power-of-two boundaries, and groups contiguous blocks under a single **summary route** to keep core routing tables small.
+
+| Prefix | Total IPs | Usable Hosts | Netmask |
+| :--- | :--- | :--- | :--- |
+| `/24` | `256` | `254` | `255.255.255.0` |
+| `/25` | `128` | `126` | `255.255.255.128` |
+| `/26` | `64` | `62` | `255.255.255.192` |
+| `/27` | `32` | `30` | `255.255.255.224` |
+| `/28` | `16` | `14` | `255.255.255.240` |
+| `/30` | `4` | `2` | `255.255.255.252` |
+| `/31` | `2` | `2` (P2P) | `255.255.255.254` |
+
+## Runnable Addressing Calculator and Linux Verification
+
+Python's built-in `ipaddress` module validates VLSM allocations, detects overlaps, and computes exact route summaries:
+
+```python
+#!/usr/bin/env python3
+import ipaddress
+
+supernet = ipaddress.ip_network("10.20.0.0/22")
+# Allocate a /24 for servers, a /25 for Wi-Fi, and two /31 transit links
+subnets = list(supernet.subnets(new_prefix=24))
+servers = subnets[0]                           # 10.20.0.0/24
+wifi, *rest = subnets[1].subnets(new_prefix=25) # 10.20.1.0/25
+p2p_links = list(rest[0].subnets(new_prefix=31))[:2]
+
+print(f"Servers: {servers} ({servers.num_addresses - 2} hosts)")
+print(f"Wi-Fi:   {wifi} ({wifi.num_addresses - 2} hosts)")
+for idx, link in enumerate(p2p_links):
+    print(f"P2P-{idx}:   {link} -> {list(link.hosts())}")
+
+# Summarize contiguous /24 blocks back into a single aggregate
+agg = list(ipaddress.collapse_addresses([
+    ipaddress.ip_network("10.20.2.0/24"),
+    ipaddress.ip_network("10.20.3.0/24"),
+]))
+print(f"Summary: {agg}")
+```
+
+On a Linux host, verify active IPv4/IPv6 addresses, scopes, and exact LPM route selection:
 
 ```bash
-# Linux
-ip addr add 192.0.2.10/24 dev eth1
-ip -br a
-ip route
+# Show IPv4 and IPv6 addresses with scope and lifetime (SLAAC preferred/valid)
+ip -br addr show
+ip -6 addr show scope global
+
+# Query the kernel's exact LPM route and source IP selection for a destination
+ip route get 198.51.100.42
+ip -6 route get 2001:db8:1::10
 ```
 
-### On-link decision
+## Production Addressing Failure Modes
 
-If destination is inside a connected prefix, the host uses ARP/ND on that interface. Otherwise it sends to a gateway (route lookup).
-
-```bash
-ip route get 192.0.2.50
-ip route get 8.8.8.8
-```
-
-## Subnetting for labs
-
-Example campus-ish allocation from `10.20.0.0/16`:
-
-| Use | Block |
-|-----|-------|
-| Users site A | 10.20.1.0/24 |
-| Users site B | 10.20.2.0/24 |
-| Servers | 10.20.10.0/24 |
-| P2P core | 10.20.255.0/24 as /30s |
-| Loopbacks | 10.20.254.0/24 as /32s |
-
-**Rules:**
-
-1. No overlapping prefixes on different segments unless deliberate anycast
-2. Leave growth room
-3. Write the plan before deploy
-4. Align summaries with actual aggregation topology
-
-## Summarization
-
-If you own `10.20.1.0/24` and `10.20.2.0/24`, a summary `10.20.0.0/22` may or may not be correct depending on other contents of that /22.
-
-| Action | Risk |
-|--------|------|
-| Summary advertises space you do not have | Blackhole for missing parts |
-| Too-specific everywhere | Table bloat (later IGP/BGP scale) |
-| Forgetting more-specific local routes | Traffic steers wrong |
-
-### Paper drill
-
-You have:
-
-- 10.0.0.0/25
-- 10.0.0.128/25
-
-Correct tight summary? `10.0.0.0/24`.
-
-You have only `10.0.0.0/25` but advertise `10.0.0.0/24` upstream without a sink. What happens to 10.0.0.200? **Blackhole** toward you.
-
-## Special-use ranges (know them)
-
-| Range | Role |
-|-------|------|
-| 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 | Private (RFC 1918) |
-| 127.0.0.0/8 | Loopback |
-| 169.254.0.0/16 | Link-local |
-| 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 | Documentation (RFC 5737) |
-| 224.0.0.0/4 | Multicast |
-
-## IPv6 essentials for dual-stack labs
-
-IPv6 address is 128 bits; common lab prefix `/64` on LANs.
-
-```bash
-ip -6 addr add 2001:db8:1::10/64 dev eth1
-ip link set eth1 up
-ip -6 route
-ip -6 neigh
-ping -6 -c 2 2001:db8:1::1
-```
-
-| Prefix idea | Example |
-|-------------|---------|
-| Documentation | `2001:db8::/32` |
-| Unique local | `fd00::/8` (with local generation rules) |
-| Link-local | `fe80::/10` auto on interfaces |
-
-**ND replaces ARP.** Router Advertisements may autoconfigure hosts—labs often use statics for control.
-
-### Dual-stack habit
-
-Give nodes both families when learning:
-
-```bash
-ip addr add 10.1.0.10/24 dev eth1
-ip -6 addr add 2001:db8:1::10/64 dev eth1
-```
-
-Test both paths; do not assume v4 success means v6 works.
-
-## Linux configuration patterns
-
-### Persistent lab style
-
-In Containerlab, prefer startup scripts or image config over manual `ip addr` that vanishes.
-
-```bash
-#!/bin/sh
-ip addr flush dev eth1
-ip addr add 10.1.0.10/24 dev eth1
-ip -6 addr add 2001:db8:1::10/64 dev eth1
-ip link set eth1 up
-ip route add default via 10.1.0.1
-ip -6 route add default via 2001:db8:1::1
-```
-
-### Multiple addresses
-
-```bash
-ip addr add 10.1.0.10/24 dev eth1
-ip addr add 10.1.0.11/24 dev eth1
-```
-
-Secondary addresses appear in ARP; know who answers.
-
-## Lab: addressing plan + dual-stack hosts
-
-```yaml
-name: l3-addr
-
-topology:
-  nodes:
-    r1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - sysctl -w net.ipv4.ip_forward=1
-        - sysctl -w net.ipv6.conf.all.forwarding=1
-        - ip addr add 10.1.0.1/24 dev eth1
-        - ip addr add 10.2.0.1/24 dev eth2
-        - ip -6 addr add 2001:db8:1::1/64 dev eth1
-        - ip -6 addr add 2001:db8:2::1/64 dev eth2
-        - ip link set eth1 up
-        - ip link set eth2 up
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 10.1.0.10/24 dev eth1
-        - ip -6 addr add 2001:db8:1::10/64 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 10.1.0.1
-        - ip -6 route add default via 2001:db8:1::1
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 10.2.0.10/24 dev eth1
-        - ip -6 addr add 2001:db8:2::10/64 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 10.2.0.1
-        - ip -6 route add default via 2001:db8:2::1
-
-  links:
-    - endpoints: ["h1:eth1", "r1:eth1"]
-    - endpoints: ["h2:eth1", "r1:eth2"]
-```
-
-### Predict
-
-- h1 pings h2 v4 and v6 through r1
-- Wrong mask on h1 (e.g. /32 only) breaks on-link perception of gateway
-
-### Observe
-
-```bash
-docker exec clab-l3-addr-h1 ping -c 2 10.2.0.10
-docker exec clab-l3-addr-h1 ping -6 -c 2 2001:db8:2::10
-docker exec clab-l3-addr-h1 ip route get 10.2.0.10
-docker exec clab-l3-addr-r1 ip -br a
-```
-
-### Failure: overlapping subnets
-
-Put h2 also in `10.1.0.0/24` while connected to r1 eth2 differently—create intentional overlap and journal chaos (ARP confusion, asymmetric paths). Restore clean plan.
-
-### Failure: bad summary (static preview)
-
-On a third router path (optional), advertise/install `10.0.0.0/8` via a dead next hop while more specifics missing—observe blackhole for unused space.
-
-## Calculation practice (quick)
-
-1. How many /24s in a /16? → 256
-2. First/last usable in 10.0.0.0/30 classic? → 10.0.0.1 and 10.0.0.2
-3. Is 10.0.0.64/26 inside 10.0.0.0/24? → yes
-4. Can you summarize 10.1.0.0/24 and 10.2.0.0/24 as a single /23? → no (not contiguous bit boundary as one /23 covering both cleanly without others)
-
-Work these on paper until automatic.
-
-## Host vs router addressing habits
-
-| Role | Typical |
-|------|---------|
-| Host | One address + default route |
-| Router | Addresses on each L3 interface + routing table |
-| Loopback | Stable /32 or /128 for protocols later |
-
-```bash
-ip addr add 1.1.1.1/32 dev lo
-```
-
-## Verification checklist
-
-```bash
-ip -br a
-ip route
-ip -6 route
-ip route get <dst>
-ping -c 2 <dst>
-ping -6 -c 2 <dst6>
-```
-
-## Summary
-
-- Prefixes define on-link vs routed behavior
-- Plan non-overlapping lab allocations; document them
-- Summaries must match reality or they blackhole
-- Dual-stack labs need explicit v6 config and tests
-- `ip route get` is your friend
-
-Next: **routing fundamentals**—RIB/FIB, longest match, next hops, and host vs router behavior including ARP/ND.
+- **Overlapping RFC 1918 Space:** Assigning `192.168.1.0/24` or `10.0.0.0/16` by default across branch offices, cloud VPCs, and Kubernetes Pod/Service CIDRs creates unroutable collisions when connecting sites over VPN or WireGuard. Reserve distinct `/16` regional blocks upfront in an IPAM source of truth.
+- **Unaggregated Route Leaks:** Advertising dozens of individual `/28`–`/32` host prefixes instead of a single `/22` summary bloats BGP/IGP tables and triggers constant SPF/BGP churn whenever a single access link flaps. Always pair edge aggregation with a **discard/null0 summary route** to prevent forwarding loops for unassigned IPs inside the aggregate.
+- **IPv4 `/31` Incompatibility on Legacy Appliances:** While Linux, FRR, Arista EOS, Cisco IOS-XE, and Juniper Junos support RFC 3021 `/31` links natively, some legacy firewalls and IPMI/BMC interfaces reject `.0` or `.255` host addresses. Test `/31` compatibility before automating transit allocations.

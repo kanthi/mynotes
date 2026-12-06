@@ -4,356 +4,155 @@ title: DNS Authoritative and Recursive
 
 # DNS Authoritative and Recursive
 
-Name resolution fails more often than forwarding. This chapter treats **DNS roles**—stub, recursive, authoritative—as lab-first architecture: who answers from zone data, who walks the tree, what gets cached, and how operators verify SOA/NS/glue and DNSSEC with `dig`. Tooling stays free Linux containers in Containerlab (mid-2026 path): CoreDNS for authoritative lab zones, Unbound for recursion/validation, `bind-tools` / `dig` for truth.
-
-## Learning goals
-
-By the end of this chapter you can:
-
-- Draw the stub → recursive → authoritative path and predict failure symptoms
-- Distinguish authoritative answers (AA) from referrals and cached recursed answers
-- Explain SOA, NS, glue, and why in-bailiwick names need A/AAAA glue
-- Run a two-node lab: CoreDNS authoritative + Unbound recursive
-- Verify with `dig` (+trace, +norecurse, DNSSEC flags) and a short checklist
-- State what DNSSEC validates for an operator (and what it does not)
-
-## Why roles matter
-
-| Role | Answers from | Typical lab tool |
-|------|--------------|------------------|
-| Stub resolver | Asks one or two configured servers | `/etc/resolv.conf` |
-| Recursive resolver | Cache, else iterative queries toward authority | Unbound |
-| Authoritative server | Local zone data (primary/secondary) | CoreDNS, BIND, Knot, PowerDNS |
-
-Mixing roles on one daemon is possible (classic BIND “do everything”) but **lab clarity** comes from splitting: one box owns `lab.example`, another recurses for clients.
-
 ![DNS recursive resolution and iterative referral chain from Stub Resolver to Recursive Resolver through Root, TLD, and Authoritative servers with TTL caching](../../images/diagram-dns-recursive-resolution.svg)
 
-```text
-Application
-  → stub (/etc/resolv.conf)
-      → recursive (Unbound)
-          → root / TLD / child authoritative (or lab fake root)
-```
+Domain Name System (DNS) resolution splits into two distinct operational planes: **recursive resolvers** that chase delegations on behalf of clients and cache results, and **authoritative servers** that hold the ground-truth zone data and answer only for domains they own. Mixing both roles in a single process or IP address creates cache-poisoning blast radius, amplification exposure, and operational fragility.
 
-On the public Internet the recursive walks from the **root**. In a closed lab you either:
+## Wire Format and Message Flags
 
-- Forward Unbound to a reachable upstream recursive, or
-- Serve a private root / stub zones that point at your authoritative.
-
-This chapter uses a **private zone** plus Unbound **stub-zone** / forward to the CoreDNS auth IP—no need for a full root mirror.
-
-## Concepts — recursive vs authoritative
-
-### Authoritative
-
-Configured for a set of zones. Answers from local data **without** querying others for those names. Flags **AA** (Authoritative Answer) when the response is from that zone’s data.
-
-Primary vs secondary: secondaries still answer authoritatively once they hold a zone copy (IXFR/AXFR). Delegation in the *parent* does not by itself make a server authoritative—you must configure the zone.
-
-### Recursive
-
-Receives queries from stubs (RD=1). Satisfies from **cache** when possible; otherwise starts at a configured root or forwarder and follows **referrals** until an authoritative answer is obtained, then returns it to the client (usually with AA clear on the final client-facing message, AD set if DNSSEC validation succeeded—see below).
-
-### Stub
-
-Library or OS resolver: almost no policy. Points at recursive IPs. Failures here look like “DNS is down” even when the path to 8.8.8.8 is fine but `resolv.conf` points at a black hole inside the namespace.
-
-## Concepts — SOA, NS, glue
-
-| Record | Operator meaning |
-|--------|------------------|
-| **SOA** | Apex start-of-authority: primary name, contact, serial, refresh/retry/expire/minimum (negative TTL flavor) |
-| **NS** | Nameserver hostnames for the zone (apex) or delegation (parent) |
-| **Glue** | A/AAAA for NS hostnames that lie **inside** the child zone (in-bailiwick)—parent must supply them in additional data or resolution cannot start |
+Every DNS query and response shares a 12-byte header followed by four variable-length sections: Question, Answer, Authority, and Additional (RFC 1035).
 
 ```text
-Parent (.example) referral for lab.example:
-  NS ns1.lab.example.
-  Additional: ns1.lab.example. A 10.50.0.53   ← glue
-
-Child apex (authoritative):
-  lab.example. SOA ...
-  lab.example. NS ns1.lab.example.
-  ns1.lab.example. A 10.50.0.53
+ 0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|                      ID                       |  16-bit transaction ID
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|QR|   Opcode  |AA|TC|RD|RA| Z|AD|CD|   RCODE   |  Flags & response code
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|                    QDCOUNT                    |  Question entries
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|                    ANCOUNT                    |  Answer RRs
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|                    NSCOUNT                    |  Authority RRs (NS / SOA)
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
+|                    ARCOUNT                    |  Additional RRs (Glue / OPT)
++--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+
 ```
 
-Parent NS/glue and child apex NS should agree. Mismatches are a classic “works from some resolvers” outage (parent-centric vs child-centric resolver behavior differs; treat consistency as hygiene).
+Four header flags govern the boundary between stub, recursive, and authoritative roles:
 
-## Concepts — caching
+| Flag | Bit Meaning | Set By | Operational Effect |
+| :--- | :--- | :--- | :--- |
+| `RD` | Recursion Desired | Stub resolver | Asks the target server to resolve the full chain (`RD=1`). Recursive resolvers set `RD=0` when querying authoritative servers. |
+| `RA` | Recursion Available | Recursive resolver | Indicates the server is willing to perform recursion (`RA=1`). Authoritative-only servers return `RA=0`. |
+| `AA` | Authoritative Answer | Authoritative server | Confirms the answer comes directly from a loaded zone, not from a cache (`AA=1`). |
+| `TC` | Truncated | Responder | Signals that the UDP payload exceeded the advertised EDNS buffer size; the client must retry over TCP. |
 
-Recursors cache positive answers and negative answers (NXDOMAIN / NODATA) within TTL / SOA minimum policies. Operator effects:
+DNS names are encoded as length-prefixed labels terminated by a zero-length root label (`\x03www\x07example\x03com\x00`). To keep UDP payloads compact, RFC 1035 defines **name compression**: any two-octet pointer whose top two bits are `11` (`0xC0`–`0xFF`) encodes a 14-bit byte offset back to an earlier label sequence in the same packet.
 
-- Lower TTL → faster change pickup, more query load on auth
-- Raise TTL carefully on stable records
-- Flush cache after lab zone edits when testing (`unbound-control flush` or restart)
+## Recursive vs. Iterative Resolution
 
-Authoritative servers may also cache *nothing* for their own zones—they serve configured data. Do not expect editing a zone file on auth to update a recursive client until TTL expires or cache is flushed.
+A **stub resolver** (inside `glibc`, `systemd-resolved`, or a browser) does not walk the DNS tree. It sends a single query with `RD=1` to its configured **recursive resolver** and expects either a final answer or an error (`NXDOMAIN`, `SERVFAIL`).
 
-## Concepts — DNSSEC at operator level
+If the recursive resolver does not have a valid cached entry, it performs **iterative resolution** (`RD=0`) starting from its primed **root hints** (the 13 root server identities `a.root-servers.net` through `m.root-servers.net`, served globally via anycast):
 
-DNSSEC adds authenticity and integrity (not confidentiality). Chain of trust:
+1. **Root referral:** The recursive resolver queries a root server. The root server does not hold `www.example.com`; it returns `NOERROR` with `AA=0`, `ANCOUNT=0`, the `.com` `NS` records in the Authority section, and their IPv4/IPv6 **glue records** in the Additional section.
+2. **TLD referral:** The recursive resolver queries a `.com` TLD server, which returns a referral to the authoritative nameservers for `example.com` (`ns1.example.com`, `ns2.example.com`).
+3. **Authoritative answer:** The recursive resolver queries `ns1.example.com`. The authoritative server responds with `AA=1` and the `A`/`AAAA` record in the Answer section along with a Time-To-Live (`TTL`) in seconds.
+4. **Caching:** The recursive resolver caches the answer and intermediate `NS` referrals for up to their respective `TTL`s, decrementing the remaining `TTL` on every subsequent stub response.
 
-```text
-Trust anchor (root DS/DNSKEY in validator)
-  → DS at parent points to child DNSKEY
-    → RRSIGs over RRSets in the child
-```
+### Glue Records and In-Bailiwick Circularity
 
-**What to verify as an operator:**
+When `example.com` is delegated to `ns1.example.com`, a resolver cannot look up `ns1.example.com` without already knowing where `example.com` is hosted. The parent zone (`.com`) breaks this circular dependency by storing **glue records**—`A` and `AAAA` records for `ns1.example.com`—inside the parent zone and returning them in the Additional section of the referral.
 
-| Check | Tooling idea |
-|-------|----------------|
-| Validator has a current trust anchor | Unbound `auto-trust-anchor-file` / system anchors |
-| `AD` bit on answers you care about | `dig +dnssec example.com` from the recursive |
-| Broken chain symptoms | `SERVFAIL` from validating resolver; dig from non-validating still “works” |
-| Delegation consistency | Parent **DS** matches child **DNSKEY**; NS/glue still required |
+> [!IMPORTANT]
+> Glue records are **non-authoritative** hints (`AA=0`). A recursive resolver must still verify or honor bailiwick rules: glue for `ns1.example.com` is accepted from `.com` because it is **in-bailiwick** (a subdomain of the delegated zone `example.com`). Glue for an out-of-bailiwick server like `ns1.other-provider.net` must be ignored from the referral and resolved independently to prevent cross-domain cache poisoning.
 
-Lab note: signing a private `lab.example` needs a trust anchor you install in Unbound, or you practice DNSSEC against public zones from a recursive that can reach the Internet. Do not confuse **AD** (Authenticated Data from a validator) with **AA** (Authoritative Answer from a zone server).
+### QNAME Minimization (RFC 9156)
 
-## Addressing plan (DNS roles lab)
+Historically, recursive resolvers sent the entire `QNAME` (`secret-host.internal.example.com`) to both the root servers and the `.com` TLD servers. That leaked every domain name visited by clients to upstream operators that only needed the rightmost labels to return a referral.
 
-```text
-  client ---- (L2) ---- recur ---- (L2) ---- auth
-                 10.50.0.0/24
-```
+Modern recursive resolvers (Unbound, BIND 9.18+, Knot Resolver) enable **QNAME minimization** (RFC 9156) by default:
 
-| Node | IP | Role |
-|------|-----|------|
-| auth | 10.50.0.53/24 | CoreDNS authoritative for `lab.example` |
-| recur | 10.50.0.54/24 | Unbound recursive; stub-zone → auth |
-| client | 10.50.0.10/24 | Stub → 10.50.0.54 |
+- To the root server: query `_.com` (`NS`) or `com` (`NS`).
+- To the `.com` TLD server: query `_.example.com` (`NS`).
+- Only to `ns1.example.com`: query `secret-host.internal.example.com` (`A`/`AAAA`).
 
-## Topology YAML
+> [!WARNING]
+> Some legacy load balancers and broken authoritative DNS appliances return `NXDOMAIN` or `REFUSED` when queried for intermediate Empty Non-Terminals (ENTs) such as `_.internal.example.com`. Resolvers implement automatic fallback (re-sending the full QNAME with `RD=0` if minimized probing fails), which adds one extra RTT on broken domains.
+
+## Authoritative and Recursive Software Separation
+
+In production, never run an authoritative zone and a recursive cache on the same listening socket. If a single daemon serves both roles, a cache-poisoning event or a `SERVFAIL` storm on the recursive side can take down authoritative responses for your own domains, and open recursion on an authoritative IP turns the server into a DDoS reflection amplifier.
+
+### Recursive Resolver Configuration (Unbound)
+
+Unbound is a validating, recursive, caching resolver widely deployed at enterprise edges and ISP cores. A minimal hardened configuration separates internal client access from upstream iterative resolution:
 
 ```yaml
-name: dns-roles
-
-topology:
-  nodes:
-    auth:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils bind-tools
-        # Install coredns binary via your preferred lab method
-        # (apk package, static binary bind-mount, or distro package).
-    recur:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils bind-tools unbound
-    client:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils bind-tools
-  links:
-    - endpoints: ["auth:eth1", "recur:eth1"]
-    - endpoints: ["recur:eth2", "client:eth1"]
-```
-
-Adjust images if you standardize on a CoreDNS-bearing image. The verification culture below is what matters more than the exact package name.
-
-## Authoritative zone (CoreDNS sketch)
-
-Zone file `lab.example.db`:
-
-```text
-$ORIGIN lab.example.
-$TTL 60
-@   IN SOA ns1.lab.example. hostmaster.lab.example. (
-        2026100301 ; serial
-        300        ; refresh
-        60         ; retry
-        86400      ; expire
-        60         ; minimum
-)
-@       IN NS  ns1.lab.example.
-ns1     IN A   10.50.0.53
-www     IN A   10.50.0.80
-api     IN A   10.50.0.81
-```
-
-Corefile:
-
-```text
-lab.example:53 {
-    file /etc/coredns/lab.example.db
-    log
-    errors
-}
-```
-
-Bring-up sketch:
-
-```bash
-docker exec clab-dns-roles-auth ip addr add 10.50.0.53/24 dev eth1
-docker exec clab-dns-roles-auth ip link set eth1 up
-# copy zone + Corefile, then:
-docker exec clab-dns-roles-auth coredns -conf /etc/coredns/Corefile
-```
-
-### Direct auth checks (no recursion)
-
-```bash
-dig @10.50.0.53 www.lab.example A +norecurse
-dig @10.50.0.53 lab.example SOA +norecurse
-dig @10.50.0.53 lab.example NS +norecurse
-```
-
-Expect **AA** on answers for names in zone. Querying a name outside the zone should fail closed (REFUSED/NXDOMAIN per config)—auth should **not** recurse unless you deliberately enable it.
-
-## Recursive (Unbound) sketch
-
-`/etc/unbound/unbound.conf` fragment:
-
-```text
+# /etc/unbound/unbound.conf.d/recursive.conf (YAML-like Unbound syntax)
 server:
-  interface: 0.0.0.0
-  access-control: 10.50.0.0/24 allow
-  do-ip6: no
-  # For public DNSSEC labs, keep trust anchors enabled.
-  # auto-trust-anchor-file: "/usr/share/dnssec-root/root.key"
+  interface: 192.0.2.53
+  access-control: 192.0.2.0/24 allow
+  access-control: 0.0.0.0/0 refuse
 
-stub-zone:
-  name: "lab.example"
-  stub-addr: 10.50.0.53
+  # Privacy & security defaults
+  qname-minimisation: yes
+  harden-glue: yes
+  harden-dnssec-stripped: yes
+  auto-trust-anchor-file: "/var/lib/unbound/root.key"
 
-forward-zone:
-  name: "."
-  # Optional: only if auth/private root is not enough and egress exists
-  # forward-addr: 1.1.1.1
+  # Cache and prefetch tuning
+  prefetch: yes
+  prefetch-key: yes
+  serve-expired: yes
+  serve-expired-ttl: 86400
 ```
+
+Enabling `prefetch: yes` refreshes popular records in the background when their remaining TTL drops below 10%, keeping tail latency low. Enabling `serve-expired: yes` (RFC 8767) lets Unbound return stale data with a short TTL (typically 30s) while attempting an asynchronous refresh if an upstream authoritative server is temporarily unreachable.
+
+### Authoritative Server Configuration (Knot DNS)
+
+Authoritative-only servers (Knot DNS, NSD, PowerDNS Authoritative, BIND with `recursion no;`) load signed or unsigned zone files into memory and never follow referrals:
+
+```yaml
+# /etc/knot/knot.conf
+server:
+  listen: 198.51.100.53@53
+
+template:
+  - id: default
+    storage: "/var/lib/knot"
+    dnssec-signing: on
+
+zone:
+  - domain: example.com
+    file: "example.com.zone"
+    template: default
+```
+
+## Diagnostics and Failure Modes
+
+When resolution fails, isolate whether the fault lies in the **stub**, the **recursive cache**, or the **authoritative delegation chain**.
 
 ```bash
-docker exec clab-dns-roles-recur ip addr add 10.50.0.54/24 dev eth1
-docker exec clab-dns-roles-recur ip link set eth1 up
-docker exec clab-dns-roles-recur unbound -d -c /etc/unbound/unbound.conf &
+# 1. Query a recursive resolver and inspect flags (RA=1, AA=0) and remaining TTL
+dig @192.0.2.53 www.example.com A +dnssec
+
+# 2. Walk the iterative delegation chain directly from root (bypasses local cache)
+dig +trace www.example.com A
+
+# 3. Query an authoritative server directly with RD=0 (verifies AA=1, RA=0)
+dig @ns1.example.com www.example.com A +norecurse
 ```
 
-Client stub:
+Common production failure modes include:
 
-```bash
-docker exec clab-dns-roles-client sh -c 'cat >/etc/resolv.conf <<EOF
-nameserver 10.50.0.54
-search lab.example
-EOF'
-```
+- **Lame delegation:** The parent zone lists `ns3.example.com`, but `ns3.example.com` is not configured to serve `example.com`. It responds with `REFUSED` or a referral back to root (`RA=0, AA=0`), adding seconds of timeout/retry latency when resolvers pick that NS.
+- **Parent/child NS mismatch:** Adding or removing a nameserver in the child zone without updating the registrar's parent delegation causes inconsistent answers depending on which NS a resolver caches.
+- **DNSSEC `DS` mismatch (`SERVFAIL`):** Updating `DNSKEY` on the authoritative server without updating the `DS` hash at the registrar causes every validating recursive resolver to return `SERVFAIL`. Verify with `dig @192.0.2.53 example.com A +cd` (Checking Disabled): if `+cd` returns `NOERROR` with an IP while normal queries return `SERVFAIL`, the delegation has a DNSSEC validation failure.
+- **Anycast/routing asymmetry:** Misconfigured [anycast DNS](19-anycast-services-and-dns.md) announcements or UDP fragmentation on large responses (covered in [DNS Message Size, EDNS, and TCP Fallback](17-dns-message-size-edns-tcp-fallback.md)) can make a healthy zone appear unreachable from specific regions.
 
-## dig verification workflows
-
-### 1. Happy path via recursive
-
-```bash
-docker exec clab-dns-roles-client dig www.lab.example A +noall +answer +comments
-```
-
-Predict: answer `10.50.0.80`, from recursive (AA typically unset on the client-facing message).
-
-### 2. Prove auth is the source of truth
-
-```bash
-dig @10.50.0.53 www.lab.example A +norecurse
-dig @10.50.0.54 www.lab.example A
-```
-
-Change the zone A record / bump SOA serial / reload CoreDNS, then:
-
-```bash
-# may still see old data until TTL expires
-dig @10.50.0.54 www.lab.example A
-# flush and retest (command name varies by package)
-docker exec clab-dns-roles-recur unbound-control flush www.lab.example
-```
-
-### 3. Trace mindset (public names)
-
-When the recursive has real root access:
-
-```bash
-dig example.com +trace
-```
-
-Shows iterative referrals. In a closed lab, `+trace` may fail at root—use stub-zone labs instead of forcing a fake public trace.
-
-### 4. Glue / NS consistency
-
-```bash
-dig @10.50.0.53 lab.example NS +norecurse
-dig @10.50.0.53 ns1.lab.example A +norecurse
-```
-
-If you later add a parent zone, inspect **additional** section glue on the referral.
-
-### 5. DNSSEC operator glance (public)
-
-```bash
-dig @10.50.0.54 cloudflare.com A +dnssec
-# Look for ad flag when validation works; SERVFAIL when chain breaks
-```
-
-Compare with a non-validating query path if you temporarily disable validation—difference isolates DNSSEC vs reachability.
-
-## Predict → observe → fix
-
-### Scenario A — client NXDOMAIN for `www.lab.example`
-
-- Predict: wrong stub IP, auth down, or typo in zone
-- Observe: `dig @10.50.0.54`, then `dig @10.50.0.53 +norecurse`
-- Fix: restore auth listening; fix zone; fix resolv.conf
-
-### Scenario B — auth works, recursive SERVFAIL
-
-- Predict: stub-zone missing, auth unreachable from recur, or DNSSEC failure
-- Observe: `dig @10.50.0.53` OK; `dig @10.50.0.54` SERVFAIL; check Unbound log
-- Fix: routing between recur↔auth; stub-addr; trust anchor only if validating private zones incorrectly
-
-### Scenario C — “update not visible”
-
-- Predict: recursive cache / TTL
-- Observe: auth shows new A; recur shows old
-- Fix: wait TTL, lower lab TTL, or flush cache
-
-### Scenario D — AA vs AD confusion
-
-- Predict: operator expects AD on auth dig
-- Observe: `dig @auth` has AA, not AD
-- Fix: AD comes from a **validating recursive**, not from AA
-
-## Verification checklist
-
-| Check | Intent |
-|-------|--------|
-| `dig @auth SOA` | AA + expected serial |
-| `dig @auth NS` + glue A | Apex NS resolve |
-| `dig @recur name` | Client path works |
-| Cache flush drill | TTL behavior understood |
-| resolv.conf | Stub points at recur, not auth (unless intentional) |
-| Logs | CoreDNS/Unbound query logs on failure |
-| DNSSEC (optional) | AD on public name; document trust anchors |
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Pointing stubs at authoritative only | Public names fail; private names OK |
-| Enabling recursion on Internet-exposed auth | Abuse / cache poisoning risk |
-| Missing glue for in-bailiwick NS | Delegation black hole |
-| Forgetting SOA serial bump on secondaries | Stale secondaries (when you add transfers later) |
-| Assuming AA means DNSSEC-valid | Conflates authority with authenticity |
-| Lab resolv.conf → Docker host DNS unreachable | Intermittent or total failure inside netns |
-
-## Summary
-
-- **Authoritative** servers answer from zone data (AA); **recursives** cache and walk or stub toward authority
-- Stubs are configuration—wrong `nameserver` lines create false “network down” stories
-- SOA/NS/glue consistency is operational hygiene; dig `+norecurse` against auth is your ground truth
-- DNSSEC: verify AD via a validating recursive and keep DS/DNSKEY aligned—do not confuse with AA
-- Split CoreDNS (auth) and Unbound (recur) in Containerlab until the roles are muscle memory
-
-Next edge labs can reuse this DNS path whenever VIP names and dual-home failovers need human-readable verification.
+> [!TIP]
+> Use `delv @192.0.2.53 www.example.com A +rtrace` (from `bind-utils` / `dnsutils`) when debugging DNSSEC failures. Unlike `dig +trace`, `delv` traces and validates the full `DS` -> `DNSKEY` -> `RRSIG` cryptographic chain at each delegation cut.
 
 ## Reverse DNS is a separately delegated namespace
 
 Reverse lookups use PTR records beneath `in-addr.arpa` for IPv4 and `ip6.arpa` for IPv6. The network operator that controls an address block must delegate the corresponding reverse zone to the authoritative DNS service; adding a PTR record in a forward zone does not create reverse mapping. Verify both the PTR response and forward-confirmed name when a service or mail system depends on address identity. The [reverse DNS explainer](https://medium.com/codex/reverse-dns-explained-the-one-concept-most-beginners-ignore-but-shouldnt-7482c99898d4) is a brief introduction.
+
+## Related Chapters
+
+- [The Linux Stub Resolver Measured](05b-linux-stub-resolver.md) — how `glibc` and `systemd-resolved` construct queries and handle search lists.
+- [Zone Transfers: AXFR, IXFR, NOTIFY and TSIG](05c-zone-transfers-notify-tsig.md) — replicating authoritative zones between primaries and secondaries.
+- [Negative Answers in DNS](05e-dns-negative-answers-and-caching.md) — `NXDOMAIN`, `NODATA`, and negative caching rules.
+- [DNS Message Size, EDNS, and TCP Fallback](17-dns-message-size-edns-tcp-fallback.md) — UDP buffer limits, fragmentation, and `TC=1` fallback.

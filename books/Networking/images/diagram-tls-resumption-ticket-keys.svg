@@ -1,34 +1,130 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 246" role="img" aria-label="TLS 1.3 session resumption using PSK tickets, forward secrecy with psk_dhe_ke, 0-RTT replay risk, and STEK rotation" style="color-scheme:light">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c0392b"/></marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2e7d32"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b7791f"/></marker>
-  </defs>
-  <rect width="860" height="246" fill="#ffffff" rx="8"/>
-  <text x="430.0" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">TLS 1.3 Session Resumption (PSK), 0-RTT Replay Risk &amp; STEK Rotation</text>
-  <rect x="24" y="52" width="235" height="116" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="141.5" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Full 1-RTT Handshake</text>
-  <text x="141.5" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">ClientHello + ECDHE key_share</text>
-  <text x="141.5" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">ServerHello + Cert + Finished</text>
-  <text x="141.5" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Server sends NewSessionTicket</text>
-  <text x="141.5" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Encrypted with Fleet STEK</text>
-  <rect x="305" y="52" width="250" height="116" rx="8" fill="#eef5ee" stroke="#2e7d32" stroke-width="1.8"/>
-  <text x="430.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">Resumed Handshake (PSK)</text>
-  <text x="430.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Client sends pre_shared_key</text>
-  <text x="430.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Server decrypts ticket via STEK</text>
-  <text x="430.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Fresh ECDHE (psk_dhe_ke) keeps</text>
-  <text x="430.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Forward Secrecy intact</text>
-  <rect x="600" y="52" width="236" height="116" rx="8" fill="#fdf3f2" stroke="#c0392b" stroke-width="1.8"/>
-  <text x="718.0" y="76" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13.5" font-weight="700" fill="#1f2a36">0-RTT Early Data Caution</text>
-  <text x="718.0" y="96" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Sent in flight 1 (0 RTT)</text>
-  <text x="718.0" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">NOT replay-protected!</text>
-  <text x="718.0" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Allow idempotent GETs only</text>
-  <text x="718.0" y="144" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Rotate STEKs every 1-24h</text>
-  <line x1="259" y1="110" x2="303" y2="110" stroke="#3b5b85" stroke-width="1.8" marker-end="url(#arr)"/>
-  <text x="281.0" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#3b5b85">ticket</text>
-  <line x1="555" y1="110" x2="598" y2="110" stroke="#c0392b" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arr-red)"/>
-  <text x="576.5" y="103.0" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="600" fill="#c0392b">optional</text>
-  <rect x="24" y="196" width="812" height="32" rx="6" fill="#fff8e8" stroke="#b7791f" stroke-width="1.2"/>
-  <text x="430.0" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#1f2a36">Fleet operational rule: sync STEKs across LB nodes via RAM-only rotation; never persist ticket keys to disk</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="TLS 1.3 session resumption using PSK tickets, forward secrecy with psk_dhe_ke, 0-RTT replay risk, and STEK rotation" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">TLS 1.3 Session Resumption: PSK Tickets &amp; STEK Rotation</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Resuming with psk_dhe_ke keeps forward secrecy while fleet-wide STEKs encrypt ticket state</text>
+<path d="M 172 114 H 322" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="173.5" y="91.0" width="147" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="247" y="110.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">ClientHello + PSK</text>
+<text x="247" y="124.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">+ key_share</text>
+<path d="M 672 114 H 644" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="620.0" y="68.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="658" y="87.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">STEK</text>
+<path d="M 672 126 C 630 165, 450 185, 398 156" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<path d="M 398 184 V 242" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-green)"/>
+<path d="M 568 184 V 242" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="34" y="80" width="138" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 98 L 34 89 Q 34 80 43 80 L 163 80 Q 172 80 172 89 L 172 98 Z" fill="#e8eef5"/>
+<line x1="34" y1="98" x2="172" y2="98" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="89" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="89" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="89" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="114" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">$ tls_client</text>
+<text x="44" y="129" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">PSK ticket</text>
+<text x="44" y="144" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">psk_dhe_ke</text>
+<text x="103.0" y="166" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">TLS Client</text>
+<text x="103.0" y="181" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Holds NewSessionTicket</text>
+<rect x="330" y="80" width="136" height="68" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="342" y="91" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="94" x2="347" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="94" x2="352" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="94" x2="357" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="94" x2="362" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="93.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="448" cy="97" r="2.3" fill="#22c55e"/>
+<rect x="342" y="109" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="112" x2="347" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="112" x2="352" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="112" x2="357" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="112" x2="362" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="111.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="448" cy="115" r="2.3" fill="#3b82f6"/>
+<rect x="342" y="127" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="347" y1="130" x2="347" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="352" y1="130" x2="352" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="357" y1="130" x2="357" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="362" y1="130" x2="362" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="372" y="129.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="448" cy="133" r="2.3" fill="#3b82c4"/>
+<text x="398.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Edge Node A</text>
+<text x="398.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Decrypts w/ STEK</text>
+<rect x="500" y="80" width="136" height="68" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="512" y="91" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="517" y1="94" x2="517" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="94" x2="522" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="94" x2="527" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="532" y1="94" x2="532" y2="100" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="542" y="93.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="618" cy="97" r="2.3" fill="#22c55e"/>
+<rect x="512" y="109" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="517" y1="112" x2="517" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="112" x2="522" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="112" x2="527" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="532" y1="112" x2="532" y2="118" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="542" y="111.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="618" cy="115" r="2.3" fill="#3b82f6"/>
+<rect x="512" y="127" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="517" y1="130" x2="517" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="522" y1="130" x2="522" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="527" y1="130" x2="527" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="532" y1="130" x2="532" y2="136" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="542" y="129.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="618" cy="133" r="2.3" fill="#2f855a"/>
+<text x="568.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Edge Node B</text>
+<text x="568.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Shared STEK key</text>
+<rect x="676" y="80" width="110" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="731.0" cy="115.0" r="22" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.4"/>
+<circle cx="731.0" cy="115.0" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.8"/>
+<line x1="740.0" y1="115.0" x2="747.0" y2="115.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="731.0" y1="124.0" x2="731.0" y2="131.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="722.0" y1="115.0" x2="715.0" y2="115.0" stroke="#b7791f" stroke-width="1.6"/>
+<line x1="731.0" y1="106.0" x2="731.0" y2="99.0" stroke="#b7791f" stroke-width="1.6"/>
+<text x="731.0" y="166" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">KMS / Vault</text>
+<text x="731.0" y="181" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Rotates STEK</text>
+<rect x="34" y="248" width="240" height="184" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="48" y="237" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="113.0" y="251.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">psk_dhe_ke</text>
+<text x="56" y="278" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Forward Secrecy</text>
+<text x="56" y="296" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">PSK + fresh (EC)DHE</text>
+<text x="56" y="315" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Ticket authenticates the</text>
+<text x="56" y="330" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">resumed session via PSK.</text>
+<text x="56" y="345" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Fresh key_share derives</text>
+<text x="56" y="360" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ephemeral session keys.</text>
+<text x="56" y="375" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Past traffic stays safe</text>
+<text x="56" y="390" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">even if STEK leaks later.</text>
+<rect x="290" y="248" width="240" height="184" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.5"/>
+<rect x="304" y="237" width="140" height="22" rx="5" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="374.0" y="251.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#742a2a">0-RTT Early Data</text>
+<text x="312" y="278" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Replay Risk</text>
+<text x="312" y="296" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">early_data in flight 1</text>
+<text x="312" y="315" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Encrypted with client</text>
+<text x="312" y="330" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">early traffic secret.</text>
+<text x="312" y="345" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">No fresh DH before 1st</text>
+<text x="312" y="360" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">flight: attacker can</text>
+<text x="312" y="375" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">replay recorded bytes.</text>
+<text x="312" y="390" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Allow idempotent only.</text>
+<rect x="546" y="248" width="240" height="184" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="560" y="237" width="130" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="625.0" y="251.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">STEK Rotation</text>
+<text x="568" y="278" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Fleet Synchronization</text>
+<text x="568" y="296" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">encrypt_key + prev_keys</text>
+<text x="568" y="315" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">All edge nodes share the</text>
+<text x="568" y="330" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">current STEK to decrypt</text>
+<text x="568" y="345" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">tickets across anycast.</text>
+<text x="568" y="360" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Rotate hourly; accept</text>
+<text x="568" y="375" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">previous key briefly</text>
+<text x="568" y="390" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">then purge from memory.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">TLS 1.3 tickets offload state to clients; rotate STEKs frequently and pair PSK with psk_dhe_ke</text>
 </svg>

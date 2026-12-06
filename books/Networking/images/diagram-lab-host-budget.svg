@@ -1,35 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="Lab host memory budget for cEOS, SR Linux, and FRR containers">
-  <defs>
-    <pattern id="grid-lab" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-lab)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">Lab host budget · three NOS images</text>
-  <text x="420" y="52" text-anchor="middle" class="muted">4 vCPU · 15 GB RAM · one lab at a time</text>
-  <rect x="70" y="150" width="200" height="150" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="82" y="162" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="170.0" y="188" text-anchor="middle" class="label">cEOS 4.37.0F</text>
-  <text x="170.0" y="204" text-anchor="middle" class="muted">kind arista_ceos · 2 GB</text>
-  <rect x="320" y="150" width="200" height="150" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="332" y="162" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="420.0" y="188" text-anchor="middle" class="label">SR Linux</text>
-  <text x="420.0" y="204" text-anchor="middle" class="muted">kind nokia_srlinux · 2 GB</text>
-  <rect x="570" y="150" width="200" height="150" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="582" y="162" width="176" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="670.0" y="188" text-anchor="middle" class="label">FRR 10.7.1</text>
-  <text x="670.0" y="204" text-anchor="middle" class="muted">kind frr · about 300 MB</text>
-  <rect x="250" y="340" width="340" height="28" rx="8" fill="#ebe0f4" stroke="#b39bc9"/>
-  <text x="420.0" y="358" text-anchor="middle" class="mono">alpine hosts and netshoot sit beside them</text>
-  <text x="420" y="500" text-anchor="middle" class="muted">Cap each heavy node at 2 GB · two cEOS plus one SR Linux is the normal ceiling</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Lab host memory budget for cEOS, SR Linux, and FRR containers" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Lab Host: NOS Images &amp; Memory Budget</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">4 vCPU / 15 GB RAM host: 2x cEOS + 1x SR Linux (~6 GB) fits safely</text>
+<path d="M 192 204 L 280 118" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 192 218 H 280" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<path d="M 192 232 L 280 298" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="40" y="176" width="152" height="84" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="52" y="187" width="128" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="190" x2="57" y2="196" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="190" x2="62" y2="196" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="190" x2="67" y2="196" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="190" x2="72" y2="196" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="189.5" width="78" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="174" cy="193" r="2.3" fill="#22c55e"/>
+<rect x="52" y="205" width="128" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="208" x2="57" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="208" x2="62" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="208" x2="67" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="208" x2="72" y2="214" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="207.5" width="78" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="174" cy="211" r="2.3" fill="#3b82f6"/>
+<rect x="52" y="223" width="128" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="57" y1="226" x2="57" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="62" y1="226" x2="62" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="67" y1="226" x2="67" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="72" y1="226" x2="72" y2="232" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="82" y="225.5" width="78" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="174" cy="229" r="2.3" fill="#3b82c4"/>
+<text x="116.0" y="276" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Lab Host (ubutail)</text>
+<text x="116.0" y="291" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">4 vCPU | 15 GB RAM</text>
+<rect x="280" y="82" width="496" height="72" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="294" y="71" width="130" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="359.0" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">arista_ceos</text>
+<text x="302" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Arista cEOS (ceos:4.37.0F)</text>
+<text x="302" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">memory: 2G  |  Practical count: 2 (or 3 max)</text>
+<text x="302" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">EOS CLI; takes 1-2 min after deploy before Cli answers.</text>
+<rect x="280" y="172" width="496" height="72" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="294" y="161" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="359.0" y="175.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">nokia_srlinux</text>
+<text x="302" y="202" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Nokia SR Linux (srlinux:latest)</text>
+<text x="302" y="220" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">memory: 2G  |  Practical count: 1 beside cEOS pair</text>
+<text x="302" y="239" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Model-driven NOS (sr_cli / gNMI); ~1-2 min boot.</text>
+<rect x="280" y="262" width="496" height="72" rx="10" fill="#ffffff" stroke="#c4b0d8" stroke-width="1.5"/>
+<rect x="294" y="251" width="130" height="22" rx="5" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="359.0" y="265.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#2a3542">frr / linux</text>
+<text x="302" y="292" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">FRR (10.7.1) &amp; Alpine Linux</text>
+<text x="302" y="310" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">memory: ~hundreds MB (FRR) / ~tens MB (Alpine)</text>
+<text x="302" y="329" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Lightweight routing &amp; host endpoints; several fit easily.</text>
+<rect x="280" y="352" width="496" height="72" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="294" y="341" width="130" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="359.0" y="355.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">BUDGET RULE</text>
+<text x="302" y="382" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">2x cEOS + 1x SR Linux ≈ 6 GB (Safe)</text>
+<text x="302" y="400" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">4x cEOS or 2x cEOS + 2x SR Linux -&gt; exceeds safe margin</text>
+<text x="302" y="419" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Run containerlab destroy --cleanup before starting the next lab.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Containerlab 0.83.0 under /data/labs; destroy each topology before deploying the next.</text>
 </svg>

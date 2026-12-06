@@ -4,112 +4,85 @@ title: '08. 4G/5G Packet Core, GTP-U, Network Slicing, and Private 5G'
 
 # 4G/5G Packet Core, GTP-U, Network Slicing, and Private 5G
 
-Enterprise networks no longer stop at Wi-Fi access points. Factories, ports, hospitals, and campuses increasingly deploy **Private LTE / Private 5G (CBRS / local spectrum)** alongside carrier 5G WAN uplinks. To troubleshoot a cellular device that cannot reach a corporate server—or to integrate a Private 5G core into your existing VRF and BGP topology—you need to trace the packet path from **RAN → GTP-U tunnel → UPF → Data Network (DN)**.
+Cellular packet cores decouple radio mobility from IP routing by encapsulating every device's IP packets inside **GTP-U (GPRS Tunneling Protocol - User Plane)** tunnels between the base station and a central or edge **User Plane Function (UPF)**. In 5G Standalone (5G SA), the control plane transitions from legacy point-to-point Diameter and GTP-C interfaces to a cloud-native **Service-Based Architecture (SBA)** over HTTP/2 and JSON.
 
 ![5G Standalone control plane and GTP-U user-plane path](../../images/diagram-5g-packet-core-upf.svg)
 
-## Learning goals
+## 4G EPC vs. 5G Standalone (SBA and CUPS)
 
-By the end of this chapter you can:
+In 4G Evolved Packet Core (EPC), the **MME** handles mobility over S1-MME (SCTP), while the **SGW** and **PGW** forward user traffic over GTP-U and exchange control state over GTP-C. 5G SA introduces two structural changes:
 
-- Map 4G EPC components (`eNodeB`, `MME`, `SGW`, `PGW`) to the **5G Standalone (SA)** Service-Based Architecture (`gNodeB`, `AMF`, `SMF`, `UPF`)
-- Trace how user IP packets are encapsulated in **GTP-U (`UDP/2152`)** with **TEIDs** and **5QI QoS Flow Identifiers (QFIs)**
-- Explain how **Network Slicing (`S-NSSAI`)** isolates traffic across radio, transport, and core planes
-- Design **Private 5G / Local Breakout (MEC)** architectures integrating a UPF `N6` interface into enterprise VLANs, VRFs, and firewalls
+1. **Service-Based Architecture (SBA):** Control-plane Network Functions (**NFs**) expose RESTful APIs over **HTTP/2 + TLS + JSON** (OpenAPI 3.0) and discover each other dynamically via the **NRF (Network Repository Function)**:
+   - **AMF (Access and Mobility Management Function):** Terminates UE NAS signaling (`N1`) and gNodeB NGAP over SCTP (`N2`).
+   - **SMF (Session Management Function):** Allocates UE IP addresses, selects UPFs, and enforces QoS policies.
+   - **UDM / AUSF:** Unified Data Management and Authentication Server Function (`5G-AKA` / `EAP-AKA'` using SUPI/SUCI encrypted subscriber identifiers).
+   - **PCF / NSSF:** Policy Control Function and Network Slice Selection Function.
+2. **Control and User Plane Separation (CUPS):** The **SMF** (control) programs the **UPF** (data) over the **N4** interface using **PFCP (Packet Forwarding Control Protocol, UDP `8805`)**. This allows a centralized SMF to control lightweight UPFs deployed at factory floors, cell sites, or regional edge data centers.
 
-## 4G LTE EPC vs. 5G Standalone (SA) Core
+## User Plane Forwarding and GTP-U Encapsulation
 
-5G separates **Control Plane** and **User Plane (CUPS)** cleanly from day one and replaces point-to-point legacy interfaces with an HTTP/2 + JSON **Service-Based Architecture (SBA)** inside the control plane:
-
-| Role | 4G LTE (EPC) | 5G Standalone (5GC) | Protocol / Interface |
-|---|---|---|---|
-| **Radio Base Station** | eNodeB | **gNodeB** (split into RU / DU / CU) | `Uu` radio air interface |
-| **Access & Mobility Control** | **MME** | **AMF** (Access & Mobility Management) | `N1` (UE NAS), `N2` (gNB ↔ AMF over **SCTP**) |
-| **Session & IPAM Control** | SGW-C / PGW-C | **SMF** (Session Management Function) | `N11` (HTTP/2 SBA), `N4` (**PFCP over UDP/8805**) |
-| **Subscriber Auth & Policy** | HSS / PCRF | **AUSF / UDM / PCF** | SIM/eSIM (`SUPI`, `5G-AKA`) |
-| **Data-Plane Router / Anchor** | SGW-U / **PGW-U** | **UPF** (User Plane Function) | `N3` (**GTP-U over UDP/2152**), `N6` (IP to Data Network) |
-
-> [!NOTE]
-> **5G NSA vs. 5G SA:** Many early public carrier rollouts used **5G Non-Standalone (NSA)**—a 5G radio bolted onto a 4G LTE EPC core for extra downlink speed. **Network slicing**, ultra-low-latency local UPF breakout, and clean enterprise Private 5G require **5G Standalone (SA)**.
-
-## Tracing a Packet Through the 5G Data Plane (`N3` / `GTP-U` / `N6`)
-
-When a 5G phone, AGV robot, or ruggedized scanner connects and sends an IP packet to `10.20.30.50`:
-
-1. **PDU Session Establishment (Control Plane):**
-   - The UE authenticates using its SIM/eSIM identity (`SUPI`, encrypted over the air as `SUCI`) via `gNodeB → AMF → AUSF/UDM`.
-   - The UE requests a **PDU Session** for a specific **DNN (Data Network Name)** (analogous to 4G's APN, e.g., `corp.robotics`) and **Slice (`S-NSSAI`)**.
-   - **SMF** allocates a UE IP (`10.45.0.12`), assigns a **TEID (Tunnel Endpoint Identifier)** on both the gNodeB and UPF, and pushes forwarding + QoS rules down to the **UPF** over **N4 (PFCP, UDP/8805)**.
-2. **Uplink Packet Encapsulation (`UE → gNodeB → UPF`):**
-   - Over the `Uu` radio link, the inner IP packet is tagged with a **QFI (QoS Flow Identifier)** inside the **SDAP** header and ciphered at **PDCP**.
-   - The **gNodeB** strips the radio layers and wraps the raw inner IP packet inside **GTP-U (GPRS Tunneling Protocol – User Plane)**:
+Every Packet Data Unit (PDU) session establishes a bidirectional GTP-U tunnel (`UDP port 2152`) across the **N3** interface (gNB to UPF) and optionally **N9** (intermediate UPF to anchor UPF) before decapsulating to standard IP on **N6** (Data Network):
 
 ```text
-+---------------+-------------+------------+----------------------+-------------------+
-| Outer Eth/IP  | Outer UDP   | GTP-U Hdr  | Inner IP (UE Src)    | TCP / UDP Payload |
-| gNB -> UPF    | DstPort 2152| TEID + QFI | 10.45.0.12 ->        | Application Data  |
-| (Transport)   |             |            |   10.20.30.50        |                   |
-+---------------+-------------+------------+----------------------+-------------------+
+[Outer IP] + [Outer UDP: 2152] + [GTP-U Header (TEID + QFI Ext)] + [Inner UE IP Packet]
 ```
 
-3. **UPF Breakout (`N6` Interface):**
-   - The **UPF** acts as the **IP anchor and gateway** for the UE—even as the UE roams physically from gNodeB-1 to gNodeB-2, its IP `10.45.0.12` never changes because the SMF simply updates the `N3` GTP-U TEID pointing at the new gNodeB!
-   - The UPF strips the outer `GTP-U` header, enforces session bitrates / QoS (`5QI` → DSCP mapping), optionally applies NAT, and forwards the original IP packet out its **`N6`** interface into the enterprise VRF, campus firewall, or Internet.
+- **TEID (Tunnel Endpoint Identifier):** A 32-bit value assigned independently for Uplink (at the UPF) and Downlink (at the gNB) via NGAP and PFCP.
+- **Overhead and MTU:** An IPv4 GTP-U tunnel adds `20 (IP) + 8 (UDP) + 8 (GTP-U) + 4–8 (Ext Header) = 40–44 bytes` of overhead (or `60–64 bytes` over IPv6 transport). Consequently, operators either enforce `1600+` byte MTU on the N3/N9 transport network or push a `1400–1420` byte MTU to the UE during PDU Session Establishment.
 
-### MTU Overhead Trap on Cellular Links
+> [!IMPORTANT]
+> Never allow silent fragmentation of outer GTP-U packets on the N3/N9 transport path. Fragmenting `UDP 2152` degrades UPF forwarding throughput by an order of magnitude and breaks hardware RSS/ECMP hashing across NIC queues.
 
-Because `N3` GTP-U adds **IP (20B) + UDP (8B) + GTP-U (8–16B) = 36–44 bytes** (more with IPv6 transport or SRv6), the transport network between `gNodeB` and `UPF` must support **jumbo frames (≥ 1600–2000 bytes)**—or the UE PDU session MTU must be pushed lower (typically **1420–1440 bytes**) via NAS/RA to prevent silent PMTUD black holes.
+## 5G QoS Flow Model
 
-## Network Slicing (`S-NSSAI`)
+Unlike 4G EPC's coarse EPS Bearers, 5G schedules traffic at the **QoS Flow** level. Each flow is tagged with a **QFI (QoS Flow Identifier, 6-bit)** inside the GTP-U Extension Header (`PDU Session Container`, type `0x85`) and mapped to a **5QI (5G QoS Identifier)** profile:
 
-A **5G Network Slice** is a logically isolated end-to-end virtual network running over shared radio and transport hardware, identified by **S-NSSAI** (`SST` Slice/Service Type + optional `SD` Slice Differentiator):
+| 5QI | Resource Type | Priority | Packet Delay Budget | Typical Workload |
+| :--- | :--- | :--- | :--- | :--- |
+| `1` | GBR (Guaranteed Bit Rate) | `20` | `100 ms` | Conversational Voice (VoNR) |
+| `5` | Non-GBR | `10` | `100 ms` | IMS Signaling |
+| `9` | Non-GBR | `90` | `300 ms` | Default best-effort internet |
+| `82` / `83` | Delay-Critical GBR | `19` / `22` | `10 ms` | Discrete automation / robotics |
 
-| Standard `SST` | Slice Type | Target Workload |
-|---|---|---|
-| **`SST = 1`** | **eMBB** (Enhanced Mobile Broadband) | High-throughput video, laptops, smartphones |
-| **`SST = 2`** | **URLLC** (Ultra-Reliable Low-Latency) | Factory PLC control, AGVs, remote surgery |
-| **`SST = 3`** | **MIoT** (Massive IoT) | Thousands of low-bandwidth telemetry sensors |
-| **`SST = 4`** | **V2X** (Vehicle-to-Everything) | Autonomous fleet coordination & telemetry |
+## Network Slicing
 
-Under the hood, slicing is enforced across all three domains:
-- **Radio (RAN):** Dedicated PRB (Physical Resource Block) scheduling weights and `5QI` priority queues per slice.
-- **Transport (Fronthaul / Backhaul):** Maps slice traffic onto distinct VLANs, **SRv6 / IGP Flex-Algo** paths, or **MPLS L3VPN VRFs**.
-- **Core (5GC):** Dedicated SMF/UPF instances (or isolated PFCP rules + separate `N6` VRF interfaces) per slice so slice A never shares routing tables or blast radius with slice B.
+A **Network Slice** is an end-to-end logical network isolated across RAN scheduling, transport, and core NFs, identified by **S-NSSAI** (Single Network Slice Selection Assistance Information):
 
-## Private 5G & Local Breakout (MEC) Architecture
+- **SST (Slice/Service Type, 8 bits):** Standardized values: `1` = eMBB (Enhanced Mobile Broadband), `2` = URLLC (Ultra-Reliable Low-Latency), `3` = MIoT (Massive IoT), `4` = V2X.
+- **SD (Slice Differentiator, 24 bits):** Optional tenant/application hex identifier (e.g., `SST=1, SD=0x010203` for a specific enterprise campus).
 
-Why do enterprises deploy **Private 5G** (e.g., US **CBRS 3.55–3.7 GHz** Band 48, Germany 3.7–3.8 GHz, or licensed spectrum) instead of Wi-Fi alone?
+Traffic isolation is enforced by mapping each S-NSSAI to dedicated UPFs, separate VRF/MPLS/SRv6 transport instances on N3/N6, and distinct RAN PRB (Physical Resource Block) quotas.
 
-- **Deterministic handoffs & range:** Smooth `Xn`/`N2` mobility across outdoor yards, ports, and warehouses at vehicle speeds with 3–5× the cell radius of 5 GHz Wi-Fi.
-- **Zero interference from public devices:** Dedicated spectrum and SIM/eSIM cryptographic authentication prevent rogue laptops or noisy neighbor SSIDs from consuming airtime.
-- **Local UPF Breakout (`N6` on-prem):** In public cellular, traffic backhauls hundreds of kilometers to a carrier regional UPF before touching the Internet or VPN—adding 25–60 ms RTT. By placing a lightweight **UPF on-site** (Multi-Access Edge Computing, MEC), local AGV/camera traffic exits `N6` straight into the local campus L3 core in **<10 ms**, while the control plane (`AMF`/`SMF`) can remain either on-prem or in the cloud.
+## Private 5G and Local Breakout
 
-> [!WARNING]
-> **Routing & NAT gotcha on `N6`:** Unlike Wi-Fi where the client shares an L2 VLAN with the gateway, the UE in 5G has **no Layer 2 broadcast domain with the enterprise LAN** (ARP does not cross the UPF!). Treat the UPF `N6` edge like a routed WAN/VRF peer: advertise UE IP pools (`10.45.0.0/16`) into the campus OSPF/BGP core (or enable `proxy-arp` / SNAT on the UPF if forced onto an existing flat VLAN).
+Enterprises deploy Private 5G/LTE in warehouses, ports, mines, and hospitals where Wi-Fi handoffs or interference are unacceptable:
 
-## Inspecting GTP-U and Cellular Interfaces on Linux
+- **Spectrum:** In the US, **CBRS (Band 48 / n48, `3550–3700 MHz`)** provides `150 MHz` of shared spectrum managed by a cloud **SAS (Spectrum Access System)**. Globally, dedicated industrial mid-band allocations exist in **n77/n78 (`3.3–4.2 GHz`)** and **n79 (`4.4–5.0 GHz`)**.
+- **Local Breakout (LBO):** Placing an on-premises UPF directly inside the facility keeps N6 traffic local (e.g., AGV telemetry, machine-vision cameras) with `< 10 ms` round-trip latency and zero dependency on backhaul to a carrier core.
 
-Capture `N3` GTP-U packets between a `gNodeB` and `UPF` (or inspect an Open5GS / free5GC lab node) with `tcpdump` / `tshark`:
+## Lab Verification: Open5GS and UERANSIM
+
+You can run a complete 5G SA core (**Open5GS**) and simulated gNB/UE (**UERANSIM**) on Linux to inspect NGAP, PFCP, and GTP-U tunnels directly:
 
 ```bash
-# Capture N3 GTP-U user plane (UDP 2152) and N4 PFCP control plane (UDP 8805)
-sudo tcpdump -i eth0 -nn 'udp port 2152 or udp port 8805'
+# On the UERANSIM UE host, start the gNB and UE simulators
+sudo nr-gnb -c config/open5gs-gnb.yaml &
+sudo nr-ue -c config/open5gs-ue.yaml &
 
-# Decode inner UE IP flows inside GTP-U tunnels using tshark
-sudo tshark -i eth0 -Y 'gtp' -T fields -e ip.src -e ip.dst -e gtp.teid -e frame.len
+# Verify the UE received a PDU session tunnel interface (uesimtun0)
+ip addr show uesimtun0
+
+# Route traffic through the 5G GTP-U user plane
+ping -I uesimtun0 -c 4 1.1.1.1
+
+# On the UPF host, capture N2 (NGAP/SCTP), N4 (PFCP), and N3 (GTP-U) traffic
+sudo tshark -i any -f "sctp or udp port 8805 or udp port 2152" \
+  -Y "ngap || pfcp || gtp" -V
 ```
 
-On a Linux UE / cellular router (`ModemManager` + QMI/MBIM):
+## Production Failure Modes
 
-```bash
-# Inspect cellular signal (RSRP/RSRQ/SINR), APN/DNN, and bearer IP assignment
-mmcli -m 0
-ip -br addr show dev wwan0
-```
-
-## Related reading
-
-- [Wireless LANs: Radio, Access, and Troubleshooting](06-wireless-lan-fundamentals.md)
-- [Wi-Fi 6, 6E, 7 and Enterprise Roaming](07-wifi-6-7-enterprise-roaming.md)
-- [IoT & Low-Power Networking: 802.15.4, 6LoWPAN, Thread, Matter, and LoRaWAN](09-iot-mesh-thread-matter-lorawan.md)
-- [IGP Flexible Algorithm (RFC 9350)](../05-dynamic-routing/06c-igp-flexible-algorithm.md)
+- **GTP-U TEID / PFCP Stale State:** If a UPF restarts without synchronizing PFCP association state with the SMF, the gNB continues sending uplink GTP-U packets with old TEIDs, which the UPF drops silently (`TEID not found`). Verify PFCP Heartbeat (`UDP 8805`) and Session Establishment/Modification counts in UPF metrics.
+- **N3/N6 MTU Blackholing:** TCP connections stall after the TLS handshake when the UE sends `1500`-byte packets without MSS clamping at the UPF N6 interface (`iptables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360`).
+- **SCTP Multihoming Asymmetry on N2:** gNodeBs often bind dual SCTP endpoints for redundancy. Stateful firewalls between the RAN and AMF that drop SCTP `INIT-ACK` or secondary path `HEARTBEAT` chunks cause silent N2 setup failures.
+- **USIM Authentication Mismatch:** `5G-AKA` fails with `MAC failure` or `Sync failure` if the `K` (128-bit key), `OPc` (operator variant), and `IMSI/SUPI` programmed into the physical eSIM/USIM do not match the UDM/AuC database byte-for-byte.

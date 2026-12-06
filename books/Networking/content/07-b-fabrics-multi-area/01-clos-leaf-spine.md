@@ -4,320 +4,66 @@ title: Clos Leaf-Spine
 
 # Clos Leaf-Spine
 
-Modern data-center fabrics prefer **scale-out leaf-spine (Clos-inspired)** topologies over deep access-aggregation trees. This chapter builds the underlay model and a free Containerlab fabric snack with FRR + Linux endpoints (mid-2026).
+Modern data centers replaced three-tier Spanning Tree topologies (access, aggregation, core) with **Clos leaf-spine fabrics** to eliminate blocked redundant links, bound east-west latency, and scale bandwidth predictably. Every leaf (Top-of-Rack, ToR) switch connects directly to every spine switch over Layer 3 routed links, creating a non-blocking or known-oversubscription fabric where all paths between any two racks are active simultaneously via **Equal-Cost Multi-Path (ECMP)** routing.
 
-## Learning goals
+![Two-tier Clos leaf-spine underlay where every leaf connects to every spine with equal-cost multipath links.](../../images/diagram-leaf-spine.svg)
 
-By the end of this chapter you can:
+## Topology Properties and Hop Count
 
-- Explain leaf, spine, and east-west vs north-south roles
-- Design a 2-spine × 2-leaf IP underlay with ECMP
-- Choose eBGP vs OSPF underlay trade-offs at a model level
-- Deploy a Clos-ish lab and verify multipath
-- Predict behavior when one spine or one leaf uplink fails
+A standard 2-tier (folded 3-stage) Clos fabric consists of $L$ leaf switches and $S$ spine switches:
 
-## Why Clos-style fabrics
+- **Every leaf connects to every spine** (full bipartite graph between leaves and spines). Leaves never connect directly to other leaves, and spines never connect directly to other spines.
+- **Deterministic hop count**: Any host-to-host flow within the fabric traverses at most **leaf → spine → leaf** (3 switch hops), or 1 hop if both hosts share the same leaf.
+- **Failure blast radius**: Losing a single spine reduces total bisection bandwidth by $1/S$ (for example, 25% with 4 spines) without disconnecting any rack.
 
-| Classic tree pain | Leaf-spine idea |
-|-------------------|-----------------|
-| Oversubscription at aggregation | East-west via spines with planned ratio |
-| STP blocking / L2 sprawl | L3 underlay to leaf; overlay for L2 if needed |
-| Hard horizontal scale | Add leaves/spines with more links |
-| Big failure domains | Limit L2; contain blasts |
+### Oversubscription Ratio
 
-![Leaf-spine Clos underlay](../../images/diagram-leaf-spine.svg)
+Oversubscription measures the ratio of host-facing (southbound) bandwidth to spine-facing (northbound) bandwidth on a leaf switch. For a leaf with 48 × 25GbE server ports (1,200 Gbps) and 4 × 100GbE spine uplinks (400 Gbps):
 
-```text
-        +--------+      +--------+
-        | spine1 |      | spine2 |
-        +---+----+      +----+---+
-         /  \   \        /   /  \
-        /    \   \      /   /    \
-   +---+    +---+ \  +---+ /    +---+
-   | l1 |    | l2 |  | l3 |     | l4 |   ...
-   +-+--+    +-+--+  +-+--+     +-+--+
-     |         |       |          |
-    hosts     hosts   hosts      hosts
-```
+$$\text{Oversubscription} = \frac{48 \times 25\text{ Gbps}}{4 \times 100\text{ Gbps}} = \frac{1200}{400} = 3:1$$
 
-Small lab: **2 spines × 2 leaves** (diagram shows a third leaf for scale intuition).
+General-purpose compute clusters typically target **3:1** or **2:1** oversubscription, while AI/ML training and NVMe-over-Fabrics clusters target **1:1 (non-blocking)** using 400GbE/800GbE uplinks.
 
-## Roles
+## Underlay Routing and ECMP Hashing
 
-| Role | Function |
-|------|----------|
-| **Leaf** | Connects servers; VTEP if overlay; default GW / anycast GW often here |
-| **Spine** | Transit underlay only (usually no endpoints) |
-| **Super-spine / border** | Optional higher tier or DC edge (later) |
+In a leaf-spine underlay, every leaf-to-spine link is a Layer 3 point-to-point routed link (either `/31` per RFC 3021, `/30`, or IPv6 link-local BGP unnumbered). Spanning Tree Protocol is completely absent from the fabric; loops are impossible at Layer 2 because L2 domains terminate at the leaf (or ride over a VXLAN/EVPN overlay).
 
-Spines should not become “core with lots of features” on day one—**move packets between leaves**.
+When a leaf has $S$ equal-cost routes to a remote leaf's loopback `/32`, the ASIC selects an uplink per packet using a deterministic **5-tuple hash** over `(src_ip, dst_ip, protocol, src_port, dst_port)`:
 
-## Oversubscription (awareness)
+- Hashing per flow (rather than round-robin per packet) prevents TCP out-of-order delivery.
+- **Polarization**: If both leaf and spine hash using the exact same seed and tuple fields, traffic can cluster onto a subset of links. Production switches configure distinct hash seeds per tier (leaf vs. spine) or enable **Resilient Hashing** so that a single link failure only rehashes flows originally mapped to that link rather than reshuffling all $S$ buckets.
+- **Elephant flows**: Long-lived high-bitrate flows (storage replication, RDMA, backups) have a single 5-tuple and cannot exceed the speed of a single spine uplink.
 
-```text
-oversubscription ≈ (sum leaf downlink speeds) / (sum leaf uplink speeds)
-```
+> [!WARNING]
+> **VXLAN UDP source port entropy**: When carrying encapsulated VXLAN traffic across a Clos underlay, the outer IP and destination port (`4789/UDP`) are identical for every tenant flow between two VTEPs. Hardware VTEPs must hash the inner 5-tuple into the **outer UDP source port** (`49152–65535`); otherwise all tenant traffic between two racks pins to a single spine link.
 
-Lab ignores real bandwidth; production designs document the ratio.
+## Routing Protocol Choices: eBGP vs. OSPF/IS-IS
 
-## Underlay protocol choices
+Two underlay designs dominate 2025–2026 production Clos fabrics:
 
-| Underlay | Pros | Cons |
-|----------|------|------|
-| **eBGP** (often unnumbered) | Scale, policy, isolation | More session design |
-| **OSPF / IS-IS** | Simple adjacency model | Large single domain care |
-| **Static** | Tiny labs | No scale |
+1. **eBGP Underlay (RFC 7938)**:
+   - Each spine tier shares one ASN (e.g., `65000`), and each leaf gets a unique ASN (`65101`, `65102`, ...), or every leaf/spine pair uses **BGP Unnumbered** over IPv6 link-local RAs (RFC 5549 / RFC 8950) with zero per-link IP addressing.
+   - Requires `ebgp-multipath` (`maximum-paths 64`) and `allowas-in` or distinct leaf ASNs so leaves accept routes reflected back through spines.
+   - Naturally aligns with an EVPN-BGP overlay without running two separate routing protocols.
+2. **IGP Underlay (OSPFv2/v3 or IS-IS)**:
+   - All leaves and spines sit in a single flat area (OSPF Area `0.0.0.0` or IS-IS Level 2) with point-to-point network types (`ip ospf network point-to-point`) to skip DR/BDR election and speed up convergence.
+   - Simpler to configure in small/medium fabrics, paired with an iBGP EVPN route-reflector overlay on the spines.
 
-This book’s first fabric: **OSPF or eBGP on FRR**—pick one and stay consistent. eBGP fabric is popular; OSPF is fine for 2×2 learning.
+## Verifying ECMP in Linux / FRR
 
-## Addressing plan (2×2)
-
-| Node | Loopback | Links |
-|------|----------|-------|
-| s1 | 10.0.0.1/32 | to l1, l2 |
-| s2 | 10.0.0.2/32 | to l1, l2 |
-| l1 | 10.0.0.11/32 | to s1, s2; host eth |
-| l2 | 10.0.0.12/32 | to s1, s2; host eth |
-| h1 | 192.168.1.10/24 | via l1 |
-| h2 | 192.168.2.10/24 | via l2 |
-
-Point-to-point `/31` or `/30` on fabric links—example `/30`:
-
-| Link | Subnet |
-|------|--------|
-| l1–s1 | 10.1.1.0/30 |
-| l1–s2 | 10.1.2.0/30 |
-| l2–s1 | 10.1.3.0/30 |
-| l2–s2 | 10.1.4.0/30 |
-
-Host subnets via leaf: advertise leaf loopbacks + host subnets into underlay **or** keep hosts only for L3 via leaf and use overlay later.
-
-For pure underlay ECMP lab: ping between leaf loopbacks and between hosts with leaf default routing + OSPF advertised LANs.
-
-## Topology YAML
-
-```yaml
-name: clos22
-
-topology:
-  nodes:
-    s1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/s1:/etc/frr
-    s2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/s2:/etc/frr
-    l1:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/l1:/etc/frr
-    l2:
-      kind: linux
-      image: quay.io/frrouting/frr:10.2.1
-      binds:
-        - ./config/l2:/etc/frr
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.1.10/24 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 192.168.1.1
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 192.168.2.10/24 dev eth1
-        - ip link set eth1 up
-        - ip route add default via 192.168.2.1
-
-  links:
-    - endpoints: ["l1:eth1", "s1:eth1"]
-    - endpoints: ["l1:eth2", "s2:eth1"]
-    - endpoints: ["l2:eth1", "s1:eth2"]
-    - endpoints: ["l2:eth2", "s2:eth2"]
-    - endpoints: ["h1:eth1", "l1:eth3"]
-    - endpoints: ["h2:eth1", "l2:eth3"]
-```
-
-## FRR daemons
-
-```text
-zebra=yes
-ospfd=yes
-# or bgpd=yes for eBGP underlay
-```
-
-## OSPF underlay sketch (l1)
-
-```text
-frr version 10.2.1
-hostname l1
-!
-interface lo
- ip address 10.0.0.11/32
- ip ospf area 0
-!
-interface eth1
- ip address 10.1.1.1/30
- ip ospf network point-to-point
- ip ospf area 0
-!
-interface eth2
- ip address 10.1.2.1/30
- ip ospf network point-to-point
- ip ospf area 0
-!
-interface eth3
- ip address 192.168.1.1/24
- ip ospf area 0
-!
-router ospf
- ospf router-id 10.0.0.11
- passive-interface eth3
-!
-line vty
-```
-
-Spines: loopbacks + fabric links in area 0; **no host interfaces**. l2 mirrors with its addresses. Point-to-point OSPF avoids DR drama on p2p links.
-
-## eBGP underlay sketch (optional alternate)
-
-```text
-router bgp 65101
- bgp router-id 10.0.0.11
- neighbor 10.1.1.2 remote-as 65100
- neighbor 10.1.2.2 remote-as 65100
- address-family ipv4 unicast
-  network 10.0.0.11/32
-  network 192.168.1.0/24
-  neighbor 10.1.1.2 activate
-  neighbor 10.1.2.2 activate
-  maximum-paths 4
- exit-address-family
-```
-
-Spines use ASN 65100 (or each spine unique ASN—design choice). Leaves unique ASNs. Enable multipath.
-
-## Deploy and ECMP verify
+On a Linux host or FRR leaf switch, verify that all spine uplinks are installed as equal-cost nexthops in the kernel FIB:
 
 ```bash
-sudo containerlab deploy -t clos22.clab.yml
+# Inspect ECMP nexthops for a remote leaf loopback in the Linux kernel FIB
+ip route show 10.255.0.12/32
 
-docker exec clab-clos22-l1 vtysh -c 'show ip ospf neighbor'
-docker exec clab-clos22-l1 vtysh -c 'show ip route 10.0.0.12'
-docker exec clab-clos22-l1 vtysh -c 'show ip route 192.168.2.0'
-docker exec clab-clos22-h1 ping -c 3 192.168.2.10
-docker exec clab-clos22-h1 traceroute -n 192.168.2.10
+# Example expected output with 2 spine uplinks:
+# 10.255.0.12 proto bgp metric 20
+#     nexthop via inet6 fe80::202:ff:fe00:1 dev eth1 weight 1
+#     nexthop via inet6 fe80::202:ff:fe00:2 dev eth2 weight 1
+
+# Verify multipath hashing policy (L3 vs L4 5-tuple hash on Linux)
+sysctl net.ipv4.fib_multipath_hash_policy
 ```
 
-### Predict
-
-- Each leaf: 2 OSPF neighbors (both spines)
-- Route to remote leaf/host shows **multiple nexthops** (ECMP) if multipath installed
-- traceroute may show s1 or s2
-
-### Observe multipath
-
-```bash
-docker exec clab-clos22-l1 ip route show 192.168.2.0/24
-# or
-docker exec clab-clos22-l1 vtysh -c 'show ip route 192.168.2.0/24'
-```
-
-FRR/zebra may need `maximum-paths` under OSPF:
-
-```text
-router ospf
- maximum-paths 4
-```
-
-## Drill 1 — Spine loss
-
-```bash
-docker exec clab-clos22-s1 ip link set eth1 down
-docker exec clab-clos22-s1 ip link set eth2 down
-sleep 3
-docker exec clab-clos22-l1 vtysh -c 'show ip route 192.168.2.0'
-docker exec clab-clos22-h1 ping -c 20 192.168.2.10
-```
-
-### Predict → observe → fix
-
-| Predict | ECMP shrinks to remaining spine; brief loss |
-| Observe | single nexthop via s2 |
-| Fix | if blackhole, check l2 uplink to s2 and SPF |
-
-Restore interfaces after.
-
-## Drill 2 — One leaf uplink down
-
-```bash
-docker exec clab-clos22-l1 ip link set eth1 down
-docker exec clab-clos22-l1 vtysh -c 'show ip ospf neighbor'
-docker exec clab-clos22-h1 traceroute -n 192.168.2.10
-```
-
-### Predict
-
-Still reachable via other spine; neighbor count 1.
-
-## Drill 3 — Polarization awareness
-
-Send many parallel iperf flows; without entropy, paths may skew. Underlay traceroute from different sources may stick to one spine. Note in journal; overlays later add UDP entropy.
-
-## East-west vs north-south
-
-| Pattern | Path |
-|---------|------|
-| East-west h1↔h2 | leaf → spine → leaf |
-| North-south to Internet | leaf → border/spine path to edge |
-
-Do not attach WAN carelessly to all spines without a border design.
-
-## Overlay placement (preview)
-
-VTEPs usually on **leaves**. Spines stay underlay-only. That separation keeps failure domains clean—connects to VXLAN/EVPN chapters.
-
-## Verification checklist
-
-| Check | Intent |
-|-------|--------|
-| All fabric adjacencies | Full mesh leaf-spine links up |
-| Loopback mesh | Any lo to any lo |
-| ECMP present | ≥2 nexthops where topology allows |
-| Host traffic | Data plane |
-| Spine failure | Continuity |
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Hosts on spines | Weird roles, scale pain |
-| L2 across spines | Back to tree problems |
-| Different OSPF areas accidentally | Missing routes |
-| No p2p network type | Extra DR complexity |
-| Expecting overlay without VTEP | Hosts same L2 fantasy |
-
-## Summary
-
-- Leaf-spine Clos-style fabrics scale east-west with L3 underlays
-- Spines transit; leaves attach endpoints (and VTEPs)
-- 2×2 FRR lab is enough to feel ECMP and spine loss
-- Pick OSPF or eBGP underlay deliberately
-- Keep overlays on leaves in later designs
-
-Next: **multi-area OSPF**—when a single area is no longer the right underlay shape (campus/WAN more than fabric).
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [MLAG on cEOS](../09-lab-workbook/25-mlag.md)
-
+Setting `net.ipv4.fib_multipath_hash_policy=1` on Linux-based leaf switches or routers enables L4 5-tuple ECMP hashing (instead of the default L3 src/dst IP-only hash), which is essential for spreading multi-connection traffic evenly across spines.

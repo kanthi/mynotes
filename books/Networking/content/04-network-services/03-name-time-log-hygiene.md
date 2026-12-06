@@ -4,358 +4,134 @@ title: Name, Time, and Log Hygiene
 
 # Name, Time, and Log Hygiene
 
-Broken DNS, skewed clocks, and silent logs turn simple outages into multi-hour mysteries. This chapter treats **name resolution, time sync, and logging** as first-class edge services—still on free Linux tooling in Containerlab (mid-2026).
+DNS, time synchronization, and centralized logging are the three quiet dependencies beneath every distributed system. When name resolution stalls, microservices fail health checks even though the network is healthy. When clocks drift, TLS validation, Kerberos/OIDC tokens, and database consensus break. When logs lack UTC timestamps, structured fields, or reliable transport, incident response turns into guesswork.
 
-## Learning goals
+Maintaining strict hygiene across naming, time, and logging prevents cascading outages and ensures every host in a fleet can be correlated during an incident.
 
-By the end of this chapter you can:
+## Name Hygiene: Predictable Resolution and Reverse Parity
 
-- Design a minimal lab DNS path (stub resolver → recursive or authoritative)
-- Explain why certificate and log correlation depend on clock sync
-- Run chrony/ntp-style time sync in a lab and detect skew
-- Centralize or at least structure logs so incidents are replayable
-- Apply a hygiene checklist to any edge or fabric lab
+### Canonical Hostnames and Search Domain Hazards
 
-## Why this chapter exists
+Every production host should have a deterministic Fully Qualified Domain Name (FQDN) reflecting its role, environment, and location (for example, `edge-gw-01.iad1.prod.example.internal`), while the kernel hostname (`hostnamectl hostname`) matches either the short name or the FQDN consistently across the fleet.
 
-| Failure | Symptom people mis-blame |
-|---------|---------------------------|
-| DNS | “The network is down” (TCP works, names fail) |
-| Time skew | TLS fails, Kerberos fails, log order nonsense |
-| No logs | Every fix is guesswork; no postmortem |
+Avoid long `search` lists in `/etc/resolv.conf`. Each search suffix multiplies DNS queries for every unresolved name—and in Kubernetes clusters with the default `ndots:5`, looking up an external domain like `api.example.com` (1 dot, fewer than 5) triggers a full sweep of `<name>.<namespace>.svc.cluster.local`, `<name>.svc.cluster.local`, `<name>.cluster.local`, and cloud search domains before ever querying `api.example.com.` as an FQDN.
 
-NetOps competence includes **service dependencies of the control and management planes**.
+> [!TIP]
+> Always terminate explicit external domains in configuration files and scripts with a trailing dot (`api.example.com.`) or lower `options ndots:2` in pod/host `resolv.conf` to eliminate unnecessary search-path amplification.
 
-## Concepts — naming
+### Forward-Confirmed Reverse DNS (FCrDNS)
 
-### Layers of DNS use
+For every infrastructure IP (routers, load balancers, mail relays, bastion hosts, and monitoring collectors), maintain matching `A`/`AAAA` and `PTR` records:
+- Forward lookup: `edge-gw-01.iad1.prod.example.internal` -> `192.0.2.10`
+- Reverse lookup: `10.2.0.192.in-addr.arpa` -> `edge-gw-01.iad1.prod.example.internal`
+
+Router `traceroute`, `tcpdump`, SSH `UseDNS`, and TLS/SMTP anti-abuse checks rely on `PTR` records. Missing or stale reverse records slow interactive diagnostics (waiting on reverse-DNS timeouts) and confuse incident timelines.
+
+### Local Stub Resolvers and `/etc/hosts` Discipline
+
+Keep `/etc/hosts` minimal (`127.0.0.1 localhost`, `::1 localhost`, and the host's own primary IP/FQDN if required during early boot before DNS is reachable). Never distribute fleet-wide host tables via `/etc/hosts`; stale overrides silently bypass DNS failover and split-horizon updates.
+
+Run a local caching stub resolver (`systemd-resolved` or `unbound`) on Linux hosts so repeated lookups hit loopback (`127.0.0.53` or `127.0.0.1`) with sub-millisecond latency and respect negative-caching TTLs (`SOA` minimum).
+
+```bash
+# Inspect active stub resolver configuration, upstream servers, and cache stats
+resolvectl status
+resolvectl statistics
+```
+
+## Time Hygiene: Monotonic Synchronization with `chrony`
+
+### Why Clock Accuracy Matters
+
+Distributed systems rely on two distinct clocks:
+- **`CLOCK_MONOTONIC`**: Always moves forward at a steady rate; used for timeouts, RTT measurements, and lease timers.
+- **`CLOCK_REALTIME` (Wall Clock)**: Synchronized to UTC; used for TLS certificate validity (`NotBefore`/`NotAfter`), JWT/OIDC expiration, Kerberos tickets (typically 5-minute max skew), distributed database timestamps, and log correlation.
+
+If wall-clock time **steps backward** on a running node, databases, certificate caches, and cron schedulers can skip jobs, violate lease invariants, or duplicate transactions.
+
+### Production `chrony` Configuration
+
+Modern Linux distributions (RHEL 9/10, Ubuntu 24.04+, Debian 12+, NixOS) use **`chrony`** (`chronyd`) instead of legacy `ntpd`. `chrony` converges faster after boot, handles intermittent connectivity, and disciplines the kernel clock with sub-millisecond accuracy on local networks.
+
+A hardened `/etc/chrony/chrony.conf` for production servers:
 
 ```text
-Application
-    → stub resolver (/etc/resolv.conf)
-        → recursive resolver (lab or ISP)
-            → authoritative servers
-```
+# /etc/chrony/chrony.conf
+# Use at least 4 independent upstream sources to detect falsetickers
+pool time.cloudflare.com iburst nts
+server ntp1.example.internal iburst prefer
+server ntp2.example.internal iburst
 
-In labs you often run:
+# Persist drift rate across reboots
+driftfile /var/lib/chrony/chrony.drift
+ntsdumpdir /var/lib/chrony
 
-| Role | Example tool |
-|------|----------------|
-| Authoritative for `lab.example` | dnsmasq, unbound, knot (as available) |
-| Recursive | unbound, dnsmasq |
-| Stub on nodes | `nameserver` in resolv.conf |
-
-### Records you actually need
-
-| Type | Lab use |
-|------|---------|
-| A/AAAA | Host and VIP names |
-| PTR | Reverse for traceroute readability (optional) |
-| SRV | Only when practicing real apps |
-| CNAME | Alias hygiene—avoid chains |
-
-### Split horizon awareness
-
-Internal names may not match external. Document which view a resolver serves. Mis-split horizon looks like “works on my jump host.”
-
-## Concepts — time
-
-- **UTC everywhere** in configs and logs when possible
-- **NTP/chrony/ptp** family: clients step or slew toward sources
-- Auth and TLS validate **notBefore/notAfter** against local clock
-- Distributed tracing and log merge need comparable timestamps
-
-Skew of minutes is enough to break modern auth. Skew of seconds confuses incident timelines.
-
-## Concepts — logs
-
-| Plane | What to capture |
-|-------|-----------------|
-| Device/OS | link up/down, daemon start, OOM |
-| Routing | neighbor flaps, policy denies (where logged) |
-| Security | filter drops if logged |
-| Lab harness | deploy/destroy, verify.sh results |
-
-Structured fields beat walls of free text: `timestamp host facility message`.
-
-## Addressing plan (hygiene lab)
-
-```text
-  client ---- edge ---- dns-ntp
-                 \
-                  pe
-```
-
-| Node | IP | Role |
-|------|-----|------|
-| edge eth1 | 10.40.0.1/24 | client GW |
-| client | 10.40.0.10/24 | stub resolver → edge or dns |
-| dns-ntp | 10.40.0.53/24 | dnsmasq + chrony server |
-| edge eth2 | 198.51.100.1/30 | optional upstream |
-
-## Topology YAML
-
-```yaml
-name: hygiene-edge
-
-topology:
-  nodes:
-    edge:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iptables iputils bind-tools chrony
-    dnsntp:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 dnsmasq chrony iputils bind-tools
-    client:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils bind-tools
-    pe:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-
-  links:
-    - endpoints: ["client:eth1", "edge:eth1"]
-    - endpoints: ["dnsntp:eth1", "edge:eth2"]
-    - endpoints: ["edge:eth3", "pe:eth1"]
-```
-
-Use a small bridge if you want client and dnsntp on one LAN with edge as L3 gateway only—either design is fine if documented.
-
-## Bring-up addressing (example)
-
-```bash
-# edge: two LANs + pe
-docker exec clab-hygiene-edge-edge sh -c '
-  ip addr add 10.40.0.1/24 dev eth1; ip link set eth1 up
-  ip addr add 10.40.1.1/24 dev eth2; ip link set eth2 up
-  ip addr add 198.51.100.1/30 dev eth3; ip link set eth3 up
-  sysctl -w net.ipv4.ip_forward=1
-'
-docker exec clab-hygiene-edge-dnsntp sh -c '
-  ip addr add 10.40.1.53/24 dev eth1; ip link set eth1 up
-  ip route add default via 10.40.1.1
-'
-docker exec clab-hygiene-edge-client sh -c '
-  ip addr add 10.40.0.10/24 dev eth1; ip link set eth1 up
-  ip route add default via 10.40.0.1
-  echo nameserver 10.40.1.53 > /etc/resolv.conf
-'
-# edge route to dns LAN is connected; client needs path to 10.40.1.53
-docker exec clab-hygiene-edge-edge ip route add 10.40.1.0/24 dev eth2 2>/dev/null || true
-```
-
-Ensure client can reach 10.40.1.53 (forwarding + reverse path).
-
-## DNS lab — dnsmasq authoritative snack
-
-```bash
-docker exec clab-hygiene-edge-dnsntp sh -c 'cat >/etc/dnsmasq.conf <<EOF
-interface=eth1
-no-resolv
-address=/vip.lab.example/10.40.0.254
-address=/edge.lab.example/10.40.0.1
-address=/client.lab.example/10.40.0.10
-log-queries
-EOF'
-docker exec clab-hygiene-edge-dnsntp dnsmasq
-```
-
-### Predict
-
-```bash
-docker exec clab-hygiene-edge-client nslookup vip.lab.example 10.40.1.53
-# or
-docker exec clab-hygiene-edge-client dig +short vip.lab.example @10.40.1.53
-```
-
-Returns `10.40.0.254`.
-
-### Observe / fix
-
-| Symptom | Fix |
-|---------|-----|
-| timeout | routing, firewall, dnsmasq not listening |
-| NXDOMAIN | typo in address= or wrong server |
-| uses wrong resolver | resolv.conf |
-
-## Drill — DNS outage looks like network outage
-
-```bash
-docker exec clab-hygiene-edge-dnsntp pkill dnsmasq || true
-docker exec clab-hygiene-edge-client ping -c 2 vip.lab.example   # may fail resolve
-docker exec clab-hygiene-edge-client ping -c 2 10.40.0.1         # IP still works
-```
-
-### Predict → observe → fix
-
-- Name fails, IP works → **name plane**, not forwarding
-- Restart dnsmasq; retest dig
-- Harden: secondary resolver IP in resolv.conf (even if both lab-local)
-
-```text
-nameserver 10.40.1.53
-nameserver 10.40.1.54
-```
-
-## Time sync — chrony sketch
-
-On dnsntp as a simple lab time source (isolated labs often use local orphan mode or host chrony):
-
-```bash
-docker exec clab-hygiene-edge-dnsntp sh -c 'cat >/etc/chrony/chrony.conf <<EOF
-local stratum 8
-allow 10.40.0.0/16
+# Step clock ONLY during the first 3 updates if offset > 1.0s (boot recovery)
+# After boot, always slew smoothly so wall time never jumps backward
 makestep 1.0 3
-EOF'
-docker exec clab-hygiene-edge-dnsntp chronyd
+
+# Sync hardware RTC every 11 minutes
+rtcsync
+
+# Slew leap seconds smoothly over ~2000s instead of inserting a 23:59:60 step
+leapsecmode slew
 ```
 
-Client/edge:
+> [!WARNING]
+> Never mix leap-second handling modes across servers in the same cluster. If half of a fleet steps a leap second (`leapsecmode system`) while the other half slews (`leapsecmode slew`), nodes temporarily disagree by up to 1 second, breaking tight distributed locks and financial/telemetry ordering.
+
+### Verifying Sync Health
+
+Check offset, stratum, and source selection with `chronyc`:
 
 ```bash
-docker exec clab-hygiene-edge-client sh -c '
-  apk add --no-cache chrony
-  echo "server 10.40.1.53 iburst" > /etc/chrony/chrony.conf
-  chronyd
-'
-docker exec clab-hygiene-edge-client chronyc tracking
-docker exec clab-hygiene-edge-client chronyc sources -v
+chronyc tracking
+chronyc sources -v
 ```
 
-Package paths vary (`/etc/chrony.conf` vs `/etc/chrony/chrony.conf`)—adjust to the image.
+Healthy production output shows `System time` offset within a few milliseconds (or microseconds on a local LAN), `Leap status : Normal`, and an active `*` (selected) source alongside `+` (combined) peers. If `chronyc sources` shows `?` (unreachable) or `x` (falseticker), check UDP port `123` (and TCP `4460` if using NTS) in `nftables` or upstream ACLs.
 
-### Skew drill
+## Log Hygiene: UTC, Structure, and Reliable Transport
 
-```bash
-# induce skew on client (lab only)
-docker exec clab-hygiene-edge-client date -s "2020-01-01 00:00:00"
-docker exec clab-hygiene-edge-client chronyc -a makestep
-docker exec clab-hygiene-edge-client date
-docker exec clab-hygiene-edge-dnsntp date
-```
+### Mandatory UTC and ISO-8601 Timestamps
 
-### Predict
+Every host, router, switch, and container must emit logs in **UTC** with RFC 3339 / ISO-8601 timestamps including sub-second precision and explicit `Z` offset (for example, `2026-12-04T08:15:42.193841Z`). Local timezones and Daylight Saving Time (DST) transitions create ambiguous or overlapping timestamps during incident reconstruction.
 
-After makestep/slew, client approaches server time; `chronyc tracking` shows low offset.
+### Structured Syslog (RFC 5424) and Reliable Transport
 
-### Observe
+Legacy BSD syslog (RFC 3164) over UDP port `514` has three fatal flaws in production:
+1. No year or timezone in the default timestamp (`Dec  4 08:15:42`).
+2. Unencrypted cleartext over the wire.
+3. Silent packet loss under burst load (UDP `514` drops frames when receiver socket buffers fill during an outage—precisely when you need logs most).
 
-Record offset before/after. Correlate with a fake “TLS” check: if you generate certs with short validity in lab tools, wrong dates fail verification.
-
-## Logging hygiene
-
-### Local journal pattern
-
-```bash
-# example: log dnsmasq and link events to a file on edge
-docker exec clab-hygiene-edge-edge sh -c '
-  mkdir -p /var/log/lab
-  echo "$(date -Is) lab start" >> /var/log/lab/edge.log
-'
-```
-
-### syslog-style forward (concept)
+Production logging pipelines use:
+- **`systemd-journald`** locally with persistent storage and bounded disk usage (`/etc/systemd/journald.conf`).
+- **TCP + TLS (RFC 5425, port `6514`) or RELP** (Reliable Event Logging Protocol) in `rsyslog` / `vector` / `fluent-bit` for shipping to central collectors, with disk-assisted queues so temporary collector outages buffer safely on local SSD.
 
 ```text
-device/app → rsyslog/syslog-ng → central lab collector
+# /etc/systemd/journald.conf.d/90-hygiene.conf
+[Journal]
+Storage=persistent
+SystemMaxUse=2G
+MaxFileSec=1week
+RateLimitIntervalSec=30s
+RateLimitBurst=10000
 ```
 
-In Containerlab, mounting a host directory for `/var/log/lab` keeps evidence after destroy:
+> [!CAUTION]
+> Default `journald` rate limits (`10000` messages per `30s` or lower on older distros) can suppress critical kernel or firewall drop logs during a packet flood. Tune `RateLimitBurst` thoughtfully and never disable rate limiting entirely without bounding `SystemMaxUse`, or a tight crash loop can fill `/var/log`.
 
-```yaml
-    edge:
-      kind: linux
-      image: alpine:3.20
-      binds:
-        - ./logs/edge:/var/log/lab
-```
+### Validating Log Shipping End-to-End
 
-### What to log for network incidents
-
-| Event | Why |
-|-------|-----|
-| Link down/up | Correlates with neighbor loss |
-| Daemon restart | Control plane blip |
-| DHCP ACK / VRRP transition | Edge role changes |
-| Filter deny (sampled) | Policy vs outage |
-| verify.sh pass/fail | Automation truth |
-
-## FRR logging (when routers are FRR)
-
-```text
-log file /var/log/frr/frr.log
-log timestamp precision 3
-```
+Test syslog delivery and timestamp format directly from a host:
 
 ```bash
-docker exec clab-...-r1 vtysh -c 'show log'
-# or tail the bound log file
+logger --rfc5424 -t net-audit -p local0.info "healthcheck host=$(hostname -f) utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+journalctl -t net-audit -n 5 -o short-iso-precise
 ```
 
-Bind `/var/log/frr` into the lab folder for postmortems.
+## Failure Modes and Operational Traps
 
-## Hygiene checklist (use every serious lab)
-
-- [ ] Addressing plan names every important VIP and service IP
-- [ ] DNS A records for VIP, routers, servers (even if only lab zone)
-- [ ] Clients have ≥1 working resolver; document fallback
-- [ ] Clocks within seconds of a known source (or explicitly isolated)
-- [ ] Logs land on durable storage (bind mount / central)
-- [ ] Timezone policy stated (UTC recommended)
-- [ ] Incident notes include timestamps from the **same** clock domain
-
-## Predict → observe → fix mini-scenarios
-
-### Scenario A — “Git clone fails” in a lab VM
-
-- Predict: DNS or proxy
-- Observe: `ping 1.1.1.1` vs `ping github.com`
-- Fix: resolv.conf / reachability to recursive resolver
-
-### Scenario B — “Certificate expired” on brand-new lab CA
-
-- Predict: node year is wrong
-- Observe: `date -u` on client and server
-- Fix: chrony; disable fake date experiments
-
-### Scenario C — “It failed an hour ago” with no trace
-
-- Predict: no logs retained
-- Observe: empty `/var/log/lab`, container destroyed
-- Fix: binds + verify.sh archival
-
-## Optional: name the lab graph
-
-Containerlab graph exports help humans; DNS helps apps. Keep **hostname = inventory name = DNS label** when you can:
-
-```text
-clab-hygiene-edge-edge  ↔  edge.lab.example
-```
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| resolv.conf points at host DNS unreachable from namespace | all names fail |
-| No forward path to DNS subnet | intermittent based on which node |
-| Logging only to container overlay | evidence vanishes on destroy |
-| Mixing local timezones in notes | impossible timelines |
-| NTP blocked by ACL you added “for hardening” | chronic skew |
-
-## Summary
-
-- **Name, time, logs** are edge/management dependencies, not optional polish
-- Practice DNS outage vs forwarding outage until the difference is reflex
-- Sync clocks before debugging TLS or distributed logs
-- Bind-mount lab logs; structure enough fields to postmortem
-- Add this hygiene checklist to dual-home and fabric labs later
-
-Next: **edge dual-home lab**—tie FHRP, routing preference, and these services into one site edge workout.
+- **DNS Resolution Stalls Blocking Logging**: Configuring `rsyslog` or `sshd` to resolve client IPs synchronously in the logging path stalls application threads whenever DNS is unreachable. Disable reverse lookups in log daemons and resolve IPs asynchronously in the SIEM/collector tier.
+- **Unmonitored NTP Drift**: A host whose `chronyd` silently died weeks ago continues serving traffic until its clock drifts past the 5-minute OIDC/Kerberos tolerance or TLS `NotBefore` window. Alert on `abs(chrony_system_time_offset_seconds) > 0.05` and `chrony_stratum > 4`.
+- **Log Disk Exhaustion**: Unbounded `rsyslog` disk queues or unrotated `/var/log/syslog` files fill root filesystems, halting `sshd`, `journald`, and container runtimes simultaneously. Always place `/var/log` on a dedicated volume or enforce strict `SystemMaxUse` and `logrotate` size caps.

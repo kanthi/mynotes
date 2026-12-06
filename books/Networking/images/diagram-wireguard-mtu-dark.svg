@@ -1,35 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-label="An inner IP packet enters wg0, whose MTU is 1420. WireGuard pads the plaintext up to a multiple of 16 bytes, but never past the wg0 MTU, then adds a 16-byte data header and a 16-byte authentication tag. A UDP header of 8 bytes and an outer IPv4 header of 20 bytes follow, so the outer packet is 60 bytes larger than the padded inner packet: 1420 becomes 1480, which fits a 1500-byte underlay. The default MTU reserves 80 bytes, because an IPv6 outer header is 40 bytes. When the underlay shrinks to 1400 and wg0 stays at 1420, the kernel sends the 1480-byte outer IPv4 packet with DF clear, so it leaves as two fragments, 1396 and 104 bytes, and still arrives. The fix is to set wg0 to the underlay MTU minus 60 for IPv4 or minus 80 for IPv6, here 1340, after which the outer packet is exactly 1400 bytes." color-scheme="dark">
-<rect width="960" height="500" fill="#11161d"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7fa7d9"/></marker></defs>
-<text x="480.0" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#e6edf5">WireGuard MTU: overhead, padding, and fragmentation (lab: Linux 6.12, unshare -rn)</text>
-<rect x="30" y="60" width="200" height="95" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="130.0" y="104.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">inner IP packet</text>
-<text x="130.0" y="120.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">&lt;= wg0 MTU 1420</text>
-<rect x="270" y="60" width="300" height="95" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="420.0" y="96.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">pad to 16 B, clamped at MTU</text>
-<text x="420.0" y="112.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">28-&gt;32, 45-&gt;48, 1420-&gt;1420</text>
-<text x="420.0" y="128.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">+16 header +16 Poly1305 tag</text>
-<rect x="610" y="60" width="320" height="95" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="770.0" y="96.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">+8 UDP +20 IPv4 = +60 total</text>
-<text x="770.0" y="112.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">(+40 IPv6 = +80; default reserves 80)</text>
-<text x="770.0" y="128.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">1420 -&gt; outer 1480 fits 1500</text>
-<rect x="30" y="200" width="420" height="110" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2.2"/>
-<text x="240.0" y="236.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">underlay shrinks to 1400, wg0 still 1420</text>
-<text x="240.0" y="252.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">outer 1480 sent with DF=0 (ignore_df)</text>
-<text x="240.0" y="268.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">-&gt; fragments 1396 (MF=1) + 104 (off 1376)</text>
-<text x="240.0" y="284.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">arrives, but IPv6 / fragment-dropping paths lose it</text>
-<rect x="510" y="200" width="420" height="110" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="720.0" y="244.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">fix: wg0 MTU = underlay - 60 (v4) / - 80 (v6)</text>
-<text x="720.0" y="260.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">wg0 1340 -&gt; outer exactly 1400</text>
-<text x="720.0" y="276.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">DF probe: 1340 sent, 1341 Message too long</text>
-<rect x="30" y="350" width="900" height="85" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="1.5"/>
-<text x="480.0" y="381.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#e6edf5">symptom of a wrong MTU: handshake and small pings work, bulk TCP stalls</text>
-<text x="480.0" y="397.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">prove with a DF probe at the tunnel MTU through the tunnel</text>
-<text x="480.0" y="413.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#9fb0c3">fallback: clamp TCP MSS on the gateway (nft: tcp option maxseg size set rt mtu)</text>
-<line x1="230" y1="107" x2="270" y2="107" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="570" y1="107" x2="610" y2="107" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="770" y1="155" x2="240" y2="200" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="450" y1="255" x2="510" y2="255" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="480" y1="310" x2="480" y2="350" stroke="#7fa7d9" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="480" y="470" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#9fb0c3">device.c: mtu = 1500 - (32 + 8 + max(40, 20)) = 1420</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="An inner IP packet enters wg0, whose MTU is 1420. WireGuard pads the plaintext up to a multiple of 16 bytes, but never past the wg0 MTU, then adds a 16-byte data header and a 16-byte authentication tag. A UDP header of 8 bytes and an outer IPv4 header of 20 bytes follow, so the outer packet is 60 bytes larger than the padded inner packet: 1420 becomes 1480, which fits a 1500-byte underlay. The default MTU reserves 80 bytes, because an IPv6 outer header is 40 bytes. When the underlay shrinks to 1400 and wg0 stays at 1420, the kernel sends the 1480-byte outer IPv4 packet with DF clear, so it leaves as two fragments, 1396 and 104 bytes, and still arrives. The fix is to set wg0 to the underlay MTU minus 60 for IPv4 or minus 80 for IPv6, here 1340, after which the outer packet is exactly 1400 bytes." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">WireGuard MTU Arithmetic and Underlay Fragmentation</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Default wg0 MTU = 1420 (1500 - 80B IPv6 reserve); +60B IPv4 overhead = 1480B; underlay 1400B fix = 1340</text>
+<path d="M 176 138 H 214" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 358 138 H 394" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<path d="M 564 138 H 600" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 660 228 V 256 H 215 V 284" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="266.5" y="232.0" width="147" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="340" y="251.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Underlay = 1400 B</text>
+<path d="M 720 228 V 284" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="682.0" y="240.0" width="76" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="720" y="259.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Fix MTU</text>
+<rect x="34" y="98" width="142" height="76" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 34 116 L 34 107 Q 34 98 43 98 L 167 98 Q 176 98 176 107 L 176 116 Z" fill="#363d4a"/>
+<line x1="34" y1="116" x2="176" y2="116" stroke="#475569" stroke-width="0.9"/>
+<circle cx="46" cy="107" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="107" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="107" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="132" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">Inner IP Packet</text>
+<text x="44" y="147" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">wg0 MTU = 1420</text>
+<text x="44" y="162" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">+ Pad to 16B mult</text>
+<text x="105.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">1. Plaintext + Pad</text>
+<text x="105.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Max 1420 B</text>
+<rect x="214" y="92" width="144" height="88" rx="10" fill="#2a3140" stroke="#a78bfa" stroke-width="1.6"/>
+<text x="286" y="114" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">2. WG Framing</text>
+<rect x="220.0" y="120.0" width="132" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="286" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">16B Data Header</text>
+<rect x="216.0" y="146.0" width="140" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="286" y="165.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">16B Poly1305 Tag</text>
+<text x="286" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">32B Crypto Overhead</text>
+<text x="286" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ChaCha20-Poly1305</text>
+<rect x="394" y="92" width="170" height="88" rx="10" fill="#2a3140" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="479" y="114" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11.5" font-weight="700" fill="#e8eef5">3. Outer Headers</text>
+<rect x="405.5" y="120.0" width="147" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="479" y="139.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">8B UDP + 20B IPv4</text>
+<rect x="398.5" y="146.0" width="161" height="32" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.2"/>
+<text x="479" y="165.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(or 40B IPv6 = 80B)</text>
+<text x="479" y="196" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">+28B (IPv4) / +48B (v6)</text>
+<text x="479" y="211" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Total +60B / +80B</text>
+<rect x="600" y="98" width="186" height="76" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="612" y="109" width="162" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="617" y1="112" x2="617" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="622" y1="112" x2="622" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="627" y1="112" x2="627" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="632" y1="112" x2="632" y2="118" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="642" y="111.5" width="112" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="115" r="2.3" fill="#4ade80"/>
+<rect x="612" y="127" width="162" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="617" y1="130" x2="617" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="622" y1="130" x2="622" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="627" y1="130" x2="627" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="632" y1="130" x2="632" y2="136" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="642" y="129.5" width="112" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="133" r="2.3" fill="#60a5fa"/>
+<rect x="612" y="145" width="162" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="617" y1="148" x2="617" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="622" y1="148" x2="622" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="627" y1="148" x2="627" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="632" y1="148" x2="632" y2="154" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="642" y="147.5" width="112" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="768" cy="151" r="2.3" fill="#4ade80"/>
+<text x="693.0" y="190" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">4. Outer IPv4 = 1480 B</text>
+<text x="693.0" y="205" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Fits 1500B Underlay</text>
+<rect x="34" y="286" width="362" height="134" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="48" y="275" width="291" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="193.5" y="289.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">UNDERLAY SHRINKS TO 1400 B (wg0=1420)</text>
+<text x="56" y="316" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Silent Outer Fragmentation (DF Clear)</text>
+<text x="56" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">1480B outer -&gt; 1396B + 104B fragments</text>
+<text x="56" y="353" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Kernel sends 1480B outer IPv4 with DF=0</text>
+<text x="56" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Splits into 1396B + 104B; still arrives</text>
+<text x="56" y="383" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Pays fragmentation &amp; reassembly penalty</text>
+<rect x="424" y="286" width="362" height="134" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="438" y="275" width="212" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="544.0" y="289.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">FIX: LOWER wg0 MTU TO 1340</text>
+<text x="446" y="316" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Match Underlay Minus Overhead</text>
+<text x="446" y="334" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">ip link set dev wg0 mtu 1340</text>
+<text x="446" y="353" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">IPv4 rule: underlay 1400 - 60 = 1340</text>
+<text x="446" y="368" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">IPv6 rule: underlay 1400 - 80 = 1320</text>
+<text x="446" y="383" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Outer IPv4 = 1400B exact, zero fragments</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Default wg0=1420 reserves 80B for IPv6; subtract 60B (IPv4) or 80B (IPv6) from underlay MTU</text>
 </svg>

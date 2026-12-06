@@ -1,33 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="dark" aria-label="Two cEOS switches with two member links in one port-channel">
-  <defs>
-    <pattern id="grid-lab-dark" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#1c2129"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-lab-dark)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#3a4452"/>
-  <text x="420" y="34" text-anchor="middle" class="title">LACP port-channel between two cEOS switches</text>
-  <text x="420" y="52" text-anchor="middle" class="muted">Two member links · one logical port</text>
-  <path class="link" d="M300,200 L540,200"/>
-  <path class="link" d="M300,240 L540,240"/>
-  <rect x="80" y="180" width="220" height="90" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
-  <rect x="92" y="192" width="196" height="8" rx="2" fill="#363d4a"/>
-  <text x="190.0" y="218" text-anchor="middle" class="label">sw1</text>
-  <text x="190.0" y="234" text-anchor="middle" class="muted">Port-Channel1</text>
-  <rect x="540" y="180" width="220" height="90" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
-  <rect x="552" y="192" width="196" height="8" rx="2" fill="#363d4a"/>
-  <text x="650.0" y="218" text-anchor="middle" class="label">sw2</text>
-  <text x="650.0" y="234" text-anchor="middle" class="muted">Port-Channel1</text>
-  <rect x="345" y="150" width="150" height="28" rx="8" fill="#332a42" stroke="#8b7aa8"/>
-  <text x="420.0" y="168" text-anchor="middle" class="mono">LACP active</text>
-  <text x="420" y="500" text-anchor="middle" class="muted">mode active on both ends · a single member failure must not drop the VLAN</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Two cEOS switches with two member links in one port-channel" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Link Aggregation (LACP) on cEOS</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Two cEOS switches bundling Ethernet1 and Ethernet2 into Port-Channel1</text>
+<rect x="275" y="130" width="270" height="104" rx="14" fill="#363d4a" fill-opacity="0.45" stroke="#a78bfa" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="410" y="122" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11" font-weight="700" fill="#a78bfa">Port-Channel1 (LACP Bundle)</text>
+<path d="M 210 162 H 610" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="297.0" y="142.0" width="226" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="410" y="161.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Ethernet1 (Active · 802.3ad)</text>
+<path d="M 210 202 H 610" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="297.0" y="190.0" width="226" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="410" y="209.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Ethernet2 (Active · 802.3ad)</text>
+<rect x="60" y="146" width="150" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="70" y="156" width="130" height="14" rx="3" fill="#363d4a"/>
+<circle cx="78" cy="163" r="2.5" fill="#4ade80"/>
+<circle cx="87" cy="163" r="2.5" fill="#60a5fa"/>
+<rect x="72.0" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="93.3" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="114.7" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="136.0" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="157.3" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="178.7" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="135.0" y="234" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">ceos-sw1</text>
+<text x="135.0" y="249" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Port-Channel1</text>
+<rect x="610" y="146" width="150" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="620" y="156" width="130" height="14" rx="3" fill="#363d4a"/>
+<circle cx="628" cy="163" r="2.5" fill="#4ade80"/>
+<circle cx="637" cy="163" r="2.5" fill="#4ade80"/>
+<rect x="622.0" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="643.3" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="664.7" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="686.0" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="707.3" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="728.7" y="178" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="685.0" y="234" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">ceos-sw2</text>
+<text x="685.0" y="249" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Port-Channel1</text>
+<rect x="100" y="290" width="620" height="116" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="114" y="279" width="161" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="194.5" y="293.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">IEEE 802.3ad / LACP</text>
+<text x="122" y="320" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Aggregated Bandwidth &amp; Sub-Second Failover</text>
+<text x="122" y="338" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">interface Port-Channel1 | channel-group 1 mode active</text>
+<text x="122" y="357" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• LACPDU frames negotiate active bundling across both member interfaces</text>
+<text x="122" y="372" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">• Hash-based load balancing (src/dst IP &amp; L4 port) preserves per-flow order</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">If one physical member fails, Port-Channel1 stays up and re-hashes flows onto the surviving link</text>
 </svg>

@@ -1,55 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 250" role="img" aria-label="Network CI/CD pipeline from Git pull request through linting, virtual lab verification, approval gate, and canary production rollout">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
-    </marker>
-    <style>
-      .bg { fill: #0f172a; stroke: #334155; }
-      .ci { fill: #172554; stroke: #60a5fa; stroke-width: 1.8; }
-      .gate { fill: #451a03; stroke: #fbbf24; stroke-width: 1.8; }
-      .cd { fill: #064e3b; stroke: #34d399; stroke-width: 1.8; }
-      .t { font: 700 13px system-ui, -apple-system, sans-serif; fill: #f8fafc; }
-      .m { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #e2e8f0; }
-      .s { font: 500 11px system-ui, -apple-system, sans-serif; fill: #cbd5e1; }
-      .l { stroke: #34d399; stroke-width: 1.8; fill: none; marker-end: url(#arr); }
-    </style>
-  </defs>
-  <rect x="6" y="6" width="868" height="238" rx="12" class="bg"/>
-  <text x="24" y="34" class="t">CI/CD Workflow for Network Configuration</text>
-
-  <rect x="24" y="62" width="148" height="142" rx="10" class="ci"/>
-  <text x="98" y="90" text-anchor="middle" class="t">Git PR</text>
-  <text x="98" y="114" text-anchor="middle" class="m">feat/chg-4210</text>
-  <text x="98" y="138" text-anchor="middle" class="s">Data + template</text>
-  <text x="98" y="156" text-anchor="middle" class="s">changes</text>
-
-  <rect x="198" y="62" width="166" height="142" rx="10" class="ci"/>
-  <text x="281" y="90" text-anchor="middle" class="t">CI Lint &amp; Lab</text>
-  <text x="281" y="114" text-anchor="middle" class="m">yamllint + lint</text>
-  <text x="281" y="136" text-anchor="middle" class="m">Containerlab</text>
-  <text x="281" y="158" text-anchor="middle" class="s">Idempotency +</text>
-  <text x="281" y="176" text-anchor="middle" class="s">Batfish verify</text>
-
-  <rect x="390" y="62" width="148" height="142" rx="10" class="gate"/>
-  <text x="464" y="90" text-anchor="middle" class="t">Approval Gate</text>
-  <text x="464" y="114" text-anchor="middle" class="m">CAB / Peer PR</text>
-  <text x="464" y="138" text-anchor="middle" class="s">Inspect rendered</text>
-  <text x="464" y="156" text-anchor="middle" class="s">config diff</text>
-
-  <rect x="564" y="62" width="142" height="142" rx="10" class="cd"/>
-  <text x="635" y="90" text-anchor="middle" class="t">Canary Rollout</text>
-  <text x="635" y="114" text-anchor="middle" class="m">serial: [1, 5]</text>
-  <text x="635" y="138" text-anchor="middle" class="s">Self-hosted</text>
-  <text x="635" y="156" text-anchor="middle" class="s">runner / AWX</text>
-
-  <rect x="732" y="62" width="124" height="142" rx="10" class="cd"/>
-  <text x="794" y="90" text-anchor="middle" class="t">Post-Check</text>
-  <text x="794" y="114" text-anchor="middle" class="m">validate.yml</text>
-  <text x="794" y="138" text-anchor="middle" class="s">BGP / OSPF</text>
-  <text x="794" y="156" text-anchor="middle" class="s">or Rollback</text>
-
-  <path d="M 172 133 L 194 133" class="l"/>
-  <path d="M 364 133 L 386 133" class="l"/>
-  <path d="M 538 133 L 560 133" class="l"/>
-  <path d="M 706 133 L 728 133" class="l"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Network CI/CD pipeline from Git pull request through linting, virtual lab verification, approval gate, and canary production rollout" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Network CI/CD Pipeline for Configuration</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Pull request -&gt; lint &amp; syntax -&gt; Containerlab digital twin -&gt; approval gate -&gt; canary rollout</text>
+<path d="M 148 182 H 186" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 302 182 H 340" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 478 182 H 516" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<path d="M 628 182 H 666" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="26" y="145" width="122" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 26 163 L 26 154 Q 26 145 35 145 L 139 145 Q 148 145 148 154 L 148 163 Z" fill="#363d4a"/>
+<line x1="26" y1="163" x2="148" y2="163" stroke="#475569" stroke-width="0.9"/>
+<circle cx="38" cy="154" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="48" cy="154" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="58" cy="154" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="36" y="179" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">git push</text>
+<text x="36" y="194" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">PR #142</text>
+<text x="36" y="209" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">peer review</text>
+<text x="87.0" y="235" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">1. Git PR</text>
+<text x="87.0" y="250" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Source Control</text>
+<rect x="186" y="145" width="116" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="197.0" y="154.0" width="43.0" height="24.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="248.0" y="154.0" width="43.0" height="24.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="197.0" y="186.0" width="43.0" height="24.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<rect x="248.0" y="186.0" width="43.0" height="24.0" rx="4" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<text x="244.0" y="235" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">2. Lint &amp; Test</text>
+<text x="244.0" y="250" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">ansible-lint · YAML</text>
+<rect x="340" y="141" width="138" height="80" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="352" y="151" width="114" height="18" rx="4" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="409.0" y="163.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" font-weight="600" fill="#c5d0dc">kube-apiserver</text>
+<rect x="352.0" y="177" width="34.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="369.0" cy="189" r="4" fill="#4ade80"/>
+<rect x="358.0" y="198" width="22.0" height="6" rx="2" fill="#2a3140"/>
+<rect x="392.0" y="177" width="34.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="409.0" cy="189" r="4" fill="#4ade80"/>
+<rect x="398.0" y="198" width="22.0" height="6" rx="2" fill="#2a3140"/>
+<rect x="432.0" y="177" width="34.0" height="34" rx="5" fill="#363d4a" stroke="#60a5fa" stroke-width="1.1"/>
+<circle cx="449.0" cy="189" r="4" fill="#4ade80"/>
+<rect x="438.0" y="198" width="22.0" height="6" rx="2" fill="#2a3140"/>
+<text x="409.0" y="237" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">3. Digital Twin</text>
+<text x="409.0" y="252" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Containerlab / Batfish</text>
+<rect x="516" y="145" width="112" height="74" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="572.0" cy="182.0" r="22" fill="#363d4a" stroke="#6b7c90" stroke-width="1.4"/>
+<circle cx="572.0" cy="182.0" r="9" fill="#2a3140" stroke="#fbbf24" stroke-width="1.8"/>
+<line x1="581.0" y1="182.0" x2="588.0" y2="182.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="572.0" y1="191.0" x2="572.0" y2="198.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="563.0" y1="182.0" x2="556.0" y2="182.0" stroke="#fbbf24" stroke-width="1.6"/>
+<line x1="572.0" y1="173.0" x2="572.0" y2="166.0" stroke="#fbbf24" stroke-width="1.6"/>
+<text x="572.0" y="235" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">4. Change Gate</text>
+<text x="572.0" y="250" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">CAB / Diff Review</text>
+<rect x="666" y="150" width="128" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="676" y="160" width="108" height="14" rx="3" fill="#363d4a"/>
+<circle cx="684" cy="167" r="2.5" fill="#4ade80"/>
+<circle cx="693" cy="167" r="2.5" fill="#4ade80"/>
+<rect x="678.0" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="695.7" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="713.3" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="731.0" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="748.7" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="766.3" y="182" width="15.7" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="730.0" y="230" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">5. Canary Prod</text>
+<text x="730.0" y="245" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">1 -&gt; 20% -&gt; All</text>
+<rect x="110" y="292" width="600" height="98" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="124" y="281" width="269" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="258.5" y="295.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">CONTINUOUS VERIFICATION &amp; ROLLBACK</text>
+<text x="132" y="322" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Automated Post-Change Assertions</text>
+<text x="132" y="340" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">assert: BGP Established · OSPF Full · 0% Packet Loss</text>
+<text x="132" y="359" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Failed health checks trigger automatic git revert / config rollback before expanding canary batch.</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Every change is validated against a digital twin before touching production routers or switches</text>
 </svg>

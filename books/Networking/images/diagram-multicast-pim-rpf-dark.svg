@@ -1,127 +1,90 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="dark" aria-label="PIM Sparse Mode multicast distribution showing IGMP membership join, shared tree RPT via Rendezvous Point, switchover to shortest-path tree SPT, and RPF check pass versus fail logic">
-  <defs>
-    <pattern id="grid-pim" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#60a5fa"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#4ade80"/>
-    </marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#fbbf24"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.2px; fill: #c5d0dc; }
-      .pass { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; font-weight: 700; fill: #4ade80; }
-      .fail { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; font-weight: 700; fill: #f87171; }
-      .step { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.5px; font-weight: 700; fill: #0f172a; }
-      .flow-rpt { fill: none; stroke: #60a5fa; stroke-width: 2; marker-end: url(#arr-blue); }
-      .flow-spt { fill: none; stroke: #4ade80; stroke-width: 2.2; marker-end: url(#arr-green); }
-      .flow-igmp { fill: none; stroke: #fbbf24; stroke-width: 1.8; stroke-dasharray: 5 3; marker-end: url(#arr-amber); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#1c2129"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-pim)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#3a4452"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">PIM-SM Shared Tree (*,G) to Shortest-Path Tree (S,G) Switchover &amp; RPF Check</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Initial delivery follows the RP shared tree; once LHR learns S, it builds a direct (S,G) SPT and verifies RPF</text>
-
-  <!-- RP Node -->
-  <rect x="330" y="64" width="180" height="58" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
-  <text x="420" y="83" text-anchor="middle" class="label">RP (Rendezvous Point)</text>
-  <text x="420" y="99" text-anchor="middle" class="mono">192.0.2.100 (Loopback0)</text>
-  <text x="420" y="113" text-anchor="middle" class="muted">Root of (*,G) Shared Tree</text>
-
-  <!-- Source S -->
-  <rect x="24" y="166" width="128" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="88" y="186" text-anchor="middle" class="label">Source S</text>
-  <text x="88" y="203" text-anchor="middle" class="mono">10.10.1.10</text>
-  <text x="88" y="219" text-anchor="middle" class="muted">Dst: 239.1.1.1</text>
-
-  <!-- FHR -->
-  <rect x="184" y="166" width="144" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="256" y="186" text-anchor="middle" class="label">FHR (Source DR)</text>
-  <text x="256" y="203" text-anchor="middle" class="mono">10.10.1.1</text>
-  <text x="256" y="219" text-anchor="middle" class="mono">eth1:RP | eth2:LHR</text>
-
-  <!-- LHR -->
-  <rect x="512" y="166" width="144" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="584" y="186" text-anchor="middle" class="label">LHR (Receiver DR)</text>
-  <text x="584" y="203" text-anchor="middle" class="mono">10.20.2.1</text>
-  <text x="584" y="219" text-anchor="middle" class="mono">eth1:RP | eth2:FHR</text>
-
-  <!-- Receiver R -->
-  <rect x="688" y="166" width="128" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
-  <text x="752" y="186" text-anchor="middle" class="label">Receiver R</text>
-  <text x="752" y="203" text-anchor="middle" class="mono">10.20.2.50</text>
-  <text x="752" y="219" text-anchor="middle" class="muted">Group: 239.1.1.1</text>
-
-  <!-- Source -> FHR -->
-  <path class="flow-spt" d="M152,199 H182"/>
-
-  <!-- Receiver -> LHR (IGMP Join) -->
-  <path class="flow-igmp" d="M688,188 H658"/>
-  <text x="673" y="159" text-anchor="middle" class="muted">IGMP Join</text>
-  <!-- LHR -> Receiver (Data) -->
-  <path class="flow-spt" d="M656,212 H686"/>
-
-  <!-- FHR -> RP (PIM Register / Source path) -->
-  <path class="flow-rpt" d="M268,166 L352,123"/>
-  <text x="242" y="140" text-anchor="middle" class="mono">PIM Register</text>
-  <text x="242" y="153" text-anchor="middle" class="muted">(unicast to RP)</text>
-
-  <!-- RP -> LHR (Shared Tree RPT) -->
-  <path class="flow-rpt" d="M488,123 L572,166"/>
-  <text x="598" y="140" text-anchor="middle" class="mono">(*,G) RPT Data</text>
-  <text x="598" y="153" text-anchor="middle" class="muted">(after LHR Join)</text>
-
-  <!-- FHR -> LHR (Direct SPT) -->
-  <path class="flow-spt" d="M328,199 H510"/>
-  <rect x="352" y="168" width="136" height="22" rx="11" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.2"/>
-  <text x="420" y="182" text-anchor="middle" class="mono">(S,G) SPT Switchover</text>
-  <text x="420" y="217" text-anchor="middle" class="muted">LHR joins (S,G) directly &amp; prunes RP</text>
-
-  <!-- Step Badges -->
-  <circle cx="673" cy="176" r="8" fill="#fbbf24"/><text x="673" y="179" text-anchor="middle" class="step">1</text>
-  <circle cx="310" cy="144" r="8" fill="#60a5fa"/><text x="310" y="147" text-anchor="middle" class="step">2</text>
-  <circle cx="530" cy="144" r="8" fill="#60a5fa"/><text x="530" y="147" text-anchor="middle" class="step">3</text>
-  <circle cx="420" cy="199" r="8" fill="#4ade80"/><text x="420" y="202" text-anchor="middle" class="step">4</text>
-
-  <!-- RPF Check Panel: PASS -->
-  <rect x="24" y="254" width="386" height="128" rx="10" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.4"/>
-  <text x="40" y="276" class="pass">RPF Check PASS (LHR receives on eth2)</text>
-  <text x="40" y="296" class="mono">Packet:  S=10.10.1.10, G=239.1.1.1  IIF=eth2</text>
-  <text x="40" y="314" class="mono">RIB:     10.10.1.10/32 via eth2 (FHR 10.10.1.1)</text>
-  <text x="40" y="332" class="mono">Verify:  IIF (eth2) == RPF Interface (eth2)</text>
-  <rect x="40" y="346" width="354" height="24" rx="6" fill="#2a3140" stroke="#4ade80" stroke-width="1"/>
-  <text x="217" y="362" text-anchor="middle" class="pass">FORWARD -&gt; Replicate to OIL [eth3 -&gt; Receiver R]</text>
-
-  <!-- RPF Check Panel: FAIL -->
-  <rect x="430" y="254" width="386" height="128" rx="10" fill="#3b1d24" stroke="#f87171" stroke-width="1.4"/>
-  <text x="446" y="276" class="fail">RPF Check FAIL (LHR receives on eth1)</text>
-  <text x="446" y="296" class="mono">Packet:  S=10.10.1.10, G=239.1.1.1  IIF=eth1</text>
-  <text x="446" y="314" class="mono">RIB:     10.10.1.10/32 via eth2 (not eth1)</text>
-  <text x="446" y="332" class="mono">Verify:  IIF (eth1) != RPF Interface (eth2)</text>
-  <rect x="446" y="346" width="354" height="24" rx="6" fill="#2a3140" stroke="#f87171" stroke-width="1"/>
-  <text x="623" y="362" text-anchor="middle" class="fail">DROP -&gt; Increment wrong-iif counter (prevents loop)</text>
-
-  <!-- Legend Footer -->
-  <line x1="36" y1="408" x2="66" y2="408" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="74" y="411" class="muted">(*,G) RPT &amp; Register</text>
-
-  <line x1="216" y1="408" x2="246" y2="408" stroke="#4ade80" stroke-width="2.2" marker-end="url(#arr-green)"/>
-  <text x="254" y="411" class="muted">(S,G) SPT Direct Path</text>
-
-  <line x1="406" y1="408" x2="436" y2="408" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-amber)"/>
-  <text x="444" y="411" class="muted">IGMPv2/v3 Membership</text>
-
-  <circle cx="608" cy="408" r="5" fill="#f87171"/>
-  <text x="620" y="411" class="muted">RPF Failure -&gt; Immediate Drop</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="PIM Sparse Mode multicast distribution showing IGMP membership join, shared tree RPT via Rendezvous Point, switchover to shortest-path tree SPT, and RPF check pass versus fail logic" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#1c2129"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">PIM-SM Multicast Trees &amp; RPF Check</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">IGMP join -&gt; (*, G) shared tree via RP -&gt; (S, G) shortest-path switchover with RPF loop prevention</text>
+<path d="M 164 122 H 345" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="188.0" y="75.0" width="132" height="46" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="254" y="94.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1. PIM Register</text>
+<text x="254" y="108.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(S, G) unicast</text>
+<path d="M 410 200 V 248" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="404.0" y="204.0" width="204" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="506" y="223.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">2. Shared Tree RPT (*, G)</text>
+<path d="M 99 206 V 284 H 345" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="105.5" y="261.0" width="197" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="204" y="280.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">3. SPT Switchover (S, G)</text>
+<text x="204" y="294.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Shortest-path direct</text>
+<path d="M 634 270 H 475" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="474.5" y="230.0" width="161" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="555" y="249.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">IGMP Join 239.1.1.1</text>
+<path d="M 475 298 H 634" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="496.0" y="304.0" width="118" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="555" y="323.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">(S, G) Stream</text>
+<rect x="34" y="92" width="130" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="46" y="103" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="106" x2="51" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="106" x2="56" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="106" x2="61" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="106" x2="66" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="105.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="146" cy="109" r="2.3" fill="#4ade80"/>
+<rect x="46" y="121" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="124" x2="51" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="124" x2="56" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="124" x2="61" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="124" x2="66" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="123.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="146" cy="127" r="2.3" fill="#60a5fa"/>
+<rect x="46" y="139" width="106" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="142" x2="51" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="142" x2="56" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="142" x2="61" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="142" x2="66" y2="148" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="141.5" width="56" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="146" cy="145" r="2.3" fill="#60a5fa"/>
+<text x="99.0" y="180" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Source (S)</text>
+<text x="99.0" y="195" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.0.10 -&gt; 239.1.1.1</text>
+<rect x="345" y="86" width="130" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="122.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 398.0 122.0 H 422.0 M 410.0 110.0 V 134.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="359" cy="98" r="2.2" fill="#4ade80"/>
+<circle cx="367" cy="98" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="174" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Rendezvous Point</text>
+<text x="410.0" y="189" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">RP · (*, G) Root</text>
+<rect x="345" y="248" width="130" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="284.0" r="22" fill="#363d4a" stroke="#4ade80" stroke-width="1.4"/>
+<path d="M 398.0 284.0 H 422.0 M 410.0 272.0 V 296.0" stroke="#4ade80" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="359" cy="260" r="2.2" fill="#4ade80"/>
+<circle cx="367" cy="260" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="336" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Last-Hop Router</text>
+<text x="410.0" y="351" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">DR · (*,G) -&gt; (S,G)</text>
+<rect x="634" y="246" width="152" height="74" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 634 264 L 634 255 Q 634 246 643 246 L 777 246 Q 786 246 786 255 L 786 264 Z" fill="#363d4a"/>
+<line x1="634" y1="264" x2="786" y2="264" stroke="#475569" stroke-width="0.9"/>
+<circle cx="646" cy="255" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="656" cy="255" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="666" cy="255" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="644" y="280" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">IGMPv2/v3 Join</text>
+<text x="644" y="295" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">Group 239.1.1.1</text>
+<text x="644" y="310" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">(*, G) -&gt; (S, G)</text>
+<text x="710.0" y="336" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Receiver (R)</text>
+<text x="710.0" y="351" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Multicast Member</text>
+<rect x="34" y="368" width="752" height="78" rx="10" fill="#2a3140" stroke="#4b7bb5" stroke-width="1.5"/>
+<rect x="48" y="357" width="219" height="22" rx="5" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="157.5" y="371.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">RPF CHECK (LOOP PREVENTION)</text>
+<text x="56" y="398" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Accept multicast on interface I only if unicast FIB route to Source S (or RP) uses I</text>
+<text x="56" y="416" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">if incoming_iface == fib_rpf_iface(S): forward  else: drop (fail RPF)</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">PIM-SM builds (*, G) via RP, switches to (S, G) SPT, and enforces RPF on every hop.</text>
 </svg>

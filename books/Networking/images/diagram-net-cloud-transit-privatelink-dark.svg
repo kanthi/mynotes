@@ -1,20 +1,150 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 235" role="img" aria-label="Cloud transit gateway hub-and-spoke routing versus PrivateLink unidirectional service endpoint" style="color-scheme:dark">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7fa7d9"/></marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ff7b6b"/></marker>
-  </defs>
-  <rect width="820" height="235" fill="#11161d" rx="8"/>
-  <text x="410.0" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#e6edf5">Cloud Interconnect: Transit Gateway (L3 Routed) vs. PrivateLink (L4 Endpoint)</text>
-  <rect x="30" y="65" width="360" height="145" rx="8" fill="#1a2330" stroke="#7fa7d9" stroke-width="2"/>
-  <text x="210.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">Transit Gateway / Hub-and-Spoke (L3)</text>
-  <text x="210.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Connects many VPCs + Direct Connect/VPN</text>
-  <text x="210.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Requires non-overlapping CIDR blocks</text>
-  <text x="210.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Full bidirectional IP routing &amp; BGP</text>
-  <text x="210.0" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Ideal for internal east-west mesh</text>
-  <rect x="430" y="65" width="360" height="145" rx="8" fill="#1a2330" stroke="#ff7b6b" stroke-width="2"/>
-  <text x="610.0" y="89" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#e6edf5">PrivateLink / Private Service Connect (L4)</text>
-  <text x="610.0" y="109" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Exposes one service via ENI in consumer VPC</text>
-  <text x="610.0" y="125" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Works even with overlapping CIDRs!</text>
-  <text x="610.0" y="141" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Strictly unidirectional (consumer -&gt; provider)</text>
-  <text x="610.0" y="157" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#9fb0c3">Zero internet traversal; SaaS B2B gold standard</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Cloud transit gateway hub-and-spoke routing versus PrivateLink unidirectional service endpoint" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#1c2129"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Cloud Transit Gateway vs. PrivateLink</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">L3 hub-and-spoke VPC routing (including on-prem) vs. unidirectional service-level endpoints</text>
+<line x1="410" y1="74" x2="410" y2="454" stroke="#475569" stroke-width="1.4" stroke-dasharray="5 5"/>
+<path d="M 96 228 V 280 H 142" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 318 228 V 280 H 272" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<path d="M 207 358 V 382" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="230.0" y="352.0" width="104" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="282" y="371.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">IPSec / BGP</text>
+<path d="M 572 174 H 648" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="572.0" y="117.0" width="76" height="46" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="610" y="136.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">1-Way</text>
+<text x="610" y="150.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">ENI</text>
+<rect x="72.5" y="72.0" width="269" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="207" y="91.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Transit Gateway (Hub-and-Spoke L3)</text>
+<rect x="34" y="120" width="124" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="46" y="131" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="134" x2="51" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="134" x2="56" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="134" x2="61" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="134" x2="66" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="133.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="140" cy="137" r="2.3" fill="#4ade80"/>
+<rect x="46" y="149" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="152" x2="51" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="152" x2="56" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="152" x2="61" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="152" x2="66" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="151.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="140" cy="155" r="2.3" fill="#60a5fa"/>
+<rect x="46" y="167" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="51" y1="170" x2="51" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="56" y1="170" x2="56" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="61" y1="170" x2="61" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="66" y1="170" x2="66" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="76" y="169.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="140" cy="173" r="2.3" fill="#60a5fa"/>
+<text x="96.0" y="202" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">VPC A</text>
+<text x="96.0" y="217" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.0.0/16</text>
+<rect x="256" y="120" width="124" height="66" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="268" y="131" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="273" y1="134" x2="273" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="278" y1="134" x2="278" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="283" y1="134" x2="283" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="288" y1="134" x2="288" y2="140" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="298" y="133.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="362" cy="137" r="2.3" fill="#4ade80"/>
+<rect x="268" y="149" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="273" y1="152" x2="273" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="278" y1="152" x2="278" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="283" y1="152" x2="283" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="288" y1="152" x2="288" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="298" y="151.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="362" cy="155" r="2.3" fill="#60a5fa"/>
+<rect x="268" y="167" width="100" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="273" y1="170" x2="273" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="278" y1="170" x2="278" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="283" y1="170" x2="283" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="288" y1="170" x2="288" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="298" y="169.5" width="50" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="362" cy="173" r="2.3" fill="#60a5fa"/>
+<text x="318.0" y="202" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">VPC B</text>
+<text x="318.0" y="217" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.2.0.0/16</text>
+<rect x="142" y="246" width="130" height="70" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="207.0" cy="281.0" r="22" fill="#363d4a" stroke="#a78bfa" stroke-width="1.4"/>
+<path d="M 195.0 281.0 H 219.0 M 207.0 269.0 V 293.0" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="156" cy="258" r="2.2" fill="#4ade80"/>
+<circle cx="164" cy="258" r="2.2" fill="#60a5fa"/>
+<text x="207.0" y="332" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Transit Gateway</text>
+<text x="207.0" y="347" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">L3 Route Tables</text>
+<path d="M 166.8 433.8 H 249.0 C 265.4 433.8 274.5 424.7 274.5 414.0 C 274.5 404.1 265.4 397.2 252.6 397.2 C 248.1 387.3 234.4 383.5 219.8 386.6 C 210.6 382.8 192.4 383.5 185.1 394.2 C 168.7 391.1 154.1 398.8 154.1 411.0 C 143.1 412.5 139.5 420.1 143.1 427.0 C 146.8 432.3 155.9 433.8 166.8 433.8 Z" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="173.0" y="408.84000000000003" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="198.0" y="408.84000000000003" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="223.0" y="408.84000000000003" width="18" height="14" rx="3" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="207.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">On-Premises</text>
+<text x="207.0" y="477" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">VPN / Direct Connect</text>
+<rect x="466.5" y="72.0" width="291" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="612" y="91.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">PrivateLink (Unidirectional Endpoint)</text>
+<rect x="438" y="138" width="134" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="450" y="149" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="455" y1="152" x2="455" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="460" y1="152" x2="460" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="465" y1="152" x2="465" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="470" y1="152" x2="470" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="480" y="151.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="554" cy="155" r="2.3" fill="#4ade80"/>
+<rect x="450" y="167" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="455" y1="170" x2="455" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="460" y1="170" x2="460" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="465" y1="170" x2="465" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="470" y1="170" x2="470" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="480" y="169.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="554" cy="173" r="2.3" fill="#60a5fa"/>
+<rect x="450" y="185" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="455" y1="188" x2="455" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="460" y1="188" x2="460" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="465" y1="188" x2="465" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="470" y1="188" x2="470" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="480" y="187.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="554" cy="191" r="2.3" fill="#4ade80"/>
+<text x="505.0" y="224" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Consumer VPC</text>
+<text x="505.0" y="239" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.0.0/16</text>
+<rect x="648" y="138" width="134" height="70" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="660" y="149" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="665" y1="152" x2="665" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="670" y1="152" x2="670" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="675" y1="152" x2="675" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="680" y1="152" x2="680" y2="158" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="690" y="151.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="764" cy="155" r="2.3" fill="#4ade80"/>
+<rect x="660" y="167" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="665" y1="170" x2="665" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="670" y1="170" x2="670" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="675" y1="170" x2="675" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="680" y1="170" x2="680" y2="176" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="690" y="169.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="764" cy="173" r="2.3" fill="#60a5fa"/>
+<rect x="660" y="185" width="110" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="665" y1="188" x2="665" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="670" y1="188" x2="670" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="675" y1="188" x2="675" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="680" y1="188" x2="680" y2="194" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="690" y="187.5" width="60" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="764" cy="191" r="2.3" fill="#a78bfa"/>
+<text x="715.0" y="224" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Provider VPC</text>
+<text x="715.0" y="239" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">10.1.0.0/16 · NLB</text>
+<rect x="438" y="276" width="344" height="156" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="452" y="265" width="183" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="543.5" y="279.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">PRIVATELINK PROPERTIES</text>
+<text x="460" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Service-only access, no transitive routing</text>
+<text x="460" y="324" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Consumer ENI -&gt; Cloud Backbone -&gt; Provider NLB</text>
+<text x="460" y="343" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">1. Unidirectional: consumer dials provider only</text>
+<text x="460" y="358" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">2. Overlapping 10.x/16 CIDRs work without NAT</text>
+<text x="460" y="373" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">3. Exposes one service, not full VPC routing</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Transit Gateway routes L3 across VPCs and on-prem; PrivateLink exposes a single service.</text>
 </svg>

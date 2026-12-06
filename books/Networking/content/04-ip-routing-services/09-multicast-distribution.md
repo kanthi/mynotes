@@ -4,138 +4,77 @@ title: Multicast Membership and Distribution Trees
 
 # Multicast Membership and Distribution Trees
 
-A multicast sender transmits a single IP packet to a group address; routers and switches replicate that packet only where receiver paths diverge. Multicast conserves upstream bandwidth for market data, live video, and cluster discovery, but introduces control-plane state (`(*,G)` and `(S,G)`) in every hop along the path. Because IP multicast runs over UDP without transport-layer acknowledgments, loss detection and recovery remain the application's responsibility.
+IP multicast delivers a single packet stream from a sender to an arbitrary set of interested receivers without the sender tracking receiver addresses or duplicating packets at the source. Routers replicate packets only at branch points in a loop-free distribution tree, using host membership protocols at the edge and Reverse Path Forwarding (RPF) across the routed core.
 
-## Addressing and Ethernet MAC mapping
+## Multicast Addressing and Layer 2 Mapping
 
-IPv4 multicast occupies `224.0.0.0/4`, divided into operational blocks:
+Multicast addresses identify a *group* rather than an interface:
 
-| Prefix | Scope / Purpose | Routed? |
-|---|---|---|
-| `224.0.0.0/24` | Link-local control protocols (OSPF `224.0.0.5/6`, PIM `224.0.0.13`, VRRP `224.0.0.18`) | Never (TTL = 1) |
-| `232.0.0.0/8` | Source-Specific Multicast (SSM) — requires `(S,G)` join, no RP | Yes |
-| `239.0.0.0/8` | Administratively scoped (private enterprise multicast, RFC 2365) | Within local domain |
-| `ff00::/8` | IPv6 multicast (4-bit scope field: `ff02::` link-local, `ff05::` site, `ff0e::` global) | Per scope |
+| Family | Range | Scope / Usage |
+| :--- | :--- | :--- |
+| IPv4 | `224.0.0.0/24` | Link-local control (OSPF `224.0.0.5/6`, VRRP `224.0.0.18`, mDNS `224.0.0.251`) |
+| IPv4 | `232.0.0.0/8` | Source-Specific Multicast (SSM, RFC 4607) |
+| IPv4 | `239.0.0.0/8` | Administratively scoped (organization-local) |
+| IPv6 | `ff02::/16` | Link-local scope (All-Nodes `ff02::1`, All-Routers `ff02::2`, NDP) |
+| IPv6 | `ff3x::/32` | Source-Specific Multicast (SSM) |
 
-At Layer 2, Ethernet maps the **low 23 bits** of an IPv4 multicast address into the OUI prefix `01:00:5e:00:00:00/25`. Because an IPv4 multicast address has 28 variable bits (excluding the fixed `1110` top nibble), the top 5 variable bits are discarded—meaning **32 distinct IPv4 groups collide onto the exact same Ethernet MAC address**. For example, `239.1.1.1` and `239.129.1.1` both map to `01:00:5e:01:01:01`. An L2 switch filtering solely by destination MAC cannot separate colliding groups; avoid allocating groups that share the same low 23 bits in the same VLAN.
+At Layer 2, Ethernet maps IPv4 multicast addresses to `01:00:5e:00:00:00`–`01:00:5e:7f:ff:ff` by copying the **low 23 bits** of the 28-bit IPv4 multicast group ID into the MAC address. Because 5 bits of the IPv4 group address are discarded, 32 distinct IPv4 multicast groups alias to the exact same Ethernet MAC (for example, `224.1.1.1` and `239.129.1.1` both map to `01:00:5e:01:01:01`). IPv6 maps the low 32 bits of the group into `33:33:xx:xx:xx:xx`.
 
-## Host membership: IGMPv2/v3, MLDv2, and IGMP snooping
+## Edge Membership: IGMP, MLD, and L2 Snooping
 
-Hosts signal group interest to their local multicast router using **IGMP** (IPv4) or **MLD** (IPv6, carried inside ICMPv6):
+Hosts signal group interest to their first-hop router using **IGMPv2/v3** (IPv4) or **MLDv1/v2** (IPv6):
 
-- **IGMPv2:** Supports Any-Source Multicast (`(*,G)`) joins via Membership Reports and explicit `Leave Group` (`224.0.0.2`) messages. When a router receives a Leave, it sends a Group-Specific Query before pruning the group so other receivers on the same LAN are not cut off.
-- **IGMPv3 / MLDv2:** Adds source filtering via **INCLUDE** (accept only listed sources—required for SSM) and **EXCLUDE** (accept all sources except listed; `EXCLUDE {}` equals an ASM `(*,G)` join). Hosts send reports to `224.0.0.22` (IPv4) or `ff02::16` (IPv6), and report suppression is removed so switches see every host's state accurately.
+- **IGMPv2 / MLDv1 (`(*, G)`):** Receivers join a group `G` from *any* source.
+- **IGMPv3 / MLDv2 (`(S, G)`):** Receivers specify both the source `S` and group `G` (INCLUDE mode), enabling Source-Specific Multicast without a Rendezvous Point.
 
-### IGMP snooping and querier election
-
-Without IGMP snooping, an Ethernet switch floods multicast frames out every port in the VLAN like broadcast traffic. With **IGMP snooping** enabled, the switch inspects IGMP Membership Reports and programs hardware multicast forwarding entries only toward ports with active receivers plus learned **mrouter ports** (ports where PIM Hellos or IGMP Queries are heard).
+On Layer 2 switches, **IGMP/MLD snooping** inspects membership reports so multicast frames are forwarded only out switch ports with active receivers instead of flooding every port in the VLAN.
 
 > [!WARNING]
-> IGMP snooping **requires an active IGMP Querier** in the VLAN. If a VLAN is pure Layer 2 (no multicast router SVI), enable a switch **IGMP snooping querier**. Without periodic General Queries (default every 125 seconds), switches time out snooping entries after ~260 seconds and silently drop or flood the stream. When multiple routers share a LAN, the router with the **lowest IP address** wins the IGMP Querier election.
+> IGMP snooping requires an active **IGMP Querier** on the VLAN (either an L3 multicast router or a switch configured as a querier). Without periodic IGMP General Queries, hosts stop refreshing their membership reports, snooping entries age out (typically after 260 seconds), and multicast streams drop silently across the L2 segment.
 
-Use **Fast Leave / Immediate Leave** only on single-host access ports; enabling it on a trunk or multi-host port cuts off remaining receivers the instant one host sends a Leave.
+## Distribution Trees: PIM-SM and SPT Switchover
 
-## PIM-SM distribution trees and SPT switchover
+Protocol Independent Multicast – Sparse Mode (**PIM-SM**, RFC 7761) builds loop-free forwarding trees using the existing unicast routing table without requiring a specific IGP.
 
-**Protocol Independent Multicast — Sparse Mode (PIM-SM, RFC 7761)** builds loop-free distribution trees using whatever unicast routing table (OSPF, IS-IS, BGP, static) is already present.
+![PIM-SM shared tree (*, G) rooted at the Rendezvous Point switching over to the Shortest-Path Tree (S, G) directly toward the source, with Reverse Path Forwarding (RPF) checking incoming_iface == fib_rpf_iface(S) on every hop](../../images/diagram-multicast-pim-rpf.svg)
 
-![PIM-SM shared tree to shortest-path tree switchover and RPF check](../../images/diagram-multicast-pim-rpf.svg)
+1. **Shared Tree `(*, G)`:** Receivers send IGMP Joins to their Last-Hop Router (LHR), which sends a PIM `(*, G)` Join toward the **Rendezvous Point (RP)**. Concurrently, the sender's First-Hop Router (FHR) encapsulates initial packets in PIM Register messages to the RP.
+2. **SPT Switchover `(S, G)`:** Once the LHR receives packets from source `S`, it learns `S`'s unicast IP and sends a PIM `(S, G)` Join directly toward `S` along the shortest unicast path, bypassing the RP. It then prunes `S` from the shared tree.
+3. **PIM-SSM (`232.0.0.0/8`):** When receivers use IGMPv3/MLDv2 to specify `(S, G)` directly, the network skips the RP and `(*, G)` shared tree entirely, building the `(S, G)` Shortest-Path Tree from hop one. Modern financial, broadcast, and telemetry networks strongly prefer PIM-SSM for its operational simplicity.
 
-Follow the four-stage lifecycle illustrated above:
+## Reverse Path Forwarding (RPF)
 
-1. **Receiver Join & Shared Tree (`(*,G)` RPT):** Receiver R sends an IGMP Membership Report for `239.1.1.1`. Its Last-Hop Router (LHR) creates `(*, 239.1.1.1)` state and sends a PIM `(*,G)` Join hop-by-hop toward the **Rendezvous Point (RP)** (`192.0.2.100`), building the **RP Tree (RPT)**.
-2. **Source Registration:** When Source S (`10.10.1.10`) starts transmitting to `239.1.1.1`, its First-Hop Router (FHR, the LAN's PIM Designated Router) encapsulates the initial packets in unicast **PIM Register** messages sent directly to the RP.
-3. **RP Decapsulation & Delivery:** If the RP has downstream `(*,G)` receivers, it decapsulates the stream, forwards it down the RPT toward LHR, and sends an `(S,G)` Join back toward S. Once native multicast arrives at the RP, the RP sends a **Register-Stop** to FHR to halt unicast encapsulation.
-4. **SPT Switchover (`(S,G)`):** Once LHR receives the first data packet from the RP and discovers Source S's IP (`10.10.1.10`), LHR triggers **SPT switchover** (default threshold `0 kbps` on most platforms): it sends a PIM `(S,G)` Join directly toward S along the shortest unicast path. When traffic arrives on the direct `(S,G)` tree, LHR sends an `(S,G,rpt)` Prune toward the RP to stop duplicate delivery.
+Because multicast packets are addressed to a group `G` rather than a unicast destination, routers cannot look up `G` in the unicast FIB to prevent loops. Instead, every multicast router enforces **Reverse Path Forwarding (RPF)** on every incoming multicast packet:
 
-### Source-Specific Multicast (SSM)
-
-In **SSM (`232.0.0.0/8`, RFC 4607)**, the application already knows the sender's unicast IP and issues an IGMPv3 `INCLUDE (S, G)` report. LHR immediately sends a PIM `(S,G)` Join directly toward S—completely eliminating the RP, shared tree, Register encapsulation, and SPT switchover. SSM simplifies operations and avoids RP single-point-of-failure complexity whenever receivers can discover source IPs out-of-band.
-
-## Reverse-Path Forwarding (RPF) check mechanics
-
-Multicast routers never forward solely on destination group address. On every arriving multicast packet, the router performs a **Reverse-Path Forwarding (RPF) check**:
-
-1. Look up the **Source IP `S`** (for `(S,G)` state) or the **RP IP** (for `(*,G)` state) in the unicast RIB (or dedicated Multicast RIB / MRIB if configured).
-2. Identify the outgoing interface toward that address—this is the expected **Incoming Interface (IIF / RPF interface)**.
-3. If the packet arrived on `IIF == RPF interface`, the check **passes** and the packet is replicated to every interface in the **Outgoing Interface List (OIL)**.
-4. If `IIF != RPF interface`, the packet is **dropped immediately** and the `wrong-iif` counter increments.
-
-> [!IMPORTANT]
-> Unicast reachability does **not** guarantee multicast delivery. Asymmetric routing, missing PIM adjacencies on the shortest unicast link, or an ECMP hash mismatch causes traffic to arrive on a non-RPF interface—resulting in 100% multicast loss even though `ping` between Source and Receiver works cleanly.
-
-## FRR `pimd` configuration and verification
-
-The configuration and outputs below are **illustrative example outputs** for FRRouting (`pimd`) on a Linux router acting as the LHR in the topology above.
-
-### Sample FRR configuration (`frr.conf`)
-
-```cfg
-router pim
- rp 192.0.2.100 239.0.0.0/8
- spt-switchover infinity-and-beyond
-!
-interface eth1
- description Uplink to RP
- ip pim
-!
-interface eth2
- description Direct link to FHR
- ip pim
-!
-interface eth3
- description Receiver LAN
- ip igmp
- ip igmp version 3
- ip pim
+```text
+if incoming_iface == fib_rpf_iface(S):
+    forward to outgoing interface list (OIL)
+else:
+    drop (fail RPF)
 ```
 
-### Verification commands
+The router looks up the **source IP `S`** (or RP address for `(*, G)`) in the unicast RIB (or Multicast RIB). If the packet arrived on the exact interface the router would use to reach `S`, it passes RPF and is replicated to all interfaces in the `(S, G)` Outgoing Interface List (OIL). Otherwise, it is dropped immediately.
+
+## Inspecting Multicast State on Linux
+
+On Linux hosts and routers (e.g., running FRRouting `pimd`), verify group memberships, kernel multicast routing cache (MFC), and packet delivery:
 
 ```bash
-vtysh -c "show ip pim rp-info"
-vtysh -c "show ip rpf 10.10.1.10"
-vtysh -c "show ip mroute"
-vtysh -c "show ip igmp groups"
+# View L2/L3 multicast group memberships per interface
+ip maddr show dev eth0
+
+# View active kernel (S, G) multicast forwarding routes (MFC)
+ip mroute show
+
+# Capture IGMP and PIM control traffic
+sudo tcpdump -ni eth0 'igmp or proto pim'
 ```
 
-Illustrative example output from `show ip pim rp-info` and `show ip rpf 10.10.1.10`:
+To allow a Linux host to accept multicast traffic on a multi-homed interface or test joins, verify `net.ipv4.conf.all.mc_forwarding` (on routers) and check `net.ipv4.igmp_max_memberships` (default `20`, which can be exhausted by container workloads subscribing to many groups).
 
-```text
-RP address       group/prefix-list   OIF    I am RP  Source  Group-Type
-192.0.2.100      239.0.0.0/8         eth1   no       Static  ASM
+## Production Failure Modes
 
-Routing entry for 10.10.1.10/32 (ospf)
-  Known via "ospf", distance 110, metric 20
-  RPF Interface: eth2
-  RPF Nexthop:   10.0.12.1 (PIM neighbor up)
-```
-
-Illustrative example output from `show ip mroute`:
-
-```text
-Source          Group           Proto  Input   Output  TTL  Uptime
-*               239.1.1.1       IGMP   eth1    eth3    1    00:05:12
-10.10.1.10      239.1.1.1       PIM    eth2    eth3    1    00:04:58
-```
-
-## Multicast fault triage table
-
-| Observation | Root-Cause Candidates | First Verification Step |
-|---|---|---|
-| No IGMP group on LHR | Host firewall, wrong interface, IGMPv2/v3 mismatch | `show ip igmp groups` & `tcpdump 'igmp'` on receiver LAN |
-| Group learned, no switch egress | Missing IGMP snooping querier, wrong VLAN, no mrouter port | Inspect switch IGMP snooping table and active querier IP |
-| `(*,G)` present, no `(S,G)` | RP unreachable, RP group-range mismatch, FHR not DR | `show ip pim rp-info` and `show ip pim neighbor` on FHR/RP/LHR |
-| `wrong-iif` counter rising | Asymmetric routing, PIM missing on RPF link, bad static mroute | `show ip rpf <source-ip>` and compare with actual arrival interface |
-| Correct IIF and OIL, zero delivery | Sender `TTL = 1`, ACL blocking UDP/group, MTU/fragmentation | Check packet TTL in `tcpdump -v` at FHR ingress |
-
-For hands-on packet captures and a full routed PIM lab, continue with [Multicast Essentials](../07-a-overlays-tunnels/07-multicast-essentials.md), and practice diagnosing broken trees in the [multicast failure exercises](../09-lab-workbook/39-multicast-failure-exercises.md).
-
-## Review
-
-1. Why do `239.1.1.1` and `239.129.1.1` collide at Layer 2 on an Ethernet switch, and how many total IPv4 multicast groups share any single multicast MAC?
-2. What happens to an IGMP-snooping VLAN if no router or switch is acting as the IGMP Querier?
-3. Trace how PIM-SM transitions a flow from `(*,G)` on the shared tree to `(S,G)` on the shortest-path tree, and explain why SSM skips the RP entirely.
-4. Why can unicast `ping` between Source S and Receiver R succeed while multicast packets from S are dropped at LHR with `wrong-iif`?
-
-Further reading: [IGMPv3, RFC 9776](https://www.rfc-editor.org/rfc/rfc9776.html), [PIM-SM, RFC 7761](https://www.rfc-editor.org/rfc/rfc7761.html), [IGMP/MLD snooping, RFC 4541](https://www.rfc-editor.org/rfc/rfc4541.html), and [SSM architecture, RFC 4607](https://www.rfc-editor.org/rfc/rfc4607.html).
+- **RPF Failure on Asymmetric Links:** If unicast traffic from `S` arrives on `eth0`, but the router's unicast FIB prefers `eth1` to reach `S` (due to asymmetric BGP/OSPF metrics or a static route), every multicast packet arriving on `eth0` fails the RPF check and is silently dropped.
+- **Missing IGMP Querier in Switched VLANs:** A pure L2 VLAN without a multicast router or configured L2 IGMP querier works initially when hosts send unsolicited IGMP Joins, then drops all multicast traffic ~4 minutes later when snooping timers expire.
+- **TTL=1 Default on Senders:** Many multicast applications (including `ping` or default UDP sockets) set `IP_MULTICAST_TTL=1`, which restricts packets to the local subnet and causes the FHR to drop them without forwarding across routed hops.
+- **23-Bit IPv4 MAC Aliasing:** Placing two high-throughput feeds on groups that differ only in their upper 5 bits (e.g., `239.1.1.1` and `239.129.1.1`) causes NIC hardware MAC filters and L2 switches to deliver both feeds to hosts subscribed to only one.

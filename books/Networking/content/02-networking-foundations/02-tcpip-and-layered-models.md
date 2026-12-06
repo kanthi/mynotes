@@ -4,121 +4,99 @@ title: TCP/IP and the Layered Stack
 
 # TCP/IP and the Layered Stack
 
-Networks are built as a **stack of layers**. Each layer solves one class of problem and offers a service to the layer above. This book uses the **TCP/IP** (Internet) model in day-to-day work; the **OSI** model remains a useful legend for vendor docs and troubleshooting language.
+Networking stacks divide communication into independent **layers** so hardware, routing protocols, transport congestion control, and applications can evolve without rewriting one another. Changing from copper Ethernet to Wi-Fi 7 or optical DWDM alters only the bottom layer; HTTP, SSH, and gRPC continue operating unchanged above IP.
 
-## Learning goals
+## The Hourglass Architecture
 
-- Map problems and tools to the correct TCP/IP layer
-- Translate common OSI layer numbers into TCP/IP practice
-- Explain demultiplexing (how a host hands data up the stack)
-- Avoid “wrong layer” diagnoses
+The Internet protocol suite forms an **hourglass** with **IP (IPv4 and IPv6)** at the narrow waist:
 
-## TCP/IP model (working map)
-
-| Layer | Examples | Responsibility |
-|-------|----------|----------------|
-| **Application** | HTTP, DNS, SSH, DHCP, BGP (as app of TCP/UDP) | Meaning for programs; often client/server |
-| **Transport** | TCP, UDP | Process-to-process; ports; reliability options |
-| **Internet** | IPv4, IPv6, ICMP | Host-to-host logical addressing; routing; error signaling |
-| **Link / network access** | Ethernet, Wi‑Fi, PPP | Adjacent-node framing; media access |
-
-Some texts split “host-to-network” further; for labs, **Ethernet + ARP/ND** is the daily link reality.
-
-## OSI as a legend (not a religion)
-
-| OSI # | Name | Rough TCP/IP home |
-|-------|------|-------------------|
-| 7 | Application | Application |
-| 6 | Presentation | Often folded into app (TLS, encodings) |
-| 5 | Session | Often folded into app/TCP |
-| 4 | Transport | TCP/UDP |
-| 3 | Network | IP / ICMP |
-| 2 | Data link | Ethernet frames, switching |
-| 1 | Physical | Cables, optics, [signaling and PHYs](14-from-signals-to-frames.md) |
-
-**Practical rule:** know *where the address lives* and *which header you are looking at in a capture*, not seven acronyms for a quiz.
-
-## What each layer “owns”
-
-### Link
-
-- Local delivery between neighbors
-- MAC addresses, Ethertype, FCS
-- Switches forward here without caring about IP
-
-### Internet (IP)
-
-- Global-ish logical addressing
-- Best-effort packet forwarding
-- TTL/hop limit; fragmentation (IPv4) or reliance on PMTU (IPv6)
-
-### Transport
-
-- Which **process** on the host
-- Ports; TCP connection state vs UDP datagrams
-
-### Application
-
-- Protocol semantics (DNS query/response, HTTP methods)
-- Often implements its own retries on top of UDP
-
-## How independent implementations interoperate
-
-A layer model supplies vocabulary. Interoperability also requires a specification precise enough for two independent implementations to agree on the wire. IEEE 802.3 defines Ethernet MAC and physical-layer behavior. Internet specifications define how protocols such as IP, TCP, and HTTP exchange data over compatible lower layers. The agreement can cover field encodings, valid message order, and receiver behavior on an error. Two Ethernet ports still need a common physical mode, just as two HTTP endpoints need a version both understand. [IEEE 802.3 Ethernet](https://www.ieee802.org/3/) · [HTTP semantics](https://www.rfc-editor.org/rfc/rfc9110)
-
-Consider a home gateway with an optical uplink and four switched LAN ports. The transceiver recovers symbols on the uplink. The embedded switch can bridge a frame between two LAN ports using a MAC lookup. The router handles a frame addressed to its gateway MAC and looks up the destination IP. Finally, the management web server accepts an HTTP request addressed to the gateway itself. Assign a layer to the **decision** you are tracing. The label on the enclosure applies to the whole device.
-
-## Demultiplexing (up the stack)
-
-On receive:
-
-1. NIC / driver accepts a frame (MAC filter)
-2. Ethertype → IP vs ARP vs other
-3. IP protocol field → TCP / UDP / ICMP / …
-4. Port numbers → socket / application
-
-```
-Frame [Eth | IP | TCP | HTTP ]
-         ^    ^    ^     ^
-         |    |    |     application
-         |    |    transport demux (ports)
-         |    internet demux (protocol #)
-         link demux (Ethertype)
+```text
+  HTTP/3   gRPC   SSH   DNS   BGP      ◄── Many applications
+    │       │      │     │     │
+    └───────┴──┬───┴─────┴─────┘
+          TCP / UDP / QUIC             ◄── Transport
+               │
+        [  IPv4 / IPv6  ]              ◄── Narrow waist (universal forwarding)
+               │
+    ┌──────────┼──────────┐
+  Ethernet   Wi-Fi     5G / PPP        ◄── Many link technologies
 ```
 
-## Layered troubleshooting
+Any link technology that can carry an IP packet can participate in the global Internet, and any application that speaks TCP or UDP can run over any IP network.
 
-| Symptom | Look first at |
-|---------|----------------|
-| No link light / veth missing | Link / lab cabling |
-| ARP incomplete | Link + IP on-link config |
-| Ping fails, ARP OK | Routing, firewall, ICMP policy |
-| TCP SYN no reply | ACL, listening socket, path, RST |
-| TLS fails after TCP | Application / certificates |
+## TCP/IP (RFC 1122) vs. OSI Reference Model
 
-## Encapsulation (preview)
+While engineers still use OSI numbers ("Layer 2 switch", "Layer 3 router", "Layer 7 load balancer") as shorthand, real operating systems implement the 4-layer TCP/IP stack:
 
-Each layer **adds a header** when sending and **strips it** when receiving. Details: [Packets, Frames, Encapsulation](03-packets-frames-encapsulation.md).
+| TCP/IP Layer | OSI Equivalent | Unit (PDU) | Key Protocols | Where It Runs (Linux) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Application** | L5–L7 (Session, Presentation, Application) | Message / Stream | HTTP/2, HTTP/3, DNS, TLS, SSH, BGP | Userspace process (`nginx`, `sshd`, `frr`) |
+| **Transport** | L4 (Transport) | Segment (TCP) / Datagram (UDP) | TCP, UDP, QUIC (over UDP), SCTP | Kernel (`net/ipv4/tcp*`), or Userspace (QUIC) |
+| **Internet** | L3 (Network) | Packet | IPv4, IPv6, ICMP, ICMPv6, IPsec | Kernel (`net/ipv4/ip*`, `net/ipv6/`) |
+| **Link** | L1–L2 (Physical, Data Link) | Frame / Bits | Ethernet (802.3), 802.1Q, ARP, Wi-Fi | NIC driver, PHY, Kernel `net/core/` |
 
-## What a layer promises—and what it cannot promise
+> [!NOTE]
+> OSI Layers 5 (Session) and 6 (Presentation) do not exist as separate protocols in the TCP/IP stack. Session resumption, serialization (Protobuf/JSON), and encryption (TLS 1.3) are implemented inside userspace application libraries.
 
-A layer describes a service and the information needed to use it. Ethernet provides delivery across a local link; IP provides best-effort delivery between IP addresses across networks; TCP supplies an ordered byte stream between endpoints. None of these guarantees that the application is healthy. Ethernet delivery to a router is not end-to-end delivery to a server, and a TCP handshake is not proof that a database query succeeds.
+## Kernel vs. Userspace Execution Path
 
-Headers are not a physical nesting of independent machines. They are bytes in one transmission, interpreted by successive components according to protocol identifiers: Ethernet EtherType selects an L3 protocol; the IPv4 Protocol or IPv6 Next Header identifies the next header; TCP/UDP ports help identify a socket. IPv6 may have extension headers between the base header and transport header. Layering explains common responsibilities, but real systems have interactions across boundaries: a tunnel consumes MTU, while a firewall may inspect transport headers.
+Understanding where each layer executes clarifies both performance tuning and packet capture behavior:
 
-### The planes are different questions
+1. **RX Ring & Driver (L1/L2)**: The NIC writes an incoming frame into a DMA ring buffer and raises an interrupt (NAPI poll). **XDP (eXpress Data Path)** eBPF programs can inspect, drop, or redirect frames here before the kernel allocates an `sk_buff`.
+2. **Kernel Network Stack (L2 → L3 → L4)**: The kernel strips the Ethernet header, validates the IP header, performs a routing lookup (forwarding if not local, or delivering locally), and demultiplexes the TCP/UDP payload to a socket queue.
+3. **Userspace Socket (`read()`/`recvmsg()`)**: The application reads clean payload bytes without ever seeing Ethernet or IP headers (unless using raw sockets).
 
-The **data plane** forwards an actual packet. The **control plane** builds or changes forwarding information, for example when OSPF exchanges routes. The **management plane** lets an operator observe and configure a device. A router can have an established routing adjacency while a data interface drops traffic; conversely it may continue forwarding with installed routes while a management session is unavailable. Test both the decision and the actual traffic.
+> [!TIP]
+> `tcpdump` hooks at `AF_PACKET` near the driver boundary. On outbound packets, `tcpdump` sees frames **before** NIC hardware segmentation/checksum offloading; on inbound packets, it sees frames **after** NIC RX ring arrival but **before** `iptables`/`nftables` drops.
 
+## Inspecting Every Layer on a Live Host
 
-## Checkpoint
+Verify each layer of the stack from bottom to top on a Linux host:
 
-Given a failure description, name the **layer** you will inspect first and **one command or table** that proves or disproves that theory.
+```bash
+# L1/L2: Physical link state, MAC address, MTU, and interface counters
+ip -s link show dev eth0
 
-## Next
+# L2 Neighbor Cache: IP-to-MAC bindings (ARP / IPv6 Neighbor Discovery)
+ip neigh show
 
-- [Packets, Frames, Encapsulation](03-packets-frames-encapsulation.md)
+# L3: Routing table and source IP selection for a destination
+ip route get 1.1.1.1
+
+# L4/L7: Active listening sockets and owning processes
+ss -tulpn
+```
+
+## Where Strict Layering Breaks in Production
+
+Real networks violate clean layer boundaries for performance, security, and scalability:
+
+- **ECN (Explicit Congestion Notification)**: Routers set bits in the Layer 3 IP header (`ECN=CE`) to warn Layer 4 TCP/QUIC senders of queue buildup without dropping packets.
+- **NAT and Stateful Firewalls**: Rewrite Layer 3 IP addresses and Layer 4 TCP/UDP ports simultaneously, breaking end-to-end address transparency.
+- **MSS Clamping**: Layer 3 routers inspect and rewrite Layer 4 TCP `SYN` `MSS` options to prevent PMTUD blackholes across tunnels.
+- **QUIC (RFC 9000)**: Encrypts transport sequence numbers, ACKs, and connection IDs inside UDP payloads so intermediate middleboxes cannot ossify or tamper with transport behavior.
+
+## Failure-Mode Analysis
+
+### Troubleshooting the Wrong Layer First
+
+- **Symptom**: An engineer spends an hour debugging TLS certificates or `nginx` config when the host cannot even reach its default gateway.
+- **Cause**: Jumping straight to Layer 7 without verifying Layer 1–3 reachability.
+- **Fix**: Validate bottom-up for connectivity failures (`ip link` -> `ip neigh` -> `ip route get` -> `nc -zv <ip> <port>` -> `openssl s_client`) so each test eliminates an entire class of faults.
+
+### Middlebox Ossification Dropping Modern Protocols
+
+- **Symptom**: HTTP/3 (QUIC over UDP/443) falls back to TCP/443, or TCP Fast Open / ECN connections stall on a corporate path.
+- **Cause**: Legacy firewalls or NAT appliances drop UDP/443, strip unknown TCP options, or zero out ECN bits in the IP header.
+- **Fix**: Verify path behavior with `curl --http3 -v` or `tcpdump -ni eth0 'udp port 443'` and confirm firewall policies explicitly allow stateful UDP/443 and modern IP/TCP header flags.
 
 ## Follow a backend request across the network
 
 A browser request crosses several independent systems: the client resolves a name through DNS, opens a transport connection, negotiates TLS when used, sends an HTTP request, and interprets the response. Debug one layer at a time: verify the DNS answer, confirm the TCP handshake and route, inspect TLS identity and negotiation, then check HTTP status and application behavior. This model also explains why an application framework cannot repair a missing route or a bad DNS delegation. The [backend fundamentals walkthrough](https://eblog.fly.dev/backendbasics.html) develops TCP, DNS, and HTTP from this end-to-end perspective; the [networking guide for DevOps](https://medium.com/write-a-catalyst/networking-for-devops-the-complete-beginner-to-advanced-guide-for-modern-engineers-2cc5be694140) surveys the same operational layers.
+
+## Related Chapters
+
+- [What Is Networking?](01-what-is-networking.md)
+- [Packets, Frames, Encapsulation](03-packets-frames-encapsulation.md)
+- [Link Layer and Ethernet](04-link-layer-and-ethernet.md)
+- [Transport: TCP and UDP](09-transport-tcp-udp.md)

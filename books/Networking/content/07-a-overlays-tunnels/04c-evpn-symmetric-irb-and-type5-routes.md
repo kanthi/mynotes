@@ -4,191 +4,123 @@ title: 'EVPN Symmetric IRB and Type-5 IP Prefix Routes'
 
 # EVPN Symmetric IRB and Type-5 IP Prefix Routes
 
-Layer 2 VXLAN stretching solves intra-subnet mobility, but real data centers route constantly between application tiers, tenants, and external WAN prefixes. **Integrated Routing and Bridging (IRB)** lets each leaf VTEP act as both an L2 bridge and an L3 default gateway directly at the top of rack, eliminating trombone traffic to centralized core routers. This chapter builds on [VXLAN Data Plane](03-vxlan-data-plane.md) and [EVPN Control Plane Intro](04-evpn-control-plane-intro.md) to explain **Symmetric IRB**, **L3VNIs**, **Router MAC extended communities**, and **EVPN Type-5 IP Prefix Routes**.
+Layer 2 VXLAN/EVPN keeps hosts in the same subnet reachable across a spine-leaf fabric, but production multi-tenant fabrics also need inter-subnet routing—between `10.10.10.0/24` (Web) and `10.10.20.0/24` (DB) inside a tenant VRF, and north-south to external routers. **Integrated Routing and Bridging (IRB)** with **Symmetric IRB** and **EVPN Type-5 IP Prefix Routes** ([RFC 9135](https://datatracker.ietf.org/doc/html/rfc9135), [RFC 9136](https://datatracker.ietf.org/doc/html/rfc9136)) solves both without hairpinning traffic through centralized core routers.
 
 ![EVPN-VXLAN Symmetric IRB inter-subnet packet walkthrough](../../images/diagram-evpn-symmetric-irb.svg)
 
-## Asymmetric versus Symmetric IRB
+## Anycast Gateway and Asymmetric vs. Symmetric IRB
 
-Every leaf switch participating in IRB terminates host VLANs on local SVIs (Switch Virtual Interfaces / IRB interfaces) inside a tenant VRF. The two IRB architectures differ in *where* routing happens and *which* VLANs must exist on every leaf:
+Every leaf switch hosting a tenant subnet configures an **Anycast Gateway**: the exact same virtual IP (e.g., `10.10.10.1/24`) and virtual MAC (e.g., `00:00:5e:00:01:01`) on its local Switched Virtual Interface (SVI). A host always ARPs locally for its default gateway and receives an immediate response from its attached leaf, even after VM live migration.
 
-| Dimension | Asymmetric IRB (Bridge-Route-Bridge) | Symmetric IRB (Route-Bridge-Route) |
-|---|---|---|
-| **Ingress VTEP action** | Bridges on source VLAN, **routes** to destination VLAN, bridges onto destination **L2VNI** | Bridges on source VLAN, **routes** into tenant VRF, encapsulates into shared **L3VNI** |
-| **Egress VTEP action** | Bridges only (decapsulates destination L2VNI and forwards to host) | Decapsulates **L3VNI**, **routes** in tenant VRF to destination SVI, bridges to host |
-| **VLAN/L2VNI footprint** | **Every leaf must host every VLAN/L2VNI** that its local hosts talk to | Leaves only need VLANs that have **local attached hosts** + one shared L3VNI per VRF |
-| **MAC/ARP scale** | Ingress leaf must learn remote MACs for every destination subnet | Ingress leaf only needs the remote VTEP's **Router MAC (RMAC)** and IP route |
-| **External L3 / WAN routes** | Awkward (requires mapping external prefixes to dummy L2VNIs) | Native via **EVPN Type-5 IP Prefix Routes** over the L3VNI |
+When Leaf-1 routes a packet from Subnet A (`10.10.10.11`) to Subnet B (`10.10.20.22`) on Leaf-2, two IRB models exist:
 
-**Symmetric IRB** is the production standard for medium-to-large EVPN-VXLAN fabrics because it decouples L2 VLAN sprawl from L3 routing scale: Leaf 1 can route to VLAN 20 on Leaf 2 without ever configuring VLAN 20 or L2VNI 10020 locally.
+| Aspect | Asymmetric IRB | Symmetric IRB |
+| :--- | :--- | :--- |
+| **Routing happens on** | Ingress leaf only (egress leaf bridges) | Both ingress and egress leaves (route-bridge-route) |
+| **VXLAN tunnel VNI** | Destination L2 VNI (`10020`) | Shared tenant **L3 VNI** (`50001`) |
+| **Leaf VNI scale** | Every leaf must instantiate *all* tenant L2 VNIs | Leaves only instantiate L2 VNIs for locally attached subnets + 1 L3 VNI per VRF |
+| **Production status** | Legacy / small fabrics | Standard 2025–2026 data-center architecture |
 
-## L3VNI, Transit VRF, and the Router MAC extended community
+Because Asymmetric IRB forces every leaf to carry every tenant subnet's ARP/MAC table even when no local host uses that subnet, large fabrics standardize on **Symmetric IRB**.
 
-In Symmetric IRB, each tenant VRF is assigned a single fabric-wide **Layer 3 VNI (L3VNI)**—for example, VNI `50000` mapped to an internal transit VLAN (such as VLAN `4000`) inside `VRF-RED`.
+## Symmetric IRB Packet Walkthrough
 
-Because VXLAN always carries an inner Ethernet frame, Leaf 1 must still place a valid inner source and destination MAC address inside the encapsulated L3VNI packet. Rather than using Host B's MAC address (which Leaf 1 may not know), BGP EVPN carries the **Router MAC Extended Community** (`RFC 9135`, Type `0x06`, Sub-Type `0x03`) attached to every L3-routable EVPN route:
+In Symmetric IRB, each tenant **VRF** is assigned one dedicated **L3 VNI** (e.g., `50001`) backed by an internal transit bridge and SVI on every leaf participating in that VRF. Every leaf advertises its **Router's MAC (RMAC)** in the BGP EVPN extended community alongside Type-2 and Type-5 routes.
 
-- Leaf 2 advertises its system/VRF Router MAC (`aa:bb:cc:00:00:02`) and L3VNI (`50000`) alongside its EVPN routes.
-- When Leaf 1 routes a packet over L3VNI `50000` toward Leaf 2, Leaf 1 rewrites the inner Ethernet header to `Src MAC = Leaf1-RMAC`, `Dst MAC = Leaf2-RMAC`.
-- When Leaf 2 decapsulates VNI `50000` and sees its own `Leaf2-RMAC` as the inner destination MAC, the ASIC knows to perform an **L3 IP route lookup** inside `VRF-RED` rather than an L2 bridge lookup.
+Tracing a packet from Host A (`10.10.10.11`, on Leaf-1, VNI `10010`) to Host B (`10.10.20.22`, on Leaf-2, VNI `10020`):
 
-## Distributed Anycast Gateway
+1. **Host A -> Leaf-1 (L2)**: Host A sends an Ethernet frame with `Dst MAC = 00:00:5e:00:01:01` (Anycast Gateway) and `Dst IP = 10.10.20.22`.
+2. **Ingress L3 Lookup (Leaf-1)**: Leaf-1 terminates L2 on `br10010`, enters `vrf-tenant1`, and looks up `10.10.20.22`. It matches a `/32` host route learned from Leaf-2's **Type-2 MAC+IP** advertisement, pointing to `next-hop 10.0.0.2` (Leaf-2), `L3VNI 50001`, and `RMAC = <Leaf-2 RMAC>`.
+3. **VXLAN Encapsulation (L3VNI)**: Leaf-1 decrements the inner IP TTL, rewrites the **inner** Ethernet header to `Src MAC = <Leaf-1 RMAC>`, `Dst MAC = <Leaf-2 RMAC>`, and encapsulates the packet into VXLAN with **VNI = `50001`** toward `10.0.0.2`.
+4. **Underlay Transit**: Spine routers forward the outer UDP `4789` packet purely on outer IP `10.0.0.2`.
+5. **Egress L3 Lookup (Leaf-2)**: Leaf-2 decapsulates VNI `50001`, verifies `Inner Dst MAC == <Leaf-2 RMAC>`, and hands the inner IP packet to `vrf-tenant1`.
+6. **Delivery to Host B (L2)**: Leaf-2 looks up `10.10.20.22` in `vrf-tenant1`, resolves the connected route on SVI `br10020`, decrements TTL again, rewrites `Src MAC = 00:00:5e:00:01:01`, `Dst MAC = <Host B MAC>`, and transmits out the local access port.
 
-Hosts on VLAN 10 may live behind Leaf 1, Leaf 2, or a multihomed ESI pair ([EVPN Multihoming](04b-evpn-multihoming-esi-df-election.md)). With a **Distributed Anycast Gateway**, every leaf hosting VLAN 10 configures the **exact same SVI IP address and virtual MAC address** (for example, `10.10.10.1/24` and `00:1c:73:00:00:99`):
+> [!NOTE]
+> Both ingress and egress leaves perform an IP lookup in the tenant VRF—hence *Symmetric* IRB. The inner Ethernet header inside an L3VNI packet carries **Router MACs**, never host MACs.
 
-- A host always reaches its default gateway locally in one hop on its attached leaf—no VRRP master/backup election or north-south hairpins.
-- When a VM live-migrates from Leaf 1 to Leaf 3, its ARP cache for `10.10.10.1` remains valid immediately without waiting for ARP expiry.
-- Leaves suppress advertising the Anycast Gateway MAC into EVPN Type-2 routes (or mark it as a default-gateway extended community) so leaves do not learn each other's local gateway MAC as a remote host.
+## EVPN Type-5 IP Prefix Routes
 
-## EVPN Type-2 versus Type-5 IP Prefix Routes
+Type-2 routes carry `/32` (IPv4) or `/128` (IPv6) host routes learned from ARP/ND snooping. They cannot represent summarized prefixes, external routes from a WAN/firewall, or Kubernetes Pod CIDRs behind a worker node. **EVPN Type-5 (IP Prefix Route)** ([RFC 9136](https://datatracker.ietf.org/doc/html/rfc9136)) fills this gap by carrying arbitrary `(prefix/length, GW IP, L3VNI, RMAC)` tuples inside MP-BGP EVPN.
 
-Symmetric IRB uses two complementary BGP EVPN route types inside the `l2vpn evpn` address family:
+Common Type-5 use cases:
 
-| Attribute | EVPN Type-2 (MAC/IP Advertisement) | EVPN Type-5 (IP Prefix Route, RFC 9136) |
-|---|---|---|
-| **Primary purpose** | Advertises host `/32` (or `/128`) IP + MAC bindings learned via ARP/ND | Advertises arbitrary IPv4/IPv6 prefixes (`/24`, `/16`, `0.0.0.0/0`) decoupled from L2 MACs |
-| **Labels carried** | Label 1 = L2VNI, Label 2 = L3VNI (when carrying an IP) | Label = L3VNI (single label) |
-| **Extended communities** | L2 Route Target + L3 Route Target + Router MAC | L3 Route Target + Router MAC |
-| **Best use case** | Optimal `/32` host routing for stretched VLANs across multiple leaves | Border leaf WAN/external routes, non-stretched per-rack subnets, route summarization |
+- **Border-Leaf North-South Routing**: A border leaf peers via eBGP/OSPF with a WAN router or firewall inside `vrf-tenant1`, receives `0.0.0.0/0` or `198.51.100.0/24`, and redistributes it as an EVPN **Type-5** route with `L3VNI 50001` to all compute leaves.
+- **Subnet Summarization**: Leaves advertise connected subnet prefixes (e.g., `10.10.10.0/24`) as Type-5 routes so silent hosts that have not yet sent ARP are still reachable from other subnets (the egress leaf triggers ARP resolution upon receiving the L3VNI packet).
+- **Container / Overlay Interconnect**: Bare-metal nodes running BGP CNI (Cilium/Calico) peer with their Top-of-Rack leaf inside a VRF; the leaf exports Pod CIDRs (`10.244.12.0/24`) as Type-5 routes across the fabric.
 
-> [!TIP]
-> On border leaves peering with firewalls or WAN routers via eBGP inside `VRF-RED`, redistribute or advertise external subnets and `0.0.0.0/0` as **EVPN Type-5** routes. That avoids leaking host-level `/32` churn across the fabric and keeps L3 routing clean even when no L2VNI exists for those prefixes.
+## Linux VRF + FRRouting Symmetric IRB Configuration
 
-## Inter-subnet VXLAN packet walkthrough
-
-Trace a packet from **Host A** (`10.10.10.10`, VLAN 10 on Leaf 1) to **Host B** (`10.10.20.20`, VLAN 20 on Leaf 2), where both VLANs belong to `VRF-RED` (L3VNI `50000`):
-
-1. **Host A → Leaf 1:** Host A sees `10.10.20.20` is off-subnet and sends an Ethernet frame with `Dst MAC = 00:1c:73:00:00:99` (Anycast GW), `Src IP = 10.10.10.10`, `Dst IP = 10.10.20.20`.
-2. **Ingress L3 lookup (Leaf 1):** Leaf 1 terminates L2 on SVI 10, decrements IP TTL by 1, and looks up `10.10.20.20` in `VRF-RED`. It matches either a Type-2 `/32` route or a Type-5 `10.10.20.0/24` route with next-hop `192.0.2.2`, L3VNI `50000`, and `RMAC = aa:bb:cc:00:00:02`.
-3. **VXLAN encapsulation (Leaf 1):** Leaf 1 rewrites the inner Ethernet header to `Src MAC = Leaf1-RMAC`, `Dst MAC = Leaf2-RMAC`, wraps it in VXLAN (`VNI = 50000`, `UDP Dst 4789`), and adds outer IP `192.0.2.1 → 192.0.2.2`.
-4. **Underlay transit:** Spine switches route purely on outer IP `192.0.2.2` using ECMP; spines hold zero tenant VRFs or MAC tables.
-5. **Egress decap and L3 lookup (Leaf 2):** Leaf 2 strips outer IP/UDP/VXLAN, sees `VNI = 50000` and `Inner Dst MAC == Leaf2-RMAC`, decrements IP TTL by 1, and looks up `10.10.20.20` in `VRF-RED`.
-6. **Leaf 2 → Host B:** Leaf 2 finds `10.10.20.20` connected on SVI 20, resolves Host B's MAC from its local ARP table, rewrites `Src MAC = 00:1c:73:00:00:99`, `Dst MAC = HostB-MAC`, and transmits the frame out Host B's access port.
-
-## Platform configurations
-
-### FRR (Linux VRF + VXLAN Symmetric IRB)
-
-On Linux with FRRouting, bind the L3VNI VXLAN device (`vxlan50000`) to a transit bridge enslaved to `vrf-red`, then advertise Type-5 routes in `bgpd`:
+On Linux, each tenant VRF maps to a kernel `vrf` device, an L3VNI bridge (`br-l3-50001`) + `vxlan50001`, and per-subnet L2 bridges with Anycast Gateway `macvlan` interfaces:
 
 ```bash
-# Linux kernel data-plane setup for VRF-RED + L3VNI 50000
-ip link add vrf-red type vrf table 1001
-ip link set vrf-red up
-ip link add br50000 type bridge stp_state 0
-ip link set br50000 master vrf-red addrgenmode none
-ip link add vxlan50000 type vxlan id 50000 dstport 4789 local 192.0.2.1 nolearning
-ip link set vxlan50000 master br50000
-ip link set br50000 up && ip link set vxlan50000 up
+# 1. Create Tenant VRF
+ip link add vrf-t1 type vrf table 1001
+ip link set vrf-t1 up
+
+# 2. Create L3VNI bridge and VXLAN device (VNI 50001)
+ip link add br-l3-50001 type bridge
+ip link set br-l3-50001 master vrf-t1
+ip link set br-l3-50001 addrgenmode none
+ip link set br-l3-50001 up
+
+ip link add vxlan50001 type vxlan \
+  id 50001 \
+  local 10.0.0.1 \
+  dstport 4789 \
+  nolearning
+ip link set vxlan50001 master br-l3-50001
+ip link set vxlan50001 up
+bridge link set dev vxlan50001 learning off
+bridge link set dev vxlan50001 neigh_suppress on
+
+# 3. Create L2 subnet bridge (VNI 10010) + Anycast Gateway macvlan
+ip link add br10010 type bridge
+ip link set br10010 master vrf-t1
+ip link set br10010 up
+
+ip link add link br10010 name anycast-10010 \
+  address 00:00:5e:00:01:01 type macvlan mode private
+ip link set anycast-10010 master vrf-t1
+ip addr add 10.10.10.1/24 dev anycast-10010
+ip link set anycast-10010 up
 ```
 
-```text
-! FRR bgpd.conf (Leaf 1)
-vrf vrf-red
- vni 50000
-exit-vrf
+Bind the L3VNI to the VRF in `/etc/frr/frr.conf` and advertise IPv4/IPv6 prefixes into EVPN:
 
-router bgp 65001
- bgp router-id 192.0.2.1
- neighbor 192.0.2.254 remote-as 65000
+```text
+vrf vrf-t1
+ vni 50001
+exit-vrf
+!
+router bgp 65101
  address-family l2vpn evpn
-  neighbor 192.0.2.254 activate
   advertise-all-vni
  exit-address-family
-
-router bgp 65001 vrf vrf-red
+!
+router bgp 65101 vrf vrf-t1
+ bgp router-id 10.0.0.1
+ !
  address-family ipv4 unicast
   redistribute connected
  exit-address-family
+ !
  address-family l2vpn evpn
   advertise ipv4 unicast
  exit-address-family
 ```
 
-### Arista cEOS / EOS
-
-Arista EOS enables Symmetric IRB by binding a VRF to an L3VNI under `interface Vxlan1` and redistributing connected routes into the VRF BGP instance:
-
-```text
-ip virtual-router mac-address 00:1c:73:00:00:99
-vrf instance RED
-ip routing vrf RED
-
-interface Vlan10
-   vrf RED
-   ip address virtual 10.10.10.1/24
-
-interface Vxlan1
-   vxlan source-interface Loopback1
-   vxlan udp-port 4789
-   vxlan vlan 10 vni 10010
-   vxlan vrf RED vni 50000
-
-router bgp 65001
-   vrf RED
-      rd 192.0.2.1:50000
-      route-target import evpn 65000:50000
-      route-target export evpn 65000:50000
-      redistribute connected
-```
-
-### Nokia SR Linux
-
-SR Linux models L2 bridging with `mac-vrf` network instances and L3 routing with `ip-vrf` network instances linked by an `irb0.10` subinterface and an EVPN `vxlan-interface`:
-
-```text
-set / network-instance vrf-red type ip-vrf
-set / network-instance vrf-red interface irb0.10
-set / network-instance vrf-red vxlan-interface vxlan0.50000
-set / network-instance vrf-red protocols bgp-evpn bgp-instance 1 vxlan-interface vxlan0.50000
-set / network-instance vrf-red protocols bgp-evpn bgp-instance 1 evi 50000
-set / network-instance vrf-red protocols bgp-vpn bgp-instance 1 route-target export-rt target:65000:50000
-set / network-instance vrf-red protocols bgp-vpn bgp-instance 1 route-target import-rt target:65000:50000
-```
-
-## Verification and common failure modes
-
-Verify both the EVPN control plane (Type-2/Type-5 routes, L3VNI, and Router MAC) and the VRF data plane (installed next-hop, VXLAN FDB, and RMAC neighbor entry) on FRR.
-
-### Control-plane and data-plane checks (illustrative output)
-
-```text
-leaf1# show bgp l2vpn evpn route type prefix
-   Network          Next Hop            Metric LocPrf Weight Path
-Route Distinguisher: 192.0.2.2:50000
- *> [5]:[0]:[24]:[10.10.20.0]
-                    192.0.2.2                0             0 65000 65002 i
-                    Extended Community: RT:65000:50000 ET:8 Rmac:aa:bb:cc:00:00:02
-
-leaf1# show ip route vrf vrf-red 10.10.20.0/24
-Routing entry for 10.10.20.0/24
-  Known via "bgp", distance 20, metric 0, best
-  * 192.0.2.2, via br50000 (vrf vrf-red) onlink, weight 1
-```
-
-On the Linux kernel data plane, verify that the remote VTEP's Router MAC is programmed into the L3VNI bridge FDB and neighbor table:
+Verify the L3VNI RMAC, VRF routing table, and Type-5 prefixes:
 
 ```bash
-# Confirm Leaf 2's RMAC resolves to VTEP 192.0.2.2 on vxlan50000
-bridge fdb show dev vxlan50000 | grep aa:bb:cc:00:00:02
-ip neigh show dev br50000
+sudo vtysh -c "show evpn vni 50001"
+sudo vtysh -c "show ip route vrf vrf-t1"
+sudo vtysh -c "show bgp l2vpn evpn route type 5"
 ```
 
-Illustrative kernel output:
+## Failure Modes
 
-```text
-aa:bb:cc:00:00:02 dst 192.0.2.2 self extern_learn
-192.0.2.2 dev br50000 lladdr aa:bb:cc:00:00:02 extern_learn PERMANENT
-```
-
-### Common failure modes
-
-| Symptom | Root cause | Fix |
-|---|---|---|
-| Type-5 route in BGP table, missing from VRF FIB | L3VNI mismatch between leaves, missing `vni 50000` under `vrf`, or missing `Rmac` extended community | Align L3VNI and L3 Route Targets on all leaves; verify `vxlan50000` is UP and enslaved to the VRF bridge |
-| Inter-subnet traffic black-holes on silent hosts | Egress leaf has a Type-5 `/24` route, decapsulates L3VNI, and ARPs for a silent host; or ARP suppression suppressed a needed lookup | Confirm local SVI is UP and ARP/ND resolution succeeds on the egress leaf |
-| Duplicate IP / MAC mobility loops | Anycast Gateway MACs differ across leaves or are accidentally leaked as host MACs | Enforce identical virtual MAC per VLAN and suppress gateway MAC advertisement |
-| Traceroute shows unexpected extra hop | Symmetric IRB decrements IP TTL **twice** (ingress VTEP + egress VTEP) | Expected behavior—account for 2 L3 hops across the fabric |
-| MTU drops on inter-subnet flows | Underlay links at 1,500 B cannot carry 1,500 B inner frame + 50 B VXLAN overhead | Set underlay fabric MTU to `>= 9000` (minimum `1550` B for 1,500 B inner MTU) |
-
-**References:** [Integrated Routing and Bridging in EVPN, RFC 9135](https://www.rfc-editor.org/rfc/rfc9135.html) and [IP Prefix Advertisement in EVPN, RFC 9136](https://www.rfc-editor.org/rfc/rfc9136.html).
+- **Missing `vni <l3vni>` in FRR or missing `br-l3` SVI**: If the kernel L3VNI bridge/VXLAN device is down or lacks an `ip link set ... master vrf-t1`, Type-5 and Type-2 L3 routes appear in BGP but fail to install into `ip route show vrf vrf-t1` (or install with `dead`/blackhole next-hops).
+- **Anycast Gateway MAC conflict**: If two different subnets on the same leaf share the same `macvlan` MAC *without* `addrgenmode none` or unique link-local IPv6 addresses, Linux neighbor/IPv6 DAD can trigger duplicate-address errors. Disable IPv6 DAD on Anycast SVIs or assign distinct virtual MACs per SVI (`00:00:5e:00:01:01`, `00:00:5e:00:01:02`).
+- **MTU drops on inter-subnet L3VNI traffic**: Remember that L3VNI encapsulation still adds 50 bytes (IPv4) or 70 bytes (IPv6) on top of the inner routed frame. Ensure `br-l3-50001` and `vxlan50001` inherit a 1500+ inner MTU while the underlay NIC/fabric carries >= 1550/9000 bytes.
+- **ARP/Type-2 timing race on silent hosts**: If a host moves or boots silently, Type-5 subnet routes deliver the first packet to the egress leaf, which then ARPs locally; ensure `neigh_suppress on` and local proxy ARP/ND do not suppress legitimate local ARP probes on the egress SVI.

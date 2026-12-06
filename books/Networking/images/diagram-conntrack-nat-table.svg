@@ -1,130 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="light" aria-label="Linux Netfilter nf_conntrack table anatomy showing raw table NOTRACK bypass, 5-tuple hash buckets storing ORIGINAL and REPLY tuples, state timeouts, and silent packet drop on nf_conntrack_max overflow">
-  <defs>
-    <pattern id="grid-ct" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#3b82c4"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#15803d"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#b91c1c"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #2f3b4a; }
-      .sub { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; fill: #5c6b7a; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #2f3b4a; }
-      .small { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.2px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; fill: #3d4f5f; }
-      .flow-blue { fill: none; stroke: #3b82c4; stroke-width: 1.9; marker-end: url(#arr-blue); }
-      .flow-green { fill: none; stroke: #15803d; stroke-width: 1.9; stroke-dasharray: 5 3; marker-end: url(#arr-green); }
-      .flow-red { fill: none; stroke: #b91c1c; stroke-width: 1.9; marker-end: url(#arr-red); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#f4f7fb"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-ct)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#e2e8f0"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">Linux Netfilter nf_conntrack Table Anatomy &amp; Exhaustion Path</text>
-  <text x="420" y="46" text-anchor="middle" class="sub">Every tracked flow hashes both ORIGINAL and REPLY 5-tuples; hitting nf_conntrack_max drops new flows while existing flows survive</text>
-
-  <!-- Top Row: Packet -> raw PREROUTING -> NOTRACK Bypass -->
-  <rect x="26" y="64" width="186" height="62" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="40" y="84" class="label">Incoming Packet</text>
-  <text x="40" y="100" class="mono">TCP 10.1.0.5:51422</text>
-  <text x="40" y="114" class="mono">-&gt; 93.184.216.34:443</text>
-
-  <rect x="248" y="64" width="222" height="62" rx="9" fill="#eef3f9" stroke="#3b82c4" stroke-width="1.4"/>
-  <text x="262" y="84" class="label">raw table · PREROUTING</text>
-  <text x="262" y="100" class="mono">nft: notrack / iptables -j NOTRACK</text>
-  <text x="262" y="115" class="small">Runs BEFORE conntrack lookup</text>
-
-  <rect x="546" y="64" width="268" height="62" rx="9" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
-  <text x="560" y="84" class="label">Conntrack Bypass (NOTRACK)</text>
-  <text x="560" y="100" class="small">Skips hash table completely (0 slots used)</text>
-  <text x="560" y="115" class="mono">Ideal for high-PPS DNS, BGP, stateless VIPs</text>
-
-  <!-- Top arrows -->
-  <path class="flow-blue" d="M212,95 H246"/>
-  <path class="flow-green" d="M470,95 H544"/>
-  <text x="507" y="87" text-anchor="middle" class="mono">NOTRACK</text>
-
-  <!-- Down into Conntrack Table -->
-  <path class="flow-blue" d="M359,126 V158"/>
-  <text x="424" y="146" class="small">Tracked flow (default)</text>
-
-  <!-- Left Main Panel: Hash Buckets & Tuples -->
-  <rect x="26" y="160" width="444" height="226" rx="12" fill="#eef3f9" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="42" y="180" class="label">nf_conntrack Hash Table</text>
-  <text x="454" y="180" text-anchor="end" class="mono">nf_conntrack_buckets (default = max)</text>
-
-  <!-- Bucket Column -->
-  <rect x="42" y="194" width="94" height="28" rx="6" fill="#ffffff" stroke="#8b9bb0"/>
-  <text x="89" y="212" text-anchor="middle" class="mono">Bucket [0]</text>
-
-  <rect x="42" y="232" width="94" height="36" rx="6" fill="#dbeafe" stroke="#3b82c4" stroke-width="1.4"/>
-  <text x="89" y="248" text-anchor="middle" class="mono">Bucket [k]</text>
-  <text x="89" y="261" text-anchor="middle" class="small">hash(orig)</text>
-
-  <rect x="42" y="278" width="94" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
-  <text x="89" y="294" text-anchor="middle" class="mono">Bucket [m]</text>
-  <text x="89" y="307" text-anchor="middle" class="small">hash(reply)</text>
-
-  <rect x="42" y="324" width="94" height="24" rx="6" fill="#ffffff" stroke="#8b9bb0"/>
-  <text x="89" y="340" text-anchor="middle" class="mono">Bucket [N-1]</text>
-
-  <!-- Tuple Entries -->
-  <rect x="164" y="198" width="290" height="64" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-width="1.4"/>
-  <text x="176" y="216" class="label">ORIGINAL 5-Tuple (Client -&gt; Server)</text>
-  <text x="176" y="232" class="mono">src=10.1.0.5:51422  dst=93.184.216.34:443</text>
-  <text x="176" y="249" class="small">proto=TCP · state=ESTABLISHED · timeout=432000s</text>
-
-  <rect x="164" y="274" width="290" height="64" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.4"/>
-  <text x="176" y="292" class="label">REPLY 5-Tuple (Expected Return + NAT)</text>
-  <text x="176" y="308" class="mono">src=93.184.216.34:443  dst=203.0.113.9:51422</text>
-  <text x="176" y="325" class="small">Stores SNAT/DNAT reversal; shares same nf_conn entry</text>
-
-  <!-- Bucket pointers -->
-  <path class="flow-blue" d="M136,248 H162"/>
-  <path class="flow-green" d="M136,296 H162"/>
-
-  <!-- Bottom note inside Hash Table -->
-  <text x="248" y="370" text-anchor="middle" class="small">2 hash entries per flow -&gt; with max == buckets, full table averages chain length ~2</text>
-
-  <!-- Right Panel Top: State Timeouts -->
-  <rect x="494" y="160" width="320" height="118" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.4"/>
-  <text x="510" y="180" class="label">State Timeouts (Capacity Levers)</text>
-  <text x="798" y="180" text-anchor="end" class="mono">Linux defaults</text>
-
-  <rect x="510" y="192" width="138" height="34" rx="6" fill="#fef3c7" stroke="#fcd34d"/>
-  <text x="520" y="207" class="mono">TCP SYN_RECV</text>
-  <text x="520" y="220" class="label">60 s</text>
-
-  <rect x="660" y="192" width="138" height="34" rx="6" fill="#dbeafe" stroke="#93c5fd"/>
-  <text x="670" y="207" class="mono">TCP ESTABLISHED</text>
-  <text x="670" y="220" class="label">432,000 s (5d)</text>
-
-  <rect x="510" y="234" width="138" height="34" rx="6" fill="#fef3c7" stroke="#fcd34d"/>
-  <text x="520" y="249" class="mono">TCP TIME_WAIT</text>
-  <text x="520" y="262" class="label">120 s</text>
-
-  <rect x="660" y="234" width="138" height="34" rx="6" fill="#eef3f9" stroke="#8b9bb0"/>
-  <text x="670" y="249" class="mono">UDP / Stream</text>
-  <text x="670" y="262" class="label">30 s / 120 s</text>
-
-  <!-- Right Panel Bottom: Table Full Overflow -->
-  <rect x="494" y="292" width="320" height="94" rx="12" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
-  <text x="510" y="313" class="label">Overflow: count &gt;= nf_conntrack_max</text>
-  <text x="510" y="332" class="mono">NEW flow -&gt; SILENT PACKET DROP</text>
-  <text x="510" y="350" class="mono">dmesg: nf_conntrack: table full, dropping</text>
-  <text x="510" y="370" class="small">Existing ESTABLISHED flows are NOT evicted (SSH stays up)</text>
-
-  <!-- Overflow arrow from table -->
-  <path class="flow-red" d="M470,338 H492"/>
-
-  <!-- Footer Legend -->
-  <text x="28" y="416" class="sub">Key sysctls: net.netfilter.nf_conntrack_count / nf_conntrack_max / nf_conntrack_buckets  |  Fix: scale max+buckets, tune timeouts, or NOTRACK</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 490" role="img" aria-label="Linux Netfilter nf_conntrack table anatomy showing raw table NOTRACK bypass, 5-tuple hash buckets storing ORIGINAL and REPLY tuples, state timeouts, and silent packet drop on nf_conntrack_max overflow" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="490" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="490" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="474" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Netfilter nf_conntrack Table Anatomy &amp; Exhaustion</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">raw NOTRACK bypasses hash buckets; table full triggers silent packet drops</text>
+<path d="M 156 188 H 182 V 126 H 210" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="144.0" y="88.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="182" y="107.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">NOTRACK</text>
+<path d="M 410 126 H 635" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="441.5" y="88.0" width="161" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="522" y="107.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">stateless fast-path</text>
+<path d="M 156 218 H 182 V 287 H 245" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="144.0" y="292.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="182" y="311.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">tracked</text>
+<path d="M 375 275 H 425 V 230 H 475" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="369.5" y="192.0" width="111" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="425" y="211.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">hit / insert</text>
+<path d="M 375 304 H 425 V 374 H 535" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-rose)"/>
+<rect x="377.0" y="358.0" width="96" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="425" y="377.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">table full</text>
+<rect x="32" y="166" width="124" height="74" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="44" y="177" width="100" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="49" y1="180" x2="49" y2="186" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="54" y1="180" x2="54" y2="186" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="59" y1="180" x2="59" y2="186" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="64" y1="180" x2="64" y2="186" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="74" y="179.5" width="50" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="138" cy="183" r="2.3" fill="#22c55e"/>
+<rect x="44" y="195" width="100" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="49" y1="198" x2="49" y2="204" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="54" y1="198" x2="54" y2="204" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="59" y1="198" x2="59" y2="204" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="64" y1="198" x2="64" y2="204" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="74" y="197.5" width="50" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="138" cy="201" r="2.3" fill="#3b82f6"/>
+<rect x="44" y="213" width="100" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="49" y1="216" x2="49" y2="222" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="54" y1="216" x2="54" y2="222" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="59" y1="216" x2="59" y2="222" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="64" y1="216" x2="64" y2="222" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="74" y="215.5" width="50" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="138" cy="219" r="2.3" fill="#3b82c4"/>
+<text x="94.0" y="256" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Packet Ingress</text>
+<text x="94.0" y="271" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">5-tuple flow</text>
+<rect x="210" y="82" width="200" height="90" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.5"/>
+<rect x="224" y="71" width="130" height="22" rx="5" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="289.0" y="85.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e4620">RAW TABLE</text>
+<text x="232" y="112" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">PREROUTING NOTRACK</text>
+<text x="232" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">iptables -t raw -j NOTRACK</text>
+<text x="232" y="149" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">bypasses conntrack</text>
+<text x="232" y="164" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">0 table entries used</text>
+<rect x="635" y="90" width="130" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="700.0" cy="126.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 688.0 126.0 H 712.0 M 700.0 114.0 V 138.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="649" cy="102" r="2.2" fill="#22c55e"/>
+<circle cx="657" cy="102" r="2.2" fill="#3b82f6"/>
+<text x="700.0" y="178" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Stateless Forward</text>
+<text x="700.0" y="193" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">wire speed</text>
+<path d="M 245 256 L 245 318 A 65.0 11 0 0 0 375 318 L 375 256 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 245 277.7 A 65.0 9.35 0 0 0 375 277.7" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 245 299.4 A 65.0 9.35 0 0 0 375 299.4" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="310.0" cy="256" rx="65.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="310.0" y="345" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">nf_conntrack</text>
+<text x="310.0" y="360" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">5-tuple hash buckets</text>
+<rect x="475" y="178" width="305" height="106" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.5"/>
+<rect x="489" y="167" width="132" height="22" rx="5" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="555.0" y="181.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#1e3a5f">CONNTRACK ENTRY</text>
+<text x="497" y="208" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">ORIGINAL &amp; REPLY Tuples</text>
+<text x="497" y="226" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">ORIG: src:sport -&gt; dst:dport</text>
+<text x="497" y="245" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">REPLY: dst:dport -&gt; src:sport</text>
+<text x="497" y="260" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">States: NEW -&gt; ESTAB (timeout)</text>
+<rect x="535" y="336" width="195" height="72" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 535 354 L 535 345 Q 535 336 544 336 L 721 336 Q 730 336 730 345 L 730 354 Z" fill="#e8eef5"/>
+<line x1="535" y1="354" x2="730" y2="354" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="547" cy="345" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="557" cy="345" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="567" cy="345" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="545" y="370" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">nf_conntrack: table full</text>
+<text x="545" y="385" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">dropping packet</text>
+<text x="545" y="400" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">count == nf_conntrack_max</text>
+<text x="632.5" y="424" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Table Overflow</text>
+<text x="632.5" y="439" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">silent drop (no ICMP)</text>
+<text x="410.0" y="472" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Monitor /proc/sys/net/netfilter/nf_conntrack_count vs nf_conntrack_max and conntrack -S drop</text>
 </svg>

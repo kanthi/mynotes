@@ -1,64 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" role="img" aria-label="Comparison of short-range IPv6 Thread/Matter mesh over IEEE 802.15.4 and 6LoWPAN versus long-range LoRaWAN star-of-stars architecture" style="color-scheme:light">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b5b85"/></marker>
-    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a7f37"/></marker>
-  </defs>
-  <rect width="860" height="310" fill="#ffffff" rx="8"/>
-  <text x="430" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">IoT Architectures: Thread/Matter IPv6 Mesh vs. LoRaWAN LPWAN</text>
-
-  <!-- Top Band: Thread / 6LoWPAN / Matter -->
-  <rect x="24" y="46" width="812" height="118" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="40" y="66" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#3b5b85">Thread + Matter (2.4 GHz IEEE 802.15.4 + 6LoWPAN IPv6 Mesh, 10-100 m)</text>
-
-  <rect x="40" y="80" width="155" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="117" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Sleepy End Device</text>
-  <text x="117" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">127B PHY frame</text>
-  <text x="117" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">IPv6 + CoAP / Matter</text>
-
-  <rect x="245" y="80" width="175" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="332" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Thread Router Mesh</text>
-  <text x="332" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Self-healing MLE</text>
-  <text x="332" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">6LoWPAN compression</text>
-
-  <rect x="470" y="80" width="165" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
-  <text x="552" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Border Router</text>
-  <text x="552" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">mDNS + SRP proxy</text>
-  <text x="552" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">L3 IPv6 &lt;-&gt; Wi-Fi/Eth</text>
-
-  <rect x="685" y="80" width="130" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="750" y="102" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Matter Controller</text>
-  <text x="750" y="119" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">End-to-end IPv6</text>
-  <text x="750" y="135" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">CASE/PASE TLS</text>
-
-  <line x1="195" y1="115" x2="243" y2="115" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="420" y1="115" x2="468" y2="115" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <line x1="635" y1="115" x2="683" y2="115" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-
-  <!-- Bottom Band: LoRaWAN -->
-  <rect x="24" y="178" width="812" height="118" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="40" y="198" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1a7f37">LoRaWAN (Sub-GHz 868/915 MHz Chirp Spread Spectrum Star, 2-15 km)</text>
-
-  <rect x="40" y="212" width="155" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
-  <text x="117" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">End Node (Class A)</text>
-  <text x="117" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">SF7..SF12 CSS radio</text>
-  <text x="117" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">No IP stack (11-242B)</text>
-
-  <rect x="245" y="212" width="175" height="70" rx="6" fill="#f4f7fb" stroke="#1a7f37" stroke-width="1.8"/>
-  <text x="332" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">LoRaWAN Gateway</text>
-  <text x="332" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Dumb RF-to-IP bridge</text>
-  <text x="332" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Multi-GW reception</text>
-
-  <rect x="470" y="212" width="165" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="552" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">Network Server</text>
-  <text x="552" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">Deduplicate + ADR</text>
-  <text x="552" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">NwkSKey MIC check</text>
-
-  <rect x="685" y="212" width="130" height="70" rx="6" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.8"/>
-  <text x="750" y="234" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">App Server</text>
-  <text x="750" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">AppSKey decrypt</text>
-  <text x="750" y="267" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#5a6b7d">MQTT / HTTP hook</text>
-
-  <line x1="195" y1="247" x2="243" y2="247" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <line x1="420" y1="247" x2="468" y2="247" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="635" y1="247" x2="683" y2="247" stroke="#3b5b85" stroke-width="2" marker-end="url(#arrow)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Comparison of short-range IPv6 Thread/Matter mesh over IEEE 802.15.4 and 6LoWPAN versus long-range LoRaWAN star-of-stars architecture" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">IoT Architectures: Thread/Matter Mesh vs. LoRaWAN</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Short-range 2.4 GHz IPv6 mesh (6LoWPAN over 802.15.4) vs. long-range sub-GHz star-of-stars LPWAN</text>
+<rect x="24" y="72" width="376" height="364" rx="12" fill="none" stroke="#3b82c4" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="212" y="94" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11.5" font-weight="700" fill="#3b82c4">THREAD / MATTER (2.4 GHz · 10–100 m)</text>
+<rect x="420" y="72" width="376" height="364" rx="12" fill="none" stroke="#b7791f" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text x="608" y="94" text-anchor="middle" font-family="'IBM Plex Sans', sans-serif" font-size="11.5" font-weight="700" fill="#b7791f">LoRaWAN LPWAN (Sub-GHz · 2–15 km)</text>
+<path d="M 182 146 H 238" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="169.0" y="106.0" width="82" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="210" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">802.15.4</text>
+<path d="M 304 220 V 238 H 212 V 256" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="234.5" y="220.0" width="111" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="290" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">6LoWPAN IPv6</text>
+<path d="M 578 146 H 640" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="571.0" y="106.0" width="76" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="609" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">CSS RF</text>
+<path d="M 706 220 V 238 H 608 V 256" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="638.0" y="220.0" width="104" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="690" y="239.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">IP Backhaul</text>
+<rect x="42" y="114" width="140" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 132 L 42 123 Q 42 114 51 114 L 173 114 Q 182 114 182 123 L 182 132 Z" fill="#e8eef5"/>
+<line x1="42" y1="132" x2="182" y2="132" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="123" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="123" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="123" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">802.15.4 · 127B</text>
+<text x="52" y="163" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">6LoWPAN IPHC</text>
+<text x="112.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Sensor (SED)</text>
+<text x="112.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Battery · CoAP/IPv6</text>
+<rect x="238" y="114" width="132" height="64" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="304.0" cy="146.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 292.0 146.0 H 316.0 M 304.0 134.0 V 158.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="252" cy="126" r="2.2" fill="#22c55e"/>
+<circle cx="260" cy="126" r="2.2" fill="#3b82f6"/>
+<text x="304.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Thread Router</text>
+<text x="304.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">MLE · Self-healing</text>
+<rect x="124" y="256" width="176" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="134" y="266" width="156" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="142" cy="273" r="2.5" fill="#22c55e"/>
+<circle cx="151" cy="273" r="2.5" fill="#2f855a"/>
+<rect x="136.0" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="161.7" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="187.3" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="213.0" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="238.7" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="264.3" y="288" width="23.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="212.0" y="336" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Border Router</text>
+<text x="212.0" y="351" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">wpan0 &lt;-&gt; Wi-Fi · SLAAC</text>
+<rect x="59.5" y="376.0" width="305" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="212" y="395.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Matter over IPv6: BLE PASE + CASE X.509</text>
+<rect x="440" y="114" width="138" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 440 132 L 440 123 Q 440 114 449 114 L 569 114 Q 578 114 578 123 L 578 132 Z" fill="#e8eef5"/>
+<line x1="440" y1="132" x2="578" y2="132" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="452" cy="123" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="462" cy="123" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="472" cy="123" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="450" y="148" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">SF7-SF12 CSS</text>
+<text x="450" y="163" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">11-242 B frame</text>
+<text x="509.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">LoRa End Node</text>
+<text x="509.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Class A/B/C · Non-IP</text>
+<rect x="640" y="114" width="132" height="64" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="706.0" cy="146.0" r="22" fill="#e8eef5" stroke="#b7791f" stroke-width="1.4"/>
+<path d="M 694.0 146.0 H 718.0 M 706.0 134.0 V 158.0" stroke="#b7791f" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="654" cy="126" r="2.2" fill="#22c55e"/>
+<circle cx="662" cy="126" r="2.2" fill="#3b82f6"/>
+<text x="706.0" y="194" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">LoRa Gateway</text>
+<text x="706.0" y="209" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Packet Forwarder</text>
+<rect x="526" y="256" width="164" height="64" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="538" y="267" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="543" y1="270" x2="543" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="548" y1="270" x2="548" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="553" y1="270" x2="553" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="558" y1="270" x2="558" y2="276" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="568" y="269.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="672" cy="273" r="2.3" fill="#22c55e"/>
+<rect x="538" y="285" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="543" y1="288" x2="543" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="548" y1="288" x2="548" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="553" y1="288" x2="553" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="558" y1="288" x2="558" y2="294" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="568" y="287.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="672" cy="291" r="2.3" fill="#3b82f6"/>
+<rect x="538" y="303" width="140" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="543" y1="306" x2="543" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="548" y1="306" x2="548" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="553" y1="306" x2="553" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="558" y1="306" x2="558" y2="312" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="568" y="305.5" width="90" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="672" cy="309" r="2.3" fill="#7c3aed"/>
+<text x="608.0" y="336" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Network Server</text>
+<text x="608.0" y="351" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Dedupe · ADR · NwkSKey</text>
+<rect x="452.0" y="376.0" width="312" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="608" y="395.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Dual Keys: NwkSKey (MAC) + AppSKey (E2E)</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">6LoWPAN compresses 48B IPv6+UDP headers to 2–7B for Thread; LoRaWAN trades IP for 15 km range</text>
 </svg>

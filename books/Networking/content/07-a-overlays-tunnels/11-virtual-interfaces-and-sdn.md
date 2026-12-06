@@ -1,60 +1,95 @@
 # Virtual Interfaces and Software-Defined Networks
 
-Two virtual machines share a network segment. When both run on the same host, a frame can travel between them entirely in memory. Move one VM to another rack, and the same guest addresses can communicate through a routed fabric. Three decisions make this possible. The host supplies a virtual attachment, a tunnel can carry the frame between hosts, and a control system arranges the forwarding state.
+Container runtimes, hypervisors, and Software-Defined Networking (SDN) controllers build complex virtual topologies out of a small set of Linux kernel primitives: virtual Ethernet pairs, network namespaces, bridges, `tap`/`tun` devices, and programmable datapaths such as Open vSwitch (OVS) or eBPF/XDP. Understanding how a packet crosses these boundaries explains both how local virtual switching works and how an SDN controller seamlessly migrates workloads across physical hosts.
 
-## What a virtual interface carries
+## Linux Virtual Interface Primitives
 
-| Interface or device | What enters or leaves it | Example use |
-|---|---|---|
-| Virtual Ethernet pair (veth) | An Ethernet frame written at one end arrives at its peer | Attach a container namespace to a host bridge |
-| TAP | Ethernet frames exchanged between a kernel interface and a userspace program | Attach a VM's emulated NIC to host networking |
-| TUN | IP packets exchanged between a kernel interface and a userspace program | Give a routed tunnel program packets selected by host routes |
-| Software bridge | Frames enter member ports and leave eligible ports according to VLAN membership and the forwarding database | Switch locally between guests and an uplink |
-| VRF | An interface association selects a routing context with its own forwarding table | Keep tenants with overlapping IP address space separate |
+Each virtual interface type in the Linux kernel serves a distinct role in connecting user-space processes, containers, and VMs to the host network stack:
 
-The guest sees a NIC with a MAC address and link state. The host may see a TAP interface and a bridge port representing the same attachment from another perspective. An IP tunnel attached through TUN has no need to transport the guest's Ethernet broadcast domain. Choosing a device decides which headers the next component will see. [Linux TUN/TAP interface](https://www.kernel.org/doc/html/latest/networking/tuntap.html)
+| Interface Type | Layer | Primary Role | Key Characteristic |
+| :--- | :--- | :--- | :--- |
+| `veth` | L2 | Point-to-point virtual patch cable | Always created in pairs; packets transmitted on one end arrive immediately on the peer. |
+| `bridge` | L2 | Software Ethernet switch | Learns MACs in an FDB, forwards/floods per VLAN, optionally runs IGMP snooping. |
+| `tap` | L2 | User-space Ethernet device | Exposes raw Ethernet frames to a process (QEMU/KVM VMs) via `/dev/net/tun`. |
+| `tun` | L3 | User-space IP device | Exposes raw IP packets without Ethernet headers (WireGuard userspace, OpenVPN, MASQUE). |
+| `macvlan` / `ipvlan` | L2 / L3 | Sub-interface multiplexing | Shares a parent NIC without a software bridge; `ipvlan` shares the parent MAC. |
+| `vxlan` / `geneve` | L2-over-L3 | Overlay tunnel endpoint (VTEP) | Encapsulates L2 frames in UDP for transport across an IP underlay. |
 
-## Trace a VM move
+### Building and Inspecting a Namespace + Bridge Topology
 
-![Before a move a bridge forwards locally. After the move two tunnel endpoints carry the tenant frame across an IP fabric. A controller distributes endpoint mappings separately.](../../images/diagram-vm-move-sdn.svg)
-
-Suppose VM A and VM B are in tenant segment 42. A already knows B's MAC. On host H1, the bridge initially knows that MAC B is on local port tapB. An A-to-B unicast frame arrives at tapA, and the bridge delivers it to tapB. The physical uplink has no copy of this known unicast. A successful capture on the guest paired with an empty physical capture can be entirely consistent.
-
-Move B to H2. In this design the hosts are VXLAN tunnel endpoints, H1 at 192.0.2.11 and H2 at 192.0.2.12. The tenant segment uses VNI 42. Once the move converges, the relevant entries are as follows.
-
-| Lookup | Key | Expected result |
-|---|---|---|
-| H1 tenant forwarding | Segment 42, destination MAC B | Send via VXLAN to H2 |
-| H1 underlay route | Outer destination 192.0.2.12 | Local uplink and next hop toward H2 |
-| H2 tunnel ingress | Received VNI 42 | Select the tenant bridge or bridge domain |
-| H2 tenant forwarding | Segment 42, destination MAC B | Deliver to B's local attachment |
-
-H1 encapsulates the complete original Ethernet frame as a VXLAN payload. Underlay routers forward on the outer IP destination. H2 removes the tunnel headers and delivers the inner frame. A routed hop changes the outer link header along the way. The addresses in the tenant frame retain their guest-level meaning. This is how two sets of link and network headers can describe different paths for the same bytes.
-
-## Where software-defined control enters
-
-A controller can accept a high-level request such as “attach B to tenant 42 on H2.” Its **northbound** interface faces the application expressing that request. Toward devices, a **southbound** interface carries mappings, forwarding rules, or configuration. A host agent translates those instructions into entries a local dataplane can apply. The exact interface and the division of work vary by system. [SDN layers and terminology](https://www.rfc-editor.org/rfc/rfc7426)
-
-In this example, the controller learns the new attachment, arranges local delivery on H2, and updates remote forwarding toward H2. Packets travel through the hosts and fabric. The controller can run as a replicated service, and switches can execute programmed rules in hardware. Conversely, two manually configured tunnel endpoints can carry the same VXLAN headers with no SDN controller. Capturing VXLAN establishes the packet format. To establish who programmed it, inspect the control system. [Linux switch forwarding offload](https://docs.kernel.org/networking/switchdev.html)
-
-## Diagnose a stale location
-
-After the move, other VMs on H2 reach B, but A on H1 cannot. An underlay test between the tunnel endpoints succeeds. Gather evidence for this particular unicast in order.
-
-1. Observe A's frame at its guest attachment. Verify B's destination MAC and the segment assigned to the port.
-2. Examine H1's installed entry for B. An entry still pointing at the old local port explains why a working underlay sees no encapsulated frame.
-3. If H1 sends toward H2, compare the outer destination and VNI with H2's receive configuration. Underlay delivery proves only that an outer packet arrived.
-4. Inspect H2's local bridge entry and guest observation. If the request arrives but the reply disappears, repeat the lookups starting at B.
-
-On a Linux bridge/VXLAN host, the following read-only commands expose the separate tables. Run them in the namespace that owns the relevant interfaces. An empty VXLAN listing is expected on hosts that place encapsulation in another namespace or dataplane.
+A container network is fundamentally a network namespace (`netns`) connected to a host bridge via a `veth` pair. You can reproduce this exact plumbing with `iproute2`:
 
 ```bash
-bridge link show
-bridge fdb show
-ip -d link show type vxlan
-ip route get 192.0.2.12
+# Create two isolated network namespaces and a host bridge
+sudo ip netns add ns-a
+sudo ip netns add ns-b
+sudo ip link add br-sdn type bridge vlan_filtering 1
+sudo ip link set br-sdn up
+
+# Create veth pairs and attach host ends to the bridge
+sudo ip link add veth-a type veth peer name eth0-a
+sudo ip link add veth-b type veth peer name eth0-b
+
+sudo ip link set veth-a master br-sdn up
+sudo ip link set veth-b master br-sdn up
+
+# Move container ends into namespaces and assign IPs
+sudo ip link set eth0-a netns ns-a
+sudo ip link set eth0-b netns ns-b
+
+sudo ip -n ns-a addr add 10.20.0.10/24 dev eth0-a
+sudo ip -n ns-a link set lo up && sudo ip -n ns-a link set eth0-a up
+
+sudo ip -n ns-b addr add 10.20.0.20/24 dev eth0-b
+sudo ip -n ns-b link set lo up && sudo ip -n ns-b link set eth0-b up
+
+# Verify connectivity and inspect learned MACs on the bridge
+sudo ip netns exec ns-a ping -c 2 10.20.0.20
+bridge fdb show br br-sdn
 ```
 
-If the controller is temporarily unreachable, previously installed mappings may keep forwarding while a newly moved VM remains unreachable. Stale entries, timeouts, and local failover policy determine the result. Check both the controller's desired mapping and the installed entry before concluding that successful forwarding proves the control system is healthy.
+When `ns-a` pings `ns-b`, the ARP broadcast enters `eth0-a`, traverses the `veth` pair to `veth-a`, and enters `br-sdn`. The bridge records `eth0-a`'s MAC on port `veth-a`, floods the ARP request to `veth-b`, receives the ARP reply, and switches subsequent ICMP packets directly in kernel space.
 
-Compare the [VXLAN data plane](03-vxlan-data-plane.md) with the [EVPN control plane](04-evpn-control-plane-intro.md) to see how distributed route advertisements can carry endpoint reachability for a similar overlay.
+> [!TIP]
+> On hosts with `iptables` or `docker` installed, `br_netfilter` may be loaded with `net.bridge.bridge-nf-call-iptables=1`. This forces pure L2 bridged frames through the host's L3 `FORWARD` chain, silently dropping inter-container traffic if the host firewall policy defaults to `DROP`. Check `sysctl net.bridge.bridge-nf-call-iptables` whenever bridged packets vanish without reaching the peer.
+
+## Separating Control Plane from Data Plane in SDN
+
+On a standalone host, `br-sdn` learns MAC addresses reactively via flooding. Across a multi-rack cluster or cloud availability zone, flooding L2 broadcasts across physical switches does not scale and breaks when a VM or pod live-migrates to another rack.
+
+SDN architectures split the network into two planes:
+
+1. **Data plane (Hypervisor vSwitch / eBPF datapath)**: Each compute host runs a programmable switch (OVS with `ovs-vswitchd` and kernel `openvswitch` module, or Cilium's eBPF programs attached to `tc`/`XDP` hooks) plus a VXLAN/Geneve tunnel endpoint (VTEP).
+2. **Control plane (SDN Controller)**: A centralized or distributed controller (such as OVN `ovn-northd`/`ovn-controller`, or Kubernetes CNI agents watching the API server) tracks which host currently owns each VM/pod IP and MAC, and pushes exact forwarding rules down to every host's data plane.
+
+![Before a move a bridge forwards locally; after the move two tunnel endpoints carry tenant frames across an IP fabric while a controller distributes endpoint mappings separately.](../../images/diagram-vm-move-sdn.svg)
+
+## Tracing a Workload Live Migration
+
+When VM-2 migrates from Host A to Host B while keeping its IP (`10.20.0.20`) and MAC (`52:54:00:aa:bb:20`):
+
+1. **Before the move**: VM-1 and VM-2 sit on Host A's local bridge. Frames pass directly between `tap1` and `tap2` in memory without leaving the host or touching the physical fabric.
+2. **During and after the move**: VM-2's `tap2` is created on Host B. Host B's local agent notifies the SDN controller that `52:54:00:aa:bb:20` (`10.20.0.20`) now resides behind Host B's VTEP IP (`192.0.2.12`).
+3. **Control-plane update**: The controller pushes an updated flow/FDB entry to Host A's vSwitch: destination MAC `52:54:00:aa:bb:20` is no longer local `tap2`, but rather the Geneve/VXLAN tunnel port with remote VTEP `192.0.2.12` and the tenant's VNI.
+4. **Data-plane forwarding**: VM-1's next frame hits Host A's vSwitch, is encapsulated in Geneve/VXLAN with outer destination `192.0.2.12`, crosses the IP underlay fabric via standard ECMP routing, is decapsulated at Host B's VTEP, and is delivered to `tap2`.
+
+Because the controller distributes MAC-to-VTEP mappings proactively, Host A never needs to flood unknown-unicast frames across the underlay, and ARP requests from VM-1 can be answered locally by Host A's vSwitch (ARP suppression/proxy).
+
+## Programmable Datapaths: OVS vs. eBPF/XDP
+
+In 2025–2026 production clusters, two datapath architectures dominate Linux host networking:
+
+- **Open vSwitch (OVS) / OVN**: Matches packets against OpenFlow megaflows cached in the Linux kernel (`openvswitch.ko`). On cache miss, the first packet of a flow is sent upcall to `ovs-vswitchd` in user space, which computes the OpenFlow pipeline result and installs a wildcarded megaflow in the kernel. OVS excels at complex L2/L3 multi-tenant pipelines (OVN logical switches, routers, distributed NAT, and Geneve metadata), though heavy connection churn can stress upcall queues.
+- **eBPF (`tc` / `XDP`)**: Attaches verified bytecode programs directly to NIC driver RX rings (`XDP`) or traffic-control hooks (`tc`/`tcx`), bypassing the Linux bridge and `iptables` conntrack entirely. Projects like Cilium replace `kube-proxy` and overlay bridges with eBPF hash maps (`bpf_map`) for O(1) service load balancing, identity-based network policy, and Geneve/VXLAN encapsulation.
+
+```bash
+# Inspect OVS bridges, ports, and kernel megaflows (on an OVS host)
+sudo ovs-vsctl show
+sudo ovs-appctl dpctl/dump-flows
+
+# Inspect attached eBPF tc/XDP programs on a host interface (on an eBPF/Cilium host)
+sudo bpftool net list
+```
+
+> [!WARNING]
+> **Checksum offloading and tunnel MTU**: Virtual interfaces (`veth`, `tap`) default to hardware checksum offloading (`tx-checksumming` on), leaving inner checksums incomplete until the physical NIC transmits the packet. When a software tunnel or eBPF program encapsulates a packet without recalculating or propagating `CHECKSUM_PARTIAL`, receivers silently drop packets with bad TCP/UDP checksums. Always verify `ethtool -k <iface>` and clamp inner MTU by at least 50 bytes (VXLAN) or 58+ bytes (Geneve with options) below the physical underlay MTU.

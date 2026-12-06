@@ -1,47 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" role="img" aria-label="Ansible persistent connection daemon multiplexing tasks over a local Unix socket to network_cli, netconf, and httpapi transports">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
-    </marker>
-    <style>
-      .bg { fill: #f8fafc; stroke: #cbd5e1; }
-      .b1 { fill: #e0f2fe; stroke: #0284c7; stroke-width: 1.8; }
-      .b2 { fill: #fef3c7; stroke: #d97706; stroke-width: 1.8; }
-      .b3 { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.8; }
-      .t { font: 700 13.5px system-ui, -apple-system, sans-serif; fill: #0f172a; }
-      .m { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1e293b; }
-      .s { font: 500 11px system-ui, -apple-system, sans-serif; fill: #475569; }
-      .l { stroke: #0284c7; stroke-width: 1.8; fill: none; marker-end: url(#arr); }
-    </style>
-  </defs>
-  <rect x="6" y="6" width="848" height="258" rx="12" class="bg"/>
-  <text x="24" y="32" class="t">Persistent Connection Lifecycle (ansible-connection Daemon)</text>
-
-  <rect x="24" y="56" width="180" height="176" rx="10" class="b1"/>
-  <text x="114" y="84" text-anchor="middle" class="t">Playbook Tasks</text>
-  <rect x="38" y="100" width="152" height="28" rx="5" fill="#ffffff" stroke="#7dd3fc"/>
-  <text x="114" y="118" text-anchor="middle" class="m">Task 1: ios_facts</text>
-  <rect x="38" y="138" width="152" height="28" rx="5" fill="#ffffff" stroke="#7dd3fc"/>
-  <text x="114" y="156" text-anchor="middle" class="m">Task 2: ios_vlans</text>
-  <rect x="38" y="176" width="152" height="28" rx="5" fill="#ffffff" stroke="#7dd3fc"/>
-  <text x="114" y="194" text-anchor="middle" class="m">Task 3: ios_config</text>
-
-  <rect x="272" y="76" width="236" height="136" rx="10" class="b2"/>
-  <text x="390" y="104" text-anchor="middle" class="t">ansible-connection</text>
-  <text x="390" y="124" text-anchor="middle" class="m">~/.ansible/pc/&lt;hash&gt;</text>
-  <text x="390" y="146" text-anchor="middle" class="s">Local Unix Domain Socket</text>
-  <text x="390" y="168" text-anchor="middle" class="s">Reuses 1 authenticated session</text>
-  <text x="390" y="188" text-anchor="middle" class="m">connect_timeout = 60s</text>
-
-  <rect x="578" y="56" width="256" height="176" rx="10" class="b3"/>
-  <text x="706" y="84" text-anchor="middle" class="t">Target Network Device</text>
-  <text x="706" y="114" text-anchor="middle" class="m">SSH PTY (network_cli)</text>
-  <text x="706" y="136" text-anchor="middle" class="s">terminal + cliconf plugins</text>
-  <text x="706" y="166" text-anchor="middle" class="m">NETCONF :830 / HTTPS :443</text>
-  <text x="706" y="188" text-anchor="middle" class="s">Structured XML / JSON RPC</text>
-
-  <path d="M 204 144 L 268 144" class="l"/>
-  <text x="236" y="134" text-anchor="middle" class="s">JSON-RPC</text>
-  <path d="M 508 144 L 574 144" class="l"/>
-  <text x="541" y="134" text-anchor="middle" class="s">1 Session</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Ansible persistent connection daemon multiplexing tasks over a local Unix socket to network_cli, netconf, and httpapi transports" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Ansible Persistent Connection Plugins</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ansible-connection daemon keeps device sessions alive across tasks via a local Unix socket</text>
+<path d="M 198 226 H 280" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="187.0" y="184.0" width="104" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="239" y="203.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Unix Socket</text>
+<path d="M 420 212 H 484 V 117 H 548" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="446.0" y="132.0" width="76" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="484" y="151.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">CLI PTY</text>
+<path d="M 420 226 H 566" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="441.0" y="210.0" width="104" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="493" y="229.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">NETCONF RPC</text>
+<path d="M 420 240 H 484 V 356 H 556" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="432.0" y="292.0" width="104" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="484" y="311.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">REST / JSON</text>
+<rect x="42" y="185" width="156" height="82" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 42 203 L 42 194 Q 42 185 51 185 L 189 185 Q 198 185 198 194 L 198 203 Z" fill="#e8eef5"/>
+<line x1="42" y1="203" x2="198" y2="203" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="54" cy="194" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="64" cy="194" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="74" cy="194" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="52" y="219" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ansible-playbook</text>
+<text x="52" y="234" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">task 1..N</text>
+<text x="52" y="249" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">-&gt; local socket</text>
+<text x="120.0" y="283" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Ansible Worker</text>
+<text x="120.0" y="298" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Forked Task Process</text>
+<rect x="280" y="188" width="140" height="76" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="291.0" y="197.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="354.0" y="197.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="291.0" y="230.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<rect x="354.0" y="230.0" width="55.0" height="25.0" rx="4" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.1"/>
+<text x="350.0" y="280" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ansible-connection</text>
+<text x="350.0" y="295" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Persistent Daemon</text>
+<rect x="548" y="86" width="152" height="62" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="558" y="96" width="132" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="566" cy="103" r="2.5" fill="#22c55e"/>
+<circle cx="575" cy="103" r="2.5" fill="#3b82c4"/>
+<rect x="560.0" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="581.7" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="603.3" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="625.0" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="646.7" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="668.3" y="118" width="19.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="624.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">network_cli</text>
+<text x="624.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">SSH + Paramiko / libssh</text>
+<rect x="566" y="193" width="116" height="66" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="624.0" cy="226.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 612.0 226.0 H 636.0 M 624.0 214.0 V 238.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="580" cy="205" r="2.2" fill="#22c55e"/>
+<circle cx="588" cy="205" r="2.2" fill="#3b82f6"/>
+<text x="624.0" y="275" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">netconf</text>
+<text x="624.0" y="290" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">SSH :830 XML/YANG</text>
+<rect x="556" y="322" width="136" height="68" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="568" y="333" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="573" y1="336" x2="573" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="578" y1="336" x2="578" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="583" y1="336" x2="583" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="588" y1="336" x2="588" y2="342" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="598" y="335.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="674" cy="339" r="2.3" fill="#22c55e"/>
+<rect x="568" y="351" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="573" y1="354" x2="573" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="578" y1="354" x2="578" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="583" y1="354" x2="583" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="588" y1="354" x2="588" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="598" y="353.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="674" cy="357" r="2.3" fill="#3b82f6"/>
+<rect x="568" y="369" width="112" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="573" y1="372" x2="573" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="578" y1="372" x2="578" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="583" y1="372" x2="583" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="588" y1="372" x2="588" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="598" y="371.5" width="62" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="674" cy="375" r="2.3" fill="#b7791f"/>
+<text x="624.0" y="406" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">httpapi</text>
+<text x="624.0" y="421" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">HTTPS REST / eAPI</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">One persistent session per host eliminates repeated SSH/TLS handshakes across playbook tasks</text>
 </svg>

@@ -4,249 +4,149 @@ title: Why Encapsulate
 
 # Why Encapsulate
 
-Encapsulation is not a fashion—it is how networks **reuse an underlay** while giving tenants or sites a different topology, address space, or policy domain. This chapter builds durable models before GRE/IPsec/VXLAN/EVPN syntax (Containerlab + FRR + Linux, mid-2026 free path).
+Encapsulation wraps a complete packet or Ethernet frame inside another transport header so that an intermediate network—the **underlay**—forwards traffic without inspecting or understanding the **overlay** payload. Every tunnel protocol, from GRE and VXLAN to WireGuard, IPsec ESP, and MPLS, solves at least one of four structural constraints in IP networks:
 
-## Learning goals
+1. **Non-routable or overlapping addressing**: Private RFC 1918 prefixes (`10.0.0.0/8`, `192.168.0.0/16`), Carrier-Grade NAT (`100.64.0.0/10`), or multi-tenant VPCs with identical CIDRs cannot traverse the public Internet or a shared core natively.
+2. **Protocol or layer mismatch**: Carrying Layer 2 Ethernet frames (ARP, broadcast, multicast, VLAN tags) across a Layer 3 routed fabric, or carrying IPv6 over an IPv4-only transit provider.
+3. **Policy and cryptographic isolation**: Underlay routers forward on outer headers alone, while inner payloads remain encrypted and authenticated end-to-end (IPsec, WireGuard, OpenVPN, MASQUE).
+4. **Path decoupling and traffic engineering**: Decoupling the logical topology seen by workloads from the physical hop-by-hop shortest path chosen by underlay IGP/BGP.
 
-By the end of this chapter you can:
+![Underlay IP fabric carrying isolated virtual overlay networks across routed hops](../../images/diagram-underlay-overlay.svg)
 
-- Separate underlay from overlay responsibilities
-- List reasons to tunnel or encapsulate (and reasons not to)
-- Trace a packet through outer/inner headers
-- Predict MTU, ECMP entropy, and troubleshooting failure modes
-- Map encapsulation choices to common design problems
+## Underlay vs. Overlay Architecture
 
-## The core picture
-
-```text
-        overlay topology (what apps believe)
-     ┌──────────┐         ┌──────────┐
-     │  site A  │ ······· │  site B  │
-     └────┬─────┘         └────┬─────┘
-          │  encapsulated path │
-     ┌────▼─────────────────────▼────┐
-     │     underlay IP fabric/WAN     │
-     └───────────────────────────────┘
-```
-
-| Plane | Job |
-|-------|-----|
-| **Underlay** | Deliver outer packets between tunnel endpoints (IP reachability, IGP/BGP, ECMP) |
-| **Overlay** | Present virtual links, L2 segments, or VRFs to tenants/sites |
-| **Control (overlay)** | Who is where (EVPN-class, controller, static maps) |
-| **Data (overlay)** | Encapsulation format (VXLAN, GRE, Geneve, IPsec…) |
-
-![Underlay vs overlay](../../images/diagram-underlay-overlay.svg)
-
-## Why people encapsulate
-
-| Driver | What encapsulation buys |
-|--------|-------------------------|
-| **Overlap addresses** | Two tenants both use 10.0.0.0/8 |
-| **L2 adjacency over L3** | VM mobility, some clusters, legacy apps |
-| **Policy domains** | Separate routing tables / VRFs |
-| **Traffic engineering** | Steer logical topology ≠ physical |
-| **Multi-site stretch** | Same segment in two DCs (careful!) |
-| **Security boundary** | IPsec provides crypto + integrity |
-| **Abstraction** | Apps ignore underlay renumbering |
-
-## Why *not* to encapsulate
-
-| Temptation | Cost |
-|------------|------|
-| Tunnel everything by default | MTU tax, state, debug opacity |
-| Stretch L2 globally | Failure domains explode |
-| Overlay without underlay skill | “EVPN down” actually IGP down |
-| Double NAT + tunnel + hairpin | Undebuggable piles |
-
-**Rule:** prefer plain IP routing until a requirement forces an overlay.
-
-## Encapsulation as Russian dolls
-
-![Encapsulation](../../images/diagram-encapsulation.svg)
-
-Example mental stack (VXLAN-ish):
+The underlay provides reachability between **tunnel endpoints** (also called VTEPs in VXLAN or PE routers in MPLS). The overlay defines the virtual topology—point-to-point links, full-mesh WireGuard peers, or EVPN Layer 2/Layer 3 fabrics—that endpoints see.
 
 ```text
-[ Eth ][ IP underlay ][ UDP ][ VXLAN ][ Eth inner ][ IP inner ][ TCP ][ payload ]
++-------------------------------------------------------------------+
+| Overlay (Virtual Network)                                         |
+|   Host A (10.200.1.10)  <====================>  Host B (10.200.2.10)|
+|   Sees 1 hop across tunnel interface (tun0 / wg0 / vxlan100)      |
++-------------------------------------------------------------------+
+          |                                           ^
+          v  Encapsulate                   Decapsulate|
++-------------------------------------------------------------------+
+| Underlay (Physical / Routed Transit)                              |
+|   R1 (198.51.100.1) ---> Core Routers ---> R2 (203.0.113.2)       |
+|   Forwards strictly on outer IP/UDP/ESP/MPLS headers              |
++-------------------------------------------------------------------+
 ```
 
-| Header | Owned by |
-|--------|----------|
-| Outer IP | Underlay endpoints (VTEPs / tunnel routers) |
-| Outer L4 | Often UDP for ECMP entropy (VXLAN) |
-| Overlay header | VNI / keys / flags |
-| Inner frame | Tenant |
+Because the underlay never parses the inner header, underlay routers do not need routes for `10.200.1.0/24` or `10.200.2.0/24`. Only the tunnel endpoints maintain overlay state. This separation is what allows a data center leaf-spine fabric to run simple ECMP IPv4/IPv6 in the underlay while supporting thousands of overlapping tenant VRFs in the overlay.
 
-GRE classic:
+## Anatomy of Encapsulation Overhead
 
-```text
-[ Eth ][ IP ][ GRE ][ IP inner ][ ...]
-```
+Every encapsulation layer prepends headers (and sometimes trailers) to the original payload, reducing the **Maximum Transmission Unit (MTU)** available to the inner packet.
 
-IPsec tunnel mode adds crypto headers and often transports inner IP.
+![Packet structure showing outer L2, outer IP, transport or tunnel shim, and inner payload headers](../../images/diagram-encapsulation.svg)
 
-## Identifiers you must name
+The table below compares common 2025-2026 encapsulation formats over an IPv4 and IPv6 underlay assuming a standard 1500-byte Ethernet underlay MTU:
 
-| Identifier | Role |
-|------------|------|
-| **Tunnel endpoint IP** | Underlay address of VTEP/router |
-| **VNI / VPN id / GRE key** | Separates segments |
-| **VRF** | Routing table isolation |
-| **Route target / RD** (EVPN/MPLS-ish) | Control-plane membership |
-| **Mapping** | End-host IP/MAC → endpoint |
+| Protocol | Outer Headers | Overhead (IPv4 Underlay) | Overhead (IPv6 Underlay) | Max Inner IP MTU (1500B Underlay) |
+| :--- | :--- | :--- | :--- | :--- |
+| **GRE** | Outer IP + 4B GRE | 24 bytes | 44 bytes | 1476 B (v4) / 1456 B (v6) |
+| **VXLAN** | Outer IP + 8B UDP + 8B VXLAN + 14B Inner Eth | 50 bytes | 70 bytes | 1450 B (v4) / 1430 B (v6) |
+| **GENEVE** | Outer IP + 8B UDP + 8B+ Geneve + 14B Inner Eth | 50+ bytes | 70+ bytes | 1450 B or less |
+| **WireGuard** | Outer IP + 8B UDP + 32B WG + 16B Poly1305 tag | 60 bytes (incl. padding) | 80 bytes | 1440 B (v4) / 1420 B (v6) |
+| **IPsec ESP (AES-GCM)** | Outer IP + 8B ESP + 8B IV + 16B ICV + pad | ~52–60 bytes (+8B UDP NAT-T) | ~72–80 bytes | ~1440 B (v4) / ~1420 B (v6) |
+| **MPLS (2 labels)** | 8B MPLS stack (no outer IP) | 8 bytes | 8 bytes | 1492 B |
 
-Without a clear mapping system (static, flood-and-learn, EVPN), overlays become amateur radio.
+> [!IMPORTANT]
+> When encapsulating an **Ethernet frame** (VXLAN, Geneve, L2TPv3), the 14-byte inner Ethernet header is part of the overhead. To carry a standard 1500-byte inner IP packet without fragmentation, the underlay fabric must run jumbo frames (typically MTU 1550+ or 9000/9216 bytes).
 
-## Failure domains
+## Hardware Offload and NIC Mechanics
 
-```text
-Underlay down → all overlays using it down
-One VTEP down → locals on that leaf isolated from fabric overlay
-VNI mis-map → blackhole or cross-tenant leak (severe)
-MTU blackhole → big packets die, small pings live
-```
+Software encapsulation on modern Linux kernels is fast, but high-throughput links (25G/100G/400G) rely on NIC hardware offloads so checksums and segmentation remain in silicon rather than consuming CPU cycles.
 
-Always ask: **is this underlay, overlay data, or overlay control?**
+### Checksum and Segmentation Offloads
 
-## MTU tax
+When a host sends a 64 KB TCP stream over `vxlan100`, **Generic Segmentation Offload (GSO)** or **TCP Segmentation Offload (TSO)** delays splitting the payload into MTU-sized segments until the last possible moment.
 
-Every header steals bytes. If underlay MTU is 1500 and you add ~50–100 bytes, inner needs lower MTU or underlay needs jumbo.
+- **UDP Tunnel Offload (`tx-udp_tnl-segmentation`)**: Modern NICs (Mellanox ConnectX-5/6/7, Intel E810) parse VXLAN and Geneve outer UDP headers, slice the inner TCP payload into MSS-sized chunks, and compute both inner TCP and outer IP checksums in hardware.
+- **Crypto Inline Offload**: NICs with IPsec/PSP/TLS inline offload perform AES-GCM encryption in the NIC TX/RX pipeline, allowing TSO to continue functioning on encrypted flows.
+- **Outer UDP Source Port Entropy**: Stateless tunnels like VXLAN and Geneve hash the inner 5-tuple into the **outer UDP source port** (`49152–65535`). Without this entropy, every inner flow would share the same outer 5-tuple, collapsing underlay ECMP onto a single physical link.
 
-| Symptom | Likely |
-|---------|--------|
-| Ping works, TCP hangs | PMTUD broken + encapsulation |
-| Only large transfers fail | MTU |
-| DF set drops | Need clamp or larger underlay |
-
-Lab habit: set explicit MTU on overlay interfaces and test large pings.
+Check active tunnel offloads on a Linux NIC with `ethtool`:
 
 ```bash
-ping -M do -s 1472 10.0.0.1   # classic Ethernet payload probe
-# inside overlay, lower size until success; compute header tax
+ethtool -k eth0 | grep -E 'udp_tnl|esp|gso|tso'
 ```
-
-## ECMP and entropy
-
-Underlays load-balance on outer five-tuple. If outer UDP/TCP ports are fixed, many inner flows hash to **one** path → polarization.
-
-| Design | Entropy |
-|--------|---------|
-| VXLAN UDP source port from inner flow hash | Good |
-| GRE without entropy helpers | Often poor |
-| IPsec without cleverness | Can polarize |
-
-When debugging “uneven spines,” check **outer** headers, not only inner apps.
-
-## Control plane vs data plane (again)
-
-| | Data plane only | With control plane |
-|--|-----------------|---------------------|
-| Static GRE | Manual who-to-whom | — |
-| Flood-and-learn VXLAN | Dynamic MAC via flood | Limited scale |
-| EVPN-class | Advertises reachability | Mapping distributed |
-
-This book’s later chapters: site tunnels (mostly static/service), VXLAN data plane, EVPN intro where free images allow.
-
-## Mini lab — see encapsulation with tcpdump
-
-```yaml
-name: encap-why
-
-topology:
-  nodes:
-    a:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump
-    b:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump
-    under:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump
-        - sysctl -w net.ipv4.ip_forward=1
-
-  links:
-    - endpoints: ["a:eth1", "under:eth1"]
-    - endpoints: ["b:eth1", "under:eth2"]
-```
-
-### GRE between a and b across under
-
-```bash
-# addresses: a 10.0.0.1/24, under eth1 10.0.0.254; b 10.0.1.1/24, under eth2 10.0.1.254
-# underlay route a↔b via under
-
-docker exec clab-encap-why-a sh -c '
-  ip tunnel add gre1 mode gre remote 10.0.1.1 local 10.0.0.1 ttl 64
-  ip link set gre1 up
-  ip addr add 172.16.0.1/30 dev gre1
-'
-docker exec clab-encap-why-b sh -c '
-  ip tunnel add gre1 mode gre remote 10.0.0.1 local 10.0.1.1 ttl 64
-  ip link set gre1 up
-  ip addr add 172.16.0.2/30 dev gre1
-'
-```
-
-### Predict → observe → fix
-
-```bash
-docker exec clab-encap-why-a ping -c 2 172.16.0.2
-docker exec clab-encap-why-under tcpdump -ni eth1 -c 5 proto gre
-# or: tcpdump -ni eth1 proto 47
-```
-
-**Predict:** underlay capture shows outer IP a→b with GRE; inner ICMP not as plain on underlay without decap.
-**Observe:** header stack.
-**Fix:** if no gre, check tunnel remote/local and underlay ping 10.0.1.1 from a.
-
-## Design questions checklist
-
-Before choosing an overlay:
-
-1. What problem is pure IP routing failing to solve?
-2. L2 stretch or L3 VPN?
-3. Who allocates VNIs / VRFs?
-4. What is the underlay routing design?
-5. MTU strategy?
-6. How do we debug (mirror, drop counters, inner/outer captures)?
-7. Failure domain acceptable?
-
-## Mapping to the journey map
 
 ```text
-Models (planes, encap)
-  → underlay skill (L2/L3/IGP/BGP)
-  → edge services
-  → overlays (this part)
-  → fabrics (scale the underlay + overlay)
+tx-udp_tnl-segmentation: on
+tx-udp_tnl-csum-segmentation: on
+tx-esp-segmentation: off [fixed]
+generic-segmentation-offload: on
+tcp-segmentation-offload: on
 ```
 
-Skipping underlay competence makes overlay chapters mystical.
+## Hands-On: Observing Encapsulation in Linux Namespaces
 
-## Common mistakes
+You can build a minimal GRE tunnel between two network namespaces on a single Linux host and inspect the exact byte layout on the underlay veth pair.
 
-| Mistake | Symptom |
-|---------|---------|
-| Troubleshooting only inner | Miss underlay loss |
-| Ignoring MTU | Mystery TCP issues |
-| One giant L2 VNI | Broadcast storms / failure blast |
-| No inventory of VNIs | Collisions and leaks |
-| Encrypt + fragment chaos | Performance cliff |
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-## Summary
+# Clean up on exit
+cleanup() {
+  ip netns del ns-a 2>/dev/null || true
+  ip netns del ns-b 2>/dev/null || true
+}
+trap cleanup EXIT
 
-- Encapsulation reuses underlays to build different logical networks
-- Always name **underlay, overlay data, overlay control**, and **identifiers**
-- MTU and ECMP entropy are not footnotes
-- Prefer routing until requirements force tunnels
-- A tiny GRE lab + tcpdump makes the model real
+ip netns add ns-a
+ip netns add ns-b
 
-Next: **site tunnels**—practical GRE/IPsec-style site-to-site patterns on free Linux/FRR labs.
+# Underlay veth pair: 192.0.2.1/30 <-> 192.0.2.2/30
+ip link add veth-a type veth peer name veth-b
+ip link set veth-a netns ns-a
+ip link set veth-b netns ns-b
+
+ip -n ns-a addr add 192.0.2.1/30 dev veth-a
+ip -n ns-a link set veth-a up
+ip -n ns-b addr add 192.0.2.2/30 dev veth-b
+ip -n ns-b link set veth-b up
+
+# Overlay GRE tunnel: 10.200.0.1/30 <-> 10.200.0.2/30
+ip -n ns-a link add gre0 type gre local 192.0.2.1 remote 192.0.2.2 ttl 64
+ip -n ns-a addr add 10.200.0.1/30 dev gre0
+ip -n ns-a link set gre0 mtu 1476 up
+
+ip -n ns-b link add gre0 type gre local 192.0.2.2 remote 192.0.2.1 ttl 64
+ip -n ns-b addr add 10.200.0.2/30 dev gre0
+ip -n ns-b link set gre0 mtu 1476 up
+
+# Capture 2 packets on the underlay while pinging the overlay
+ip netns exec ns-a tcpdump -ni veth-a -c 2 -vv proto 47 &
+TCPDUMP_PID=$!
+sleep 0.5
+
+ip netns exec ns-a ping -c 1 -M do -s 1448 10.200.0.2
+wait $TCPDUMP_PID
+```
+
+Notice `-M do -s 1448`: `1448` bytes of ICMP payload + `8` bytes ICMP header + `20` bytes inner IPv4 header = `1476` bytes, which fits inside the `1476`-byte GRE MTU (`1476 + 24 = 1500` bytes on `veth-a`). Increasing `-s` to `1449` immediately fails with `Message too long` (`EMSGSIZE`) because the Don't Fragment (DF) bit prevents silent fragmentation.
+
+## Production Failure Modes
+
+### 1. MTU Black Holes and Broken PMTUD
+
+When an intermediate router has an MTU smaller than the encapsulated packet size and drops it with `ICMP Fragmentation Needed` (Type 3, Code 4 in IPv4) or `ICMPv6 Packet Too Big` (Type 2), two failure modes occur:
+
+- **Underlay ICMP filtering**: Firewalls that block ICMP drop the `Packet Too Big` feedback before it reaches the tunnel endpoint.
+- **Unroutable inner ICMP**: If the tunnel endpoint fails to copy or translate the outer Path MTU reduction back to the inner flow, the sender keeps transmitting 1500-byte segments that silently vanish.
+
+**Mitigation**: Set explicit overlay MTUs (e.g., `1420` for WireGuard, `1400` for IPsec over unknown WANs), clamp TCP MSS on the tunnel interface (`iptables`/`nftables` `tcp flags syn tcp option maxseg size set rt mtu`), or raise the underlay MTU to 9000 inside controlled data centers.
+
+### 2. Recursive Tunnel Routing Loops
+
+If the overlay default route (`0.0.0.0/0` or `::/0`) points into the tunnel interface (`tun0` or `wg0`), and the tunnel's own encapsulated outer packets match that same default route instead of the physical WAN gateway, the kernel enters a recursive encapsulation loop until the packet exceeds MTU or hits `eloop`.
+
+**Mitigation**: Always bind tunnel outer traffic to a specific routing table or `fwmark` (`ip rule`), or install an explicit `/32` (or `/128`) host route for the remote tunnel endpoint via the physical underlay gateway before bringing up the overlay default route. See [Site-to-Site Tunnels](02-site-tunnels.md) and [WireGuard MTU and Fragmentation](02e-wireguard-mtu-and-fragmentation.md) for concrete routing-policy configurations.
+
+### 3. ECMP Polarization
+
+Tunnels that use fixed outer 5-tuples—such as plain GRE without key-based hashing or IPsec ESP over a single SPI—hash every inner TCP/UDP flow onto the same underlay ECMP member link. A single 10G link saturates while parallel 10G links sit idle.
+
+**Mitigation**: Use UDP-encapsulated overlays (VXLAN, Geneve, WireGuard, or IPsec UDP-encap) where the outer source port is derived from a hash of the inner flow's 5-tuple.

@@ -4,355 +4,145 @@ title: Linux Networking for Lab Hosts
 
 # Linux Networking for Lab Hosts
 
-Containerlab sits on Linux networking primitives: namespaces, veth pairs, bridges, routes, and basic filtering. If you only drive YAML without understanding the host, debugging feels like magic. This chapter builds the host-side intuition you need before (and during) Containerlab work.
+Containerlab, Netlab, and Kubernetes-based labs all build on the same Linux kernel networking primitives: **network namespaces** (`netns`), **virtual Ethernet pairs** (`veth`), **Linux bridges**, and **kernel sysctls**. Understanding how these objects behave on the host lets you diagnose dropped frames, asymmetric routing failures, and firewall blocks without guessing.
 
-## Learning goals
+## Kernel Primitives Used by Virtual Labs
 
-By the end of this chapter you can:
+Every container or virtual router in a Containerlab topology receives an isolated network stack via a Linux network namespace:
 
-- Explain how network namespaces isolate stacks
-- Create veth pairs and bridges by hand
-- Add addresses and routes; verify with `ip route get`
-- Use `tcpdump` inside a namespace
-- Map Containerlab links to veth/bridge concepts
-- Apply minimal filter awareness (`nft`/`iptables`, `rp_filter`)
+- **Network Namespace (`netns`)**: An independent instance of interfaces, routing tables, neighbor (ARP/ND) caches, sockets, and `nftables`/`iptables` rules.
+- **Virtual Ethernet Pair (`veth`)**: A bidirectional kernel pipe with two ends (`vethA <-> vethB`). Any packet transmitted into one end immediately arrives at the other. Containerlab connects two nodes by placing one end of a `veth` pair inside node A's `netns` and the other inside node B's `netns`.
+- **Linux Bridge (`bridge`)**: An in-kernel Layer 2 switch used for management networks (`clab` bridge), multi-access LAN segments, and external host connectivity.
 
-## Learning goals in practice
+## Building a Manual Lab Topology with `iproute2`
 
-You will build a **two-namespace router lab** without Containerlab, then tear it down. That is the same physics Containerlab orchestrates for you.
-
-## Core objects
-
-| Object | Role |
-|--------|------|
-| **Interface** | L2 endpoint (physical, veth, bridge, vlan subint) |
-| **Network namespace** | Isolated network stack (interfaces, routes, sockets) |
-| **veth pair** | Virtual cable: two ends, often in different namespaces |
-| **Bridge** | Software switch in the kernel |
-| **Route** | FIB entry: destination → device / next hop |
-| **Rule** | Policy routing (advanced; optional here) |
-
-```bash
-ip -br link
-ip -br addr
-ip netns list
-ip route
-```
-
-## Network namespaces
-
-A namespace process sees the **root** namespace. Lab nodes (containers) each get a namespace.
-
-```bash
-# Create two namespaces
-sudo ip netns add ns1
-sudo ip netns add ns2
-ip netns list
-
-# Run a command inside
-sudo ip netns exec ns1 ip link
-sudo ip netns exec ns1 ping -c1 127.0.0.1
-```
-
-Loopback exists per namespace; bring it up if you care about local sockets:
-
-```bash
-sudo ip netns exec ns1 ip link set lo up
-```
-
-## veth pairs: virtual cables
-
-```bash
-# Create pair veth-a <-> veth-b
-sudo ip link add veth-a type veth peer name veth-b
-
-# Move ends into namespaces
-sudo ip link set veth-a netns ns1
-sudo ip link set veth-b netns ns2
-
-# Name + address inside each ns
-sudo ip netns exec ns1 ip link set veth-a name eth0
-sudo ip netns exec ns2 ip link set veth-b name eth0
-
-sudo ip netns exec ns1 ip addr add 10.0.0.1/24 dev eth0
-sudo ip netns exec ns2 ip addr add 10.0.0.2/24 dev eth0
-
-sudo ip netns exec ns1 ip link set eth0 up
-sudo ip netns exec ns2 ip link set eth0 up
-
-# Test L3 on-link
-sudo ip netns exec ns1 ping -c 2 10.0.0.2
-```
-
-**Predict:** ARP resolves; ICMP works; no router required because same subnet.
-
-**Observe:**
-
-```bash
-sudo ip netns exec ns1 ip neigh
-sudo ip netns exec ns1 tcpdump -ni eth0 -c 10 arp or icmp &
-sudo ip netns exec ns1 ping -c 2 10.0.0.2
-```
-
-## Bridges: software switches
-
-Connect multiple endpoints as if on a switch:
-
-```bash
-sudo ip netns add h1
-sudo ip netns add h2
-sudo ip netns add h3
-
-sudo ip link add br0 type bridge
-sudo ip link set br0 up
-
-# veth for each host: host side in ns, peer on host attached to bridge
-for n in 1 2 3; do
-  sudo ip link add veth-h$n type veth peer name veth-b$n
-  sudo ip link set veth-h$n netns h$n
-  sudo ip netns exec h$n ip link set veth-h$n name eth0
-  sudo ip netns exec h$n ip addr add 10.10.0.$n/24 dev eth0
-  sudo ip netns exec h$n ip link set eth0 up
-  sudo ip netns exec h$n ip link set lo up
-  sudo ip link set veth-b$n master br0
-  sudo ip link set veth-b$n up
-done
-
-sudo ip netns exec h1 ping -c 2 10.10.0.2
-sudo ip netns exec h1 ping -c 2 10.10.0.3
-```
-
-**Bridge FDB (MAC table):**
-
-```bash
-bridge fdb show br br0
-# or
-ip neigh  # not the same; FDB is L2 forward database
-bridge link show
-```
-
-After pings, you should see learned MACs on the bridge ports.
-
-## Routing between namespaces
-
-Classic: two LANs and a router namespace.
-
-```text
-h1 (10.1.0.10/24) -- veth -- r (10.1.0.1 + 10.2.0.1) -- veth -- h2 (10.2.0.10/24)
-```
-
-```bash
-sudo ip netns add h1
-sudo ip netns add h2
-sudo ip netns add r
-
-# h1 <-> r
-sudo ip link add v1 type veth peer name r1
-sudo ip link set v1 netns h1
-sudo ip link set r1 netns r
-sudo ip netns exec h1 ip link set v1 name eth0
-sudo ip netns exec r  ip link set r1 name eth1
-sudo ip netns exec h1 ip addr add 10.1.0.10/24 dev eth0
-sudo ip netns exec r  ip addr add 10.1.0.1/24  dev eth1
-sudo ip netns exec h1 ip link set eth0 up
-sudo ip netns exec r  ip link set eth1 up
-sudo ip netns exec h1 ip link set lo up
-sudo ip netns exec r  ip link set lo up
-
-# h2 <-> r
-sudo ip link add v2 type veth peer name r2
-sudo ip link set v2 netns h2
-sudo ip link set r2 netns r
-sudo ip netns exec h2 ip link set v2 name eth0
-sudo ip netns exec r  ip link set r2 name eth2
-sudo ip netns exec h2 ip addr add 10.2.0.10/24 dev eth0
-sudo ip netns exec r  ip addr add 10.2.0.1/24  dev eth2
-sudo ip netns exec h2 ip link set eth0 up
-sudo ip netns exec r  ip link set eth2 up
-sudo ip netns exec h2 ip link set lo up
-
-# Enable forwarding on router ns
-sudo ip netns exec r sysctl -w net.ipv4.ip_forward=1
-
-# Default routes on hosts
-sudo ip netns exec h1 ip route add default via 10.1.0.1
-sudo ip netns exec h2 ip route add default via 10.2.0.1
-
-# Test
-sudo ip netns exec h1 ping -c 3 10.2.0.10
-sudo ip netns exec h1 traceroute -n 10.2.0.10
-```
-
-**Predict → observe:**
-
-```bash
-sudo ip netns exec h1 ip route get 10.2.0.10
-sudo ip netns exec r  ip route get 10.2.0.10 from 10.1.0.10 iif eth1
-sudo ip netns exec r  ip -s link show eth1
-```
-
-### Failure drill: disable forwarding
-
-```bash
-sudo ip netns exec r sysctl -w net.ipv4.ip_forward=0
-sudo ip netns exec h1 ping -c 2 10.2.0.10   # expect fail
-sudo ip netns exec r sysctl -w net.ipv4.ip_forward=1
-```
-
-**Harden note:** container routers must allow forwarding; images often set this, but verify.
-
-### Failure drill: missing return route
-
-If the “router” only had a connected route on one side (misconfigured static elsewhere), one-way traffic appears. With connected routes on both interfaces above, both directions work. Later static chapters amplify return-path bugs.
-
-## VLAN subinterfaces (preview of trunks)
-
-```bash
-# On a namespace with eth0
-sudo ip netns exec h1 ip link add link eth0 name eth0.10 type vlan id 10
-sudo ip netns exec h1 ip addr add 10.10.10.1/24 dev eth0.10
-sudo ip netns exec h1 ip link set eth0.10 up
-```
-
-Both ends need matching VLAN IDs. Bridges can be VLAN-aware (`vlan_filtering`); Containerlab L2 labs often use OVS or NOS switches—concepts transfer.
-
-## Policy leftovers that break labs
-
-### rp_filter (reverse path filtering)
-
-Strict reverse-path checks drop asymmetric legitimate lab traffic.
-
-```bash
-sysctl net.ipv4.conf.all.rp_filter
-sysctl net.ipv4.conf.default.rp_filter
-# Per-iface:
-# sysctl net.ipv4.conf.eth0.rp_filter
-```
-
-If mysterious one-way drops appear on Linux routers, check `rp_filter` and counters.
-
-### Forwarding and firewall
-
-```bash
-# nftables quick view
-sudo nft list ruleset
-# legacy
-sudo iptables -L -n -v
-sudo iptables -t nat -L -n -v
-```
-
-Host firewalls (especially Docker’s chains) can interact with lab bridges. When a lab “should work” and does not, inspect host filter tables—not only node configs.
-
-### Disable offloads when captures look weird (optional)
-
-Checksum offload can make `tcpdump` show wrong checksums on local veth. Prefer understanding this over panicking:
-
-```bash
-sudo ethtool -k veth0 | grep sum || true
-```
-
-## Mapping to Containerlab
-
-| You did by hand | Containerlab roughly does |
-|-----------------|---------------------------|
-| `ip netns add` | Creates container network namespaces |
-| veth pairs | Links between nodes |
-| bridges / OVS | Multipoint wiring, mgmt network |
-| addressing | From topology + image startup |
-| `ip_forward` | Inside router nodes |
-
-When Containerlab deploy fails or links are dark, drop to:
-
-```bash
-ip netns list
-# Containerlab often names netsns like clab-<lab>-<node>
-sudo ip netns exec clab-mylab-r1 ip -br a
-```
-
-Exact naming depends on lab name and version; `containerlab inspect` helps.
-
-```bash
-sudo containerlab inspect -t topology.clab.yml
-```
-
-## Clean teardown habits
-
-Namespaces and veths litter a host if you exit mid-lab.
-
-```bash
-# Example cleanup for the objects you created
-sudo ip netns del h1 2>/dev/null || true
-sudo ip netns del h2 2>/dev/null || true
-sudo ip netns del r  2>/dev/null || true
-sudo ip netns del ns1 2>/dev/null || true
-sudo ip netns del ns2 2>/dev/null || true
-sudo ip link del br0 2>/dev/null || true
-# dangling veths usually die with netns; if not:
-ip -br link | grep veth || true
-```
-
-Prefer scripted `up.sh` / `down.sh` even for hand labs.
-
-### Example `down.sh`
+You can replicate what Containerlab does under the hood using standard `iproute2` commands. The following script creates two isolated namespaces (`ns-left`, `ns-right`) wired through a Linux bridge (`br-lab`) with VLAN filtering disabled:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-for ns in h1 h2 r ns1 ns2; do
-  sudo ip netns del "$ns" 2>/dev/null || true
-done
-sudo ip link del br0 2>/dev/null || true
-echo "cleaned"
+
+# 1. Create namespaces and a host bridge
+sudo ip netns add ns-left
+sudo ip netns add ns-right
+sudo ip link add name br-lab type bridge
+sudo ip link set br-lab up
+
+# 2. Create veth pairs
+sudo ip link add veth-left type veth peer name br-left
+sudo ip link add veth-right type veth peer name br-right
+
+# 3. Move one end of each pair into its namespace; attach the other to br-lab
+sudo ip link set veth-left netns ns-left
+sudo ip link set veth-right netns ns-right
+sudo ip link set br-left master br-lab up
+sudo ip link set br-right master br-lab up
+
+# 4. Configure IPs and bring up loopback + veth inside each namespace
+sudo ip netns exec ns-left ip link set lo up
+sudo ip netns exec ns-left ip link set veth-left up
+sudo ip netns exec ns-left ip addr add 10.10.0.1/24 dev veth-left
+
+sudo ip netns exec ns-right ip link set lo up
+sudo ip netns exec ns-right ip link set veth-right up
+sudo ip netns exec ns-right ip addr add 10.10.0.2/24 dev veth-right
+
+# 5. Verify end-to-end forwarding across the bridge
+sudo ip netns exec ns-left ping -c 3 10.10.0.2
 ```
 
-## Predict → observe → fix drill (checklist)
-
-**Lab:** three hosts on `br0` as above.
-
-1. **Predict:** h1→h3 uses bridge flood then learn; FDB populates.
-2. **Observe:** `bridge fdb show`, tcpdump on `veth-b1`.
-3. **Fix inject:** `sudo ip link set veth-b3 down` — h3 unreachable; FDB ages/fails.
-4. **Harden:** document “access port down vs cable unplug” equivalence in labs.
-
-## Useful one-liners cheatsheet
+Clean up the manual topology when finished:
 
 ```bash
-# Watch neigh events
-ip monitor neigh
-
-# Route decision
-ip route get 1.1.1.1 from 10.1.0.10 iif eth0
-
-# Stats
-ip -s -s link show eth0
-
-# All addresses every ns (rough)
-for ns in $(ip netns list | awk '{print $1}'); do
-  echo "===== $ns ====="
-  sudo ip netns exec "$ns" ip -br a
-done
+sudo ip netns del ns-left
+sudo ip netns del ns-right
+sudo ip link del br-lab
 ```
 
-## Security note for shared hosts
+## Critical Host `sysctl` Parameters
 
-Namespace labs are powerful. On a shared machine:
+Default Linux distribution settings prioritize single-NIC desktop/server security, which often breaks multi-homed router topologies or dense container labs. Apply persistent tuning in `/etc/sysctl.d/99-netlab.conf`:
 
-- Do not bridge lab interfaces onto trusted production networks without filters
-- Clean up after sessions
-- Avoid enabling ip_forward on the **root** namespace unless you intend the host to route
+```ini
+# Allow the host or bridge-routed namespaces to forward IPv4/IPv6
+net.ipv4.ip_forward = 1
+net.ipv6.conf.all.forwarding = 1
 
-Containerlab management networks still need isolation discipline on corporate laptops.
+# Disable strict Reverse Path Filtering so asymmetric lab paths are not dropped
+net.ipv4.conf.all.rp_filter = 0
+net.ipv4.conf.default.rp_filter = 0
 
-## Summary
+# Prevent inotify exhaustion when booting 15+ systemd-based NOS containers
+fs.inotify.max_user_instances = 8192
+fs.inotify.max_user_watches = 524288
 
-- Namespaces isolate full network stacks—foundation of container networking
-- veth pairs are virtual cables; bridges are virtual switches
-- Router namespaces need addressing, up state, forwarding, and routes both ways
-- Host firewall and `rp_filter` are common “invisible” lab breakers
-- Hand-building once makes Containerlab YAML readable and debuggable
+# Scale ARP/ND neighbor table thresholds for large L2/L3 fabrics
+net.ipv4.neigh.default.gc_thresh1 = 1024
+net.ipv4.neigh.default.gc_thresh2 = 4096
+net.ipv4.neigh.default.gc_thresh3 = 8192
+```
 
-Next: **Containerlab fundamentals**—topology YAML, kinds, links, lifecycle—on top of these primitives.
+Load the settings immediately without rebooting:
+
+```bash
+sudo sysctl --system
+```
+
+> [!IMPORTANT]
+> If `br_netfilter` is loaded (common when Docker or Kubernetes is installed), Linux bridge traffic traverses `iptables`/`nftables` `FORWARD` chains. Docker sets the default `FORWARD` policy to `DROP`, which can silently block traffic between bridged lab interfaces unless permitted.
+
+## Inspecting Live Datapaths
+
+When a link in a lab appears dead, inspect the kernel objects from the host without modifying the NOS config:
+
+```bash
+# List all bridges and their attached member ports
+bridge link show
+
+# Inspect the bridge MAC learning table (FDB)
+bridge fdb show br br-lab
+
+# Run tcpdump directly inside a container's network namespace
+PID=$(docker inspect -f '{{.State.Pid}}' clab-demo-r1)
+sudo nsenter -t "$PID" -n tcpdump -ni eth1 -e -vv
+```
+
+Using `nsenter -t <pid> -n` attaches directly to the container's network namespace even if the NOS image (such as a stripped-down container) does not include `tcpdump` or `iproute2`.
+
+## Failure-Mode Analysis
+
+### Docker `FORWARD DROP` Blocking Bridged Lab Traffic
+
+- **Symptom**: Nodes connected to a shared Linux bridge can ARP for each other, or cannot pass IP packets across the bridge despite `up/up` links.
+- **Cause**: The `br_netfilter` kernel module passes Layer 2 bridged IPv4/IPv6 frames through `iptables`/`nftables` `FORWARD`, where Docker's default `POLICY DROP` rejects non-Docker bridge traffic.
+- **Fix**: Inspect counters with `sudo iptables -L FORWARD -v -n`. Either allow the lab bridge explicitly (`sudo iptables -I DOCKER-USER -i br-lab -j ACCEPT`) or disable netfilter on bridges if not needed by CNI (`sysctl -w net.bridge.bridge-nf-call-iptables=0`).
+
+### Asymmetric Routing Drops from `rp_filter`
+
+- **Symptom**: ECMP topologies or multi-homed routers drop valid return packets on an alternate interface, visible via `nstat -az TcpExt*` or `netstat -s` (`IPReversePathFilter`).
+- **Cause**: `net.ipv4.conf.*.rp_filter=1` (strict mode) drops any packet whose source IP is not reachable back out the exact ingress interface.
+- **Fix**: Set `rp_filter=0` (or `2` for loose mode) in `/etc/sysctl.d/99-netlab.conf` and verify per-interface overrides with `sysctl -a | grep rp_filter`.
+
+### `tcpdump` Checksum Errors and VXLAN Offload Quirks
+
+- **Symptom**: `tcpdump` on a `veth` interface reports `[bad udp cksum!]` or VXLAN-encapsulated frames fail to decapsulate.
+- **Cause**: Virtual NICs use TCP/UDP checksum offloading (`tx-checksum-ip-generic`, `tx-udp_tnl-segmentation`), leaving the checksum field blank in `sk_buff` until hardware/peer processing—or an older kernel driver mishandles inner checksums.
+- **Fix**: Outbound `[bad cksum]` on the sending host is usually harmless; to confirm whether packets are actually corrupted on the wire or to work around driver bugs, disable TX offload inside the namespace: `ethtool -K eth1 tx off rx off`.
+
+### `inotify` Exhaustion on Dense Labs
+
+- **Symptom**: Containers fail to boot with `Failed to allocate manager object: Too many open files` or `inotify_init1() failed`.
+- **Cause**: Systemd-heavy NOS containers (cEOS, SR Linux) each consume hundreds of `inotify` watches and instances, hitting Linux's default `max_user_instances=128`.
+- **Fix**: Raise `fs.inotify.max_user_instances` to `8192` and `fs.inotify.max_user_watches` to `524288`.
+
+## Open vSwitch and KVM Lab Integration
 
 Open vSwitch can connect VM interfaces and Linux network namespaces in one virtual switching fabric. When attaching a Podman container, create or select its network namespace, connect a veth pair to the OVS bridge, and verify both directions from the container through the bridge to the VM. Persist the bridge and attachment through the host's service manager so a container restart does not leave a stale veth or lose connectivity. The [Podman and OVS lab](https://medium.com/@u.mair/a-practical-way-to-integrate-podman-containers-into-an-open-vswitch-network-2e64b90a0f24) uses Quadlet for repeatable setup.
 
 A KVM lab for Arista vEOS can combine libvirt-managed virtual routers with Open vSwitch for VLAN-aware interconnection. Before reproducing a lab guide, check whether its bridge forwarding behavior depends on a custom kernel setting, and keep the host's production network separate from the virtual switching domain. Validate VM interface attachment, VLAN tagging, and OpenFlow behavior independently so a connectivity failure can be localized to the guest, virtual switch, or host bridge. The [Arista community KVM lab](https://github.com/arista-netdevops-community/kvm-lab-for-network-engineers) provides a concrete build and verification example.
+
+## Related Chapters
+
+- [Linux Lab Host](02-lab-host-linux.md)
+- [Containerlab Fundamentals](03-containerlab-fundamentals.md)
+- [Lab Hygiene](06-lab-hygiene.md)

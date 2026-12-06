@@ -1,14 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" role="img" aria-label="Inter-VLAN routing and DHCP">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/></pattern><style>.title{font:700 17px sans-serif;fill:#2a3542}.label{font:600 13px sans-serif;fill:#2a3542}.small{font:11px sans-serif;fill:#5c6b7a}.ip{font:9px monospace;fill:#3d4f5f}.link{stroke:#3b82c4;stroke-width:2;fill:none}.node{fill:#f7fafc;stroke:#7d8fa3;stroke-width:1.6}.slot{fill:#dfe7f0}.bubble{fill:#ebe0f4;stroke:#b39bc9}</style></defs>
-<rect width="720" height="410" rx="16" fill="#eef2f7"/><rect width="720" height="410" rx="16" fill="url(#grid)"/><rect x="8" y="8" width="704" height="394" rx="12" fill="none" stroke="#d0d9e4"/><text x="360" y="32" text-anchor="middle" class="title">Inter-VLAN routing and DHCP</text>
-<path class="link" d="M360 105 L120 245"/>
-<rect class="bubble" x="206.0" y="162.0" width="68" height="20" rx="10"/><text class="ip" x="240.0" y="176.0" text-anchor="middle">Ethernet1</text>
-<path class="link" d="M360 105 L360 245"/>
-<rect class="bubble" x="326.0" y="162.0" width="68" height="20" rx="10"/><text class="ip" x="360.0" y="176.0" text-anchor="middle">Ethernet2</text>
-<path class="link" d="M360 105 L600 245"/>
-<rect class="bubble" x="446.0" y="162.0" width="68" height="20" rx="10"/><text class="ip" x="480.0" y="176.0" text-anchor="middle">Ethernet3</text>
-<rect class="node" x="278" y="80" width="164" height="50" rx="8"/><rect class="slot" x="287" y="114" width="146" height="7" rx="2"/><text class="label" x="360" y="98" text-anchor="middle">sw · cEOS</text><text class="small" x="360" y="110" text-anchor="middle">VLAN 10 .1 · VLAN 20 .1</text>
-<rect class="node" x="38" y="220" width="164" height="50" rx="8"/><rect class="slot" x="47" y="254" width="146" height="7" rx="2"/><text class="label" x="120" y="238" text-anchor="middle">h1 · VLAN 10</text><text class="small" x="120" y="250" text-anchor="middle">172.16.10.11/24</text>
-<rect class="node" x="278" y="220" width="164" height="50" rx="8"/><rect class="slot" x="287" y="254" width="146" height="7" rx="2"/><text class="label" x="360" y="238" text-anchor="middle">h2 · VLAN 20</text><text class="small" x="360" y="250" text-anchor="middle">172.16.20.11/24</text>
-<rect class="node" x="518" y="220" width="164" height="50" rx="8"/><rect class="slot" x="527" y="254" width="146" height="7" rx="2"/><text class="label" x="600" y="238" text-anchor="middle">h3 · VLAN 10</text><text class="small" x="600" y="250" text-anchor="middle">DHCP 172.16.10.50–80</text>
-<text class="small" x="360" y="390" text-anchor="middle">SVIs: 172.16.10.1/24 and 172.16.20.1/24</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Inter-VLAN routing and DHCP" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Lab Workbook: Inter-VLAN Routing (SVI) and DHCP</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Single cEOS switch routing between VLAN 10 and VLAN 20 with ip routing and DHCP pool USERS</text>
+<path d="M 350 194 V 222 H 146 V 264" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="144.5" y="196.0" width="147" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="218" y="215.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Eth1 · Access V10</text>
+<path d="M 410 194 V 264" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="344.0" y="212.0" width="132" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="410" y="231.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">Eth3 · DHCP V10</text>
+<path d="M 470 194 V 222 H 674 V 264" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="528.5" y="196.0" width="147" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="602" y="215.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Eth2 · Access V20</text>
+<rect x="316" y="84" width="188" height="68" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="326" y="94" width="168" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="334" cy="101" r="2.5" fill="#22c55e"/>
+<circle cx="343" cy="101" r="2.5" fill="#3b82c4"/>
+<rect x="328.0" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="355.7" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="383.3" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="438.7" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="466.3" y="116" width="25.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">sw (Arista cEOS)</text>
+<text x="410.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Vlan10 .10.1 · Vlan20 .20.1</text>
+<rect x="56" y="264" width="180" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 56 282 L 56 273 Q 56 264 65 264 L 227 264 Q 236 264 236 273 L 236 282 Z" fill="#e8eef5"/>
+<line x1="56" y1="282" x2="236" y2="282" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="68" cy="273" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="78" cy="273" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="88" cy="273" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="66" y="298" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">172.16.10.11/24</text>
+<text x="66" y="313" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">gw 172.16.10.1</text>
+<text x="66" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">VLAN 10 (users)</text>
+<text x="146.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h1 (Static)</text>
+<text x="146.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Eth1</text>
+<rect x="320" y="264" width="180" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 320 282 L 320 273 Q 320 264 329 264 L 491 264 Q 500 264 500 273 L 500 282 Z" fill="#e8eef5"/>
+<line x1="320" y1="282" x2="500" y2="282" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="332" cy="273" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="342" cy="273" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="352" cy="273" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="330" y="298" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">DHCP: .10.50-.80</text>
+<text x="330" y="313" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">gw 172.16.10.1</text>
+<text x="330" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">pool USERS</text>
+<text x="410.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h3 (DHCP Client)</text>
+<text x="410.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Eth3</text>
+<rect x="584" y="264" width="180" height="78" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 584 282 L 584 273 Q 584 264 593 264 L 755 264 Q 764 264 764 273 L 764 282 Z" fill="#e8eef5"/>
+<line x1="584" y1="282" x2="764" y2="282" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="596" cy="273" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="606" cy="273" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="616" cy="273" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="594" y="298" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">172.16.20.11/24</text>
+<text x="594" y="313" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">gw 172.16.20.1</text>
+<text x="594" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">VLAN 20 (servers)</text>
+<text x="674.0" y="358" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">h2 (Static)</text>
+<text x="674.0" y="373" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Eth2</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">ip routing is required on cEOS; without it SVIs exist but do not forward between VLANs</text>
+</svg>

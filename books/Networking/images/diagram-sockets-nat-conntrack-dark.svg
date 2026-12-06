@@ -1,29 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 285" role="img" aria-label="Client private socket 10.0.1.15:54321 is translated by router SNAT into public 203.0.113.5:41002 and tracked in conntrack so return packets rewrite destination back to 10.0.1.15:54321." color-scheme="dark">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#60a5fa"/></marker>
-<style>.t{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#e2e8f0}.l{font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;fill:#e2e8f0}.n{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#94a3b8}</style></defs>
-<rect width="100%" height="100%" fill="#0f172a"/>
-<text class="t" x="20" y="28">5-Tuple Sockets, SNAT, and Linux conntrack State</text>
-<rect x="20" y="60" width="175" height="85" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.4"/>
-<text class="l" x="107.5" y="90.5" text-anchor="middle">Client Socket</text>
-<text class="l" x="107.5" y="106.5" text-anchor="middle">Src: 10.0.1.15:54321</text>
-<text class="l" x="107.5" y="122.5" text-anchor="middle">Dst: 93.184.216.34:443</text>
-<rect x="245" y="50" width="225" height="105" rx="8" fill="#422006" stroke="#fbbf24" stroke-width="1.4"/>
-<text class="l" x="357.5" y="82.5" text-anchor="middle">NAT Router + conntrack</text>
-<text class="l" x="357.5" y="98.5" text-anchor="middle">10.0.1.15:54321 &lt;-&gt;</text>
-<text class="l" x="357.5" y="114.5" text-anchor="middle">203.0.113.5:41002</text>
-<text class="l" x="357.5" y="130.5" text-anchor="middle">State: ESTABLISHED</text>
-<rect x="520" y="60" width="180" height="85" rx="8" fill="#143524" stroke="#4ade80" stroke-width="1.4"/>
-<text class="l" x="610.0" y="90.5" text-anchor="middle">Remote HTTPS Server</text>
-<text class="l" x="610.0" y="106.5" text-anchor="middle">Sees Src: 203.0.113.5:41002</text>
-<text class="l" x="610.0" y="122.5" text-anchor="middle">Dst: 93.184.216.34:443</text>
-<rect x="145" y="195" width="430" height="65" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
-<text class="l" x="360.0" y="223.5" text-anchor="middle">Reverse Path: Reply to 203.0.113.5:41002 hits conntrack</text>
-<text class="l" x="360.0" y="239.5" text-anchor="middle">DNAT rewrites Dst -&gt; 10.0.1.15:54321 before LAN forwarding</text>
-<line x1="195" y1="102" x2="245" y2="102" stroke="#60a5fa" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="220.0" y="96.0" text-anchor="middle">LAN</text>
-<line x1="470" y1="102" x2="520" y2="102" stroke="#60a5fa" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="495.0" y="96.0" text-anchor="middle">SNAT</text>
-<line x1="520" y1="130" x2="470" y2="195" stroke="#60a5fa" stroke-width="1.6" marker-end="url(#ah)"/>
-<text class="n" x="495.0" y="156.5" text-anchor="middle">reply</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="Client private socket 10.0.1.15:54321 is translated by router SNAT into public 203.0.113.5:41002 and tracked in conntrack so return packets rewrite destination back to 10.0.1.15:54321." color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#1c2129"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">5-Tuple Sockets, SNAT, and Linux conntrack</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Outbound source translation (10.0.1.15:54321 → 203.0.113.5:41002) and stateful return-path DNAT</text>
+<path d="M 186 168 H 338" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="196.0" y="126.0" width="132" height="32" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="262" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">10.0.1.15:54321</text>
+<path d="M 478 168 H 634" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="464.5" y="126.0" width="183" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="556" y="145.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">SNAT 203.0.113.5:41002</text>
+<path d="M 634 198 H 478" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="468.0" y="210.0" width="176" height="32" rx="8" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="556" y="229.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">dst 203.0.113.5:41002</text>
+<path d="M 338 198 H 186" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+<rect x="170.5" y="210.0" width="183" height="32" rx="8" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="262" y="229.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">DNAT → 10.0.1.15:54321</text>
+<path d="M 408 262 V 296" fill="none" stroke="#9aa8b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-slate)"/>
+<rect x="36" y="144" width="150" height="78" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 36 162 L 36 153 Q 36 144 45 144 L 177 144 Q 186 144 186 153 L 186 162 Z" fill="#363d4a"/>
+<line x1="36" y1="162" x2="186" y2="162" stroke="#475569" stroke-width="0.9"/>
+<circle cx="48" cy="153" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="58" cy="153" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="68" cy="153" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="46" y="178" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">src 10.0.1.15:54321</text>
+<text x="46" y="193" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">dst 93.184.216.34:443</text>
+<text x="46" y="208" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">proto TCP</text>
+<text x="111.0" y="238" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client Socket</text>
+<text x="111.0" y="253" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Private 10.0.1.15</text>
+<rect x="338" y="148" width="140" height="72" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="408.0" cy="184.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 396.0 184.0 H 420.0 M 408.0 172.0 V 196.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="352" cy="160" r="2.2" fill="#4ade80"/>
+<circle cx="360" cy="160" r="2.2" fill="#60a5fa"/>
+<text x="408.0" y="236" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">NAT Router</text>
+<text x="408.0" y="251" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">POSTROUTING SNAT</text>
+<rect x="634" y="148" width="150" height="72" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="646" y="159" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="651" y1="162" x2="651" y2="168" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="656" y1="162" x2="656" y2="168" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="661" y1="162" x2="661" y2="168" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="666" y1="162" x2="666" y2="168" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="676" y="161.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="165" r="2.3" fill="#4ade80"/>
+<rect x="646" y="177" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="651" y1="180" x2="651" y2="186" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="656" y1="180" x2="656" y2="186" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="661" y1="180" x2="661" y2="186" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="666" y1="180" x2="666" y2="186" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="676" y="179.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="183" r="2.3" fill="#60a5fa"/>
+<rect x="646" y="195" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="651" y1="198" x2="651" y2="204" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="656" y1="198" x2="656" y2="204" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="661" y1="198" x2="661" y2="204" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="666" y1="198" x2="666" y2="204" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="676" y="197.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="766" cy="201" r="2.3" fill="#4ade80"/>
+<text x="709.0" y="236" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Remote Server</text>
+<text x="709.0" y="251" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">93.184.216.34:443</text>
+<rect x="195" y="296" width="430" height="110" rx="10" fill="#2a3140" stroke="#8b7aa8" stroke-width="1.5"/>
+<rect x="209" y="285" width="154" height="22" rx="5" fill="#332a42" stroke="#8b7aa8" stroke-width="1.2"/>
+<text x="286.0" y="299.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">LINUX NF_CONNTRACK</text>
+<text x="217" y="326" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Stateful 5-Tuple Translation Table</text>
+<text x="217" y="344" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">State: ESTABLISHED / ASSURED</text>
+<text x="217" y="363" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">orig:  10.0.1.15:54321 → 93.184.216.34:443</text>
+<text x="217" y="378" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">reply: 93.184.216.34:443 → 203.0.113.5:41002</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">conntrack stores original and reply tuples so return packets reverse SNAT automatically</text>
 </svg>

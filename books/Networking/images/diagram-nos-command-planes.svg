@@ -1,29 +1,145 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 275" role="img" aria-label="Comparison of Linux kernel dataplane, FRR routing daemon, Arista EOS Sysdb, and Nokia SR Linux gNMI/YANG management plane." color-scheme="light">
-<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563eb"/></marker>
-<style>.t{font-family:ui-sans-serif,system-ui,sans-serif;font-size:15px;font-weight:700;fill:#1f2933}.l{font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;fill:#1f2933}.n{font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;fill:#52606d}</style></defs>
-<rect width="100%" height="100%" fill="#ffffff"/>
-<text class="t" x="20" y="28">Network OS Planes: Linux, FRR, Arista EOS &amp; Nokia SR Linux</text>
-<rect x="20" y="55" width="155" height="110" rx="8" fill="#f5f7fa" stroke="#7b8794" stroke-width="1.4"/>
-<text class="l" x="97.5" y="90.0" text-anchor="middle">Linux Host</text>
-<text class="l" x="97.5" y="106.0" text-anchor="middle">iproute2 / nftables</text>
-<text class="l" x="97.5" y="122.0" text-anchor="middle">Kernel FIB &amp; netns</text>
-<text class="l" x="97.5" y="138.0" text-anchor="middle">ss / tcpdump</text>
-<rect x="195" y="55" width="155" height="110" rx="8" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
-<text class="l" x="272.5" y="90.0" text-anchor="middle">FRR (vtysh)</text>
-<text class="l" x="272.5" y="106.0" text-anchor="middle">bgpd / ospfd / zebra</text>
-<text class="l" x="272.5" y="122.0" text-anchor="middle">Programs Linux FIB</text>
-<text class="l" x="272.5" y="138.0" text-anchor="middle">via Netlink</text>
-<rect x="370" y="55" width="160" height="110" rx="8" fill="#e3f6e8" stroke="#15803d" stroke-width="1.4"/>
-<text class="l" x="450.0" y="90.0" text-anchor="middle">Arista EOS / cEOS</text>
-<text class="l" x="450.0" y="106.0" text-anchor="middle">Cli / eAPI / gNMI</text>
-<text class="l" x="450.0" y="122.0" text-anchor="middle">Sysdb state store</text>
-<text class="l" x="450.0" y="138.0" text-anchor="middle">show ip bgp / route</text>
-<rect x="550" y="55" width="150" height="110" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
-<text class="l" x="625.0" y="90.0" text-anchor="middle">Nokia SR Linux</text>
-<text class="l" x="625.0" y="106.0" text-anchor="middle">sr_cli / YANG / gNMI</text>
-<text class="l" x="625.0" y="122.0" text-anchor="middle">NetOps-native</text>
-<text class="l" x="625.0" y="138.0" text-anchor="middle">info from state</text>
-<rect x="110" y="195" width="500" height="60" rx="8" fill="#e0ecff" stroke="#2563eb" stroke-width="1.4"/>
-<text class="l" x="360.0" y="229.0" text-anchor="middle">Shared Verification Goal: Control Plane (RIB/BGP) == Data Plane (FIB/Hardware)</text>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Comparison of Linux kernel dataplane, FRR routing daemon, Arista EOS Sysdb, and Nokia SR Linux gNMI/YANG management plane." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Network OS Planes: Linux, FRR, Arista EOS &amp; Nokia SR Linux</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Where CLI/API management, central state or routing daemons, and packet forwarding live across four NOSes</text>
+<path d="M 125.0 166 V 188" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 125.0 292 V 312" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 315.0 166 V 188" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 315.0 292 V 312" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 505.0 166 V 188" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 505.0 292 V 312" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 695.0 166 V 188" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<path d="M 695.0 292 V 312" fill="none" stroke="#5c6b7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-slate)"/>
+<rect x="34" y="72" width="182" height="24" rx="6" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="125.0" y="88" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#1e3a5f">Linux Kernel</text>
+<rect x="49" y="102" width="152" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 49 120 L 49 111 Q 49 102 58 102 L 192 102 Q 201 102 201 111 L 201 120 Z" fill="#e8eef5"/>
+<line x1="49" y1="120" x2="201" y2="120" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="61" cy="111" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="71" cy="111" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="81" cy="111" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="59" y="136" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ip route show</text>
+<text x="59" y="151" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ip link / nft</text>
+<text x="59" y="166" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ethtool -S eth0</text>
+<rect x="63" y="188" width="124" height="64" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="74.0" y="197.0" width="47.0" height="19.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="129.0" y="197.0" width="47.0" height="19.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="74.0" y="224.0" width="47.0" height="19.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<rect x="129.0" y="224.0" width="47.0" height="19.0" rx="4" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.1"/>
+<text x="125.0" y="268" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Netlink &amp; Socket</text>
+<text x="125.0" y="283" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">iproute2 / tc / eBPF</text>
+<rect x="55" y="312" width="140" height="60" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="65" y="322" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="73" cy="329" r="2.5" fill="#22c55e"/>
+<circle cx="82" cy="329" r="2.5" fill="#3b82c4"/>
+<rect x="67.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="86.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="106.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="126.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="145.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="165.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="125.0" y="388" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Kernel FIB &amp; NIC</text>
+<text x="125.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Wire forwarding</text>
+<rect x="224" y="72" width="182" height="24" rx="6" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="315.0" y="88" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#1e4620">FRRouting (FRR)</text>
+<rect x="239" y="102" width="152" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 239 120 L 239 111 Q 239 102 248 102 L 382 102 Q 391 102 391 111 L 391 120 Z" fill="#e8eef5"/>
+<line x1="239" y1="120" x2="391" y2="120" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="251" cy="111" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="261" cy="111" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="271" cy="111" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="249" y="136" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">vtysh -c &#x27;sh bgp&#x27;</text>
+<text x="249" y="151" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">bgpd / ospfd</text>
+<text x="249" y="166" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">zebra daemon</text>
+<rect x="255" y="188" width="120" height="64" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="315.0" cy="220.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 303.0 220.0 H 327.0 M 315.0 208.0 V 232.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="269" cy="200" r="2.2" fill="#22c55e"/>
+<circle cx="277" cy="200" r="2.2" fill="#3b82f6"/>
+<text x="315.0" y="268" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Zebra RIB</text>
+<text x="315.0" y="283" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Protocol daemons</text>
+<rect x="245" y="312" width="140" height="60" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="255" y="322" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="263" cy="329" r="2.5" fill="#22c55e"/>
+<circle cx="272" cy="329" r="2.5" fill="#2f855a"/>
+<rect x="257.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="276.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="296.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="316.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="335.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="355.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="315.0" y="388" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Linux Kernel FIB</text>
+<text x="315.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Netlink sync</text>
+<rect x="414" y="72" width="182" height="24" rx="6" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="505.0" y="88" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#2a3542">Arista EOS / cEOS</text>
+<rect x="429" y="102" width="152" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 429 120 L 429 111 Q 429 102 438 102 L 572 102 Q 581 102 581 111 L 581 120 Z" fill="#e8eef5"/>
+<line x1="429" y1="120" x2="581" y2="120" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="441" cy="111" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="451" cy="111" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="461" cy="111" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="439" y="136" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">Cli / eAPI / gNMI</text>
+<text x="439" y="151" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">show ip route</text>
+<text x="439" y="166" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">show interfaces</text>
+<path d="M 453 195 L 453 241 A 52.0 11 0 0 0 557 241 L 557 195 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 453 211.1 A 52.0 9.35 0 0 0 557 211.1" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 453 227.2 A 52.0 9.35 0 0 0 557 227.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="505.0" cy="195" rx="52.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="505.0" y="268" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Sysdb</text>
+<text x="505.0" y="283" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Central state DB</text>
+<rect x="435" y="312" width="140" height="60" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="445" y="322" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="453" cy="329" r="2.5" fill="#22c55e"/>
+<circle cx="462" cy="329" r="2.5" fill="#7c3aed"/>
+<rect x="447.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="466.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="486.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="506.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="525.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="545.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="505.0" y="388" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">EOS Agent / ASIC</text>
+<text x="505.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">FDB &amp; FIB agents</text>
+<rect x="604" y="72" width="182" height="24" rx="6" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="695.0" y="88" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#5f370e">Nokia SR Linux</text>
+<rect x="619" y="102" width="152" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 619 120 L 619 111 Q 619 102 628 102 L 762 102 Q 771 102 771 111 L 771 120 Z" fill="#e8eef5"/>
+<line x1="619" y1="120" x2="771" y2="120" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="631" cy="111" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="641" cy="111" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="651" cy="111" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="629" y="136" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">sr_cli / gNMI</text>
+<text x="629" y="151" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">YANG models</text>
+<text x="629" y="166" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">JSON-RPC API</text>
+<path d="M 643 195 L 643 241 A 52.0 11 0 0 0 747 241 L 747 195 Z" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 643 211.1 A 52.0 9.35 0 0 0 747 211.1" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<path d="M 643 227.2 A 52.0 9.35 0 0 0 747 227.2" fill="none" stroke="#cbd5e1" stroke-width="1.2"/>
+<ellipse cx="695.0" cy="195" rx="52.0" ry="11" fill="#e8eef5" stroke="#8b9bb0" stroke-width="1.6"/>
+<text x="695.0" y="268" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">IDB (Pub/Sub)</text>
+<text x="695.0" y="283" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Model-driven state</text>
+<rect x="625" y="312" width="140" height="60" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="635" y="322" width="120" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="643" cy="329" r="2.5" fill="#22c55e"/>
+<circle cx="652" cy="329" r="2.5" fill="#b7791f"/>
+<rect x="637.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="656.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="676.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="696.0" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="715.7" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="735.3" y="344" width="17.7" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="695.0" y="388" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">XDP / ASIC / NDK</text>
+<text x="695.0" y="403" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Linux netns + FIB</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Same networking concepts across all four NOSes — only the state store and CLI/API syntax change</text>
 </svg>

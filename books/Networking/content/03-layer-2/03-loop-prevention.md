@@ -4,272 +4,82 @@ title: Loop Prevention
 
 # Loop Prevention
 
-Redundant L2 links are good for resilience and catastrophic without loop control. Broadcasts and unknown unicasts circulate forever; MAC tables flap; the LAN melts. This chapter covers the **spanning tree family** as a model (not a vendor certification deep dive) and how to see loops in the lab.
+Unlike IP packets, which carry an 8-bit TTL that decrements at every router hop, Ethernet frames have **no TTL field**. If two switches are connected in a closed loop without loop prevention, a single broadcast frame (such as an ARP request) circulates forever—multiplying on every pass until it saturates every link, pegs switch CPUs, and overwrites MAC forwarding tables faster than hosts can communicate.
 
-## Learning goals
+## Why Loops Destroy Layer 2 Networks
 
-By the end of this chapter you can:
+A physical L2 loop triggers three simultaneous failures:
+1. **Broadcast Storm**: Broadcast, multicast, and unknown-unicast frames loop endlessly, consuming 100% of link bandwidth within milliseconds.
+2. **MAC Table Thrashing**: As the same frame loops around the ring, each switch sees the source MAC arrive on alternating ports and constantly rewrites its FDB entry.
+3. **Duplicate Frame Delivery**: Unicast frames that escape before FDB corruption arrive multiple times at the destination, breaking upper-layer protocols.
 
-- Explain why Ethernet needs loop prevention
-- Describe root bridge election and port roles at a conceptual level
-- Predict a blocked port in a simple triangle of switches
-- Build a loop, observe the blast, then enable prevention
-- Prefer design alternatives when L2 redundancy is the wrong tool
+## Spanning Tree Protocols: RSTP and MSTP
 
-## Why loops kill L2
+Classic L2 networks prevent loops by running **Rapid Spanning Tree Protocol (RSTP, IEEE 802.1w)** or **Multiple Spanning Tree Protocol (MSTP, IEEE 802.1s)**, which logically block redundant links into a loop-free tree.
 
-Ethernet has no TTL on frames. In a loop:
+### How RSTP Converges
 
-1. Broadcast / unknown unicast is flooded
-2. Copies multiply around the cycle
-3. CPUs and links saturate
-4. Learning oscillates (MAC seen on alternating ports)
+1. **Root Bridge Election**: Switches exchange Bridge Protocol Data Units (BPDUs, multicast `01:80:c2:00:00:00`) every 2 seconds. The switch with the lowest **Bridge ID** (`priority + MAC`, default priority `32768`) becomes the Root Bridge.
+2. **Port Roles**:
+   - **Root Port (RP)**: Each non-root switch's single best path (lowest cumulative path cost) toward the Root Bridge.
+   - **Designated Port (DP)**: The port on each shared segment with the lowest cost back to the Root Bridge.
+   - **Alternate / Backup Port**: Redundant ports placed in the **Discarding** state to break loops, ready to take over in < 1 second via RSTP Proposal/Agreement handshakes if the active path fails.
 
-IP routers do not save you inside a pure L2 domain.
+### Essential STP Hardening Guards
 
-## Spanning tree behavior
+Leaving STP at factory defaults exposes the network to outages from misplugged cables or rogue switches:
 
-Classic STP/RSTP/MSTP ideas:
+| Guard | Where Applied | What It Prevents |
+| :--- | :--- | :--- |
+| **Edge / PortFast** | Host-facing access ports | Skips 30s forwarding delay so DHCP/PXE succeed immediately on link-up |
+| **BPDU Guard** | Host-facing access ports | Err-disables a port immediately if an unexpected BPDU arrives (e.g., someone plugs in a desktop switch or loops a patch cable) |
+| **Root Guard** | Downstream distribution/access ports | Ignores superior BPDUs from downstream switches, preventing a newly added switch from hijacking the Root Bridge role |
+| **Loop Guard / UDLD** | Switch-to-switch uplinks | Prevents a blocked Alternate port from transitioning to Forwarding if a unidirectional fiber failure stops BPDUs from arriving |
 
-| Idea | Meaning |
-|------|---------|
-| **Root bridge** | Reference switch (lowest priority/BID wins) |
-| **Root port** | Each non-root switch’s best path toward root |
-| **Designated port** | Best port on a segment toward downstream |
-| **Blocked / alternate** | Redundant path held in reserve |
-| **BPDU** | Control frames that build the tree |
+> [!CAUTION]
+> Always set the intended core switches' STP priorities explicitly (`4096` for primary root, `8192` for secondary root). Leaving all switches at default `32768` causes the switch with the *oldest, lowest MAC address*—often an ancient access switch in a closet—to win Root Bridge election.
 
-Modern networks often use **RSTP** or vendor rapid variants; data centers may avoid large L2 domains entirely (L3 fabric). Still, you must recognize STP language on campus gear and many NOS features.
+## Modern 2025–2026 Alternatives: Eliminating STP in Fabrics
 
-### Priority and ties
+STP's fundamental flaw is that it **disables redundant bandwidth**: in a triangle of switches, one link sits idle in Discarding. Modern data-center and campus designs avoid STP on uplinks altogether:
 
-Lower bridge priority wins. Ties break by MAC. In labs, set priorities explicitly so root placement is intentional:
+- **MLAG / MC-LAG**: Pairs two ToR or distribution switches so downstream switches and servers connect via active-active LACP (`802.3ad`). Because LACP treats both uplinks as a single logical port, STP sees no loop and forwards on both links simultaneously.
+- **L3 Leaf-Spine with BGP EVPN-VXLAN**: Every fabric link is a routed Layer 3 point-to-point interface (`/31` or IPv6 unnumbered). ECMP utilizes 100% of spine uplinks, while EVPN extends Layer 2 segments as an overlay without running STP across the fabric.
 
-```text
-sw1 priority better (numerically lower) → root
-sw2/sw3 farther
-```
-
-### Port states (classic story)
-
-Blocking → Listening → Learning → Forwarding (RSTP simplifies roles/states). During convergence, expect transient blackholes—measure them in drills.
-
-## Design alternatives (model maturity)
-
-| Approach | Loop story |
-|----------|------------|
-| STP/RSTP on bridged triangle | Protocol blocks one link |
-| L3 access / routed triangle | No L2 loop; ECMP at L3 |
-| MC-LAG / bundling | Multi-chassis tricks (complex) |
-| Single homing | No redundancy, no loop |
-
-For many greenfield labs after this chapter, **prefer L3 redundancy**. Learn STP so you can operate brownfield and understand failure domains.
-
-## Lab: three switches, intentional loop
-
-```text
-    sw1
-   /   \
- sw2———sw3
-```
-
-Hosts on sw2 and sw3.
-
-### Topology YAML (Linux bridges)
-
-```yaml
-name: l2-loop
-
-topology:
-  nodes:
-    sw1:
-      kind: linux
-      image: alpine:3.20
-      binds: ["./config/sw-loop.sh:/startup.sh"]
-      cmd: /bin/sh /startup.sh
-    sw2:
-      kind: linux
-      image: alpine:3.20
-      binds: ["./config/sw-loop.sh:/startup.sh"]
-      cmd: /bin/sh /startup.sh
-    sw3:
-      kind: linux
-      image: alpine:3.20
-      binds: ["./config/sw-loop.sh:/startup.sh"]
-      cmd: /bin/sh /startup.sh
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 10.10.0.2/24 dev eth1 && ip link set eth1 up
-    h3:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-        - ip addr add 10.10.0.3/24 dev eth1 && ip link set eth1 up
-
-  links:
-    - endpoints: ["sw1:eth1", "sw2:eth1"]
-    - endpoints: ["sw1:eth2", "sw3:eth1"]
-    - endpoints: ["sw2:eth2", "sw3:eth2"]
-    - endpoints: ["h2:eth1", "sw2:eth3"]
-    - endpoints: ["h3:eth1", "sw3:eth3"]
-```
-
-### Dangerous mode: dumb bridges without STP
+## Hands-On: Inspecting and Hardening STP on a Linux Bridge
 
 ```bash
-#!/bin/sh
-# config/sw-loop.sh — NO STP (for short controlled drill only!)
-set -e
-apk add --no-cache iproute2 bridge >/dev/null
-ip link add br0 type bridge
-ip link set br0 up
-for i in 1 2 3; do
-  ip link set eth$i up 2>/dev/null || true
-  ip link set eth$i master br0 2>/dev/null || true
-done
-sleep infinity
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Create an STP-enabled Linux bridge
+ip link add br-stp type bridge stp_state 1 priority 4096 forward_delay 200 hello_time 200
+ip link set br-stp up
+
+# Attach a dummy host port and enable Edge (fast) + BPDU Guard
+ip link add dummy-host type dummy && ip link set dummy-host up
+ip link set dummy-host master br-stp
+bridge link set dev dummy-host guard on fastleave on
+
+# Inspect STP bridge ID, root port, and per-port states
+bridge -d link show dev dummy-host
+ip -d link show dev br-stp | grep -E 'stp_state|priority|root_id'
+
+# Cleanup
+ip link del br-stp
+ip link del dummy-host
 ```
 
-**Warning:** Run the loop experiment **briefly** on an isolated lab host. Broadcast storms can stress CPU.
+## Production Failure Modes
 
-### Observe storm (careful)
+### 1. Unidirectional Link Failure (Silent Loop)
 
-```bash
-# terminal 1
-docker exec clab-l2-loop-h2 ping -f 10.10.0.3 &
-# or send broadcasts
-docker exec clab-l2-loop-sw1 ip -s link
-# counters explode
-```
+If the RX fiber strand breaks on an uplink while TX remains up (or an SFP fails asymmetrically), the downstream switch stops receiving BPDUs on its Alternate port. After `MaxAge` (20 seconds), STP assumes the upstream switch died and moves the Alternate port to **Forwarding**—creating an instant L2 loop because traffic still flows the other direction. **Loop Guard** (and **UDLD** on fiber uplinks) keeps the port in `loop-inconsistent` (blocking) rather than forwarding.
 
-Destroy promptly:
+### 2. TCN (Topology Change Notification) Storms
 
-```bash
-sudo containerlab destroy -t l2-loop.clab.yml --cleanup
-```
+Every time an un-guarded access port flaps (e.g., a user's docking station sleeping/waking), STP floods a **TCN** across the entire Layer 2 domain, temporarily dropping every switch's MAC aging timer from 300s to `Forward Delay` (15s) and causing unnecessary unicast flooding. Marking all host ports as **Edge / PortFast** suppresses TCN generation on host link flaps.
 
-### Safer mode: enable STP on the bridge
+### 3. Broadcast Storms on Unmanaged/Virtual Switches
 
-Linux bridge STP:
-
-```bash
-ip link add br0 type bridge
-ip link set br0 type bridge stp_state 1
-ip link set br0 up
-# attach ports...
-```
-
-```bash
-# inspect
-docker exec clab-l2-loop-sw1 cat /sys/class/net/br0/bridge/stp_state
-# port states under /sys/class/net/br0/brif/*/state
-```
-
-**Predict:** One of the triangle links is blocked; ping between h2 and h3 still works via remaining tree; storm does not persist.
-
-**Observe:**
-
-```bash
-docker exec clab-l2-loop-h2 ping -c 5 10.10.0.3
-# check which port is blocking on each sw
-for s in sw1 sw2 sw3; do
-  echo "== $s =="
-  docker exec clab-l2-loop-$s sh -c 'for p in /sys/class/net/br0/brif/*/state; do echo $p $(cat $p); done'
-done
-```
-
-## Root placement drill
-
-Influence root by bridge priority (when using STP implementations that expose it):
-
-```bash
-# example sysfs / tools depend on stack; concept: make sw1 root
-ip link set br0 type bridge priority 0x1000
-```
-
-On NOS images (SR Linux, etc.), use vendor STP priority knobs—same election idea.
-
-**Predict:** With sw1 root, blocked port is likely on the sw2–sw3 link (common triangle outcome with symmetric costs).
-
-**Verify:** Diagram the tree; mark root ports and blocked port.
-
-## Failure drill: link down on active tree edge
-
-1. Baseline ping
-2. Shut a forwarding uplink
-3. Measure time until ping recovers
-4. Confirm previously blocked port becomes forwarding
-
-```bash
-docker exec clab-l2-loop-sw1 ip link set eth1 down
-# time recovery
-docker exec clab-l2-loop-h2 ping -c 20 10.10.0.3
-docker exec clab-l2-loop-sw1 ip link set eth1 up
-```
-
-Journal convergence feel (RSTP vs classic differs a lot).
-
-## BPDUs and protection concepts (awareness)
-
-| Feature idea | Intent |
-|--------------|--------|
-| BPDU guard | Err-disable access port if BPDU seen |
-| Root guard | Prevent downstream from becoming root |
-| Loop guard | Protect against unidirectional link issues |
-
-You may not implement all in Alpine labs; know the **jobs** so production configs make sense.
-
-## When not to extend L2
-
-| Smell | Prefer |
-|-------|--------|
-| L2 stretched across sites | L3 + overlay if needed |
-| Huge broadcast domain | Segment VLANs + route |
-| STP diameter anxiety | Routed access / leaf-spine |
-
-Spanning tree is a safety net, not an excuse for continent-sized broadcast domains.
-
-## Predict worksheet
-
-Triangle swA–swB–swC, all costs equal, swA root.
-
-1. Which link is most likely blocked?
-2. Host on swB to host on swC: path?
-3. If swA dies, what must happen?
-
-Answers: (1) often B–C; (2) B–A–C; (3) re-election, former blocked may forward, connectivity among survivors if links remain.
-
-## Verification checklist for STP labs
-
-- Never leave an intentional storm lab running unattended
-- Record before/after port states
-- Compare L2 redundancy recovery to L3 ECMP recovery later—feel the difference
-
-## Summary
-
-- L2 loops multiply floods; no frame TTL
-- Spanning tree elects a root and blocks redundant ports
-- Practice triangle labs with STP on; only briefly demo storms
-- Root placement is a design choice
-- Mature designs often push redundancy to L3
-
-Next: **link aggregation**—bundling links for bandwidth and failover without creating an independent loop story (when configured correctly).
-
-> [!TIP]
-> **Practice in the lab workbook**
->
-> [Spanning Tree on cEOS](../09-lab-workbook/05-spanning-tree.md) · [STP Edge Guards](../09-lab-workbook/23-stp-edge-guards.md)
-
-
-## Why a loop is a forwarding problem
-
-Ethernet frames do not carry an IP-style TTL. In a forwarding loop, a flooded broadcast or unknown-unicast frame can circulate and be replicated; source MACs may be learned repeatedly on different ports. High link utilization, MAC movement, and control-plane instability can reinforce each other. Spanning tree prevents a subset of redundant L2 paths from forwarding simultaneously while maintaining a loop-free active topology for its spanning-tree instance.
-
-Bridges exchange BPDUs and elect a root based on bridge identifiers; other bridges choose a root port using path cost and tie-breakers. Port roles and states determine which paths forward. The exact state names and convergence behavior depend on STP variant and platform. A topology change can require MAC relearning, and a link failure is not necessarily invisible during convergence. Edge-port settings are for ports connected to end devices; applying them carelessly to a switch link can undermine loop protection.
-
-In a lab, compare `show spanning-tree` on both switches with a link-down event and with a capture or counter from an actual data flow. A forwarding topology, a stable control-plane view, and end-to-end reachability are related but separate observations.
-
+Software bridges (Docker, libvirt, Open vSwitch, hypervisor vSwitches) often ship with STP disabled by default. Connecting two vSwitches to two physical ports on the same VLAN without LACP or STP creates an immediate broadcast storm. Enable **BUM Storm Control** (capping broadcast/multicast/unknown-unicast to e.g. 5–10% of port bandwidth) on access switch ports as a last-line circuit breaker.

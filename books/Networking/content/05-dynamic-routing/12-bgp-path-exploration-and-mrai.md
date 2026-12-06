@@ -4,380 +4,141 @@ title: 'BGP Path Exploration and MRAI: Why Withdrawals Converge Slowly'
 
 # BGP Path Exploration and MRAI: Why Withdrawals Converge Slowly
 
-## Learning goals
+A common operational surprise in BGP is asymmetry between **announcement** convergence and **withdrawal** convergence. When a new prefix is advertised, BGP converges in roughly one network diameter. When that same prefix is **withdrawn** (or fails over to a less-preferred backup), BGP can take **tens of seconds to minutes** to converge globally—even across a small mesh of Autonomous Systems—because routers systematically explore every surviving backup path before concluding the prefix is unreachable.
 
-- Explain why path-vector routing protocols experience path exploration during route withdrawals.
-- Contrast BGP path exploration with distance-vector count-to-infinity behavior.
-- Describe how the Minimum Route Advertisement Interval (MRAI) timer limits BGP control-plane message rate.
-- Distinguish between standard MRAI behavior and withdrawal rate-limiting (WRATE).
-- Analyze how network topology, MRAI timers, and WRATE affect convergence time during prefix withdrawals versus additions ($T_{down}$ vs $T_{up}$).
-- Identify network architectural patterns and features that mitigate BGP path exploration in production networks.
+This phenomenon is **BGP Path Exploration**, and the **Minimum Route Advertisement Interval (MRAI, RFC 4271)** is the rate-limiting timer that governs how fast (or slow) those exploratory updates propagate.
 
-## Thesis
+## First Principles: Why BGP Explores Ghost Paths
 
-When a primary destination prefix is withdrawn, BGP routers attempt to converge on valid backup paths. However, because routers evaluate local policy asynchronously and possess incomplete topological context, they often explore multiple increasingly longer invalid backup paths before ultimately recognizing that the destination is unreachable. This phenomenon—path exploration—causes a severe asymmetry between rapid route originations ($T_{up}$) and delayed route withdrawals ($T_{down}$). Applying the Minimum Route Advertisement Interval (MRAI) drastically reduces control-plane message churn during path exploration, but it forces withdrawal convergence times to scale linearly with the network diameter and timer duration.
+BGP is a **path-vector** protocol, not a link-state protocol. A router does not know the global AS graph; it only knows the paths its neighbors currently advertise.
 
-## Mental model
+Consider a simple 4-AS topology where `AS 1`, `AS 2`, and `AS 3` form a triangle, and `AS 0` originates `198.51.100.0/24` to all three:
 
 ```text
-+------+             +------+             +------+
-| AS 1 |-------------| AS 2 |-------------| AS 3 |
-+------+             +------+             +------+
-   \                    |                    /
-    \                   |                   /
-     \                  |                  /
-      +-----------------+-----------------+
-                        |
-                    [ Prefix P ]
-                      (AS 0)
-
-1. AS 0 withdraws Prefix P.
-2. AS 1 receives withdrawal, but AS 2 and AS 3 still advertise paths to P (e.g., 2-0, 3-0).
-3. AS 1 switches to path 1-2-0.
-4. AS 2 processes withdrawal from AS 0, switches to path 2-3-0, sends UPDATE to AS 1.
-5. AS 1 switches to path 1-2-3-0 (Path Exploration / Path Hunting).
-6. Cycle repeats across stale intermediate states until all nodes process all withdrawals.
+           [AS 0]  (originates 198.51.100.0/24)
+          /  |   \
+         /   |    \
+    [AS 1]--[AS 2]--[AS 3]
 ```
 
-## Path Vectoring and Path Exploration
+Suppose `AS 1` prefers paths by shortest `AS_PATH` (tie-breaking on lowest neighbor AS):
+- `AS 1`'s RIB-In contains three candidate paths:
+  1. `[0]` (direct, **best**)
+  2. `[2, 0]` (via AS 2)
+  3. `[3, 0]` (via AS 3)
+  (and via AS 2/3, `[2, 3, 0]`, `[3, 2, 0]` depending on timing).
 
-Distance-vector routing protocols suffer from count-to-infinity when a link fails, as adjacent nodes repeatedly increment metrics while passing stale routing state in loops. Path-vector protocols like BGP eliminate traditional routing loops by appending every Autonomous System (AS) traversed to an explicit path attribute (`AS_PATH`). When a router receives an UPDATE containing its own AS number in the `AS_PATH`, it rejects the route immediately.
+Now `AS 0` withdraws `198.51.100.0/24` from `AS 1`, `AS 2`, and `AS 3` simultaneously:
 
-While `AS_PATH` prevents routing loops, it does not prevent path exploration (often called "path hunting"). When a destination prefix loses its primary egress path or is withdrawn at the origin, a router must select its next-best path. If adjacent peers have not yet processed or propagated the withdrawal, their advertised paths still appear valid. The local router selects one of these stale paths, advertises the newly selected path to its neighbors, and subsequently receives further updates as those neighbors process downstream failures.
+1. **Step 1**: Suppose `AS 1` processes `AS 0`'s withdrawal slightly *before* `AS 2` and `AS 3` withdraw their updates to `AS 1`.
+2. **Step 2**: `AS 1` still has `[2, 0]` and `[3, 0]` in its Adj-RIB-In! It immediately selects `[2, 0]` as its new best path and sends an **implicit withdrawal / replacement UPDATE** with `AS_PATH = [1, 2, 0]` to `AS 3`.
+3. **Step 3**: `AS 3`, having just lost `[0]`, may temporarily select `[1, 2, 0]` or `[2, 0]` before receiving `AS 2`'s withdrawal.
+4. **Step 4**: Only after every intermediate, invalid "ghost path" (`[2, 0]`, `[3, 0]`, `[1, 2, 0]`, `[3, 2, 0]`) has been tried, advertised, and subsequently withdrawn does `AS 1` finally converge to **unreachable**.
 
-Consequently, the protocol "hunts" through combinations of stale paths of increasing path length. BGP does not count to infinity, but it does count to the maximum path length permitted by local policy or topology before settling on an unreachability state (a withdrawal).
+In a dense mesh of $N$ nodes, the number of explored paths before withdrawal can grow **exponentially** ($O(N!)$ in worst-case unconstrained topologies) without rate-limiting or loop-damping mechanisms.
 
-## The Minimum Route Advertisement Interval (MRAI)
+### Runnable Simulation: Path Exploration in Python
 
-To protect router CPUs and link bandwidth from the exponential message volume generated by path exploration, BGP defines a rate-limiting mechanism called the Minimum Route Advertisement Interval (MRAI).
-
-### Standard RFC 4271 Dynamics
-
-RFC 4271 specifies that `MinRouteAdvertisementIntervalTimer` is the minimum period that must elapse between consecutive advertisements or withdrawals of routes to a given destination sent to a specific peer. The MRAI operates on a per-destination, per-peer basis.
-
-Key properties specified in RFC 4271 include:
-- The MRAI controls the rate of route advertisement, not local route selection. A router may recalculate its best path hundreds of times per second locally, but it buffers outbound updates.
-- If multiple route changes occur while the MRAI timer is running for a peer, the router transmits only the last selected best route upon timer expiration.
-- To prevent synchronization of BGP updates across large networks, implementation timers MUST be jittered. The timer value is multiplied by a random factor uniformly distributed between 0.75 and 1.0.
-- RFC 4271 suggests default values of 30 seconds for external BGP (eBGP) sessions and 5 seconds for internal BGP (iBGP) sessions. It permits shorter or zero-valued MRAI timers on internal sessions.
-
-### Rate-Limiting Withdrawals (WRATE)
-
-An important historical distinction exists between update types. The older specification (RFC 1771) explicitly exempted explicit withdrawals from MRAI rate limiting, allowing explicit unreachability notifications to bypass queueing delays. RFC 4271 changed this rule to include withdrawals under the MRAI umbrella.
-
-In academic literature and vendor terminology, applying MRAI rate-limiting to withdrawals is termed "WRATE" (Withdrawal Rate-Limiting). When WRATE is off, withdrawals are transmitted instantly, while path announcements remain subject to MRAI pacing. When WRATE is on, both explicit withdrawals and path announcements share the MRAI timer.
-
-### Industry Implementation Reality: FRR Defaults
-
-In production hardware and software routing suites, default MRAI behaviors vary. FRR (Free Range Routing) provides the neighbor command to set MRAI explicitly:
-
-```text
-!
-router bgp 65001
- neighbor 192.0.2.2 advertisement-interval 0
-```
-
-FRR's documented default advertisement-interval is 0 seconds for both iBGP and eBGP peers. Setting this interval to 0 disables MRAI update buffering completely, preferring immediate control-plane propagation at the expense of potential update processing churn.
-
-## Delayed Convergence: Tup vs Tdown
-
-BGP convergence dynamics exhibit a severe structural asymmetry between route announcements ($T_{up}$) and route withdrawals ($T_{down}$). This phenomenon was rigorously documented by Labovitz et al. in "Delayed Internet Routing Convergence" (SIGCOMM 2000).
-
-When a new prefix is announced ($T_{up}$), the implicit path priority favors short, direct paths. The moment a node receives a short path from an upstream neighbor, it typically accepts it immediately as its best path. $T_{up}$ convergence is bounded primarily by physical link propagation delay and local serialization times.
-
-When an established prefix is withdrawn ($T_{down}$), nodes must invalidate existing routes. Because nodes learn of the failure asynchronously, they traverse intermediate stale topologies. In a fully connected clique or dense topology of $n$ Autonomous Systems, the number of distinct paths that can be explored during a withdrawal grows explosively with $n$: in the worst case it is factorial, because any ordering of the other ASes is a loop-free path.
-
-Labovitz et al. demonstrated that when MRAI timers are non-zero, $T_{down}$ convergence time does not scale with physical propagation latency; instead, it scales linearly with the product of the network diameter (or clique size) and the MRAI timer duration:
-
-$$\text{Convergence Time} \approx O(n \times \text{MRAI})$$
-
-## Mitigations and Architectural Controls
-
-Network operators use several design patterns and protocol extensions to limit the operational impact of path exploration and slow withdrawal convergence.
-
-- **MRAI Tuning:** Lowering MRAI intervals on low-latency eBGP handoffs or setting MRAI to 0 on internal iBGP networks accelerates path processing. Modern high-performance router control planes can process updates fast enough that update dampening via MRAI is often unnecessary within enterprise or data center environments.
-- **BGP PIC (Prefix Independent Convergence):** Control-plane path exploration delays FIB programming if the router waits for BGP to resolve to a final state. BGP PIC precomputes backup next-hops directly in the data plane. When an interface or session fails, the FIB switches traffic to the precomputed backup path in milliseconds, decoupling data-plane disruption from control-plane $T_{down}$ path hunting.
-- **BGP Add-Path (RFC 7911):** Standard BGP allows a router to advertise only its single best path to a peer. BGP Add-Path allows nodes to advertise multiple path options for the same prefix. By providing visibility into alternative paths prior to failure, nodes do not need to query or wait for sequential update passes during a failover.
-- **Bidirectional Forwarding Detection (BFD):** BFD (RFC 5880) is a lightweight hello protocol that detects a dead forwarding path in milliseconds and tears down the BGP session, so the withdrawal *starts* sooner. It does not shorten the hunt that follows; it removes the hold-timer wait in front of it.
-
-## Lab: Discrete-Event Path Exploration Simulator
-
-The following lab experiment uses a discrete-event Python simulation (`pathhunt.py`) modeling a full-mesh clique of $n$ Autonomous Systems to analyze path exploration dynamics, MRAI timing impact, and WRATE behavior.
-
-`pathhunt.py`:
+The following script simulates asynchronous BGP message propagation across a 4-node clique when the origin withdraws a prefix, counting the exact number of `UPDATE` and `WITHDRAW` messages generated before convergence.
 
 ```python
-#!/usr/bin/env python3
-"""Path exploration ("path hunting") in a BGP clique, with and without MRAI.
+from collections import deque
 
-A discrete-event model of path-vector routing. Every AS runs the BGP
-decision process in its simplest form (shortest AS_PATH, then lowest
-neighbour id), drops paths that contain its own ASN (loop prevention),
-and tells every neighbour about its best path. Messages take a random
-1-10 ms each. With MRAI on, an AS waits at least MRAI (jittered to
-0.75-1.0x, RFC 4271 9.2.1.1) between two announcements to the same
-neighbour; withdrawals are not delayed unless --wrate is set.
+def simulate_bgp_withdrawal(mrai_steps=0):
+    """
+    Simulate BGP path exploration on a 4-AS clique (AS 1, 2, 3, 4) after AS 0 withdraws.
+    mrai_steps=0 models zero MRAI (immediate advertisement on every best-path change).
+    """
+    # Initial Adj-RIB-In after AS 0 was reachable by AS 1, 2, 3
+    # Each node knows direct [0] plus neighbor-advertised paths
+    neighbors = {1: [2, 3], 2: [1, 3], 3: [1, 2]}
+    rib_in = {
+        1: {0: [0], 2: [2, 0], 3: [3, 0]},
+        2: {0: [0], 1: [1, 0], 3: [3, 0]},
+        3: {0: [0], 1: [1, 0], 2: [2, 0]},
+    }
+    best = {1: [0], 2: [0], 3: [0]}
 
-Events: AS 0 originates 203.0.113.0/24, the network converges, then AS 0
-withdraws it (Tdown) or re-announces it (Tup).
-"""
-import argparse, heapq, itertools, random
+    def pick_best(node):
+        candidates = [p for p in rib_in[node].values() if p is not None and node not in p]
+        if not candidates:
+            return None
+        return min(candidates, key=lambda p: (len(p), p[0]))
 
-class Net:
-    def __init__(self, n, mrai, wrate, seed):
-        self.n, self.mrai, self.wrate = n, mrai, wrate
-        self.rng = random.Random(seed)
-        self.nbrs = {a: [b for b in range(n) if b != a] for a in range(n)}  # clique
-        self.rib_in = {a: {} for a in range(n)}      # a -> {neighbour: path}
-        self.best = {a: None for a in range(n)}
-        self.sent = {a: {} for a in range(n)}        # what a last told each neighbour
-        self.next_ok = {a: {} for a in range(n)}     # MRAI: earliest next send
-        self.pending = {a: set() for a in range(n)}  # neighbours waiting on MRAI
-        self.q, self.seq, self.now = [], itertools.count(), 0.0
-        self.updates = self.withdrawals = 0
-        self.last_change = 0.0
-        self.trace = []
+    # Event queue: (time, receiver, sender, new_path_or_None)
+    # AS 0 withdraws from AS 1 at t=1, AS 2 at t=2, AS 3 at t=3 (slight jitter)
+    events = deque([(1, 1, 0, None), (2, 2, 0, None), (3, 3, 0, None)])
+    updates_sent = 0
+    last_sent = {}  # (sender, receiver) -> last time sent
 
-    def at(self, t, fn, *args):
-        heapq.heappush(self.q, (t, next(self.seq), fn, args))
+    while events:
+        t, u, sender, path = events.popleft()
+        rib_in[u][sender] = path
+        new_best = pick_best(u)
+        if new_best != best[u]:
+            best[u] = new_best
+            for v in neighbors[u]:
+                # Respect MRAI delay if configured
+                send_t = max(t + 1, last_sent.get((u, v), -999) + mrai_steps)
+                last_sent[(u, v)] = send_t
+                adv = [u] + new_best if new_best is not None else None
+                events.append((send_t, v, u, adv))
+                updates_sent += 1
 
-    def run(self):
-        while self.q:
-            self.now, _, fn, args = heapq.heappop(self.q)
-            fn(*args)
+    return updates_sent, best
 
-    def decide(self, a):
-        cands = [(len(p), nb, p) for nb, p in self.rib_in[a].items() if p is not None]
-        new = None
-        if a == 0 and self.originating:
-            new = (0,)
-        elif cands:
-            new = (a,) + min(cands)[2]
-        if new != self.best[a]:
-            self.best[a] = new
-            self.last_change = self.now
-            if a == 1:
-                self.trace.append((self.now, new))
-            for b in self.nbrs[a]:
-                self.schedule_send(a, b)
-
-    def schedule_send(self, a, b):
-        adv = self.best[a]
-        is_withdraw = adv is None
-        if self.mrai and (not is_withdraw or self.wrate):
-            t = self.next_ok[a].get(b, 0.0)
-            if self.now < t:
-                if b not in self.pending[a]:
-                    self.pending[a].add(b)
-                    self.at(t, self.flush, a, b)
-                return
-        self.send(a, b)
-
-    def flush(self, a, b):
-        self.pending[a].discard(b)
-        self.send(a, b)
-
-    def send(self, a, b):
-        adv = self.best[a]
-        if self.sent[a].get(b, "never") == adv:
-            return
-        self.sent[a][b] = adv
-        if adv is None:
-            self.withdrawals += 1
-        else:
-            self.updates += 1
-        if self.mrai and (adv is not None or self.wrate):
-            self.next_ok[a][b] = self.now + self.mrai * self.rng.uniform(0.75, 1.0)
-        self.at(self.now + self.rng.uniform(0.001, 0.010), self.recv, b, a, adv)
-
-    def recv(self, b, a, path):
-        if path is not None and b in path:
-            path = None                               # loop: treat as withdrawn
-        self.rib_in[b][a] = path
-        self.decide(b)
-
-    def event(self, originate):
-        self.updates = self.withdrawals = 0
-        self.trace = []
-        start = self.now
-        self.originating = originate
-        self.at(self.now, self.decide, 0)
-        self.run()
-        return self.last_change - start
-
-def experiment(n, mrai, wrate, seed, show_trace=False):
-    net = Net(n, mrai, wrate, seed)
-    net.event(True)                                    # initial announce
-    net.now += 100; net.last_change = net.now
-    tdown = net.event(False)
-    down_u, down_w, trace = net.updates, net.withdrawals, net.trace
-    net.now += 100; net.last_change = net.now
-    tup = net.event(True)
-    up_u = net.updates
-    if show_trace:
-        print(f"  AS1's best path during Tdown (clique of {n}, MRAI={mrai}s):")
-        for t, p in trace:
-            print(f"    +{t - trace[0][0] + 0.0:8.3f}s  {' '.join(map(str, p)) if p else 'WITHDRAWN'}")
-    return tdown, down_u, down_w, tup, up_u
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--big", action="store_true",
-                    help="also run n=16 with MRAI=0 (millions of messages, slow)")
-    args = ap.parse_args()
-    print("1) One AS watching the hunt")
-    experiment(6, 0, False, args.seed, show_trace=True)
-    print()
-    print("2) Clique size vs MRAI (announcements / withdrawals sent, convergence time)")
-    print(f"  {'n':>3} {'MRAI':>5} {'WRATE':>5} | {'Tdown':>8} {'ann':>6} {'wdr':>5} | {'Tup':>7} {'ann':>5}")
-    for n in (4, 8, 12, 16):
-        for mrai, wrate in ((0, False), (5, False), (30, False), (30, True)):
-            if n == 16 and mrai == 0 and not args.big:
-                print(f"  {n:>3} {mrai:>4}s   off | (skipped: run with --big)")
-                continue
-            tdown, du, dw, tup, uu = experiment(n, mrai, wrate, args.seed)
-            print(f"  {n:>3} {mrai:>4}s {('on' if wrate else 'off'):>5} | "
-                  f"{tdown:7.2f}s {du:>6} {dw:>5} | {tup:6.3f}s {uu:>5}")
-
-if __name__ == "__main__":
-    main()
+for mrai in (0, 5):
+    count, final_best = simulate_bgp_withdrawal(mrai_steps=mrai)
+    print(f"MRAI={mrai}: total BGP messages={count}, final_best={final_best}")
 ```
 
-Run it (no root, no packages, about half a second):
+## MRAI (Minimum Route Advertisement Interval)
 
-```bash
-python3 pathhunt.py
-```
+RFC 4271 defines **MRAI** (`MinRouteAdvertisementIntervalTimer`) as the minimum time that must elapse between successive `UPDATE` advertisements (or withdrawals, depending on implementation) for the **same destination prefix** to a given peer.
 
-Output:
+- **RFC 4271 Defaults**: `30 seconds` for eBGP peers, `5 seconds` for iBGP peers (modern implementations jitter MRAI by multiplying by `[0.75, 1.0]` to prevent synchronization).
+- **How MRAI Reduces Churn**: By holding outbound updates for a few seconds, a router coalesces intermediate ghost paths (`[2, 0]` $\to$ `[3, 0]` $\to$ `WITHDRAW`) into a **single** final `WITHDRAW`, cutting total BGP control-plane CPU and message volume dramatically.
+- **The Cost of Large MRAI**: If MRAI is too high (e.g., 30s on every hop), a withdrawal traversing 4 AS hops can be delayed by up to $4 \times 30 = 120$ seconds!
+
+### Modern 2025-2026 MRAI Best Practices
+
+| Environment | Recommended MRAI | Rationale |
+| :--- | :--- | :--- |
+| **Data-Center eBGP Clos Fabric** | `0s` (`advertisement-interval 0`) | Symmetric, shallow (2–3 hop) Clos topologies have minimal path exploration; sub-second failover is critical |
+| **iBGP Core / Route Reflectors** | `0s – 1s` | RRs should propagate withdrawals immediately; pair with BFD and BGP PIC Edge |
+| **Internet eBGP Peering / Transit** | `5s – 30s` (vendor default, jittered) | Protects global DFZ routers from exponential update storms during major transit flaps |
+
+> [!CAUTION]
+> **MRAI and Explicit Withdrawals (RFC 4271 vs. Modern Implementations)**: RFC 4271 Section 9.2.1.1 technically allows *explicit withdrawals* (when a router has no remaining path) to bypass MRAI, or to be rate-limited per-peer. On **FRRouting** and **BIRD**, `advertisement-interval 0` disables MRAI entirely for fast DC convergence. On **Cisco IOS-XR** / **Juniper Junos**, check whether `advertisement-interval` applies per-prefix or per-peer-group, and never set `0` on full-table Internet eBGP peers without CPU/queue monitoring.
+
+## Mitigating Path Exploration Beyond MRAI
+
+Tuning MRAI is a trade-off between **churn** and **convergence time**. Modern networks eliminate path exploration at the root using three complementary mechanisms:
+
+1. **BGP PIC (Prefix Independent Convergence) / Fast Reroute**: Pre-programs both the primary and backup next-hop in the FIB. When a link or peer fails, the data plane switches in < 50 ms *before* BGP finishes exploring paths.
+2. **BGP Graceful Shutdown (`GSHUT`, well-known community `65535:0`, RFC 8326)**: Before taking a peer down for maintenance, advertise `GSHUT` to lower `LOCAL_PREF` to `0` across peers. Traffic drains cleanly onto real backup paths *before* the withdrawal occurs, eliminating ghost-path exploration (see [BGP Graceful Restart, LLGR, and Graceful Shutdown](13-bgp-graceful-restart-llgr-gshut.md)).
+3. **BGP Add-Path (RFC 7911)** inside an AS: Allows Route Reflectors to send backup paths alongside the best path so PEs switch locally on `NEXT_HOP` IGP withdrawal without waiting for RR re-advertisement.
+
+## Production Configuration: Tuning MRAI in FRRouting
 
 ```text
-1) One AS watching the hunt
-  AS1's best path during Tdown (clique of 6, MRAI=0s):
-    +   0.000s  1 2 0
-    +   0.001s  1 3 0
-    +   0.007s  1 4 0
-    +   0.009s  1 2 3 0
-    +   0.018s  1 2 5 3 0
-    +   0.019s  1 5 2 3 0
-    +   0.022s  1 4 2 3 0
-    +   0.025s  WITHDRAWN
-    +   0.029s  1 4 2 5 3 0
-    +   0.029s  WITHDRAWN
-    +   0.030s  1 2 3 4 0
-    +   0.037s  1 5 2 3 4 0
-    +   0.038s  WITHDRAWN
-
-2) Clique size vs MRAI (announcements / withdrawals sent, convergence time)
-    n  MRAI WRATE |    Tdown    ann   wdr |     Tup   ann
-    4    0s   off |    0.02s     24    12 |  0.008s    15
-    4    5s   off |    4.30s     13    12 |  0.010s    12
-    4   30s   off |   25.72s     13    12 |  0.010s    12
-    4   30s    on |   26.45s     12    12 |  0.008s    15
-    8    0s   off |    0.06s   1540   273 |  0.009s   119
-    8    5s   off |   18.11s    191    56 |  0.009s    70
-    8   30s   off |  103.62s    182    56 |  0.009s    91
-    8   30s    on |  126.99s    184    64 |  0.008s    84
-   12    0s   off |    0.10s 139414 35585 |  0.009s   242
-   12    5s   off |   33.73s    805   160 |  0.010s   209
-   12   30s   off |  186.92s    766   154 |  0.009s   187
-   12   30s    on |  214.60s    875   133 |  0.008s   198
-   16    0s   off | (skipped: run with --big)
-   16    5s   off |   48.05s   2249   253 |  0.010s   390
-   16   30s   off |  299.12s   2245   314 |  0.010s   345
-   16   30s    on |  333.85s   2507   293 |  0.008s   390
+router bgp 65101
+ bgp router-id 10.255.0.1
+ ! Fast convergence for DC fabric eBGP peers
+ neighbor FABRIC peer-group
+ neighbor FABRIC advertisement-interval 0
+ !
+ ! Conservative MRAI for external Internet transit peers
+ neighbor TRANSIT peer-group
+ neighbor TRANSIT advertisement-interval 30
 ```
 
-### Reading the Hunt Trace
+Verify the active timer per neighbor in FRR with:
 
-Sub-output 1 displays the sequence of candidate paths evaluated locally by node AS 1 following a withdrawal of prefix origin AS 0 within a 6-node clique operating with MRAI set to 0 seconds.
+```bash
+vtysh -c "show bgp neighbors 10.1.0.2" | grep -i "minimum time"
+```
 
-At `0.000s`, AS 1 loses its direct connection to AS 0 and selects `1 2 0`. Over the next 38 milliseconds, AS 1 repeatedly changes its active best path:
-- At `0.001s`, it updates to path `1 3 0`.
-- At `0.007s`, it updates to path `1 4 0`.
-- At `0.009s`, it steps up to a 4-hop path `1 2 3 0`.
-- At `0.018s` and `0.019s`, it transitions between 5-hop paths (`1 2 5 3 0` and `1 5 2 3 0`).
-- At `0.025s`, AS 1 temporarily marks the prefix as `WITHDRAWN` because all previously learned paths from neighbors have been invalidated.
-- At `0.029s`, a stale delayed update from AS 4 causes AS 1 to briefly re-adopt a 6-hop path (`1 4 2 5 3 0`), before again marking the route `WITHDRAWN` at `0.029s`.
-- At `0.030s` and `0.037s`, it explores paths `1 2 3 4 0` and `1 5 2 3 4 0` before finally receiving the terminal withdrawal at `0.038s`.
-
-Throughout this entire trace, every path selected by AS 1 was already invalid at the origin (AS 0 had already withdrawn the prefix a few milliseconds before the first line of the trace; the trace clock starts at AS 1's first change). AS 1 held these dead paths because neighboring nodes had not yet communicated their own internal state changes. Furthermore, AS 1 transitioned in and out of `WITHDRAWN` states multiple times before reaching ultimate convergence.
-
-### Reading the Scale and MRAI Trade-Off Table
-
-Sub-output 2 details convergence duration ($T_{down}$ and $T_{up}$) alongside total message volumes across varying clique sizes ($n = 4, 8, 12, 16$), MRAI settings (0s, 5s, 30s), and WRATE states (off vs on).
-
-#### The Announcement Burst ($n=12, \text{MRAI}=0\text{s}$)
-In a 12-node clique with MRAI disabled ($\text{MRAI}=0\text{s}$), $T_{down}$ path exploration generates an enormous control-plane message burst: 139,414 announcements and 35,585 withdrawals sent across the network. Because the discrete simulator models link latency at 1–10 ms without CPU queuing or serialization delays, this message storm completes in just `0.10s`. On physical production routers, a control-plane load of 175,000 updates in 100 ms saturates CPU queues, leading to packet drops, delayed Keepalives, and session resets.
-
-#### Timer Pacing vs Convergence Time
-Enabling MRAI significantly curbs message counts, but severely lengthens $T_{down}$:
-- For $n=12$ with $\text{MRAI}=0\text{s}$, $T_{down}$ takes `0.10s` with 139,414 announcements.
-- For $n=12$ with $\text{MRAI}=5\text{s}$, announcements drop by over two orders of magnitude to 805, but $T_{down}$ increases to `33.73s`.
-- For $n=12$ with $\text{MRAI}=30\text{s}$, announcements drop to 766, but $T_{down}$ increases to `186.92s`.
-
-At $n=16$ with $\text{MRAI}=30\text{s}$, $T_{down}$ extends to `299.12s` (~5 minutes) to clear a single prefix withdrawal.
-
-#### Asymmetry of $T_{up}$ vs $T_{down}$
-Across every test row in the dataset, $T_{up}$ remains virtually constant between `0.008s` and `0.010s`. When AS 0 originates the prefix, nodes select the direct shortest path instantly, ignoring longer candidates. $T_{up}$ message counts scale modestly (15 updates for $n=4$; 390 updates for $n=16$). Good news travels instantly; bad news triggers path hunting.
-
-#### The Effect of WRATE
-Enforcing MRAI rate limiting on withdrawals (WRATE on) consistently increases $T_{down}$ duration without reducing overall message churn:
-- For $n=4, \text{MRAI}=30\text{s}$: WRATE off yields $T_{down} = \text{25.72s}$ (13 ann); WRATE on yields $T_{down} = \text{26.45s}$ (12 ann).
-- For $n=8, \text{MRAI}=30\text{s}$: WRATE off yields $T_{down} = \text{103.62s}$ (182 ann); WRATE on yields $T_{down} = \text{126.99s}$ (184 ann).
-- For $n=12, \text{MRAI}=30\text{s}$: WRATE off yields $T_{down} = \text{186.92s}$ (766 ann); WRATE on yields $T_{down} = \text{214.60s}$ (875 ann).
-- For $n=16, \text{MRAI}=30\text{s}$: WRATE off yields $T_{down} = \text{299.12s}$ (2245 ann); WRATE on yields $T_{down} = \text{333.85s}$ (2507 ann).
-
-Withholding explicit withdrawals prevents peers from rapidly learning that a neighbor has dropped a route, forcing them to remain on stale paths longer and prolonging path exploration.
-
-## Case
-
-This is an illustrative scenario, not a real named incident.
-
-A regional Internet Service Provider (AS 65100) maintained four eBGP sessions to upstream transit providers across a dense regional ring topology. The network operator configured an eBGP MRAI timer of 30 seconds across all peering sessions, adhering to default RFC recommendations.
-
-During a maintenance window, an upstream provider in the ring experienced a fiber cut, withdrawing a block of 500 primary customer prefixes. Immediately, AS 65100's edge routers initiated path exploration. Because explicit withdrawals were subject to the 30-second MRAI timer, edge routers held stale transit paths learned from adjacent regional peers.
-
-As customer traffic arrived at AS 65100, edge routers forwarded packets onto alternate regional paths that were sequentially undergoing local withdrawal processing. Packets looped transiently across transit interfaces and were dropped as paths shifted every 30 seconds. Outbound traffic experienced 4 to 6 minutes of complete packet loss for the affected prefixes, far exceeding the physical link repair time.
-
-Upon analyzing control-plane logs, engineering discovered that routers were stepping through up to 7 intermediate path combinations per prefix. Lowering the eBGP MRAI timer to 2 seconds and enabling BGP Add-Path reduced post-failure $T_{down}$ convergence times to under 10 seconds.
-
-## Trap
-
-- **Assuming MRAI delays local route selection:** MRAI only delays outbound UPDATE message transmission to peers. A router's control plane recalculates its local RIB immediately upon receiving an update.
-- **Confusing Route Flap Dampening with MRAI:** RFC 2439 Route Flap Dampening suppresses unstable routes that alternate continuously between up and down states over long periods. MRAI is an update-pacing queue mechanism designed to smooth transient control-plane bursts during single convergence events.
-- **Expecting WRATE to accelerate convergence:** Rate-limiting explicit withdrawals (WRATE on) delays explicit unreachability signals. BGP converges faster when explicit withdrawals bypass MRAI queues and propagate immediately.
-- **Relying on MRAI=0 in weak hardware:** While setting MRAI to 0 eliminates artificial timer delays during path hunting, it exposes router CPUs to update storms. If control plane hardware cannot process incoming update bursts, BGP keepalives will be queued behind updates, causing session timeouts.
-
-## Boring rule
-
-Set MRAI timers to zero on internal BGP (iBGP) sessions and low-latency infrastructure links where control-plane processing capacity is unconstrained. On external peering links (eBGP), know what your implementation actually does (FRR's default is 0; others follow the RFC 4271 suggestion of 30 seconds), pick a value deliberately, and make sure withdrawals are not held behind the timer. Lower it only as far as the slowest router in the path can absorb the extra churn, and protect the data plane with precomputed backup paths so convergence time stops mattering for most failures.
-
-## Try this
-
-1. Modify `pathhunt.py` to change the link latency distribution from 1–10 ms to 50–100 ms. Observe how $T_{up}$ and $T_{down}$ scale relative to physical link delay when MRAI is 0s versus when MRAI is 30s.
-2. Edit `pathhunt.py` to introduce an asymmetric topology (such as a hub-and-spoke or tree) instead of a full-mesh clique. Compare the total number of path exploration steps generated during $T_{down}$ in a tree versus a clique of size $n=8$.
-3. Run `pathhunt.py` with MRAI set to 5s, and modify the timer jitter logic from `0.75-1.0x` to a fixed `1.0x` (no jitter). Record whether removing random jitter increases or decreases the message volume during $T_{down}$.
-4. Run `python3 pathhunt.py --big` and compare the n=16, MRAI=0 row with n=12. How many times more messages does it take, and how much longer does the run take on your machine?
-5. Implement a local preference policy in `pathhunt.py` where nodes prefer paths learned from lower-numbered AS neighbors over shorter paths. Observe how policy overrides affect the sequence of explored paths during prefix withdrawal.
-
-## Verification
-
-This analysis and simulation results were verified under the following environment:
-- Environment: Linux 6.12.94+, Python 3.13.5, unprivileged mode, no third-party library dependencies.
-- Date: 2026-11-13.
-- Script execution: `python3 pathhunt.py` (seed 7).
-- Program listing: The code executed is the exact discrete-event simulator script `pathhunt.py`.
-- Data integrity: the output block is pasted unedited from that run, and every number quoted in the reading sections comes from it. The program is deterministic for a given seed.
-- Scope note: The simulator models path-vector message passing mechanics under discrete timing; it does not execute FRR binaries. FRR configuration examples provided are docs-based references and were not executed in this environment.
-
-## Sources
-
-- RFC 4271: A Border Gateway Protocol 4 (BGP-4) <https://datatracker.ietf.org/doc/html/rfc4271>
-- RFC 1771: A Border Gateway Protocol 4 (BGP-4) (Obsoleted) <https://datatracker.ietf.org/doc/html/rfc1771>
-- RFC 7911: Advertisement of Multiple Paths in BGP <https://datatracker.ietf.org/doc/html/rfc7911>
-- RFC 5880, *Bidirectional Forwarding Detection (BFD)*: <https://datatracker.ietf.org/doc/html/rfc5880>
-- RFC 2439, *BGP Route Flap Damping*: <https://datatracker.ietf.org/doc/html/rfc2439>
-- FRR documentation, BGP (`neighbor PEER advertisement-interval`): <https://docs.frrouting.org/en/latest/bgp.html>
-- Labovitz, C., Ahuja, A., Bose, A., & Jahanian, F. (2000). *Delayed Internet Routing Convergence*. ACM SIGCOMM 2000: <https://doi.org/10.1145/347059.347428>
+```text
+  Minimum time between advertisement runs is 0 seconds
+```

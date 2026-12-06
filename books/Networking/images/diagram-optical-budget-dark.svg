@@ -1,1 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" role="img" aria-label="Optical link between switch A and switch B: A transmit power minus two dBm, B receive power minus eight dBm, difference six dB"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/></pattern><style>.title{font:700 16px sans-serif;fill:#e8eef5}.label{font:600 14px sans-serif;fill:#e8eef5}.small{font:12px sans-serif;fill:#9aa8b8}.node{fill:#2a3140;stroke:#6b7c90;stroke-width:1.6}.bubble{fill:#332a42;stroke:#8b7aa8}</style></defs><rect width="720" height="250" rx="16" fill="#1c2129"/><rect width="720" height="250" rx="16" fill="url(#g)"/><rect x="8" y="8" width="704" height="234" rx="12" fill="none" stroke="#3a4452"/><text class="title" x="360" y="32" text-anchor="middle">Optical power · one direction</text><path d="M205 115H515" fill="none" stroke="#60a5fa" stroke-width="2"/><path d="M438 109l8 6-8 6" fill="none" stroke="#60a5fa" stroke-width="2"/><rect class="node" x="60" y="85" width="145" height="60" rx="8"/><rect class="node" x="515" y="85" width="145" height="60" rx="8"/><text class="label" x="132" y="120" text-anchor="middle">Switch A</text><text class="label" x="587" y="120" text-anchor="middle">Switch B</text><rect class="bubble" x="73" y="160" width="120" height="25" rx="12"/><text class="small" x="133" y="177" text-anchor="middle">TX −2 dBm</text><rect class="bubble" x="527" y="160" width="120" height="25" rx="12"/><text class="small" x="587" y="177" text-anchor="middle">RX −8 dBm</text><text class="small" x="360" y="98" text-anchor="middle">difference 6 dB</text><text class="small" x="360" y="221" text-anchor="middle">Measure the reverse direction and compare both receiver limits</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" role="img" aria-label="Optical link between switch A and switch B: A transmit power minus two dBm, B receive power minus eight dBm, difference six dB" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="460" rx="16" fill="#1c2129"/>
+<rect width="820" height="460" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="444" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Optical Link Budget &amp; Attenuation</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">One direction of an optical link: Tx power (-2 dBm) minus total attenuation (6 dB) equals Rx power (-8 dBm)</text>
+<path d="M 204 186 H 616" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="261.0" y="125.0" width="298" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="410" y="144.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Single-Mode Fiber (SMF) · Patch Panels</text>
+<text x="410" y="158.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Total Attenuation = 6.0 dB</text>
+<rect x="314" y="178" width="12" height="16" rx="2" fill="#2a3140" stroke="#fbbf24" stroke-width="1.4"/>
+<rect x="494" y="178" width="12" height="16" rx="2" fill="#2a3140" stroke="#fbbf24" stroke-width="1.4"/>
+<rect x="48" y="150" width="156" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="58" y="160" width="136" height="14" rx="3" fill="#363d4a"/>
+<circle cx="66" cy="167" r="2.5" fill="#4ade80"/>
+<circle cx="75" cy="167" r="2.5" fill="#60a5fa"/>
+<rect x="60.0" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="82.3" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="104.7" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="127.0" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="149.3" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="171.7" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="126.0" y="238" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch A (Tx)</text>
+<text x="126.0" y="253" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">DOM Tx: -2.0 dBm</text>
+<rect x="616" y="150" width="156" height="72" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="626" y="160" width="136" height="14" rx="3" fill="#363d4a"/>
+<circle cx="634" cy="167" r="2.5" fill="#4ade80"/>
+<circle cx="643" cy="167" r="2.5" fill="#4ade80"/>
+<rect x="628.0" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="650.3" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="672.7" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="695.0" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="717.3" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="739.7" y="182" width="20.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="694.0" y="238" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Switch B (Rx)</text>
+<text x="694.0" y="253" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">DOM Rx: -8.0 dBm</text>
+<rect x="96" y="286" width="628" height="96" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.4"/>
+<text x="410" y="312" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Link Budget Math (SFF-8472 / CMIS DOM)</text>
+<text x="410" y="336" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="#60a5fa">Tx (-2.0 dBm)  -  Rx (-8.0 dBm)  =  6.0 dB Insertion Loss</text>
+<text x="410" y="360" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">If Rx sensitivity is -14.0 dBm, remaining optical link margin is 6.0 dB</text>
+<text x="410.0" y="442" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">Absolute optical power is expressed in dBm; fiber loss and link margin are relative differences in dB</text>
+</svg>

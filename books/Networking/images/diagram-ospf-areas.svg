@@ -1,39 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 520" role="img" color-scheme="light" aria-label="OSPF area 0 between core routers and area 1 on a stub distribution router">
-  <defs>
-    <pattern id="grid-lab" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .block { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-dasharray: 6 4; }
-    </style>
-  </defs>
-  <rect width="840" height="520" rx="16" fill="#eef2f7"/>
-  <rect width="840" height="520" rx="16" fill="url(#grid-lab)"/>
-  <rect x="8" y="8" width="824" height="504" rx="12" fill="none" stroke="#d0d9e4"/>
-  <text x="420" y="34" text-anchor="middle" class="title">OSPF area 0 and area 1</text>
-  <text x="420" y="52" text-anchor="middle" class="muted">ABR sits on both areas</text>
-  <path class="link" d="M240,220 L330,220"/>
-  <path class="link" d="M510,220 L600,220"/>
-  <rect x="60" y="180" width="180" height="80" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="72" y="192" width="156" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="150.0" y="218" text-anchor="middle" class="label">r-frr</text>
-  <text x="150.0" y="234" text-anchor="middle" class="muted">area 0</text>
-  <rect x="330" y="180" width="180" height="80" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="342" y="192" width="156" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="420.0" y="218" text-anchor="middle" class="label">r-ceos</text>
-  <text x="420.0" y="234" text-anchor="middle" class="muted">ABR</text>
-  <rect x="600" y="180" width="180" height="80" rx="10" fill="#f7fafc" stroke="#7d8fa3" stroke-width="1.6"/>
-  <rect x="612" y="192" width="156" height="8" rx="2" fill="#dfe7f0"/>
-  <text x="690.0" y="218" text-anchor="middle" class="label">r-srl</text>
-  <text x="690.0" y="234" text-anchor="middle" class="muted">area 1</text>
-  <rect x="250" y="150" width="80" height="28" rx="8" fill="#ebe0f4" stroke="#b39bc9"/>
-  <text x="290.0" y="168" text-anchor="middle" class="mono">area 0</text>
-  <rect x="520" y="150" width="80" height="28" rx="8" fill="#ebe0f4" stroke="#b39bc9"/>
-  <text x="560.0" y="168" text-anchor="middle" class="mono">area 1</text>
-  <text x="420" y="500" text-anchor="middle" class="muted">Cost on the area 0 link is the failover drill</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 470" role="img" aria-label="OSPF area 0 between core routers and area 1 on a stub distribution router" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="470" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="470" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="454" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Multi-Area OSPF with ABR &amp; BFD</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">FRR in Area 0, Arista cEOS as Area Border Router (ABR), and Nokia SR Linux in Area 1 with BFD on Area 0</text>
+<rect x="38" y="84" width="372" height="296" rx="12" fill="none" stroke="#3b82c4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="200" y="106" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#3b82c4">OSPF Area 0 (Backbone)</text>
+<rect x="410" y="84" width="372" height="296" rx="12" fill="none" stroke="#2f855a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="620" y="106" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#2f855a">OSPF Area 1</text>
+<path d="M 204 218 H 346" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="194.5" y="133.0" width="161" height="46" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="275" y="152.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Area 0 · BFD</text>
+<text x="275" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Fast failure detect</text>
+<path d="M 474 218 H 616" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="468.0" y="133.0" width="154" height="46" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="545" y="152.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Area 1</text>
+<text x="545" y="166.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">Type 3 Summary LSA</text>
+<rect x="76" y="180" width="128" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="140.0" cy="217.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 128.0 217.0 H 152.0 M 140.0 205.0 V 229.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="90" cy="192" r="2.2" fill="#22c55e"/>
+<circle cx="98" cy="192" r="2.2" fill="#3b82f6"/>
+<text x="140.0" y="270" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">FRR (r1)</text>
+<text x="140.0" y="285" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Area 0 · RID 10.0.0.1</text>
+<rect x="346" y="180" width="128" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="217.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 398.0 217.0 H 422.0 M 410.0 205.0 V 229.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="360" cy="192" r="2.2" fill="#22c55e"/>
+<circle cx="368" cy="192" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="270" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">cEOS (ABR)</text>
+<text x="410.0" y="285" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Area 0 + Area 1</text>
+<rect x="616" y="180" width="128" height="74" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="680.0" cy="217.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 668.0 217.0 H 692.0 M 680.0 205.0 V 229.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="630" cy="192" r="2.2" fill="#22c55e"/>
+<circle cx="638" cy="192" r="2.2" fill="#3b82f6"/>
+<text x="680.0" y="270" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">SR Linux (r3)</text>
+<text x="680.0" y="285" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Area 1 · RID 10.0.0.3</text>
+<text x="410.0" y="452" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">cEOS bridges Area 0 and Area 1 as ABR; BFD on Area 0 detects link loss in milliseconds</text>
 </svg>

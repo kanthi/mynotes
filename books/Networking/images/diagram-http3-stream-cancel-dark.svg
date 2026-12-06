@@ -1,83 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" role="img" color-scheme="dark" aria-label="Client cancel path: browser to edge proxy to origin, comparing HTTP/1.1 TCP close, HTTP/2 RST_STREAM CANCEL, and HTTP/3 STOP_SENDING plus RESET_STREAM">
-  <defs>
-    <pattern id="grid-h3c" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .canvas { fill: #1c2129; }
-      .frame { fill: none; stroke: #3a4452; stroke-width: 1.4; }
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #c5d0dc; }
-      .link { fill: none; stroke: #60a5fa; stroke-width: 2; stroke-linecap: round; }
-      .node { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.6; }
-      .slot { fill: #363d4a; }
-      .bubble { fill: #332a42; stroke: #8b7aa8; stroke-width: 1.4; }
-      .row { fill: #2a3140; stroke: #6b7c90; stroke-width: 1.4; }
-    </style>
-  </defs>
-  <rect width="720" height="500" rx="16" class="canvas"/>
-  <rect width="720" height="500" rx="16" fill="url(#grid-h3c)"/>
-  <rect x="8" y="8" width="704" height="484" rx="12" class="frame"/>
-
-  <text x="360" y="32" text-anchor="middle" class="title">Client cancel · one request, three transports</text>
-  <text x="360" y="48" text-anchor="middle" class="muted">Edge must propagate immediately · log 499 · leave the multiplexed connection up</text>
-
-  <!-- nodes -->
-  <path class="link" d="M170,118 H270"/>
-  <path class="link" d="M450,118 H550"/>
-
-  <rect x="40" y="72" width="130" height="64" rx="12" class="node"/>
-  <rect x="52" y="84" width="106" height="10" rx="2" class="slot"/>
-  <rect x="52" y="100" width="106" height="10" rx="2" class="slot"/>
-  <rect x="52" y="116" width="106" height="10" rx="2" class="slot"/>
-  <text x="105" y="154" text-anchor="middle" class="label">Client</text>
-  <text x="105" y="170" text-anchor="middle" class="mono">browser / SDK</text>
-
-  <rect x="295" y="72" width="130" height="64" rx="12" class="node"/>
-  <rect x="307" y="84" width="106" height="10" rx="2" class="slot"/>
-  <rect x="307" y="100" width="106" height="10" rx="2" class="slot"/>
-  <rect x="307" y="116" width="106" height="10" rx="2" class="slot"/>
-  <text x="360" y="154" text-anchor="middle" class="label">Edge proxy</text>
-  <text x="360" y="170" text-anchor="middle" class="mono">log 499 · stop origin</text>
-
-  <rect x="550" y="72" width="130" height="64" rx="12" class="node"/>
-  <rect x="562" y="84" width="106" height="10" rx="2" class="slot"/>
-  <rect x="562" y="100" width="106" height="10" rx="2" class="slot"/>
-  <rect x="562" y="116" width="106" height="10" rx="2" class="slot"/>
-  <text x="615" y="154" text-anchor="middle" class="label">Origin</text>
-  <text x="615" y="170" text-anchor="middle" class="mono">cancel-safe handler</text>
-
-  <rect x="200" y="100" width="70" height="22" rx="11" class="bubble"/>
-  <text x="235" y="115" text-anchor="middle" class="mono">downstream</text>
-  <rect x="450" y="100" width="70" height="22" rx="11" class="bubble"/>
-  <text x="485" y="115" text-anchor="middle" class="mono">upstream</text>
-
-  <!-- protocol rows -->
-  <rect x="28" y="196" width="664" height="78" rx="10" class="row"/>
-  <text x="48" y="218" class="label">HTTP/1.1</text>
-  <text x="48" y="236" class="mono">TCP FIN / RST</text>
-  <text x="220" y="218" class="muted">No per-request abort. Closing the socket is the signal.</text>
-  <text x="220" y="236" class="muted">Keep-alive and pipelining die with the connection.</text>
-  <text x="220" y="254" class="muted">Origin sees EOF / ECONNRESET on the accepted socket.</text>
-
-  <rect x="28" y="286" width="664" height="78" rx="10" class="row"/>
-  <text x="48" y="308" class="label">HTTP/2</text>
-  <text x="48" y="326" class="mono">RST_STREAM</text>
-  <text x="48" y="342" class="mono">CANCEL 0x08</text>
-  <text x="220" y="308" class="muted">One frame closes both directions of one stream.</text>
-  <text x="220" y="326" class="muted">The TCP+TLS connection and sibling streams stay up.</text>
-  <text x="220" y="344" class="muted">Edge maps CANCEL → origin RST_STREAM and logs 499.</text>
-
-  <rect x="28" y="376" width="664" height="96" rx="10" class="row"/>
-  <text x="48" y="398" class="label">HTTP/3</text>
-  <text x="48" y="416" class="mono">STOP_SENDING 0x05</text>
-  <text x="48" y="432" class="mono">RESET_STREAM 0x04</text>
-  <text x="48" y="448" class="mono">H3_REQUEST_CANCELLED</text>
-  <text x="48" y="464" class="mono">0x010c</text>
-  <text x="220" y="398" class="muted">Send and receive sides are independent (RFC 9000 §3).</text>
-  <text x="220" y="416" class="muted">Client STOP_SENDING; peer MUST RESET_STREAM (RFC 9000 §3.5).</text>
-  <text x="220" y="434" class="muted">QUIC connection stays up; other request streams keep going.</text>
-  <text x="220" y="452" class="muted">Edge STOP_SENDING the origin stream now — do not wait for 200.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Client cancel path: browser to edge proxy to origin, comparing HTTP/1.1 TCP close, HTTP/2 RST_STREAM CANCEL, and HTTP/3 STOP_SENDING plus RESET_STREAM" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">HTTP/3 Stream Cancellation vs. HTTP/1.1 &amp; HTTP/2</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Abort signal path from client through edge proxy to origin without killing sibling streams</text>
+<path d="M 198 106 H 335" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="210.5" y="68.0" width="111" height="32" rx="8" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="266" y="87.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Client Abort</text>
+<path d="M 485 106 H 622" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="483.0" y="68.0" width="140" height="32" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="553" y="87.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">Propagate Cancel</text>
+<rect x="48" y="74" width="150" height="64" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<path d="M 48 92 L 48 83 Q 48 74 57 74 L 189 74 Q 198 74 198 83 L 198 92 Z" fill="#363d4a"/>
+<line x1="48" y1="92" x2="198" y2="92" stroke="#475569" stroke-width="0.9"/>
+<circle cx="60" cy="83" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="70" cy="83" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="80" cy="83" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="58" y="108" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">AbortController</text>
+<text x="58" y="123" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#c5d0dc">.abort() req #4</text>
+<text x="123.0" y="154" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Client / Browser</text>
+<text x="123.0" y="169" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Cancels Request #4</text>
+<rect x="335" y="76" width="150" height="62" rx="9" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="345" y="86" width="130" height="14" rx="3" fill="#363d4a"/>
+<circle cx="353" cy="93" r="2.5" fill="#4ade80"/>
+<circle cx="362" cy="93" r="2.5" fill="#fbbf24"/>
+<rect x="347.0" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="368.3" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="389.7" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="411.0" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="432.3" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<rect x="453.7" y="108" width="19.3" height="18" rx="2" fill="#363d4a" stroke="#475569" stroke-width="0.9"/>
+<text x="410.0" y="154" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Edge Proxy</text>
+<text x="410.0" y="169" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Logs 499 · Translates</text>
+<rect x="622" y="74" width="150" height="64" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="634" y="85" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="639" y1="88" x2="639" y2="94" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="88" x2="644" y2="94" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="649" y1="88" x2="649" y2="94" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="654" y1="88" x2="654" y2="94" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="664" y="87.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="754" cy="91" r="2.3" fill="#4ade80"/>
+<rect x="634" y="103" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="639" y1="106" x2="639" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="106" x2="644" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="649" y1="106" x2="649" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="654" y1="106" x2="654" y2="112" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="664" y="105.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="754" cy="109" r="2.3" fill="#60a5fa"/>
+<rect x="634" y="121" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="639" y1="124" x2="639" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="644" y1="124" x2="644" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="649" y1="124" x2="649" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="654" y1="124" x2="654" y2="130" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="664" y="123.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="754" cy="127" r="2.3" fill="#4ade80"/>
+<text x="697.0" y="154" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">Origin Handler</text>
+<text x="697.0" y="169" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">Stops work on #4</text>
+<rect x="44" y="192" width="732" height="70" rx="10" fill="#2a3140" stroke="#a85b67" stroke-width="1.5"/>
+<rect x="58" y="181" width="161" height="22" rx="5" fill="#3d2026" stroke="#a85b67" stroke-width="1.2"/>
+<text x="138.5" y="195.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">HTTP/1.1 (RFC 9112)</text>
+<text x="66" y="222" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Close Entire TCP Connection (FIN or RST)</text>
+<text x="66" y="240" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Origin sees: read() == 0 / ECONNRESET</text>
+<text x="66" y="259" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Scope: whole connection — no multiplexed siblings; next request pays full TCP + TLS handshake.</text>
+<rect x="44" y="276" width="732" height="70" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="58" y="265" width="147" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="131.5" y="279.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">HTTP/2 (RFC 9113)</text>
+<text x="66" y="306" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">RST_STREAM with Error Code CANCEL (0x08)</text>
+<text x="66" y="324" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Origin sees: StreamReset(stream_id=4)</text>
+<text x="66" y="343" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Scope: one bidirectional stream — sibling requests on the same TCP connection keep running.</text>
+<rect x="44" y="360" width="732" height="70" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="58" y="349" width="197" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="156.5" y="363.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">HTTP/3 / QUIC (RFC 9114)</text>
+<text x="66" y="390" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">STOP_SENDING + RESET_STREAM (H3_REQUEST_CANCELLED 0x010c)</text>
+<text x="66" y="408" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">Origin sees: StopSendingReceived / StreamReset</text>
+<text x="66" y="427" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Scope: send &amp; receive halves independently — sibling QUIC streams stay unaffected; proxy logs 499.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">QUIC decouples per-stream cancellation from connection state so one aborted request never drops siblings</text>
 </svg>

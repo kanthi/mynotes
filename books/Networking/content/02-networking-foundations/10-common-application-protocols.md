@@ -4,148 +4,80 @@ title: Common Application Protocols
 
 # Common Application Protocols
 
-Application protocols give **meaning** to payloads. Operators still need a working vocabulary: DNS, DHCP, HTTP, SSH, and TLS appear in almost every network design.
+Application-layer protocols sit above TCP, UDP, or QUIC and define message framing, semantics, session negotiation, and error codes. In production troubleshooting, almost every "network outage" is a failure at one of four boundaries: name resolution (DNS), time synchronization (NTP), dynamic host configuration (DHCP), or encrypted session setup and framing (TLS and HTTP/1.1–3).
 
-## Learning goals
+## Protocol Landscape and Transport Mapping
 
-- Place common apps on TCP/UDP and well-known ports
-- Describe DNS resolution flow at a high level
-- Describe DHCP DORA and where relays fit
-- Separate HTTP from TLS and from TCP failures
-- Know what SSH needs from the network
+| Protocol | Default Port(s) | Transport | Primary Role | Modern Security Baseline |
+| --- | --- | --- | --- | --- |
+| **DNS** | `53`, `853`, `443` | UDP / TCP / QUIC | Name-to-record resolution | DNSSEC validation + DoT/DoH/DoQ |
+| **HTTP/1.1 & HTTP/2** | `80`, `443` | TCP (+ TLS 1.3) | Request/response RPC and web delivery | HTTPS mandatory; ALPN `h2` |
+| **HTTP/3** | `443` | UDP (QUIC) | Multiplexed streams without TCP HoL blocking | QUIC v1 (RFC 9000) + TLS 1.3 built-in |
+| **TLS 1.3** | Wrapped | TCP (or inside QUIC) | Confidentiality, integrity, server/client auth | `TLS_AES_128_GCM_SHA256`, `X25519` / `X25519MLKEM768` |
+| **SSH** | `22` | TCP | Encrypted shell, port forwarding, SFTP | Ed25519 keys, certificate auth, FIDO2 (`sk-*`) |
+| **DHCPv4 / DHCPv6** | `67/68`, `546/547` | UDP | Address, gateway, DNS, and option provisioning | DHCP snooping, IPv6 RA Guard |
+| **NTP / NTS** | `123` (`4460` NTS-KE) | UDP (TCP for NTS-KE) | Monotonic clock & wall-clock synchronization | Network Time Security (RFC 8915) |
+| **gRPC** | `443` (typical) | HTTP/2 (TCP) | Strongly typed microservice RPC | mTLS + HTTP/2 flow control & deadlines |
 
-## Map (operator cheat sheet)
+## DNS: UDP Fast Path, TCP Fallback, and EDNS0
 
-| Protocol | Transport | Port(s) | Role |
-|----------|-----------|---------|------|
-| DNS | UDP/TCP | 53 | Name → address (and more) |
-| DHCP | UDP | 67/68 | IPv4 host config |
-| DHCPv6 | UDP | 546/547 | IPv6 host config |
-| HTTP | TCP | 80 | Web (cleartext) |
-| HTTPS | TCP or UDP | 443 | HTTP/1.1 or HTTP/2 over TLS/TCP, or HTTP/3 over QUIC/UDP |
-| SSH | TCP | 22 | Secure shell / SFTP |
-| NTP | UDP | 123 | Time |
-| BGP | TCP | 179 | Routing (control plane app) |
-| SNMP | UDP | 161/162 | Legacy management |
+Classic DNS sends a single query in a UDP datagram to port `53` and expects a single response. Historically limited to 512 bytes, **EDNS0** (RFC 6891) advertises a larger UDP payload size (typically `1232` bytes in modern resolvers to avoid IP fragmentation on 1280+ byte paths).
 
-## DNS
-
-### Roles
-
-| Role | Function |
-|------|----------|
-| Stub resolver | On the host; asks a recursive resolver |
-| Recursive resolver | Walks the tree for the answer |
-| Authoritative server | Holds zone data |
-
-### Query types (common)
-
-| Type | Meaning |
-|------|---------|
-| A | IPv4 address |
-| AAAA | IPv6 address |
-| CNAME | Alias |
-| MX / TXT / SRV | Mail, text, services |
+When a response exceeds the advertised EDNS0 UDP buffer (for example, large DNSSEC `RRSIG` chains or many `TXT` records), the server sets the **TC (Truncated)** bit (`flags: tc`) in the UDP reply, and the client immediately retries over **TCP port 53**.
 
 ```bash
-# Linux lab host examples
-getent hosts example.com
-# if dig/nslookup installed:
-# dig +short A example.com
-# dig +short AAAA example.com
+# Query with dig showing EDNS0 UDP size, DNSSEC flags, and RTT
+dig +dnssec +edns=0 example.com A
+
+# Force TCP to verify port 53/TCP is not firewalled
+dig +tcp example.com A
 ```
 
-### Failure patterns
+> [!WARNING]
+> Firewalls that allow `53/UDP` but drop `53/TCP` pass basic `dig` tests while silently breaking DNSSEC validation, large `TXT` SPF records, and zone transfers (`AXFR`). Always permit both `53/UDP` and `53/TCP` to resolvers, or use encrypted DNS transports (see [Encrypted DNS: DoT, DoH and Discovering Them](13-encrypted-dns-doh-dot.md)).
 
-| Symptom | Check |
-|---------|--------|
-| Names fail, IPs work | DNS config, UDP/53 filters, resolver reachability |
-| Slow apps | Timeouts to dead resolvers |
-| Wrong address | Cache, split DNS, hosts file |
+## TLS 1.3 and ALPN Negotiation
 
-## DHCP (IPv4)
+TLS 1.3 (RFC 8446) reduces handshake latency to **1-RTT** (and optional **0-RTT** early data for idempotent requests) by combining key-share negotiation (`X25519`, and increasingly hybrid post-quantum `X25519MLKEM768`) into the initial `ClientHello`. Two extensions in `ClientHello` govern modern routing and reverse proxies:
 
-**DORA:** Discover → Offer → Request → Ack
+- **SNI (Server Name Indication)**: Plaintext hostname in `ClientHello` (unless encrypted via **ECH**, Encrypted Client Hello) allowing a single IP:443 listener to select the right certificate.
+- **ALPN (Application-Layer Protocol Negotiation)**: Client proposes supported application protocols (`h2`, `http/1.1`, `doq`, `dot`), and the server selects one in `ServerHello` without an extra round trip.
 
-- Client uses broadcasts initially (needs L2 reachability to server or **relay**)
-- Server assigns IP, mask, gateway, DNS, lease time
-
-```text
-Client --L2 domain-- DHCP server
-Client --L2-- Relay --L3-- DHCP server
-```
-
-Edge designs with helpers/relays: later Edge & services part.
-
-## HTTP and HTTPS
-
-```
-HTTP:  App ──TCP:80── Server
-HTTPS: App ──TCP:443── TLS ── HTTP ── Server
-```
-
-| Failure | Layer to inspect |
-|---------|------------------|
-| TCP SYN timeout | Path, ACL, listen socket |
-| TCP up, TLS error | Certificates, SNI, protocol mismatch |
-| TLS up, HTTP 5xx | Application |
+Inspect certificate chain, TLS version, cipher, and ALPN live with `openssl`:
 
 ```bash
-curl -v http://192.0.2.10/
-curl -vk https://192.0.2.10/
+openssl s_client -connect example.com:443 -servername example.com -alpn h2,http/1.1 </dev/null 2>/dev/null \
+  | grep -E 'Protocol|Cipher|ALPN|Verify return code'
 ```
 
-Follow [a URL to its web response](15-from-a-url-to-a-web-response.md) for an annotated exchange and a loopback exercise that shows which fields actually reach the server.
+## HTTP/1.1, HTTP/2, and HTTP/3 Framing
 
-## SSH
+- **HTTP/1.1** (RFC 9112): Text-based headers and body framing (`Content-Length` or `Transfer-Encoding: chunked`). Concurrent requests require multiple TCP connections (typically 6 per origin in browsers), causing connection-setup overhead and head-of-line (HoL) blocking per socket.
+- **HTTP/2** (RFC 9113): Binary framing over a **single TCP connection**. Independent bidirectional **streams** multiplex concurrently, with **HPACK** header compression. However, because all streams share one TCP byte stream, a single lost TCP packet stalls *every* HTTP/2 stream until retransmitted (TCP HoL blocking).
+- **HTTP/3** (RFC 9114): Runs over **QUIC** (UDP/443). Each HTTP/3 stream maps to an independent QUIC stream, so packet loss on stream A does not stall stream B. QUIC also supports **connection migration** via Connection IDs (CIDs), keeping sessions alive when a mobile client switches between Wi-Fi and 5G.
 
-- TCP/22 (by default)
-- Needs bidirectional path and allowed security policy
-- Used heavily for lab and production management
+Verify protocol negotiation and timing breakdown with `curl`:
 
 ```bash
-ssh user@192.0.2.10
-ss -tlnp | grep 22
+# Test HTTP/2 and HTTP/3 with detailed phase timings
+curl -sS -o /dev/null --http2 -w 'proto=%{http_version} dns=%{time_namelookup}s tcp=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s\n' https://example.com/
 ```
 
-## TLS in one paragraph
+> [!NOTE]
+> In corporate or cloud environments that block UDP/443, `curl --http3` or browsers attempting QUIC fall back to HTTP/2 over TCP/443 via **Happy Eyeballs** / `Alt-Svc` racing. If `Alt-Svc` advertises `h3=":443"` and UDP/443 is rate-limited rather than cleanly rejected, clients experience brief connection-establishment stalls before falling back to TCP.
 
-TLS provides encryption and authentication **above** TCP (classically). Network engineers care when: MTU/PMTUD breaks large records, middleboxes interfere, or certificates expire. Crypto suite deep-dives are optional here.
+## NTP and DHCP Operational Pitfalls
 
-## NTP and time
+- **NTP / Chrony (`123/UDP`)**: Distributed consensus, TLS certificate validity checks, Kerberos, and log correlation all depend on synchronized clocks. Modern Linux distributions use `chrony` rather than legacy `ntpd` because `chrony` slews clocks smoothly across intermittent links and supports **NTS (Network Time Security)** on TCP `4460` + UDP `123`. Check sync health with `chronyc tracking` and `chronyc sources -v`.
+- **DHCPv4 (`67/68 UDP`)**: Operates before the client has an IP address using L2/L3 broadcast (`0.0.0.0` → `255.255.255.255`) for `DISCOVER`/`OFFER`/`REQUEST`/`ACK` (DORA). Across routed VLANs, a **DHCP relay** (`dhcrelay` / switch `ip helper-address`) converts broadcasts into unicast packets to the central DHCP server with `giaddr` set to the client subnet's gateway IP.
 
-Broken time breaks auth (Kerberos, cert validation) and log correlation. Lab VMs often need chrony/ntp or host sync.
+## Failure Modes and Triage Checklist
 
-## Lab sketch
+| Symptom | Likely Protocol / Layer Failure | Verification Command |
+| --- | --- | --- |
+| `curl` hangs at `time_namelookup` | UDP/53 blocked, stale `/etc/resolv.conf`, or EDNS0/TCP fallback blocked | `dig +tcp @<resolver> example.com` |
+| TLS handshake fails with `alert handshake_failure` or wrong cert | Missing/mismatched SNI, TLS 1.2/1.3 mismatch, or ALPN mismatch | `openssl s_client -connect host:443 -servername host` |
+| HTTP/2 throughput collapses on lossy WAN | Single-TCP-connection HoL blocking | Compare `curl --http2` vs `curl --http3` |
+| TLS certificates rejected as "not yet valid" | Clock skew / `chronyd` unreachable on UDP/123 | `chronyc tracking` |
 
-1. DNS: break `/etc/resolv.conf`; compare `ping` by name vs by IP
-2. HTTP: capture TCP/80 three-way + first GET
-3. SSH: confirm LISTEN on 22; ACL drop and observe client timeout
-
-## A name-to-response walkthrough
-
-A name such as `www.example.com` is not an IP address. A resolver checks its configured sources and caches, then may ask a recursive DNS server. That server follows delegation from the root toward authoritative servers as necessary; cached answers can avoid repeated queries. A DNS record's TTL limits how long it may be cached, but caches and clients can have their own behavior. A DNS answer can contain multiple IPv4 and IPv6 addresses; the client decides which connection attempts to make.
-
-For an HTTPS request the client selects an address, establishes a transport connection, negotiates TLS, verifies the server certificate against its trust configuration and the requested name, and then exchanges HTTP messages. HTTP/3 uses QUIC over UDP rather than a TCP connection. Name resolution success does not prove connectivity, a TCP handshake does not prove certificate validity, and a valid TLS connection does not prove an application returns the desired response.
-
-A practical sequence is `getent ahosts example.com`, `ip route get <address>`, and `curl -v https://example.com/`. Record what each step proves. `curl` may use proxies or local configuration; its verbose output helps identify the endpoint actually contacted. DNS queries may use UDP or TCP; avoid treating port 53 or UDP as a universal description of every resolver path.
-
-
-## DNS answers, delegation, and caching
-
-A **recursive resolver** takes responsibility for finding an answer on a client's behalf; an **authoritative server** answers for data in a zone it serves. Delegation connects the hierarchy: a parent supplies information about a child zone's authoritative servers, and the resolver can then query them. A zone is an administrative portion of the name hierarchy; it is not necessarily identical to a domain name and all descendants, because children can be delegated separately.
-
-`A` and `AAAA` records carry IPv4 and IPv6 addresses; `CNAME` indicates an alias; `NS` identifies name servers; `SOA` describes zone authority and parameters; `MX` identifies mail exchangers. A resolver may answer from cache, so a repeated query is not proof that the authoritative server was contacted again. A record's TTL is a caching lifetime, not a guarantee that every client observes an update at exactly the same instant.
-
-A response of **NXDOMAIN** indicates that the queried name does not exist according to the answering authority, subject to aliases and resolver behavior. A **NODATA** answer means the name exists but the requested record type is absent. **SERVFAIL** signals a resolution failure, not that the name does not exist. Negative answers can also be cached: creating a record after a cached negative response may not make every resolver show it immediately. See [RFC 2308](https://www.rfc-editor.org/rfc/rfc2308.html).
-
-**Investigate:** compare `dig example.com A` and `dig example.com AAAA`; inspect the response code, answer section, TTL, and server. For a lab zone, query the recursive resolver and authoritative server separately with `dig @<server> <name> <type>`. A direct authoritative answer and a cached recursive answer can legitimately differ during a change. Use only lab-controlled names when intentionally creating or removing records.
-
-
-## Checkpoint
-
-User says “the network is down” but `ping` by IP works and `curl` by name fails. List the top three protocol checks in order.
-
-## Next
-
-- [Host Forwarding and Routing Intro](11-host-forwarding-and-routing-intro.md)
+See [From a URL to a Web Response](15-from-a-url-to-a-web-response.md) for an end-to-end packet trace combining DNS, TCP, TLS, and HTTP, and [Transport: TCP and UDP](09-transport-tcp-udp.md) for Layer 4 queue and congestion mechanics.

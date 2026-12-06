@@ -4,290 +4,149 @@ title: Overlay Lab
 
 # Overlay Lab
 
-This chapter is a **portfolio lab**: build a small multi-site / multi-leaf overlay on free tools, break it on purpose, and prove each plane. Choose track A (GRE sites), track B (VXLAN static), or track C (EVPN if your FRR/SR Linux build supports it). Mid-2026 defaults: Containerlab + FRR + Alpine.
-
-## Learning goals
-
-By the end of this chapter you can:
-
-- Deliver one complete overlay lab folder that rebuilds from git
-- Show captures proving encapsulation
-- Run a failure matrix (underlay, tunnel endpoint, VNI/policy)
-- Document MTU and security stance
-- Meet the book’s definition of done for overlay work
-
-## Pick a track
-
-| Track | Focus | Difficulty |
-|-------|--------|------------|
-| **A — Dual-site GRE/WG** | Site tunnels + routing | ★★☆ |
-| **B — VXLAN HER two-leaf** | L2 overlay data plane | ★★★ |
-| **C — EVPN two-leaf + RR** | Control + data | ★★★★ |
-
-Do **A then B** if new to overlays. Attempt C only after B host pings work.
-
-## Definition of done (all tracks)
-
-- [ ] `README.md` with diagram + addressing
-- [ ] `*.clab.yml` + configs/scripts in git
-- [ ] Clean `containerlab deploy` on cold start
-- [ ] `verify.sh` green
-- [ ] Capture artifact (pcap or logged tcpdump) showing outer header
-- [ ] ≥ 3 failure drills with notes
-- [ ] MTU test recorded
-- [ ] Retrospective: what was underlay vs overlay
-
-## Track A — Dual-site GRE (reference build)
-
-Reuse topology from **Site Tunnels**; package it cleanly.
+Building an overlay lab inside Linux network namespaces (`ip netns`) lets you inspect every encapsulated packet, FDB entry, and MTU boundary on a single host with zero external hardware. The topology below constructs a **two-leaf, one-spine IPv4 routed underlay** carrying a **VXLAN VNI `10010` L2 overlay** between two tenant hosts (`h1` and `h2`).
 
 ```text
-labs/overlay-a/
-  site-tun.clab.yml
-  addressing.md
-  scripts/bringup.sh
-  verify.sh
-  drills.md
-  captures/.gitkeep
++---------+              +----------+              +----------+              +---------+
+|   h1    |  10.10.10.11 |  leaf1   |  172.16.1.1  |  spine   |  172.16.2.1  |  leaf2   |  10.10.10.12 |   h2    |
+| (netns) +--------------+ (VTEP 1) +--------------+ (router) +--------------+ (VTEP 2) +--------------+ (netns) |
++---------+   veth-h1    +----------+  172.16.1.0  +----------+  172.16.2.0  +----------+   veth-h2    +---------+
+                           lo: 10.0.0.1                                        lo: 10.0.0.2
 ```
 
-### Success metrics
+## Step 1: Create Namespaces and the Routed Underlay
 
-- h1 ↔ h2 continuous ping
-- inet tcpdump shows GRE
-- Underlay link down stops overlay; restore recovers
-- DF large ping behavior documented
-
-### verify.sh
+Create five network namespaces (`spine`, `leaf1`, `leaf2`, `h1`, `h2`) and wire the point-to-point underlay links with `1550`-byte MTU (leaving headroom for 50-byte VXLAN encapsulation over a `1500`-byte tenant frame):
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-docker exec clab-site-tun-h1 ping -c2 -W1 192.168.20.10
-docker exec clab-site-tun-h2 ping -c2 -W1 192.168.10.10
-docker exec clab-site-tun-sitea ip link show gre1 | grep -q UP
-echo OK-A
+
+for ns in spine leaf1 leaf2 h1 h2; do
+  ip netns add "$ns"
+  ip netns exec "$ns" ip link set lo up
+done
+
+# Underlay links: leaf1 <-> spine <-> leaf2 (MTU 1550)
+ip link add l1-sp type veth peer name sp-l1
+ip link set l1-sp netns leaf1
+ip link set sp-l1 netns spine
+ip netns exec leaf1 ip link set l1-sp mtu 1550 up
+ip netns exec spine ip link set sp-l1 mtu 1550 up
+
+ip link add l2-sp type veth peer name sp-l2
+ip link set l2-sp netns leaf2
+ip link set sp-l2 netns spine
+ip netns exec leaf2 ip link set l2-sp mtu 1550 up
+ip netns exec spine ip link set sp-l2 mtu 1550 up
+
+# Underlay addressing and VTEP loopbacks
+ip netns exec leaf1 ip addr add 172.16.1.1/30 dev l1-sp
+ip netns exec leaf1 ip addr add 10.0.0.1/32 dev lo
+ip netns exec spine ip addr add 172.16.1.2/30 dev sp-l1
+
+ip netns exec leaf2 ip addr add 172.16.2.1/30 dev l2-sp
+ip netns exec leaf2 ip addr add 10.0.0.2/32 dev lo
+ip netns exec spine ip addr add 172.16.2.2/30 dev sp-l2
+
+# Enable IPv4 forwarding and static underlay routes
+ip netns exec spine sysctl -qw net.ipv4.ip_forward=1
+ip netns exec spine ip route add 10.0.0.1/32 via 172.16.1.1
+ip netns exec spine ip route add 10.0.0.2/32 via 172.16.2.1
+
+ip netns exec leaf1 ip route add 10.0.0.2/32 via 172.16.1.2
+ip netns exec leaf2 ip route add 10.0.0.1/32 via 172.16.2.2
 ```
 
-### Failure matrix A
-
-| # | Action | Expect |
-|---|--------|--------|
-| A1 | `inet` eth2 down | overlay down |
-| A2 | delete gre on sitea | blackhole |
-| A3 | remove LAN route | gre peer lives, hosts die |
-| A4 | lower mtu wrongly | large packet fail |
-
-## Track B — VXLAN two-leaf (reference build)
-
-Package **VXLAN data plane** chapter topology as `labs/overlay-b/`.
-
-### Success metrics
-
-- Underlay VTEP lo ping
-- h1 ↔ h2 same subnet across leaves
-- Spine capture UDP/4789
-- Wrong VNI experiment isolates
-- FDB shows remote MAC after traffic
-
-### bringup excerpt
+Verify underlay loopback reachability before building the overlay:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-# called after containerlab deploy
-sudo containerlab deploy -t vxlan-dp.clab.yml
-# apply addresses + vxlan/bridge (idempotent scripts per node)
-./scripts/addr.sh
-./scripts/vxlan.sh
-./verify.sh
+sudo ip netns exec leaf1 ping -c 2 -M do -s 1522 10.0.0.2
 ```
 
-### verify.sh B
+## Step 2: Attach Tenant Hosts and Build the VXLAN Overlay
+
+Connect `h1` to `leaf1` and `h2` to `leaf2`, then create `br10010` and `vxlan10010` on both leaves using static ingress replication (`00:00:00:00:00:00` flood target):
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-fail() { echo FAIL:$* >&2; exit 1; }
-docker exec clab-vxlan-dp-leaf1 ping -c1 -W1 10.0.0.2 || fail underlay
-docker exec clab-vxlan-dp-h1 ping -c2 -W1 10.10.10.20 || fail overlay
-echo OK-B
+# Tenant access links (MTU 1500)
+ip link add h1-eth0 type veth peer name l1-h1
+ip link set h1-eth0 netns h1
+ip link set l1-h1 netns leaf1
+ip netns exec h1 ip addr add 10.10.10.11/24 dev h1-eth0
+ip netns exec h1 ip link set h1-eth0 up
+ip netns exec leaf1 ip link set l1-h1 up
+
+ip link add h2-eth0 type veth peer name l2-h2
+ip link set h2-eth0 netns h2
+ip link set l2-h2 netns leaf2
+ip netns exec h2 ip addr add 10.10.10.12/24 dev h2-eth0
+ip netns exec h2 ip link set h2-eth0 up
+ip netns exec leaf2 ip link set l2-h2 up
+
+# Leaf-1 VTEP
+ip netns exec leaf1 ip link add br10010 type bridge
+ip netns exec leaf1 ip link set br10010 up
+ip netns exec leaf1 ip link add vxlan10010 type vxlan \
+  id 10010 local 10.0.0.1 dstport 4789
+ip netns exec leaf1 ip link set vxlan10010 master br10010
+ip netns exec leaf1 ip link set l1-h1 master br10010
+ip netns exec leaf1 ip link set vxlan10010 up
+ip netns exec leaf1 bridge fdb append 00:00:00:00:00:00 dev vxlan10010 dst 10.0.0.2
+
+# Leaf-2 VTEP
+ip netns exec leaf2 ip link add br10010 type bridge
+ip netns exec leaf2 ip link set br10010 up
+ip netns exec leaf2 ip link add vxlan10010 type vxlan \
+  id 10010 local 10.0.0.2 dstport 4789
+ip netns exec leaf2 ip link set vxlan10010 master br10010
+ip netns exec leaf2 ip link set l2-h2 master br10010
+ip netns exec leaf2 ip link set vxlan10010 up
+ip netns exec leaf2 bridge fdb append 00:00:00:00:00:00 dev vxlan10010 dst 10.0.0.1
 ```
 
-### Failure matrix B
+## Step 3: Test Connectivity and Inspect Encapsulation
 
-| # | Action | Expect |
-|---|--------|--------|
-| B1 | spine forward off | underlay fail → overlay fail |
-| B2 | remove FDB flood entry | BUM/unknown fail |
-| B3 | VNI mismatch | isolation |
-| B4 | host unbridge eth1 | local access fail |
-
-### Capture helper
+Run an end-to-end full-frame `1500`-byte (`1472` ICMP payload + `28` IP/ICMP) ping from `h1` to `h2` with the `DF` bit set:
 
 ```bash
-docker exec clab-vxlan-dp-spine sh -c \
-  'tcpdump -ni eth1 -c 20 udp port 4789 -w /tmp/vx.pcap'
-# docker cp out to captures/vx.pcap
+sudo ip netns exec h1 ping -c 3 -M do -s 1472 10.10.10.12
 ```
 
-## Track C — EVPN intro (stretch)
-
-In raw Containerlab, configuring BGP EVPN with VXLAN encapsulation on FRR requires intricate route distinguishers (RD), route targets (RT), VTEP interfaces, and EVPN address families.
-
-### Option 1: Netlab EVPN-VXLAN Topology (Recommended)
-
-With [Netlab](https://netlab.tools/) (`provider: clab`), EVPN and VXLAN are first-class modules:
-
-```yaml
-# topology.yml (Track C)
----
-provider: clab
-defaults.device: frr
-module: [ ospf, bgp, vlan, vxlan, evpn ]
-
-vlans:
-  tenant_a:
-    vni: 100100
-    links: [ h1-l1, h2-l2 ]
-
-nodes:
-  spine: { role: spine }
-  l1: { role: leaf }
-  l2: { role: leaf }
-  h1: { device: linux }
-  h2: { device: linux }
-
-links:
-  - l1: spine
-  - l2: spine
-  - h1: l1
-  - h2: l2
-
-validate:
-  evpn_sessions:
-    description: "Verify BGP EVPN control plane is Established"
-    nodes: [ l1, l2 ]
-    plugin: bgp_neighbor(family='evpn', state='Established')
-  tenant_ping:
-    description: "Verify tenant host reachability across the EVPN overlay"
-    nodes: [ h1 ]
-    exec:
-      ping_h2: ping -c 3 172.16.0.2
-```
-
-Deploy and validate with:
+Capture VXLAN packets on the `spine` namespace to observe the outer IP (`10.0.0.1 -> 10.0.0.2`), UDP destination port `4789`, VNI `10010`, and inner ICMP frame:
 
 ```bash
-netlab up
-netlab validate
+sudo ip netns exec spine tcpdump -ni sp-l1 -c 4 udp port 4789
 ```
 
-### Option 2: Manual FRR Configuration
-
-If authoring the manual FRR configurations, package the EVPN chapter with explicit **feature probe**:
+Check the dynamically learned MAC-to-VTEP mappings on `leaf1`:
 
 ```bash
-docker exec clab-evpn-intro-leaf1 vtysh -c 'show bgp l2vpn evpn summary' \
-  || { echo "EVPN not available—document fallback to Track B"; exit 0; }
+sudo ip netns exec leaf1 bridge fdb show dev vxlan10010
 ```
 
-### Success metrics
+Expected output shows `00:00:00:00:00:00 dst 10.0.0.2` (BUM flood entry) alongside `h2`'s learned MAC mapped to `dst 10.0.0.2`.
 
-- BGP EVPN Established
-- EVPN MAC routes visible (`show bgp l2vpn evpn`)
-- Host ping works across tenant VNI
-- Neighbor shutdown kills overlay learning path
-- Underlay remains pingable
+## Step 4: Observe an Underlay MTU Blackhole
 
-### Failure matrix C
+To see how underlay MTU truncation breaks overlays silently, drop `sp-l1` MTU to `1500` on the spine and repeat the test:
 
-| # | Action | Expect |
-|---|--------|--------|
-| C1 | RR down | leaves lose routes (no alternate) |
-| C2 | advertise-all-vni removed | control stops updates |
-| C3 | underlay lo route removed | BGP over loopback dies |
-| C4 | RT mismatch experiment | import empty |
-
-## Integrated “mini fabric snack” (optional merge)
-
-If ambitious, combine track B underlay style with dual spines from the fabrics part later. **Do not** expand scope until verify is green on two leaves.
-
-```text
-     s1
-    /  \
-  l1    l2
-  |      |
-  h1     h2
+```bash
+sudo ip netns exec spine ip link set sp-l1 mtu 1500
+# Small pings succeed:
+sudo ip netns exec h1 ping -c 2 -M do -s 64 10.10.10.12
+# Full 1500-byte frames fail silently (100% packet loss):
+sudo ip netns exec h1 ping -c 2 -M do -s 1472 10.10.10.12
 ```
 
-Underlay ECMP + VXLAN HER to both directions is enough complexity for one week.
+Small control-plane checks (`ping`, ARP, TCP SYN) pass while bulk data stalls—the classic VXLAN MTU blackhole signature. Restore `mtu 1550` on `sp-l1` to recover.
 
-## Observability expectations
+## Cleanup
 
-| Tool | Use |
-|------|-----|
-| `ping` / `traceroute` | Inner vs outer endpoints |
-| `tcpdump` / `tshark` | Prove encap |
-| `bridge fdb` / `wg show` / `ip xfrm` | State tables |
-| `vtysh show bgp l2vpn evpn` | Control plane |
-| `ip route get` | Which path outer takes |
+Delete all five namespaces to remove every virtual interface and route cleanly:
 
-## Hardening lite (overlay)
-
-- [ ] Underlay allows only needed outer ports between VTEPs
-- [ ] No accidental route leaking inner prefixes to “inet”
-- [ ] Keys for WireGuard/IPsec not in public git
-- [ ] VNI inventory file (`vnis.md`)
-
-## Lab report template
-
-```markdown
-# Overlay lab report
-Track: B
-Date: 2026-...
-Underlay: static loopbacks via spine
-Overlay: VXLAN VNI 100 HER
-Evidence:
-- captures/vx.pcap
-- verify.sh OK
-Drills: B1–B4 notes...
-What surprised me:
-Next: EVPN or dual-spine
+```bash
+for ns in spine leaf1 leaf2 h1 h2; do
+  sudo ip netns del "$ns"
+done
 ```
-
-## Predict → observe → fix (capstone habit)
-
-For every drill row, write three lines in `drills.md`. If observe ≠ predict, you learned something—**that is the point**.
-
-## Time-box guidance
-
-| Block | Time |
-|-------|------|
-| Deploy + address | 30–60 min |
-| Overlay up | 1–2 h |
-| Captures + verify | 30 min |
-| Failure matrix | 1–2 h |
-| Writeup | 30 min |
-
-If blocked >1 h on EVPN syntax, drop to Track B and file an issue note—do not thrash.
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Mixing all tracks half-done | Nothing verifies |
-| No cold-start test | “Works on my dirty ns” |
-| Capturing on wrong node | Never see UDP 4789 |
-| Skipping underlay prove | Overlay debug theater |
-| Giant jumbo scope | No finish |
-
-## Summary
-
-- One finished overlay lab beats three partial ones
-- Tracks A→B→C escalate control-plane complexity
-- Always prove **encap with packets** and **failures with a matrix**
-- Keep VNI/tunnel inventory and MTU notes in git
-- Next part scales underlays into **fabrics and multi-area design**
-
-When this lab is green, you are ready for Clos-style underlays and multi-implementation leaves.

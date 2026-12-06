@@ -1,115 +1,123 @@
 # Peer Discovery and Piece Verification
 
-Three field stations need a new offline map. North has the first two pieces of the release. South has the last two. East can reach both stations, but the publisher has gone offline. Can East still assemble the map? Yes, if at least one reachable peer has a valid copy of each piece and East already has trusted metadata for that release. A list of three online stations alone cannot answer the question.
+Client-server downloads bottleneck at the origin's egress bandwidth. Peer-assisted distribution—used in BitTorrent v2, IPFS, OCI/container registries with P2P mirrors (Dragonfly, Kraken), and large ML weight distribution—separates **who has the data** (peer discovery) from **whether the data is authentic** (cryptographic piece verification).
 
-## Separate the directory from the transfer
+![Directory peer discovery and direct peer piece verification against a publisher manifest](../../images/diagram-map-peer-pieces.svg)
 
-With a conventional download, a client asks an origin server or CDN for a named resource. With peer-assisted distribution, a station that downloads a piece can also supply it to another station. Client and server roles can change from one connection to the next. This shifts some upload work from the publisher to participants and makes delivery depend on which pieces those participants retain.
+## Separating Discovery from Verification
 
-![A directory supplies the addresses of North and South. East receives map pieces directly from those peers and checks them against the publisher's manifest.](../../images/diagram-map-peer-pieces.svg)
+In a peer-to-peer transfer, peers are untrusted: any node can serve corrupted bytes, truncated chunks, or malicious payloads. Trust is therefore anchored in a **publisher-signed or content-addressed manifest** rather than in the transport peer itself.
 
-The map system has four distinct jobs.
+1. **Manifest / Metadata**: Describes the file(s), fixed piece size (e.g., 256 KiB to 4 MiB), and the cryptographic hash (typically SHA-256) of every piece, rolled up into a root identifier (InfoHash v2, Merkle root, or OCI digest).
+2. **Directory / Tracker / DHT**: Maps that root identifier to a list of `(ip, port)` endpoints currently holding pieces.
+3. **Peer Wire Transfer**: The downloader opens direct connections to multiple peers in parallel, fetches missing pieces out of order, verifies each piece's hash immediately upon receipt, and only then marks the piece valid and advertises it to other peers.
 
-| Job | What East obtains | What remains to establish |
-|---|---|---|
-| Select a release | An authenticated manifest with piece order, sizes, and expected digests | Which stations currently have those pieces? |
-| Discover peers | Candidate network endpoints from a directory | Are they reachable, and what do they have now? |
-| Exchange availability and data | A peer's advertised inventory, then bytes for requested pieces | Do the received bytes belong at those positions in this release? |
-| Verify and assemble | A checked piece in its numbered position | Does every required position now have a verified piece? |
+## Peer Discovery Mechanisms
 
-A central directory can go offline while an established peer transfer continues. A new station with no known peers may then be unable to start. A distributed hash table (DHT) spreads lookup responsibilities across participants. It still needs a way to contact an initial node. In BitTorrent's DHT, a lookup by torrent identifier can return peer contact information. The file content travels through separate peer connections. [BitTorrent DHT protocol](https://www.bittorrent.org/beps/bep_0005.html) · [Peer-to-peer architecture](https://www.rfc-editor.org/rfc/rfc5694)
+Production P2P systems combine centralized directories with decentralized routing tables:
 
-## Count copies before choosing a peer
+| Mechanism | How It Works | Trade-offs |
+| :--- | :--- | :--- |
+| **HTTP/HTTPS Tracker or Directory** | Central service maintains an in-memory map of `info_hash -> [(ip, port), ...]` refreshed on periodic `announce` calls | Simple, low latency (1 RTT); single point of failure unless replicated |
+| **Kademlia DHT (Trackerless)** | Peers form an overlay network where node IDs and content keys share a 160-bit or 256-bit space; distance is `XOR(a, b)` | Resilient to tracker outages; lookup takes `O(log N)` UDP round trips |
+| **mDNS / Local Peer Discovery** | Multicast `224.0.0.251:5353` or `239.192.152.143:6771` announces swarms on the local L2 broadcast domain | Zero WAN egress for cluster nodes or office LANs; limited to single subnet |
+| **PEX (Peer Exchange)** | Connected peers periodically share subsets of other healthy peers they are exchanging pieces with | Rapidly discovers new peers without hammering trackers |
 
-| Verified holdings at the start | Piece 0 | Piece 1 | Piece 2 |
-|---|---:|---:|---:|
-| North | 1 | 1 | 0 |
-| South | 0 | 1 | 1 |
-| East | 0 | 0 | 0 |
-| Available copies | 1 | 2 | 1 |
+### NAT Traversal for Direct Peer Connections
 
-If South leaves before East copies piece 2, all remaining peers together lack part of the map. A piece-selection policy that favors scarce pieces gives East a reason to request piece 2 from South while it can. East could simultaneously request piece 0 from North. The best choice depends on link rates, peer availability, and which pieces have already been verified. Counting peers ignores that distribution.
+When both East and North sit behind stateful NATs, neither can accept unsolicited inbound connections. Production systems handle this with:
+- **UPnP IGD / NAT-PMP / PCP**: Explicit port-mapping requests to residential routers.
+- **UDP Hole Punching (ICE/STUN)**: A rendezvous server observes each peer's external `(ip, port)` and coordinates simultaneous outbound UDP packets so both NATs create matching `conntrack` state.
+- **Relay Fallback (TURN / Circuit Relay)**: If either peer sits behind a strict symmetric NAT (which allocates a new external port per destination), traffic falls back to a public relay.
 
-This also sets a limit on throughput. Suppose North alone has a 12 MB piece and uploads at 2 Mb/s. The first full copy of that piece needs at least 48 seconds of North's upload time, using decimal units and ignoring overhead. Adding receivers cannot make North emit those first 96 megabits faster. Once East has verified a copy, it can supply future receivers while North works on another piece.
+## Piece Selection and Pipelining
 
-## Why a successful transfer can yield an unusable piece
+Downloading pieces sequentially creates a "last-piece bottleneck" where all peers hold the same early chunks and nobody holds the tail. Instead, peers use:
 
-TCP delivers an ordered byte stream between connected endpoints. If North reads yesterday's map from disk and sends it successfully, TCP can deliver yesterday's bytes perfectly. East needs a separate test against the expected content for today's release.
+- **Rarest-First Selection**: Peers exchange bitfields (`HAVE` / `BITFIELD`) showing which pieces they hold. A downloader prioritizes pieces held by the fewest peers in the swarm, increasing piece diversity and preventing swarm extinction if the initial seeder leaves.
+- **Request Pipelining**: Over high-BDP (Bandwidth-Delay Product) links, requesting one 16 KiB block per RTT caps throughput. Clients keep 16–64 block requests in flight per peer connection.
+- **Endgame Mode**: For the final few blocks of a download, the client broadcasts requests for the remaining blocks to all connected peers simultaneously and sends `CANCEL` messages as soon as the first copy arrives, preventing one slow peer from stalling completion.
 
-In this example the publisher authenticates a manifest that pairs each index with its SHA-256 digest. East checks each received piece against the digest at that index. A stale piece fails that check and can be fetched again from a different peer. The trust decision happened earlier, when East obtained the manifest. Someone who can replace both the manifest and the map can produce matching hashes for their own release. Authenticating the publisher and verifying the received bytes solve distinct problems. [Keys and identities](../06-policy-qos-hardening/12-keys-identities-and-encryption-boundaries.md)
+## Cryptographic Piece Verification
 
-The original BitTorrent protocol offers a useful comparison. Peers can announce which pieces they hold, request blocks within a piece, and check the assembled piece against metadata. Its original metainfo format specifies SHA-1 piece hashes. The exercise below uses HTTP and a small SHA-256 manifest so you can observe the same discovery, transfer, and verification decisions with standard Python. [BitTorrent protocol and metainfo](https://www.bittorrent.org/beps/bep_0003.html)
+Flat SHA-1/SHA-256 piece lists work for static files, while **Merkle trees** (used in BitTorrent v2 / BEP 52 and IPFS/IPLD) enable per-block verification and deduplication across files:
 
-## Lab — recover a stale piece from another peer
-
-Run the Python 3 program on one machine. North and South each serve a temporary directory on an operating-system-assigned loopback port. East starts with a fixed peer list, representing the result of discovery. Here North **advertises** pieces 0 and 1, but its copy of piece 1 has gone stale since the availability table was drawn. Predict which requests return HTTP 200 and which bytes East accepts.
+- Each file is divided into fixed-size leaf blocks (e.g., 16 KiB).
+- Adjacent pairs of hashes are concatenated and hashed recursively up to a single **Merkle root**.
+- A peer can verify a single 16 KiB block using only `O(log N)` sibling hashes (the Merkle audit path) without waiting for an entire multi-megabyte piece to finish downloading.
 
 ```python
-from contextlib import closing, contextmanager
-from functools import partial
-from hashlib import sha256
-from http.client import HTTPConnection
-from http.server import HTTPServer, SimpleHTTPRequestHandler
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from threading import Thread
+#!/usr/bin/env python3
+"""Minimal manifest generator and cryptographic piece verifier."""
+
+import hashlib
+from dataclasses import dataclass
+from typing import List
 
 
-@contextmanager
-def peer(folder, pieces):
-    folder.mkdir()
-    for index, data in pieces.items():
-        (folder / str(index)).write_bytes(data)
-    handler = partial(SimpleHTTPRequestHandler, directory=str(folder))
-    with HTTPServer(("127.0.0.1", 0), handler) as server:
-        thread = Thread(target=server.serve_forever)
-        thread.start()
-        try:
-            yield server.server_address
-        finally:
-            server.shutdown()
-            thread.join()
+@dataclass
+class Manifest:
+    filename: str
+    piece_size: int
+    total_size: int
+    piece_hashes: List[str]
+    manifest_root: str
 
 
-release = [b"north\n", b"south\n", b"west\n"]
-# Publisher's reference data, fixed before either peer supplies bytes.
-manifest = [sha256(piece).digest() for piece in release]
-north = {0: release[0], 1: b"SOUTH\n"}
-south = {1: release[1], 2: release[2]}
-candidates = [["North"], ["North", "South"], ["South"]]
+def build_manifest(data: bytes, filename: str, piece_size: int = 1024) -> Manifest:
+    pieces = [data[i : i + piece_size] for i in range(0, len(data), piece_size)]
+    piece_hashes = [hashlib.sha256(p).hexdigest() for p in pieces]
+    root = hashlib.sha256("".join(piece_hashes).encode("ascii")).hexdigest()
+    return Manifest(
+        filename=filename,
+        piece_size=piece_size,
+        total_size=len(data),
+        piece_hashes=piece_hashes,
+        manifest_root=root,
+    )
 
-with TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    with peer(root / "north", north) as n, peer(root / "south", south) as s:
-        addresses = {"North": n, "South": s}
-        verified = []
-        for index, names in enumerate(candidates):
-            for name in names:
-                with closing(HTTPConnection(*addresses[name], timeout=2)) as conn:
-                    conn.request("GET", f"/{index}")
-                    response = conn.getresponse()
-                    data = response.read()
-                if response.status == 200 and sha256(data).digest() == manifest[index]:
-                    verified.append(data)
-                    print(f"piece {index} from {name}: accepted")
-                    break
-                print(f"piece {index} from {name}: rejected (HTTP {response.status})")
-            else:
-                raise RuntimeError(f"no verified copy of piece {index}")
-        assert b"".join(verified) == b"".join(release)
-        print("Map complete")
+
+def verify_piece(manifest: Manifest, index: int, payload: bytes) -> bool:
+    if index < 0 or index >= len(manifest.piece_hashes):
+        return False
+    digest = hashlib.sha256(payload).hexdigest()
+    return digest == manifest.piece_hashes[index]
+
+
+if __name__ == "__main__":
+    raw_map = b"SECTOR-NORTH-DATA..." * 150
+    manifest = build_manifest(raw_map, "city-map.bin", piece_size=512)
+
+    # Simulate valid piece 0 from North and tampered piece 1 from a bad peer
+    piece_0 = raw_map[0:512]
+    piece_1_corrupt = b"\x00" * 512
+
+    print(f"Manifest root: {manifest.manifest_root[:16]}... ({len(manifest.piece_hashes)} pieces)")
+    print(f"Piece 0 valid: {verify_piece(manifest, 0, piece_0)}")
+    print(f"Piece 1 valid: {verify_piece(manifest, 1, piece_1_corrupt)}")
 ```
 
-Alongside the HTTP servers' access logs, East should report the following:
+> [!TIP]
+> Always verify the **manifest itself** against an out-of-band root digest (e.g., signed JSON over HTTPS, DNSSEC-pinned TXT record, or an immutable OCI image digest `sha256:...`). Verifying pieces against an unauthenticated manifest only proves consistency with whatever the attacker handed you.
 
-```text
-piece 0 from North: accepted
-piece 1 from North: rejected (HTTP 200)
-piece 1 from South: accepted
-piece 2 from South: accepted
-Map complete
-```
+## Production Failure Modes
 
-Remove piece 2 from South's dictionary but keep South in the candidate list. Its HTTP server is still reachable, and its copy of piece 1 still verifies. The request for piece 2 now returns 404, and East reports that it cannot complete the map. This reproduces a stale inventory entry independently of the previous stale-content failure.
+### 1. Piece Poisoning and Hash-Fail Storms
 
-On a real network, a listed peer may also be unreachable behind a NAT. A timeout occurs before East can evaluate any piece bytes. Distinguish that outcome from both HTTP 404 and digest failure when recording a distribution problem. For the transport path between peers, continue to [NAT traversal](../07-a-overlays-tunnels/08-nat-traversal-stun-hole-punching.md). For a design in which managed edge servers supply the copies, see [CDN edge delivery](../07-d-dataplanes-and-traffic-delivery/03-cdn-architecture-and-edge-delivery.md).
+A malicious or faulty peer (bad RAM, buggy NIC checksum offload) sends valid-looking frames whose bytes fail SHA-256 verification. Without per-peer attribution (tracking which peer supplied which 16 KiB sub-block within a piece), the client cannot identify which peer poisoned the piece and repeatedly re-downloads from the same bad peer.
+
+- **Mitigation**: Track block-level provenance, immediately disconnect and ban peers that fail verification twice, or use per-block Merkle proofs (BEP 52) so bad blocks are rejected in 16 KiB increments.
+
+### 2. Tracker / Directory Overload on Deploy Spikes
+
+When 10,000 Kubernetes nodes pull a new container image simultaneously, all 10,000 nodes hit the directory at `t=0` ("thundering herd").
+
+- **Mitigation**: Return randomized peer subsets (capped at 30–50 peers per response), enforce jittered announce intervals (`min_interval`), and enable PEX/DHT so the swarm becomes self-sustaining after the initial bootstrap.
+
+### 3. Symmetric NAT Deadlocks
+
+In enterprise or mobile carrier networks using CGNAT with symmetric port allocation, two peers behind separate CGNATs cannot punch UDP holes to each other. If no public seeders or relay nodes exist, the swarm stalls at 0% despite dozens of listed peers.
+
+### 4. Missing-Piece Deadlock ("99.9% Stuck")
+
+If the sole initial seeder disconnects before at least one complete copy of every piece exists across the remaining leechers, all remaining peers converge on the same 99.9% completion and stall forever. Production artifact distribution systems keep at least two pinned origin seeders online until swarm replication factor exceeds a safe threshold.

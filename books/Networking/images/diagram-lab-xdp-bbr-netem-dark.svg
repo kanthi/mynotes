@@ -1,106 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 440" role="img" color-scheme="dark" aria-label="Lab 67 Linux dataplane topology showing sender with fq pacing and TCP CUBIC or BBR, wan-em router with tc netem delay and loss plus tbf 50 Mbps and pfifo or fq_codel queue, and receiver with eBPF XDP_DROP on UDP port 9999 and XDP_PASS to iperf3">
-  <defs>
-    <pattern id="grid-l67-d" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
-    </pattern>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#60a5fa"/>
-    </marker>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#4ade80"/>
-    </marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,1 L9,5 L0,9 z" fill="#f87171"/>
-    </marker>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13.5px; font-weight: 700; fill: #e8eef5; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; fill: #e8eef5; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9.8px; fill: #9aa8b8; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.2px; fill: #c5d0dc; }
-      .flow-tcp { fill: none; stroke: #60a5fa; stroke-width: 2; marker-end: url(#arr-blue); }
-      .flow-pass { fill: none; stroke: #4ade80; stroke-width: 2; marker-end: url(#arr-green); }
-      .flow-drop { fill: none; stroke: #f87171; stroke-width: 2; stroke-dasharray: 5 3; marker-end: url(#arr-red); }
-    </style>
-  </defs>
-
-  <rect width="840" height="440" rx="16" fill="#1c2129"/>
-  <rect width="840" height="440" rx="16" fill="url(#grid-l67-d)"/>
-  <rect x="8" y="8" width="824" height="424" rx="12" fill="none" stroke="#3a4452"/>
-
-  <text x="420" y="30" text-anchor="middle" class="title">Lab 67: eBPF XDP Drop, TCP BBR Pacing, and fq_codel WAN Emulation</text>
-  <text x="420" y="46" text-anchor="middle" class="muted">Compare CUBIC vs BBR over 50ms/1% loss, pfifo vs fq_codel bufferbloat, and driver-level XDP_DROP vs nftables</text>
-
-  <!-- Sender -->
-  <rect x="24" y="76" width="212" height="290" rx="12" fill="#232a35" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="130" y="98" text-anchor="middle" class="label">sender</text>
-  <text x="130" y="114" text-anchor="middle" class="mono">eth1: 10.1.0.10/24</text>
-
-  <rect x="40" y="130" width="180" height="66" rx="8" fill="#2a3140" stroke="#60a5fa" stroke-width="1.4"/>
-  <text x="130" y="150" text-anchor="middle" class="label">TCP Flow (iperf3)</text>
-  <text x="130" y="166" text-anchor="middle" class="mono">-C cubic vs -C bbr</text>
-  <text x="130" y="182" text-anchor="middle" class="muted">Inspect with ss -tin</text>
-
-  <rect x="40" y="210" width="180" height="58" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.3"/>
-  <text x="130" y="230" text-anchor="middle" class="label">Root qdisc: fq</text>
-  <text x="130" y="246" text-anchor="middle" class="mono">Per-flow BBR pacing</text>
-  <text x="130" y="260" text-anchor="middle" class="muted">Prevents micro-bursts</text>
-
-  <rect x="40" y="282" width="180" height="66" rx="8" fill="#3b1d22" stroke="#f87171" stroke-width="1.4"/>
-  <text x="130" y="302" text-anchor="middle" class="label">UDP Flood Generator</text>
-  <text x="130" y="318" text-anchor="middle" class="mono">iperf3 -u -p 9999 -b 0</text>
-  <text x="130" y="334" text-anchor="middle" class="muted">64B frames for XDP test</text>
-
-  <!-- WAN Emulator -->
-  <rect x="292" y="76" width="234" height="290" rx="12" fill="#3f3119" stroke="#fbbf24" stroke-width="1.6"/>
-  <text x="409" y="98" text-anchor="middle" class="label">wan-em (Linux Router)</text>
-  <text x="409" y="114" text-anchor="middle" class="mono">eth1: 10.1.0.1 | eth2: 10.2.0.1</text>
-
-  <rect x="308" y="130" width="202" height="62" rx="8" fill="#2a3140" stroke="#fbbf24" stroke-width="1.3"/>
-  <text x="409" y="150" text-anchor="middle" class="label">tc netem (WAN Link)</text>
-  <text x="409" y="166" text-anchor="middle" class="mono">delay 25ms x2 (50ms RTT)</text>
-  <text x="409" y="181" text-anchor="middle" class="mono">random loss 1%</text>
-
-  <rect x="308" y="206" width="202" height="62" rx="8" fill="#2a3140" stroke="#fbbf24" stroke-width="1.3"/>
-  <text x="409" y="226" text-anchor="middle" class="label">tc tbf (Bottleneck)</text>
-  <text x="409" y="242" text-anchor="middle" class="mono">rate 50mbit burst 64kbit</text>
-  <text x="409" y="257" text-anchor="middle" class="muted">Shapes egress on eth2</text>
-
-  <rect x="308" y="282" width="202" height="66" rx="8" fill="#2a3140" stroke="#6b7c90" stroke-width="1.3"/>
-  <text x="409" y="302" text-anchor="middle" class="label">Queue Discipline (AQM)</text>
-  <text x="409" y="318" text-anchor="middle" class="mono">pfifo 1000 (&gt;250ms bloat)</text>
-  <text x="409" y="334" text-anchor="middle" class="mono">vs fq_codel (~26ms RTT)</text>
-
-  <!-- Receiver -->
-  <rect x="582" y="76" width="234" height="290" rx="12" fill="#232a35" stroke="#6b7c90" stroke-width="1.5"/>
-  <text x="699" y="98" text-anchor="middle" class="label">receiver</text>
-  <text x="699" y="114" text-anchor="middle" class="mono">eth1: 10.2.0.10/24</text>
-
-  <rect x="598" y="130" width="202" height="72" rx="8" fill="#1b3a2d" stroke="#4ade80" stroke-width="1.5"/>
-  <text x="699" y="150" text-anchor="middle" class="label">Kernel Stack + iperf3 -s</text>
-  <text x="699" y="166" text-anchor="middle" class="mono">sk_buff -&gt; nftables -&gt; TCP</text>
-  <text x="699" y="182" text-anchor="middle" class="muted">Normal TCP/ICMP via XDP_PASS</text>
-
-  <rect x="598" y="224" width="202" height="64" rx="8" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.6"/>
-  <text x="699" y="244" text-anchor="middle" class="label">eBPF XDP Hook (eth1 RX)</text>
-  <text x="699" y="260" text-anchor="middle" class="mono">xdp_drop_udp9999.o</text>
-  <text x="699" y="275" text-anchor="middle" class="muted">Runs before sk_buff alloc</text>
-
-  <rect x="598" y="306" width="202" height="42" rx="8" fill="#3b1d22" stroke="#f87171" stroke-width="1.5"/>
-  <text x="699" y="324" text-anchor="middle" class="label">XDP_DROP (UDP:9999)</text>
-  <text x="699" y="339" text-anchor="middle" class="mono">Discarded at driver RX ring</text>
-
-  <!-- Flows -->
-  <path class="flow-tcp" d="M236,164 H290"/>
-  <path class="flow-tcp" d="M526,256 H596"/>
-  <path class="flow-drop" d="M236,315 H290"/>
-  <path class="flow-pass" d="M699,224 V204"/>
-  <path class="flow-drop" d="M699,288 V304"/>
-
-  <!-- Legend -->
-  <line x1="36" y1="406" x2="68" y2="406" stroke="#60a5fa" stroke-width="2" marker-end="url(#arr-blue)"/>
-  <text x="76" y="409" class="muted">TCP/ICMP traffic (CUBIC / BBR + fq_codel)</text>
-  <line x1="342" y1="406" x2="374" y2="406" stroke="#4ade80" stroke-width="2" marker-end="url(#arr-green)"/>
-  <text x="382" y="409" class="muted">XDP_PASS to kernel stack</text>
-  <line x1="564" y1="406" x2="596" y2="406" stroke="#f87171" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-red)"/>
-  <text x="604" y="409" class="muted">UDP:9999 flood -&gt; XDP_DROP</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Lab 67 Linux dataplane topology showing sender with fq pacing and TCP CUBIC or BBR, wan-em router with tc netem delay and loss plus tbf 50 Mbps and pfifo or fq_codel queue, and receiver with eBPF XDP_DROP on UDP port 9999 and XDP_PASS to iperf3" color-scheme="dark">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#2c3440" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4ade80"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fb7185"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9aa8b8"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#1c2129"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#3a4452" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#e8eef5">Lab 67: eBPF XDP Drop, TCP BBR &amp; fq_codel Bufferbloat Tuning</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Three-node Linux kernel dataplane: sender -&gt; wan-em (netem + tbf) -&gt; receiver (XDP)</text>
+<path d="M 180 172 H 330" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="181.5" y="92.0" width="147" height="46" rx="8" fill="#1e3148" stroke="#4b7bb5" stroke-width="1.2"/>
+<text x="255" y="111.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">TCP BBR / CUBIC</text>
+<text x="255" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">+ UDP :9999 flood</text>
+<path d="M 490 172 H 635" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-amber)"/>
+<rect x="492.0" y="92.0" width="140" height="46" rx="8" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="562" y="111.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">50 Mbps shaped</text>
+<text x="562" y="125.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#e8eef5">netem delay/loss</text>
+<rect x="30" y="135" width="150" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="42" y="146" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="47" y1="149" x2="47" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="52" y1="149" x2="52" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="57" y1="149" x2="57" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="62" y1="149" x2="62" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="72" y="148.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="162" cy="152" r="2.3" fill="#4ade80"/>
+<rect x="42" y="164" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="47" y1="167" x2="47" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="52" y1="167" x2="52" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="57" y1="167" x2="57" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="62" y1="167" x2="62" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="72" y="166.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="162" cy="170" r="2.3" fill="#60a5fa"/>
+<rect x="42" y="182" width="126" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="47" y1="185" x2="47" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="52" y1="185" x2="52" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="57" y1="185" x2="57" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="62" y1="185" x2="62" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="72" y="184.5" width="76" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="162" cy="188" r="2.3" fill="#60a5fa"/>
+<text x="105.0" y="225" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">sender</text>
+<text x="105.0" y="240" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">fq pacing + CUBIC/BBR</text>
+<rect x="330" y="135" width="160" height="74" rx="12" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<circle cx="410.0" cy="172.0" r="22" fill="#363d4a" stroke="#fbbf24" stroke-width="1.4"/>
+<path d="M 398.0 172.0 H 422.0 M 410.0 160.0 V 184.0" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="344" cy="147" r="2.2" fill="#4ade80"/>
+<circle cx="352" cy="147" r="2.2" fill="#60a5fa"/>
+<text x="410.0" y="225" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">wan-em</text>
+<text x="410.0" y="240" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">netem + tbf 50 Mbps</text>
+<rect x="635" y="135" width="155" height="74" rx="10" fill="#2a3140" stroke="#6b7c90" stroke-width="1.6"/>
+<rect x="647" y="146" width="131" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="652" y1="149" x2="652" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="149" x2="657" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="149" x2="662" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="149" x2="667" y2="155" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="677" y="148.5" width="81" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="772" cy="152" r="2.3" fill="#4ade80"/>
+<rect x="647" y="164" width="131" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="652" y1="167" x2="652" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="167" x2="657" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="167" x2="662" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="167" x2="667" y2="173" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="677" y="166.5" width="81" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="772" cy="170" r="2.3" fill="#60a5fa"/>
+<rect x="647" y="182" width="131" height="12" rx="2.5" fill="#363d4a" stroke="#475569" stroke-width="0.7"/>
+<line x1="652" y1="185" x2="652" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="657" y1="185" x2="657" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="662" y1="185" x2="662" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<line x1="667" y1="185" x2="667" y2="191" stroke="#6b7c90" stroke-width="1.1"/>
+<rect x="677" y="184.5" width="81" height="7" rx="1.5" fill="#2a3140" opacity="0.65"/>
+<circle cx="772" cy="188" r="2.3" fill="#4ade80"/>
+<text x="712.5" y="225" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#e8eef5">receiver</text>
+<text x="712.5" y="240" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#c5d0dc">eBPF XDP + iperf3</text>
+<rect x="105" y="280" width="290" height="112" rx="10" fill="#2a3140" stroke="#a67c37" stroke-width="1.5"/>
+<rect x="119" y="269" width="130" height="22" rx="5" fill="#3b2f1a" stroke="#a67c37" stroke-width="1.2"/>
+<text x="184.0" y="283.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">WAN EMULATION</text>
+<text x="127" y="310" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">tc netem + tbf + AQM</text>
+<text x="127" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">delay/loss + tbf 50mbit</text>
+<text x="127" y="347" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">pfifo: deep queue (bufferbloat)</text>
+<text x="127" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">fq_codel: low-latency AQM</text>
+<rect x="425" y="280" width="305" height="112" rx="10" fill="#2a3140" stroke="#4d9468" stroke-width="1.5"/>
+<rect x="439" y="269" width="130" height="22" rx="5" fill="#1d3528" stroke="#4d9468" stroke-width="1.2"/>
+<text x="504.0" y="283.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#e8eef5">eBPF XDP HOOK</text>
+<text x="447" y="310" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#e8eef5">Line-rate NIC driver filter</text>
+<text x="447" y="328" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#c5d0dc">UDP :9999 -&gt; XDP_DROP (no sk_buff)</text>
+<text x="447" y="347" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">Flood dropped before kernel stack.</text>
+<text x="447" y="362" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#9aa8b8">TCP iperf3 -&gt; XDP_PASS to socket.</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#9aa8b8">XDP_DROP filters UDP/9999 at the NIC driver; fq_codel + BBR keep TCP latency flat</text>
 </svg>

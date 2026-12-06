@@ -1,13 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 410" role="img" aria-label="IPv6 static routes across three NOSes">
-<defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/></pattern><style>.title{font:700 17px sans-serif;fill:#2a3542}.label{font:600 13px sans-serif;fill:#2a3542}.small{font:11px sans-serif;fill:#5c6b7a}.ip{font:9px monospace;fill:#3d4f5f}.link{stroke:#3b82c4;stroke-width:2;fill:none}.node{fill:#f7fafc;stroke:#7d8fa3;stroke-width:1.6}.slot{fill:#dfe7f0}.bubble{fill:#ebe0f4;stroke:#b39bc9}</style></defs>
-<rect width="720" height="410" rx="16" fill="#eef2f7"/><rect width="720" height="410" rx="16" fill="url(#grid)"/><rect x="8" y="8" width="704" height="394" rx="12" fill="none" stroke="#d0d9e4"/><text x="360" y="32" text-anchor="middle" class="title">IPv6 static routes across three NOSes</text>
-<path class="link" d="M150 105 L570 105"/>
-<rect class="bubble" x="308.15" y="92.0" width="103.69999999999999" height="20" rx="10"/><text class="ip" x="360.0" y="106.0" text-anchor="middle">2001:db8:12::/127</text>
-<path class="link" d="M150 105 L360 270"/>
-<rect class="bubble" x="203.15" y="174.5" width="103.69999999999999" height="20" rx="10"/><text class="ip" x="255.0" y="188.5" text-anchor="middle">2001:db8:13::/127</text>
-<path class="link" d="M570 105 L360 270"/>
-<rect class="bubble" x="413.15" y="174.5" width="103.69999999999999" height="20" rx="10"/><text class="ip" x="465.0" y="188.5" text-anchor="middle">2001:db8:23::/127</text>
-<rect class="node" x="68" y="80" width="164" height="50" rx="8"/><rect class="slot" x="77" y="114" width="146" height="7" rx="2"/><text class="label" x="150" y="98" text-anchor="middle">r-frr</text><text class="small" x="150" y="110" text-anchor="middle">lo 2001:db8:0::1/128</text>
-<rect class="node" x="488" y="80" width="164" height="50" rx="8"/><rect class="slot" x="497" y="114" width="146" height="7" rx="2"/><text class="label" x="570" y="98" text-anchor="middle">r-ceos</text><text class="small" x="570" y="110" text-anchor="middle">lo 2001:db8:0::2/128</text>
-<rect class="node" x="278" y="245" width="164" height="50" rx="8"/><rect class="slot" x="287" y="279" width="146" height="7" rx="2"/><text class="label" x="360" y="263" text-anchor="middle">r-srl</text><text class="small" x="360" y="275" text-anchor="middle">lo 2001:db8:0::3/128</text>
-<text class="small" x="360" y="390" text-anchor="middle">The same physical links as the three-router forwarding lab.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="IPv6 static routes across three NOSes" color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Lab Workbook: IPv6 Static Routes Across Three NOSes</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">IPv6-only triangle with /127 point-to-point links (::0 / ::1) and /128 loopbacks</text>
+<path d="M 340 116 L 190 282" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="135.0" y="176.0" width="154" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="212" y="195.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">2001:db8:12::0/127</text>
+<path d="M 480 116 L 630 282" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="531.0" y="176.0" width="154" height="32" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="608" y="195.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">2001:db8:13::0/127</text>
+<path d="M 260 318 H 560" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="282.5" y="278.0" width="255" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="410" y="297.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">2001:db8:23::0/127 (::0 &lt;-&gt; ::1)</text>
+<rect x="340" y="76" width="140" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="410.0" cy="112.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 398.0 112.0 H 422.0 M 410.0 100.0 V 124.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="354" cy="88" r="2.2" fill="#22c55e"/>
+<circle cx="362" cy="88" r="2.2" fill="#3b82f6"/>
+<text x="410.0" y="164" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-frr (FRR)</text>
+<text x="410.0" y="179" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">lo: 2001:db8:0::1/128</text>
+<rect x="110" y="282" width="150" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="185.0" cy="318.0" r="22" fill="#e8eef5" stroke="#2f855a" stroke-width="1.4"/>
+<path d="M 173.0 318.0 H 197.0 M 185.0 306.0 V 330.0" stroke="#2f855a" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="124" cy="294" r="2.2" fill="#22c55e"/>
+<circle cx="132" cy="294" r="2.2" fill="#3b82f6"/>
+<text x="185.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-ceos (Arista cEOS)</text>
+<text x="185.0" y="385" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Lo0: 2001:db8:0::2/128</text>
+<rect x="560" y="282" width="150" height="72" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="635.0" cy="318.0" r="22" fill="#e8eef5" stroke="#7c3aed" stroke-width="1.4"/>
+<path d="M 623.0 318.0 H 647.0 M 635.0 306.0 V 330.0" stroke="#7c3aed" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="574" cy="294" r="2.2" fill="#22c55e"/>
+<circle cx="582" cy="294" r="2.2" fill="#3b82f6"/>
+<text x="635.0" y="370" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">r-srl (SR Linux)</text>
+<text x="635.0" y="385" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">lo0: 2001:db8:0::3/128</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Each /127 uses ::0 and ::1; test end-to-end reachability with source-pinned ping6</text>
+</svg>

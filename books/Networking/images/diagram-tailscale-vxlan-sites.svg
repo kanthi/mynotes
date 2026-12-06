@@ -1,92 +1,110 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" role="img" aria-label="Head office on the left and branch office on the right. Each office has a workstation on 10.10.10.0/24 cabled to a gateway. The gateways and a Headscale node share a lab Internet switch on 203.0.113.0/24. A dashed overlay runs between the gateways labeled VXLAN VNI 100 over Tailscale." color-scheme="light">
-  <defs>
-    <pattern id="grid-tsvx" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0H0V20" fill="none" stroke="#cfd8e6" stroke-width="0.8"/>
-    </pattern>
-    <style>
-      .title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 700; fill: #2a3542; }
-      .label { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; font-weight: 700; fill: #2a3542; }
-      .muted { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; fill: #5c6b7a; }
-      .ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: #3d4f5f; }
-      .link { fill: none; stroke: #3b82c4; stroke-width: 2; stroke-linecap: round; }
-      .overlay { fill: none; stroke: #b39bc9; stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; }
-      .canvas { fill: #eef2f7; }
-      .frame { fill: none; stroke: #d0d9e4; stroke-width: 1.4; }
-      .site { fill: none; stroke: #8fa0b3; stroke-width: 1.6; }
-      .node { fill: #f7fafc; stroke: #7d8fa3; stroke-width: 1.6; }
-      .slot { fill: #dfe7f0; }
-      .bubble { fill: #ebe0f4; stroke: #b39bc9; stroke-width: 1.2; }
-    </style>
-  </defs>
-
-  <rect class="canvas" width="980" height="520" rx="16"/>
-  <rect width="980" height="520" rx="16" fill="url(#grid-tsvx)"/>
-  <rect class="frame" x="8" y="8" width="964" height="504" rx="12"/>
-
-  <text x="490" y="36" text-anchor="middle" class="title">Head office and branch office</text>
-  <text x="490" y="56" text-anchor="middle" class="muted">One LAN, 10.10.10.0/24 · Tailscale underlay · VXLAN VNI 100 · lab Internet 203.0.113.0/24</text>
-
-  <rect class="site" x="28" y="78" width="250" height="340" rx="14"/>
-  <text x="153" y="104" text-anchor="middle" class="label">Head office</text>
-
-  <rect class="node" x="58" y="116" width="190" height="120" rx="10"/>
-  <rect class="slot" x="72" y="130" width="162" height="10" rx="2"/>
-  <rect class="slot" x="72" y="146" width="162" height="10" rx="2"/>
-  <text x="153" y="178" text-anchor="middle" class="label">ho-host</text>
-  <rect class="bubble" x="73" y="192" width="160" height="24" rx="8"/>
-  <text x="153" y="208" text-anchor="middle" class="ip">10.10.10.10/24</text>
-
-  <path class="link" d="M153 236 V268"/>
-
-  <rect class="node" x="58" y="268" width="190" height="112" rx="10"/>
-  <rect class="slot" x="72" y="282" width="162" height="10" rx="2"/>
-  <rect class="slot" x="72" y="298" width="162" height="10" rx="2"/>
-  <rect class="slot" x="72" y="314" width="162" height="10" rx="2"/>
-  <text x="153" y="346" text-anchor="middle" class="label">ho-gw</text>
-  <text x="153" y="364" text-anchor="middle" class="ip">eth2 203.0.113.1/24</text>
-
-  <rect class="site" x="702" y="78" width="250" height="340" rx="14"/>
-  <text x="827" y="104" text-anchor="middle" class="label">Branch office</text>
-
-  <rect class="node" x="732" y="116" width="190" height="120" rx="10"/>
-  <rect class="slot" x="746" y="130" width="162" height="10" rx="2"/>
-  <rect class="slot" x="746" y="146" width="162" height="10" rx="2"/>
-  <text x="827" y="178" text-anchor="middle" class="label">bo-host</text>
-  <rect class="bubble" x="747" y="192" width="160" height="24" rx="8"/>
-  <text x="827" y="208" text-anchor="middle" class="ip">10.10.10.20/24</text>
-
-  <path class="link" d="M827 236 V268"/>
-
-  <rect class="node" x="732" y="268" width="190" height="112" rx="10"/>
-  <rect class="slot" x="746" y="282" width="162" height="10" rx="2"/>
-  <rect class="slot" x="746" y="298" width="162" height="10" rx="2"/>
-  <rect class="slot" x="746" y="314" width="162" height="10" rx="2"/>
-  <text x="827" y="346" text-anchor="middle" class="label">bo-gw</text>
-  <text x="827" y="364" text-anchor="middle" class="ip">eth2 203.0.113.2/24</text>
-
-  <path class="link" d="M248 324 H360"/>
-  <path class="link" d="M620 324 H732"/>
-
-  <rect class="node" x="360" y="278" width="260" height="92" rx="10"/>
-  <rect class="slot" x="376" y="292" width="228" height="10" rx="2"/>
-  <rect class="slot" x="376" y="308" width="228" height="10" rx="2"/>
-  <text x="490" y="340" text-anchor="middle" class="label">inet</text>
-  <text x="490" y="356" text-anchor="middle" class="muted">lab Internet switch</text>
-
-  <path class="link" d="M490 278 V210"/>
-
-  <rect class="node" x="390" y="118" width="200" height="92" rx="10"/>
-  <rect class="slot" x="404" y="132" width="172" height="10" rx="2"/>
-  <rect class="slot" x="404" y="148" width="172" height="10" rx="2"/>
-  <text x="490" y="180" text-anchor="middle" class="label">hs</text>
-  <rect class="bubble" x="408" y="188" width="164" height="22" rx="8"/>
-  <text x="490" y="203" text-anchor="middle" class="ip">203.0.113.10:8080</text>
-
-  <path class="overlay" d="M153 380 V440 H400"/>
-  <path class="overlay" d="M580 440 H827 V380"/>
-  <rect class="bubble" x="400" y="422" width="180" height="36" rx="8"/>
-  <text x="490" y="438" text-anchor="middle" class="ip">VXLAN VNI 100</text>
-  <text x="490" y="452" text-anchor="middle" class="ip">via tailscale0</text>
-
-  <text x="490" y="498" text-anchor="middle" class="muted">Office MTU 1230 · Tailscale tunnel MTU 1280 · WireGuard UDP 41641 on inet · VXLAN UDP 4789 on tailscale0</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 480" role="img" aria-label="Head office on the left and branch office on the right. Each office has a workstation on 10.10.10.0/24 cabled to a gateway. The gateways and a Headscale node share a lab Internet switch on 203.0.113.0/24. A dashed overlay runs between the gateways labeled VXLAN VNI 100 over Tailscale." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="480" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="480" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="464" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">Head Office &amp; Branch Office: VXLAN over Tailscale</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Single L2 segment (10.10.10.0/24, VNI 100) tunneled over Tailscale WireGuard &amp; Headscale</text>
+<path d="M 170 131 H 230" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="162.0" y="90.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="200" y="109.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">L2</text>
+<path d="M 590 131 H 650" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="582.0" y="90.0" width="76" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="620" y="109.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">L2</text>
+<path d="M 356 131 H 464" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-purple)"/>
+<rect x="347.5" y="69.0" width="125" height="46" rx="8" fill="#efe6f6" stroke="#c4b0d8" stroke-width="1.2"/>
+<text x="410" y="88.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">VXLAN VNI 100</text>
+<text x="410" y="102.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#2a3542">over Tailscale</text>
+<path d="M 293 208 V 252 H 370 V 292" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="197.5" y="234.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="242" y="253.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">UDP 41641</text>
+<path d="M 527 208 V 252 H 450 V 292" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="533.5" y="234.0" width="89" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="578" y="253.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">UDP 41641</text>
+<path d="M 485 324 H 620" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" marker-end="url(#arr-amber)"/>
+<rect x="493.0" y="280.0" width="118" height="32" rx="8" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="552" y="299.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5f370e">Control Plane</text>
+<rect x="34" y="96" width="136" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 34 114 L 34 105 Q 34 96 43 96 L 161 96 Q 170 96 170 105 L 170 114 Z" fill="#e8eef5"/>
+<line x1="34" y1="114" x2="170" y2="114" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="46" cy="105" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="56" cy="105" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="66" cy="105" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="44" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ho-host</text>
+<text x="44" y="145" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.10.10.10/24</text>
+<text x="44" y="160" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">eth1 → br100</text>
+<text x="102.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Head Office Host</text>
+<text x="102.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.10.10.10</text>
+<rect x="230" y="96" width="126" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="293.0" cy="131.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 281.0 131.0 H 305.0 M 293.0 119.0 V 143.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="244" cy="108" r="2.2" fill="#22c55e"/>
+<circle cx="252" cy="108" r="2.2" fill="#3b82f6"/>
+<text x="293.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">ho-gw</text>
+<text x="293.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">vxlan100 / tailscale0</text>
+<rect x="464" y="96" width="126" height="70" rx="12" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<circle cx="527.0" cy="131.0" r="22" fill="#e8eef5" stroke="#3b82c4" stroke-width="1.4"/>
+<path d="M 515.0 131.0 H 539.0 M 527.0 119.0 V 143.0" stroke="#3b82c4" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="478" cy="108" r="2.2" fill="#22c55e"/>
+<circle cx="486" cy="108" r="2.2" fill="#3b82f6"/>
+<text x="527.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">bo-gw</text>
+<text x="527.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">vxlan100 / tailscale0</text>
+<rect x="650" y="96" width="136" height="70" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 650 114 L 650 105 Q 650 96 659 96 L 777 96 Q 786 96 786 105 L 786 114 Z" fill="#e8eef5"/>
+<line x1="650" y1="114" x2="786" y2="114" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="662" cy="105" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="672" cy="105" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="682" cy="105" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="660" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">bo-host</text>
+<text x="660" y="145" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">10.10.10.20/24</text>
+<text x="660" y="160" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">eth1 → br100</text>
+<text x="718.0" y="182" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Branch Host</text>
+<text x="718.0" y="197" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">10.10.10.20</text>
+<rect x="335" y="292" width="150" height="64" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="345" y="302" width="130" height="14" rx="3" fill="#e8eef5"/>
+<circle cx="353" cy="309" r="2.5" fill="#22c55e"/>
+<circle cx="362" cy="309" r="2.5" fill="#5c6b7a"/>
+<rect x="347.0" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="368.3" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="389.7" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="411.0" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="432.3" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<rect x="453.7" y="324" width="19.3" height="18" rx="2" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.9"/>
+<text x="410.0" y="372" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Lab Internet (inet)</text>
+<text x="410.0" y="387" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">203.0.113.0/24</text>
+<rect x="620" y="288" width="146" height="70" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="632" y="299" width="122" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="302" x2="637" y2="308" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="302" x2="642" y2="308" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="302" x2="647" y2="308" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="302" x2="652" y2="308" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="301.5" width="72" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="305" r="2.3" fill="#22c55e"/>
+<rect x="632" y="317" width="122" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="320" x2="637" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="320" x2="642" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="320" x2="647" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="320" x2="652" y2="326" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="319.5" width="72" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="323" r="2.3" fill="#3b82f6"/>
+<rect x="632" y="335" width="122" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="637" y1="338" x2="637" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="642" y1="338" x2="642" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="647" y1="338" x2="647" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="652" y1="338" x2="652" y2="344" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="662" y="337.5" width="72" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="748" cy="341" r="2.3" fill="#7c3aed"/>
+<text x="693.0" y="374" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Headscale (hs)</text>
+<text x="693.0" y="389" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">203.0.113.10:8080</text>
+<text x="410.0" y="462" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Tailscale encrypts VXLAN VNI 100 between 100.64.0.x VTEPs; Headscale coordinates keys over 203.0.113.0/24</text>
 </svg>

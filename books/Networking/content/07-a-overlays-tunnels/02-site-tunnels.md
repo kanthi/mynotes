@@ -4,279 +4,119 @@ title: Site Tunnels
 
 # Site Tunnels
 
-Site-to-site tunnels connect islands of private addressing across a routed underlay (lab “Internet” or WAN). This chapter implements **GRE and policy-based / route-based IPsec-style** patterns with Linux in Containerlab, optionally fronted by FRR for routing (mid-2026 free tools).
+Connecting two or more private networks (sites, cloud VPCs, or branch offices) across an untrusted public internet requires an encrypted Layer 3 tunnel. In 2025–2026 production infrastructure, site-to-site connectivity converges on two kernel-native technologies: **WireGuard** (UDP-based, stateless Noise_IKpsk2 handshake, cryptokey routing) and **Route-Based IPsec (IKEv2 + ESP via XFRM/VTI)** (hardware-offloadable, FIPS-compliant, interoperable with legacy appliances). Choosing between them—and configuring routing, NAT traversal, and failover—determines whether a site link survives ISP changes and asymmetric paths without blackholing traffic.
 
-## Learning goals
+## Protocol Selection: WireGuard vs. Route-Based IPsec vs. Overlay Mesh
 
-By the end of this chapter you can:
+| Dimension | WireGuard | Route-Based IPsec (IKEv2 + XFRM) | Mesh Overlays (Tailscale / Netbird) |
+| :--- | :--- | :--- | :--- |
+| **Transport** | Single UDP port (stateless datagrams) | UDP 500/4500 (IKEv2 + NAT-T) + ESP | WireGuard + coordination plane + DERP/TURN |
+| **Crypto Agility** | Fixed modern suite (ChaCha20-Poly1305, Curve25519, BLAKE2s) | Negotiated (AES-GCM-256, ChaCha20, ML-KEM hybrid) | Same as WireGuard |
+| **Dynamic Routing (BGP/OSPF)** | Supported over point-to-point `wg` interfaces or GRE-over-WG | Native over `xfrm` / `vti` interfaces | Managed by control plane (or subnet routers) |
+| **Hardware Offload (NIC/ASIC)** | Rare (CPU SIMD / AVX-512 / NEON) | Common (AES-NI, QAT, SmartNIC ESP offload) | None |
+| **NAT Traversal** | Built-in roaming + `PersistentKeepalive` | IKEv2 NAT-T (`UDP/4500`) | STUN hole punching + relay fallback |
+| **Best Fit** | Linux-to-Linux, cloud VMs, homelabs, high-PPS CPU routers | Multi-vendor hardware firewalls, AWS/Azure/GCP VPNs, compliance | Dynamic endpoints behind CGNAT, zero-touch fleets |
 
-- Build a GRE tunnel and route site prefixes across it
-- Explain route-based vs policy-based VPN approaches
-- Run a simple WireGuard or LibreSwan/strongSwan-style lab path (tool availability permitting)
-- Fail underlay links and predict overlay behavior
-- Clamp MTU and verify with large pings and tcpdump
+> [!NOTE]
+> Avoid legacy **policy-based IPsec** (traffic selectors bound directly to kernel SPD policies without a virtual tunnel interface) for multi-subnet or redundant site links. Policy-based tunnels cannot run BGP/OSPF for dynamic failover and frequently break when overlapping or summarized CIDRs are added. Always prefer **route-based** tunnels (`wg`, `xfrm`, or `vti`).
 
-## When site tunnels are the right tool
+## Site-to-Site WireGuard Architecture
 
-| Use | Not the first tool for |
-|-----|------------------------|
-| Two branches over untrusted WAN | DC fabric east-west (use fabric overlay) |
-| Quick lab multi-site | Massive multi-tenant scale (EVPN fabrics) |
-| Crypto requirement | Cleartext GRE alone on hostile nets |
+A production site-to-site WireGuard tunnel uses a dedicated `/30` or `/31` (IPv4) and `/127` (IPv6) transit subnet on the tunnel interface, combined with `AllowedIPs = 0.0.0.0/0, ::/0` when dynamic routing (BGP/OSPF) runs over the tunnel, or explicit site CIDRs when static routing is used.
 
-## Topology — two sites + “Internet”
+### Static Site-to-Site Example (Two Linux Gateways)
+
+Suppose Site A (`10.10.0.0/16`) connects to Site B (`10.20.0.0/16`) over `wg0`:
+
+```ini
+# Site A: /etc/wireguard/wg0.conf
+[Interface]
+PrivateKey = <SITE_A_PRIVATE_KEY>
+Address = 172.16.255.1/31
+ListenPort = 51820
+MTU = 1420
+
+[Peer]
+PublicKey = <SITE_B_PUBLIC_KEY>
+PresharedKey = <SHARED_PSK>
+Endpoint = 198.51.100.20:51820
+AllowedIPs = 172.16.255.2/31, 10.20.0.0/16
+PersistentKeepalive = 25
+```
+
+```ini
+# Site B: /etc/wireguard/wg0.conf
+[Interface]
+PrivateKey = <SITE_B_PRIVATE_KEY>
+Address = 172.16.255.2/31
+ListenPort = 51820
+MTU = 1420
+
+[Peer]
+PublicKey = <SITE_A_PUBLIC_KEY>
+PresharedKey = <SHARED_PSK>
+Endpoint = 203.0.113.10:51820
+AllowedIPs = 172.16.255.1/31, 10.10.0.0/16
+PersistentKeepalive = 25
+```
+
+### Dynamic Routing Over Site Tunnels
+
+When a site has redundant ISPs or multiple hub gateways, static `AllowedIPs` per subnet becomes brittle because WireGuard allows a given CIDR in `AllowedIPs` on **only one peer per interface**. To run BGP or OSPF across redundant peers:
+
+1. Create **one WireGuard interface per peer** (`wg-hub1`, `wg-hub2`) rather than multiplexing all peers onto `wg0`.
+2. Set `AllowedIPs = 0.0.0.0/0, ::/0` on each dedicated point-to-point interface (see [WireGuard Cryptokey Routing](02b-wireguard-cryptokey-routing-and-psk.md) for why this is safe on a single-peer interface).
+3. Disable `wg-quick`'s automatic default-route injection (`Table = off` in `[Interface]`) so the kernel routing table is controlled solely by FRR/BIRD, not `wg-quick`.
+
+```bash
+# Verify point-to-point BGP reachability over dedicated wg-hub1
+ip addr show dev wg-hub1
+ip route get 10.20.1.10
+```
+
+## Forwarding, NAT Exemption, and Firewall Rules
+
+A common site-tunnel failure occurs when the gateway's existing NAT masquerade rule rewrites site-to-site traffic before it enters the tunnel, or when `rp_filter` drops asymmetric return packets.
+
+1. **Enable IP forwarding** on both gateways:
+
+```bash
+sysctl -w net.ipv4.ip_forward=1
+sysctl -w net.ipv6.conf.all.forwarding=1
+```
+
+2. **Exempt site-to-site traffic from SNAT/Masquerade** in `nftables`:
 
 ```text
-h1--siteA--\                /--siteB--h2
-            +---- inet ----+
+table inet nat {
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        # Do not masquerade traffic destined for remote site or leaving via wg0
+        oifname "wg0" return
+        ip daddr 10.20.0.0/16 return
+        oifname "eth0" masquerade
+    }
+}
 ```
 
-```yaml
-name: site-tun
-
-topology:
-  nodes:
-    sitea:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump iptables wireguard-tools || true
-    siteb:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump iptables wireguard-tools || true
-    inet:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils tcpdump
-        - sysctl -w net.ipv4.ip_forward=1
-    h1:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-    h2:
-      kind: linux
-      image: alpine:3.20
-      exec:
-        - apk add --no-cache iproute2 iputils
-
-  links:
-    - endpoints: ["h1:eth1", "sitea:eth1"]
-    - endpoints: ["h2:eth1", "siteb:eth1"]
-    - endpoints: ["sitea:eth2", "inet:eth1"]
-    - endpoints: ["siteb:eth2", "inet:eth2"]
-```
-
-## Addressing plan
-
-| Object | Address |
-|--------|---------|
-| Site A LAN | 192.168.10.0/24 (sitea .1, h1 .10) |
-| Site B LAN | 192.168.20.0/24 (siteb .1, h2 .10) |
-| sitea WAN | 198.51.100.1/30 |
-| inet eth1 | 198.51.100.2/30 |
-| siteb WAN | 203.0.113.1/30 |
-| inet eth2 | 203.0.113.2/30 |
-| GRE outer | WAN IPs |
-| GRE inner | 10.255.255.0/30 (.1 a, .2 b) |
-
-```bash
-# site A
-docker exec clab-site-tun-sitea sh -c '
-  sysctl -w net.ipv4.ip_forward=1
-  ip addr add 192.168.10.1/24 dev eth1; ip link set eth1 up
-  ip addr add 198.51.100.1/30 dev eth2; ip link set eth2 up
-  ip route add 203.0.113.0/30 via 198.51.100.2
-'
-docker exec clab-site-tun-h1 sh -c '
-  ip addr add 192.168.10.10/24 dev eth1; ip link set eth1 up
-  ip route add default via 192.168.10.1
-'
-# site B + h2 analogous with 192.168.20.0/24 and 203.0.113.1
-docker exec clab-site-tun-inet sh -c '
-  ip addr add 198.51.100.2/30 dev eth1; ip link set eth1 up
-  ip addr add 203.0.113.2/30 dev eth2; ip link set eth2 up
-'
-```
-
-## Lab 1 — GRE + static routes
-
-```bash
-docker exec clab-site-tun-sitea sh -c '
-  ip tunnel add gre1 mode gre remote 203.0.113.1 local 198.51.100.1 ttl 64
-  ip link set gre1 up mtu 1400
-  ip addr add 10.255.255.1/30 dev gre1
-  ip route add 192.168.20.0/24 dev gre1
-'
-docker exec clab-site-tun-siteb sh -c '
-  ip tunnel add gre1 mode gre remote 198.51.100.1 local 203.0.113.1 ttl 64
-  ip link set gre1 up mtu 1400
-  ip addr add 10.255.255.2/30 dev gre1
-  ip route add 192.168.10.0/24 dev gre1
-'
-```
-
-### Predict
-
-- Underlay: sitea pings 203.0.113.1
-- Overlay: h1 pings h2
-- tcpdump on inet shows GRE (proto 47), not plain inner ICMP as clear tenant IP without decap context
-
-### Observe
-
-```bash
-docker exec clab-site-tun-sitea ping -c 2 203.0.113.1
-docker exec clab-site-tun-h1 ping -c 3 192.168.20.10
-docker exec clab-site-tun-inet tcpdump -ni eth1 -c 8 proto 47
-docker exec clab-site-tun-sitea ip route get 192.168.20.10
-```
-
-### Fix
-
-| Symptom | Check |
-|---------|-------|
-| No underlay | inet addrs, routes |
-| Underlay OK overlay fail | gre remote/local swap, routes to LAN via gre |
-| One-way | missing return route |
-
-## Lab 2 — MTU blackhole drill
-
-```bash
-docker exec clab-site-tun-h1 ping -c 2 -M do -s 1472 192.168.20.10
-docker exec clab-site-tun-h1 ping -c 2 -M do -s 1372 192.168.20.10
-```
-
-### Predict
-
-Large DF pings fail; smaller succeed if gre mtu 1400.
-**Fix:** lower inner interface MTU, TCP MSS clamp, or raise underlay MTU.
-
-```bash
-docker exec clab-site-tun-sitea iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
-```
-
-## Lab 3 — Underlay failure
-
-```bash
-docker exec clab-site-tun-inet ip link set eth2 down
-docker exec clab-site-tun-h1 ping -c 5 192.168.20.10
-docker exec clab-site-tun-inet ip link set eth2 up
-```
-
-### Predict
-
-Overlay dies with underlay; no magic. Multi-homed underlay would need dual tunnels + routing.
-
-## Route-based vs policy-based VPN
-
-| Model | Idea | Lab analogue |
-|-------|------|--------------|
-| **Route-based** | Tunnel is an interface; RIB steers prefixes into it | GRE, WireGuard `wg0`, VTI |
-| **Policy-based** | SPD selects traffic by ACL selectors for crypto | classic “interesting traffic” IPsec |
-
-Route-based composes better with dynamic routing (run OSPF/BGP over tunnel—carefully).
-
-## Lab 4 — WireGuard route-based (if packages available)
-
-```bash
-# Generate keys on both sides (persist in lab folder for real work)
-docker exec clab-site-tun-sitea sh -c '
-  apk add --no-cache wireguard-tools
-  wg genkey | tee /tmp/a.key | wg pubkey > /tmp/a.pub
-'
-# exchange pubs out of band in lab notes
-```
-
-```bash
-docker exec clab-site-tun-sitea sh -c '
-  ip link add wg0 type wireguard
-  ip addr add 10.255.255.1/30 dev wg0
-  wg set wg0 private-key /tmp/a.key listen-port 51820 \
-    peer B_PUBLIC_KEY endpoint 203.0.113.1:51820 allowed-ips 192.168.20.0/24,10.255.255.2/32
-  ip link set wg0 up
-  ip route add 192.168.20.0/24 dev wg0
-'
-```
-
-Mirror on siteb with `allowed-ips 192.168.10.0/24`. Open UDP 51820 on path (inet forwards by default).
-
-### Predict → observe
-
-```bash
-docker exec clab-site-tun-h1 ping -c 3 192.168.20.10
-docker exec clab-site-tun-inet tcpdump -ni eth1 -c 5 udp port 51820
-docker exec clab-site-tun-sitea wg show
-```
-
-If `wireguard-tools` or kernel module missing in container, treat as **optional**—GRE still teaches site tunnels. Host-level WireGuard between namespaces is an alternate craft path from lab-craft chapters.
-
-## FRR over GRE (dynamic optional)
-
-Enable `zebra` + `ospfd` or `bgpd` on FRR images replacing Alpine sites:
+3. **Clamp TCP MSS** to prevent PMTU blackholes on paths with restricted ICMP (covered in detail in [WireGuard and MTU](02e-wireguard-mtu-and-fragmentation.md)):
 
 ```text
-interface gre1
- ip ospf area 0
-router ospf
- ospf router-id 1.1.1.1
+table inet filter {
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        oifname "wg0" tcp flags syn tcp option maxseg size set rt mtu
+        iifname "wg0" tcp flags syn tcp option maxseg size set rt mtu
+        ct state established,related accept
+        iifname "eth1" oifname "wg0" accept
+        iifname "wg0" oifname "eth1" accept
+    }
+}
 ```
 
-**Predict:** LAN prefixes appear via OSPF over tunnel.
-**Risk:** if underlay also runs OSPF without careful design, you can create recursive routing (tunnel endpoint learned *via* tunnel). **Keep underlay and overlay routing domains separate.**
+## Failure Modes on Site Tunnels
 
-## Policy-based IPsec awareness
-
-```text
-Selectors: src 192.168.10.0/24 dst 192.168.20.0/24
-Peer: 203.0.113.1
-```
-
-Tools: strongSwan, LibreSwan—configs are verbose; for this book, understand selectors + SA state:
-
-```bash
-# illustrative
-ip xfrm state
-ip xfrm policy
-```
-
-Debug with state/policy tables + outer ESP captures (proto 50).
-
-## Security notes (vendor-agnostic)
-
-- GRE alone is **not** confidential
-- Authenticate/encrypt on untrusted underlays
-- Filter what enters the tunnel (no free transit for world)
-- Manage keys as secrets (not committed plaintext in public repos)
-
-## verify.sh sketch
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-docker exec clab-site-tun-h1 ping -c2 -W1 192.168.20.10
-docker exec clab-site-tun-h2 ping -c2 -W1 192.168.10.10
-echo OK
-```
-
-## Common mistakes
-
-| Mistake | Symptom |
-|---------|---------|
-| Tunnel up, no LAN routes | Only gre peer pings |
-| Recursive routing | Flapping tunnel endpoint |
-| MTU ignored | App failures |
-| NAT on underlay without keepalive | Idle VPN dies |
-| Asymmetric interesting traffic | Policy VPN one-way |
-
-## Summary
-
-- Site tunnels extend private sites across a routed underlay
-- GRE is the clearest teaching tool; WireGuard is a modern route-based crypto option
-- Separate underlay reachability from overlay routing
-- Always test **MTU** and **underlay failure**
-- Prefer route-based models when combining with dynamic routing
-
-Next: **VXLAN data plane**—L2 segments over L3 underlays with VNI encapsulation.
+- **Stale DNS Endpoint**: WireGuard resolves `Endpoint` hostnames only once at interface startup. If a peer uses Dynamic DNS and its IP changes, the tunnel stays dead until `wg set` refreshes the endpoint (use a lightweight systemd timer or `reresolve-dns` script).
+- **Double-NAT Keepalive Starvation**: If both gateways sit behind stateful NAT/firewalls without port forwarding, neither can initiate; at least one side must have a reachable `ListenPort` or use a relay/coordination server.
+- **Asymmetric Routing with `rp_filter = 1`**: Dual-tunnel sites running ECMP or active/backup BGP can receive packets on `wg-hub2` while their default route points to `wg-hub1`. Set `net.ipv4.conf.<iface>.rp_filter = 2` (loose mode) on tunnel interfaces so legitimate asymmetric traffic is not silently dropped.
+- **Duplicate `AllowedIPs` on One Interface**: Assigning `10.20.0.0/16` to two peers on the same `wg0` interface causes WireGuard to silently remove the prefix from the first peer. Use one interface per peer when multiple tunnels can carry the same destination prefixes.

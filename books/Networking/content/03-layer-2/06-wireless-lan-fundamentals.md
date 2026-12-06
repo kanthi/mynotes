@@ -4,144 +4,93 @@ title: 'Wireless LANs: Radio, Access, and Troubleshooting'
 
 # Wireless LANs: Radio, Access, and Troubleshooting
 
-A wireless client shares half-duplex radio airtime with every other station on the same channel; an access point (AP) bridges that radio cell to the wired distribution network. Because an Ethernet uplink can be completely healthy while clients experience high retries, contention, roaming drops, or authentication failures over the air, always separate troubleshooting into four stages: **radio/PHY**, **802.11 association**, **security/authorization**, and **L2/L3 forwarding**.
+IEEE 802.11 Wireless LANs (Wi-Fi) replace bounded copper and fiber media with a shared, unguided radio frequency (RF) spectrum. Every station within earshot on the same channel shares a single half-duplex collision domain where attenuation, multipath reflections, noise, and co-channel contention directly govern throughput and latency.
 
-![Wireless access and service path](../../images/diagram-wireless-access.svg)
+![IEEE 802.11 wireless access path from client station through AP radio and CAPWAP or local-bridged uplink to core switching](../../images/diagram-wireless-access.svg)
 
-## From radio cell to network
+## RF Physics and Spectrum Allocation
 
-A **Basic Service Set (BSS)** is a single radio cell identified by its **BSSID** (typically a unique radio MAC address). An **SSID** is the human-readable network name advertised in beacons and probe responses; multiple APs advertising the same SSID form an **Extended Service Set (ESS)**. Each additional SSID on a radio spawns its own BSSID and periodic management beacons (typically every 102.4 ms at low basic data rates), consuming measurable airtime—production designs keep SSIDs per radio to 3–4 or fewer.
+Wi-Fi operates across three unlicensed frequency bands, each trading range and wall penetration for channel count and bandwidth:
 
-A client joins a WLAN through a strict sequence:
+| Band | Frequency Range | Non-Overlapping 20 MHz Channels | Propagation Characteristics |
+| :--- | :--- | :--- | :--- |
+| **2.4 GHz** | `2400–2483.5 MHz` | `3` (`1`, `6`, `11` in US/most regions) | Long range, penetrates drywall/brick well; severely congested |
+| **5 GHz** | `5150–5895 MHz` | `25` (16 require DFS radar detection) | Moderate range; clean enterprise workhorse band |
+| **6 GHz** | `5925–7125 MHz` | `59` (US/FCC) / `24` (EU/ETSI) | Short range; zero legacy 802.11a/b/g/n/ac interference; WPA3 mandatory |
 
-1. **Discovery:** Passive listening for Beacons or active Probe Request / Probe Response exchanges.
-2. **802.11 Authentication & Association:** Open System (or SAE in WPA3) authentication followed by Association Request/Response negotiating capabilities (rates, channel width, PMF).
-3. **Security / 802.1X Handshake:** 4-way WPA2/WPA3 key derivation (and EAP exchange for Enterprise) before the AP opens the controlled port.
-4. **IP Provisioning:** DHCPv4/SLAAC/DHCPv6, gateway ARP/ND, and DNS.
+### Decibels, Link Budgets, and SNR
 
-## 802.11 PHY and MAC mechanics
+RF engineers express signal power in **dBm** (decibels relative to `1 mW`, where `0 dBm = 1 mW`, `20 dBm = 100 mW`, and every `+3 dB` doubles power). Received Signal Strength Indicator (**RSSI**) measures raw received power, whereas **Signal-to-Noise Ratio (SNR)** determines achievable modulation:
 
-Unlike full-duplex switched Ethernet, Wi-Fi radios cannot reliably transmit and receive simultaneously on the same channel to detect collisions. Instead, 802.11 uses **CSMA/CA (Carrier Sense Multiple Access with Collision Avoidance)**:
+$$\text{SNR (dB)} = \text{RSSI (dBm)} - \text{Noise Floor (dBm)}$$
 
-- **Physical Carrier Sense (CCA):** The radio listens for valid 802.11 preambles (Signal Detect, around `-82 dBm`) and raw RF energy (Energy Detect, around `-62 dBm`) before transmitting.
-- **Virtual Carrier Sense (NAV):** Every 802.11 frame header carries a **Duration/ID** field telling all listening stations how long the medium will remain busy (including the upcoming acknowledgment). Stations load this value into their **Network Allocation Vector (NAV)** countdown timer and stay silent until NAV reaches zero.
-- **Interframe Spacing (SIFS vs DIFS):**
-  - **SIFS (Short Interframe Space, e.g., 10–16 µs):** Shortest gap, reserved for high-priority immediate responses such as `ACK`, `Block ACK`, and `CTS`, guaranteeing no other station steals the channel before an acknowledgment completes.
-  - **DIFS (Distributed Coordination Function Interframe Space):** Longer gap (`SIFS + 2 × Slot Time`). A station wanting to send a new data frame must wait until the channel is idle for a full DIFS, then count down a random **backoff** slot timer within its Contention Window (CW). If a frame is unacknowledged, CW doubles (binary exponential backoff) and the frame is retried.
+- **Noise Floor:** Typically `-92 dBm` to `-95 dBm` in a quiet 20 MHz channel.
+- **Channel Bonding Penalty:** Doubling channel width from `20 MHz` to `40 MHz` (or `80 MHz` to `160 MHz`) doubles thermal noise intake, raising the noise floor by **`3 dB`** and reducing SNR by `3 dB` per doubling. Consequently, `80 MHz` or `160 MHz` channels in high-density offices often reduce aggregate capacity due to both lower SNR and **Co-Channel Interference (CCI)**.
+- **Target Design Thresholds:** Enterprise voice and real-time video require `-65 dBm` to `-67 dBm` RSSI at the cell edge with **`≥ 25 dB` SNR**.
 
-### Hidden node problem and RTS/CTS
+> [!IMPORTANT]
+> Never use `40 MHz` channels in the 2.4 GHz band in multi-AP environments. A `40 MHz` 2.4 GHz channel consumes two-thirds of the entire band, creating severe Adjacent-Channel Interference (ACI) that corrupts frames rather than deferring cleanly under CSMA/CA.
 
-Two clients on opposite edges of an AP's coverage cell can both hear the AP clearly while being unable to hear each other. Both sense an idle channel and transmit simultaneously, causing collisions at the AP—the **hidden-node problem**. Enabling **RTS/CTS (Request to Send / Clear to Send)** lets the sender transmit a short RTS; the AP replies with a CTS whose Duration field updates the NAV on *all* clients in the cell (including hidden nodes), reserving airtime for the data frame. RTS/CTS reduces large-frame collisions at the cost of extra management overhead.
+## The 802.11 MAC Layer: CSMA/CA and Airtime
+
+Because a radio cannot transmit and receive simultaneously on the same frequency to detect collisions, 802.11 uses **Carrier Sense Multiple Access with Collision Avoidance (CSMA/CA)**:
+
+1. **Physical Carrier Sense (CCA):** Clear Channel Assessment checks for valid 802.11 preambles (`-82 dBm` threshold) and non-Wi-Fi RF energy (`-62 dBm` threshold).
+2. **Virtual Carrier Sense (NAV):** Every frame header carries a `Duration` field specifying how many microseconds the medium will remain busy (including the trailing `SIFS` + `ACK`). Listening stations set their **Network Allocation Vector (NAV)** timer and defer without polling the radio.
+3. **IFS and Random Backoff:** After the medium is idle for a **DIFS** (Distributed Inter-Frame Space), stations wait a random number of slot times within a Contention Window (`CWmin` to `CWmax`) before transmitting.
+4. **SIFS and Immediate ACK:** Every unicast data frame requires an explicit **ACK** after a **SIFS** (Short Inter-Frame Space, `10–16 µs`). Unacknowledged frames are retried with exponential backoff, rapidly consuming airtime.
+
+### Frame Types and Management Overhead
+
+Every SSID advertised by an AP transmits **Beacon** frames every `102.4 ms` (`100 TU`) at the lowest basic data rate (e.g., `6 Mbps` or `12 Mbps` in 5 GHz). Advertising 8 SSIDs across 3 APs on the same channel consumes over 25% of total airtime purely on beacon management traffic. Keep SSIDs to `2–3` per radio and disable legacy `802.11b` rates (`1, 2, 5.5, 11 Mbps`).
+
+## Association and the 4-Way Handshake
+
+Before passing IP traffic, a client station (`STA`) completes three phases:
+
+1. **Discovery:** Passive listening for AP `Beacons` or active `Probe Request` / `Probe Response` exchanges.
+2. **Authentication:** Open System authentication (for WPA2-PSK/Enterprise) or Simultaneous Authentication of Equals (**SAE**, Dragonfly handshake) for WPA3-Personal to prevent offline dictionary attacks.
+3. **Association & 4-Way Handshake:** After `Association Request/Response`, the STA and AP derive a **Pairwise Master Key (PMK)** (from PSK/SAE or RADIUS/EAP-TLS in WPA2/WPA3-Enterprise) and execute an **EAPOL-Key 4-Way Handshake** to generate the **Pairwise Transient Key (PTK)** for unicast encryption and **Group Temporal Key (GTK)** for broadcast/multicast traffic.
+
+## Enterprise WLAN Architectures
+
+| Architecture | Control Plane | Data Plane | Best Fit |
+| :--- | :--- | :--- | :--- |
+| **Autonomous AP** | Local per-AP config | Bridged directly to local switch VLAN | Small offices (`< 5` APs) |
+| **Controller-Based (CAPWAP)** | Centralized WLC | Tunneled (`UDP 5246/5247`) to WLC | Campus needing centralized L3 mobility or strict tunnel inspection |
+| **Distributed / Cloud-Managed** | Cloud / Virtual Controller | Local switching at the AP's PoE switch port | Modern campuses (`2.5G/5G/10G` AP uplinks avoiding WLC bottlenecks) |
 
 > [!NOTE]
-> Signal-to-Noise Ratio (SNR) compares received signal strength (RSSI) against the noise floor in dBm: `-60 dBm - (-90 dBm) = 30 dB`. High RSSI alone does not guarantee high throughput—adjacent-channel interference, co-channel contention, and a single slow client consuming long airtime at low MCS rates can degrade the entire cell.
+> In CAPWAP-tunneled deployments, remember that the `50+` byte CAPWAP+DTLS header reduces effective path MTU between the AP and the Wireless LAN Controller. Ensure the transport network between APs and WLCs supports `MTU >= 1600` (or `9000` jumbo frames) so client `1500`-byte frames do not fragment at the AP.
 
-## Channel planning across 2.4, 5, and 6 GHz
+## Linux Wireless Diagnostics and Failure Modes
 
-| Band | Spectrum & Non-Overlapping 20 MHz Channels | Key Trade-offs & Constraints |
-|---|---|---|
-| **2.4 GHz** | Only **3** non-overlapping channels (`1`, `6`, `11` in most regions) | Longest wall penetration, severe co-channel contention, Bluetooth/microwave interference; never use 40 MHz bonding in enterprise deployments |
-| **5 GHz** | Up to **25** non-overlapping channels (region-dependent), including **DFS** channels (`52–144`) | Much higher capacity; DFS channels require radar detection (CAC) and immediate channel evacuation if weather/airport radar is detected |
-| **6 GHz (Wi-Fi 6E / 7)** | Up to **59** non-overlapping 20 MHz channels (e.g., US `5925–7125 MHz`) | Cleanest spectrum, no legacy 802.11a/b/g/n clients, WPA3 and PMF mandatory; shorter range requires denser AP placement |
-
-### Channel width bonding trade-offs
-
-Bonding channels from **20 MHz → 40 MHz → 80 MHz → 160 MHz** doubles peak PHY rate per step, but introduces two penalties:
-
-1. **Halving the channel reuse pool:** Bonding reduces the number of independent channels available to neighboring APs, increasing co-channel interference (CCI) in dense offices or lecture halls.
-2. **+3 dB noise floor penalty per doubling:** Doubling bandwidth admits twice the thermal noise, reducing SNR by 3 dB and shrinking the usable range of high-order QAM rates.
-
-In high-density enterprise 5 GHz environments, **20 MHz** (or **40 MHz** in moderate density) consistently outperforms 80 MHz under load; save 80/160 MHz for 6 GHz or isolated low-density cells. Also avoid cranking AP transmit power to maximum: an AP broadcasting at 23 dBm cannot boost a smartphone's 12–14 dBm transmitter, creating asymmetric coverage where the client hears beacons but its frames never reach the AP.
-
-## Security: WPA3-Personal (SAE) vs WPA3-Enterprise (802.1X)
-
-| Mode | Authentication Mechanism | Key Security Properties |
-|---|---|---|
-| **WPA3-Personal (SAE)** | Simultaneous Authentication of Equals (Dragonfly handshake) | Replaces WPA2-PSK's vulnerable 4-way offline dictionary attack with zero-knowledge password proof; provides **Forward Secrecy** (compromised passphrase cannot decrypt past captures) and mandates **PMF (802.11w)** |
-| **WPA3-Enterprise (802.1X/EAP)** | Supplicant (client) ↔ Authenticator (AP/WLC) ↔ RADIUS/EAP server | Per-user credentials or mutual X.509 certificates (**EAP-TLS**); dynamic per-session keys; supports RADIUS dynamic VLAN/ACL/role assignment; 192-bit suite-B option for high-assurance environments |
-
-> [!WARNING]
-> With EAP-TLS or PEAP, clients **must** validate the RADIUS server's certificate chain and expected Server Name (SAN). A client configured to skip server certificate validation can be tricked by an evil-twin AP into disclosing credentials or joining an attacker-controlled network.
-
-## Roaming mechanics (802.11k, 802.11v, 802.11r)
-
-The **client**—not the AP—decides when to roam. Three amendments work together to reduce scan latency and handoff interruption for voice and real-time traffic:
-
-- **802.11k (Radio Resource Measurement):** The AP provides a **Neighbor Report** listing nearby APs and their channels so the client scans targeted channels instead of all 25+ channels blindly.
-- **802.11v (BSS Transition Management):** The infrastructure can politely suggest a better AP (for load balancing or sticky-client steering), though the client retains final authority.
-- **802.11r (Fast BSS Transition / FT):** Pre-derives and caches PMK-R0/R1 mobility keys across APs in the same Mobility Domain, collapsing an 802.1X roam from hundreds of milliseconds (full RADIUS round-trip) down to a 4-frame over-the-air or over-the-DS exchange (~10–30 ms).
-
-## Linux `iw` and `tcpdump` monitor-mode triage
-
-The commands and outputs below are **illustrative example outputs** for diagnosing link quality and 802.11 management frames on Linux.
-
-### Inspecting association, RSSI, and bitrate with `iw`
+On Linux clients, `iw` and `wpa_cli` expose exact PHY rates, signal levels, and retry counters:
 
 ```bash
-# Show current BSSID, frequency, signal strength, and TX/RX MCS bitrates
+# Inspect current AP association, RSSI, TX/RX MCS bitrate, and retry counts
 iw dev wlan0 link
-
-# Show detailed station retry counters and beacon loss
 iw dev wlan0 station dump
 
-# Scan nearby BSSIDs, channels, and signal levels
-iw dev wlan0 scan | grep -E 'BSS |freq:|signal:|SSID:'
+# Stream real-time roam, scan, and deauth reason codes
+iw event -t -f
+
+# Check 802.11 regulatory domain and available 5/6 GHz channels
+iw reg get
+iw phy phy0 channels
 ```
 
-Illustrative example output from `iw dev wlan0 link`:
-
-```text
-Connected to d4:ca:6d:11:22:33 (on wlan0)
-        SSID: Corp-WiFi
-        freq: 5180.0
-        RX: 18421034 bytes (21450 packets)
-        TX: 4921840 bytes (9120 packets)
-        signal: -61 dBm
-        rx bitrate: 866.7 MBit/s VHT-MCS 9 80MHz short GI VHT-NSS 2
-        tx bitrate: 585.0 MBit/s VHT-MCS 6 80MHz VHT-NSS 2
-```
-
-### Monitor-mode management frame capture with `tcpdump`
-
-To inspect beacons, probe exchanges, deauthentication reason codes, or 4-way EAPOL handshakes, place a dedicated diagnostic interface into monitor mode on the target channel:
+To capture raw 802.11 management and control frames (Beacons, Probes, Deauths, EAPOL) with Radiotap signal/channel metadata, create a dedicated monitor interface:
 
 ```bash
-# Create a monitor interface and tune to channel 36 (5180 MHz)
-sudo iw dev wlan0 interface add mon0 type monitor
-sudo ip link set mon0 up
-sudo iw dev mon0 set freq 5180
-
-# Capture 802.11 management frames (auth, assoc, deauth, disassoc) and EAPOL
-sudo tcpdump -i mon0 -e -n 'type mgt or ether proto 0x888e'
+iw phy phy0 interface add mon0 type monitor
+ip link set mon0 up
+iw dev mon0 set channel 36 HT20
+tcpdump -i mon0 -e -s 0 -w wifi-capture.pcapng
 ```
 
-Illustrative example output from `tcpdump -i mon0`:
+### Common Production Failure Modes
 
-```text
-10:14:02.118 5180 MHz -62dBm signal BSSID:d4:ca:6d:11:22:33 DA:aa:bb:cc:dd:ee:ff SA:d4:ca:6d:11:22:33 DeAuthentication (Class 3 frame received from nonassociated STA)
-10:14:02.410 5180 MHz -61dBm signal BSSID:d4:ca:6d:11:22:33 SA:aa:bb:cc:dd:ee:ff Authentication (Open System)
-10:14:02.415 5180 MHz -61dBm signal BSSID:d4:ca:6d:11:22:33 SA:aa:bb:cc:dd:ee:ff Assoc Request (Corp-WiFi)
-10:14:02.421 5180 MHz -61dBm signal BSSID:d4:ca:6d:11:22:33 DA:aa:bb:cc:dd:ee:ff Assoc Response (Successful)
-```
-
-> [!TIP]
-> Look at the **DeAuthentication / Disassociation reason code** and **Retry flag** in monitor-mode captures. Repeated `DeAuthentication` frames with reason `4-way handshake timeout` point to a PSK/SAE or PMF mismatch, while high `Retry` flags on data frames at `-55 dBm` signal co-channel interference or hidden nodes rather than weak coverage.
-
-## Troubleshooting exercise
-
-Using an authorized test WLAN with two APs and a diagnostic client, isolate one layer at a time and restore the baseline after each fault:
-
-1. **Discovery:** Verify the SSID and BSSID appear in `iw dev wlan0 scan`. If missing, check radio state, regulatory domain (`iw reg get`), and DFS channel availability before touching DHCP.
-2. **Authentication:** Supply an invalid test credential; verify `tcpdump` and RADIUS logs show failure at the EAP/SAE stage rather than association. For EAP-TLS, inspect system clock, certificate chain, and SAN without disabling validation.
-3. **Forwarding:** Assign the test role to a VLAN without DHCP. Confirm 802.11 association and 802.1X succeed while IP acquisition fails—isolating authorization/VLAN trunking from radio health.
-4. **Capacity vs SNR:** Under controlled load, compare idle and busy throughput, MCS rate, and retries. High channel utilization with low retries indicates contention; high retries with poor SNR indicates RF degradation.
-5. **Roaming:** Run a timestamped continuous ping while walking between APs. Record old/new BSSIDs, packet loss gap, and whether 802.11r FT completed without a full RADIUS re-authentication.
-
-## Review
-
-1. Why does 802.11 use SIFS for ACK frames and DIFS + random backoff for new data transmissions?
-2. Why can increasing AP transmit power to maximum worsen client connectivity at the cell edge?
-3. What security weakness in WPA2-PSK does WPA3-Personal's SAE handshake eliminate?
-4. How do 802.11k, 802.11v, and 802.11r each contribute to reducing voice roaming drops?
-
-Further reading: [EAP architecture, RFC 3748](https://www.rfc-editor.org/rfc/rfc3748.html), [802.1X RADIUS usage, RFC 3580](https://www.rfc-editor.org/rfc/rfc3580.html), and [EAP-TLS 1.3, RFC 9190](https://www.rfc-editor.org/rfc/rfc9190.html).
+- **Sticky Clients:** Clients control roaming decisions. If an AP transmits at maximum power (`23 dBm`) while a smartphone transmits at `14 dBm`, the phone hears the AP clearly and refuses to roam, even though its upstream packets cannot reach the AP. Match AP transmit power to client capabilities (`11–17 dBm` in 5 GHz) and enable `802.11k/v` neighbor reports.
+- **Hidden Node Problem:** Two clients on opposite sides of an AP cannot hear each other's transmissions, causing collisions at the AP receiver and high `tx retries` in `iw station dump`. Enable **RTS/CTS** threshold tuning or MU-OFDMA scheduling (Wi-Fi 6/7) to eliminate contention collisions.
+- **DFS Radar Eviction:** Channels `52–64` and `100–144` in 5 GHz require Dynamic Frequency Selection (DFS). If an AP detects a weather or airport radar pulse, it must vacate the channel within `10` seconds (`Channel Switch Announcement`), dropping real-time calls if no non-DFS backup channel is pre-scanned.

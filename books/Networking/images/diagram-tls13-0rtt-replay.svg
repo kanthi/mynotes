@@ -1,33 +1,155 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-label="Top row, a legitimate resumption: the client holds a session ticket from an earlier full handshake and sends ClientHello with a pre-shared key and the early_data extension, then the POST request encrypted under the client early traffic secret, in its very first flight. The server&#x27;s application reads the POST before the handshake finishes. Middle row, an attacker who recorded those bytes sends them again on a new connection. Without anti-replay, the server derives the same early keys from the same ticket and the application reads the POST a second time. The replayed handshake then fails at the client&#x27;s Finished, but too late. Bottom row, with single-use tickets the ticket was already consumed, so the server falls back to a full handshake and ignores the early data. A side note says the ticket cache is per process: a second server behind the same load balancer has not seen the ticket, so the fleet needs shared state, a strike register, or no 0-RTT for unsafe requests, signalled in HTTP with Early-Data: 1 and 425 Too Early." color-scheme="light">
-<rect width="960" height="500" fill="#ffffff"/>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b5b85"/></marker></defs>
-<text x="480.0" y="26" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="16" font-weight="700" fill="#1f2a36">TLS 1.3 0-RTT replay (lab: OpenSSL 3.5.7 s_server, 127.0.0.1)</text>
-<rect x="30" y="60" width="420" height="95" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="240.0" y="88.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">legit resumption (ticket from earlier handshake)</text>
-<text x="240.0" y="104.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">ClientHello{psk, early_data} + CCS</text>
-<text x="240.0" y="120.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">appdata: POST /transfer  &lt;- 0-RTT</text>
-<text x="240.0" y="136.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">server app reads POST #1</text>
-<rect x="510" y="60" width="420" height="95" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="720.0" y="96.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">attacker recorded those bytes</text>
-<text x="720.0" y="112.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">replay.py: new TCP connection</text>
-<text x="720.0" y="128.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">sends 1777-1953 bytes, holds no keys</text>
-<rect x="30" y="200" width="420" height="110" rx="8" fill="#f4f7fb" stroke="#c0392b" stroke-width="2.2"/>
-<text x="240.0" y="236.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">s_server -no_anti_replay</text>
-<text x="240.0" y="252.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">same ticket -&gt; same early keys</text>
-<text x="240.0" y="268.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">app reads POST #2  (POST lines: 2)</text>
-<text x="240.0" y="284.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">then: bad record mac (too late)</text>
-<rect x="510" y="200" width="420" height="110" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="720.0" y="236.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">s_server -anti_replay (default)</text>
-<text x="720.0" y="252.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">ticket single-use: already consumed</text>
-<text x="720.0" y="268.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">full handshake, early data ignored</text>
-<text x="720.0" y="284.0" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">(POST lines: 1)</text>
-<rect x="30" y="350" width="900" height="85" rx="8" fill="#f4f7fb" stroke="#3b5b85" stroke-width="1.5"/>
-<text x="480.0" y="381.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="700" fill="#1f2a36">cache is per process: a second server behind the LB has not seen the ticket</text>
-<text x="480.0" y="397.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">fleet: shared state / zones / ClientHello recording + freshness (RFC 8446 s8)</text>
-<text x="480.0" y="413.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="12" font-weight="400" fill="#5a6b7d">HTTP: edge adds Early-Data: 1, origin answers 425 Too Early for unsafe requests (RFC 8470)</text>
-<line x1="450" y1="107" x2="510" y2="107" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="720" y1="155" x2="245" y2="200" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="720" y1="155" x2="720" y2="200" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<line x1="480" y1="310" x2="480" y2="350" stroke="#3b5b85" stroke-width="1.6" marker-end="url(#a)"/>
-<text x="480" y="470" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" fill="#5a6b7d">early data is keyed only by PSK + ClientHello: identical bytes decrypt to the identical request</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" role="img" aria-label="Top row, a legitimate resumption: the client holds a session ticket from an earlier full handshake and sends ClientHello with a pre-shared key and the early_data extension, then the POST request encrypted under the client early traffic secret, in its very first flight. The server&#x27;s application reads the POST before the handshake finishes. Middle row, an attacker who recorded those bytes sends them again on a new connection. Without anti-replay, the server derives the same early keys from the same ticket and the application reads the POST a second time. The replayed handshake then fails at the client&#x27;s Finished, but too late. Bottom row, with single-use tickets the ticket was already consumed, so the server falls back to a full handshake and ignores the early data. A side note says the ticket cache is per process: a second server behind the same load balancer has not seen the ticket, so the fleet needs shared state, a strike register, or no 0-RTT for unsafe requests, signalled in HTTP with Early-Data: 1 and 425 Too Early." color-scheme="light">
+<defs>
+  <pattern id="draft-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M20 0H0V20" fill="none" stroke="#d9e2ec" stroke-width="0.8"/>
+  </pattern>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82c4"/></marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2f855a"/></marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b7791f"/></marker>
+  <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed"/></marker>
+  <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#c53030"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5c6b7a"/></marker>
+</defs>
+<rect width="820" height="500" rx="16" fill="#f4f7fb"/>
+<rect width="820" height="500" rx="16" fill="url(#draft-grid)"/>
+<rect x="8" y="8" width="804" height="484" rx="12" fill="none" stroke="#d0d9e4" stroke-width="1.2"/>
+<text x="410.0" y="34" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#2a3542">TLS 1.3 0-RTT Replay &amp; Anti-Replay Defenses</text>
+<text x="410.0" y="52" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Flight-1 early_data executes before Finished; single-use tickets or strike registers block replays</text>
+<rect x="26" y="72" width="562" height="110" rx="10" fill="#ffffff" stroke="#7ac591" stroke-width="1.2" opacity="0.85"/>
+<text x="38" y="90" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#1e4620">1. Legitimate 0-RTT Resumption</text>
+<rect x="26" y="194" width="562" height="110" rx="10" fill="#ffffff" stroke="#e58c8c" stroke-width="1.2" opacity="0.85"/>
+<text x="38" y="212" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#742a2a">2. Replay Without Anti-Replay</text>
+<rect x="26" y="316" width="562" height="110" rx="10" fill="#ffffff" stroke="#85b7e8" stroke-width="1.2" opacity="0.85"/>
+<text x="38" y="334" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#1e3a5f">3. Single-Use Ticket Anti-Replay</text>
+<path d="M 162 126 H 442" fill="none" stroke="#2f855a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-green)"/>
+<rect x="189.0" y="110.0" width="226" height="32" rx="8" fill="#e7f6ec" stroke="#7ac591" stroke-width="1.2"/>
+<text x="302" y="129.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e4620">CH (PSK + early_data) + POST</text>
+<path d="M 162 248 H 442" fill="none" stroke="#c53030" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-rose)"/>
+<rect x="182.0" y="232.0" width="240" height="32" rx="8" fill="#fde8e8" stroke="#e58c8c" stroke-width="1.2"/>
+<text x="302" y="251.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#742a2a">Replayed CH + POST (same keys)</text>
+<path d="M 162 370 H 442" fill="none" stroke="#3b82c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
+<rect x="185.5" y="354.0" width="233" height="32" rx="8" fill="#e1effa" stroke="#85b7e8" stroke-width="1.2"/>
+<text x="302" y="373.5" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#1e3a5f">Replayed ticket already spent</text>
+<rect x="38" y="96" width="122" height="56" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 38 114 L 38 105 Q 38 96 47 96 L 151 96 Q 160 96 160 105 L 160 114 Z" fill="#e8eef5"/>
+<line x1="38" y1="114" x2="160" y2="114" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="50" cy="105" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="60" cy="105" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="70" cy="105" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="48" y="130" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">ticket + PSK</text>
+<text x="48" y="145" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">early_data</text>
+<text x="99.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Client</text>
+<text x="99.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Flight 1 POST</text>
+<rect x="448" y="96" width="126" height="56" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="460" y="107" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="110" x2="465" y2="116" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="110" x2="470" y2="116" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="110" x2="475" y2="116" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="110" x2="480" y2="116" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="109.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="113" r="2.3" fill="#22c55e"/>
+<rect x="460" y="125" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="128" x2="465" y2="134" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="128" x2="470" y2="134" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="128" x2="475" y2="134" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="128" x2="480" y2="134" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="127.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="131" r="2.3" fill="#3b82f6"/>
+<rect x="460" y="143" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="146" x2="465" y2="152" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="146" x2="470" y2="152" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="146" x2="475" y2="152" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="146" x2="480" y2="152" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="145.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="149" r="2.3" fill="#2f855a"/>
+<text x="511.0" y="168" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server</text>
+<text x="511.0" y="183" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">App reads POST (1x)</text>
+<rect x="38" y="218" width="122" height="56" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 38 236 L 38 227 Q 38 218 47 218 L 151 218 Q 160 218 160 227 L 160 236 Z" fill="#e8eef5"/>
+<line x1="38" y1="236" x2="160" y2="236" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="50" cy="227" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="60" cy="227" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="70" cy="227" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="48" y="252" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">replay bytes</text>
+<text x="48" y="267" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">new TCP conn</text>
+<text x="99.0" y="290" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Attacker</text>
+<text x="99.0" y="305" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Recorded 0-RTT</text>
+<rect x="448" y="218" width="126" height="56" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="460" y="229" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="232" x2="465" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="232" x2="470" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="232" x2="475" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="232" x2="480" y2="238" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="231.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="235" r="2.3" fill="#22c55e"/>
+<rect x="460" y="247" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="250" x2="465" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="250" x2="470" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="250" x2="475" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="250" x2="480" y2="256" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="249.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="253" r="2.3" fill="#3b82f6"/>
+<rect x="460" y="265" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="268" x2="465" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="268" x2="470" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="268" x2="475" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="268" x2="480" y2="274" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="267.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="271" r="2.3" fill="#c53030"/>
+<text x="511.0" y="290" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server</text>
+<text x="511.0" y="305" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">POST read 2x! (late fail)</text>
+<rect x="38" y="340" width="122" height="56" rx="9" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<path d="M 38 358 L 38 349 Q 38 340 47 340 L 151 340 Q 160 340 160 349 L 160 358 Z" fill="#e8eef5"/>
+<line x1="38" y1="358" x2="160" y2="358" stroke="#cbd5e1" stroke-width="0.9"/>
+<circle cx="50" cy="349" r="2.7" fill="#ef4444" opacity="0.85"/>
+<circle cx="60" cy="349" r="2.7" fill="#f59e0b" opacity="0.85"/>
+<circle cx="70" cy="349" r="2.7" fill="#22c55e" opacity="0.85"/>
+<text x="48" y="374" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">replay bytes</text>
+<text x="48" y="389" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#3d4f5f">same ticket</text>
+<text x="99.0" y="412" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Attacker</text>
+<text x="99.0" y="427" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Spent ticket</text>
+<rect x="448" y="340" width="126" height="56" rx="10" fill="#ffffff" stroke="#8b9bb0" stroke-width="1.6"/>
+<rect x="460" y="351" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="354" x2="465" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="354" x2="470" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="354" x2="475" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="354" x2="480" y2="360" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="353.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="357" r="2.3" fill="#22c55e"/>
+<rect x="460" y="369" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="372" x2="465" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="372" x2="470" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="372" x2="475" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="372" x2="480" y2="378" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="371.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="375" r="2.3" fill="#3b82f6"/>
+<rect x="460" y="387" width="102" height="12" rx="2.5" fill="#e8eef5" stroke="#cbd5e1" stroke-width="0.7"/>
+<line x1="465" y1="390" x2="465" y2="396" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="470" y1="390" x2="470" y2="396" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="475" y1="390" x2="475" y2="396" stroke="#8b9bb0" stroke-width="1.1"/>
+<line x1="480" y1="390" x2="480" y2="396" stroke="#8b9bb0" stroke-width="1.1"/>
+<rect x="490" y="389.5" width="52" height="7" rx="1.5" fill="#ffffff" opacity="0.65"/>
+<circle cx="556" cy="393" r="2.3" fill="#3b82c4"/>
+<text x="511.0" y="412" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" fill="#2a3542">Server</text>
+<text x="511.0" y="427" text-anchor="middle" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#3d4f5f">Ignores 0-RTT -&gt; 1-RTT</text>
+<rect x="604" y="72" width="192" height="354" rx="10" fill="#ffffff" stroke="#d69e2e" stroke-width="1.5"/>
+<rect x="618" y="61" width="130" height="22" rx="5" fill="#fef3c7" stroke="#d69e2e" stroke-width="1.2"/>
+<text x="683.0" y="75.5" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="700" fill="#5f370e">Fleet &amp; HTTP</text>
+<text x="626" y="102" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#2a3542">Per-Process Cache</text>
+<text x="626" y="120" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" fill="#3d4f5f">Early-Data: 1 / 425</text>
+<text x="626" y="139" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Ticket cache is local to</text>
+<text x="626" y="154" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">each server process.</text>
+<text x="626" y="169" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a"></text>
+<text x="626" y="184" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">A 2nd backend behind an</text>
+<text x="626" y="199" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">LB has not seen the</text>
+<text x="626" y="214" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">ticket yet.</text>
+<text x="626" y="229" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a"></text>
+<text x="626" y="244" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Fleet needs shared</text>
+<text x="626" y="259" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">state / strike register,</text>
+<text x="626" y="274" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">or disallow 0-RTT on</text>
+<text x="626" y="289" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">unsafe HTTP methods.</text>
+<text x="626" y="304" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a"></text>
+<text x="626" y="319" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Signal: Early-Data: 1</text>
+<text x="626" y="334" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#5c6b7a">Reject: 425 Too Early</text>
+<text x="410.0" y="482" text-anchor="middle" font-family="'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#5c6b7a">Replayed 0-RTT fails at client Finished, but the application already processed early data without anti-replay</text>
 </svg>
