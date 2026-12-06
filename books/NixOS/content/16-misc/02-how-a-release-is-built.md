@@ -4,146 +4,141 @@ title: How a Release Is Built
 
 # How a Release Is Built
 
-**Goal:** Follow one store path from a merged nixpkgs commit to the NAR your rebuild downloads, and decide which machines in that path you trust.
+A NixOS release—whether a rolling `nixos-unstable` channel bump or a stable branch such as `nixos-25.11` or `nixos-26.05`—is a deterministic pipeline that evaluates `nixpkgs`, builds tens of thousands of derivations, runs multi-VM integration tests, signs build artifacts, and atomically advances channel pointers only when every required gate passes.
 
-The useful split is the signature. Plenty of computers compile nixpkgs. One build farm is allowed to publish those results as `cache.nixos.org`.
+## The Release Pipeline Architecture
 
-```text
-pull request on github:NixOS/nixpkgs
-    GitHub Actions     lint, eval, labels, reviewer pings
-    OfBorg             builds and VM tests on the PR
-         │  a committer merges
-         ▼
-Hydra jobset           evaluate, build what the cache lacks, sign
-         │
-         ▼
-S3 in us-east-1        nar, narinfo, build logs
-    Fastly in front    cache.nixos.org
-         │
-         ▼
-tested job green  →  channels.nixos.org moves that branch
-         │
-         ▼
-your flake.lock  →  nixos-rebuild  →  narinfo  →  NAR
-```
+Unlike traditional Linux distributions that assemble binary packages mutably on build servers and compose images from package repositories, NixOS treats the entire distribution—packages, systemd units, kernel modules, documentation, and installation ISOs—as outputs of a single Nix expression graph rooted in `nixpkgs`.
 
-## Who does what
+The pipeline is driven by Hydra (Nix's continuous build and integration server) evaluating two primary entry points inside the `nixpkgs` repository:
 
-| Stage | Runs on | Allowed to do | Refuses to do |
-|-------|---------|---------------|---------------|
-| GitHub Actions | Hosted runners, Nix installed for the job | Lint, eval, label, name reviewers, build docs and the Nixpkgs tarball | Sign for `cache.nixos.org` |
-| OfBorg | The project's PR builders | Build the packages a PR touches, run NixOS VM tests, comment on the PR | Upload a substitute you should enable |
-| Hydra | The release build farm | Build after merge, sign, upload | Review the PR for you |
-| Fastly | Edge cache | Serve the bucket, hide raw S3 errors behind a 404 | Decide that a build is trusted |
-| Your daemon | The lab | Substitute a path whose `narinfo` verifies, or build it | Treat a green PR comment as a cache hit |
-
-Anyone can open a nixpkgs pull request. Merge rights sit with the committers. The infrastructure repository (`github:NixOS/infra`) is the one that declares DNS, the channel bucket, the cache bucket, and the Hydra host. The production-labs part of this book reads that tree for shapes. This chapter is the path a package takes, not a tour of their hosts.
-
-Actions that matter on a PR:
-
-- Lint, including `nixpkgs-vet`, which enforces the simple package-path policy.
-- Eval across the supported systems. The job records which attributes appeared, changed, or disappeared. Labels are applied from that list.
-- A build workflow for docs, the Nixpkgs shell, `lib`, and the source tarball. It uses a CI binary cache that exists for those workflows. That cache is not a substituter for a NixOS host.
-- Reviewer selection from the maintainers of the attributes that changed.
-
-OfBorg is the system that actually builds pull-request packages and runs VM tests, then writes the result back to the PR. It has been the PR builder alongside Actions since the end of 2024, when the old sponsored builder fleet went away and Actions took the eval and lint load. OfBorg output is evidence for the reviewer. It is not a signed release artifact.
-
-Hydra builds after the merge. Jobsets hang off projects: `nixos/release-26.05` for the stable ISO and system tests, `nixos/unstable` for the rolling channel, `nixpkgs/trunk` for the package set on the development branch. The jobset expression in nixpkgs (`nixos/release-combined.nix` and its siblings) is the list of jobs. The minimal ISO you download is one of those jobs (`nixos.iso_minimal`), copied out to `channels.nixos.org` when the channel advances.
-
-A jobset evaluation walks the attributes, realises derivations, and queues a build only when that output is not already in the cache. Successful builds are signed and uploaded. `nix log /nix/store/<hash>-name` works later because the log was uploaded next to the NAR.
-
-## The cache is a signed bucket
-
-`cache.nixos.org` is an S3 bucket in `us-east-1` with Fastly in front of it. There is no package database. The object key is the store hash.
-
-| Object | Role |
-|--------|------|
-| `<hash>.narinfo` | Text record: NAR URL, sizes, hashes, runtime references, signature |
-| `nar/<file>.nar.zst` or `.nar.xz` | The compressed store path. NAR is a small archive format, stable for twenty years. |
-| `log/` | Build log for `nix log` |
-| `realisations/` | Content-addressed mappings, for CA derivations |
-| `nix-cache-info` | Cache-wide metadata |
-
-The Foundation's public figures, measured in July 2026 and written up that September, are the current published picture: on the order of a billion objects, about 636 TB, and several thousand requests a second. Older objects sit in a cheaper S3 tier. Fastly terminates TLS, fills from S3 on a miss, and turns some S3 permission errors into 404 so a client sees "not in the cache".
-
-From about July 2026 the farm runs on the order of 40,000 fewer jobs than the year before, because `x86_64-darwin` builds stopped. `aarch64-darwin` remains. 26.05 is the last release that still publishes `x86_64-darwin` binaries, through the end of that release's support window.
-
-A NAR from another builder is the same bytes when the derivation inputs match. The Foundation's account of reproducibility puts that at about 99.9% of the package set, with the rest tracked as nondeterministic outliers. That is why a cache you build yourself can substitute for `cache.nixos.org` on the paths you have actually built. It does not make that cache trusted. Trust is the public key in your `nix.conf`.
-
-## The key you already have
-
-Official narinfo lines look like this:
+- `nixos/release.nix`: Defines NixOS-specific artifacts, including installation ISOs (`iso_minimal`, `iso_graphical`), virtual machine images, netboot images, the manual, and individual NixOS VM tests.
+- `nixos/release-combined.nix`: Combines `nixos/release.nix` with the broader `nixpkgs` package set (`pkgs/top-level/release.nix`) and defines the `tested` aggregate job.
 
 ```text
-Sig: cache.nixos.org-1:<base64>
+nixpkgs Git Commit
+       │
+       ▼
+┌──────────────────────────┐
+│ 1. Hydra / nix-eval-jobs │  Evaluates release-combined.nix -> .drv graphs
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ 2. Distributed Builders  │  Builds packages + QEMU nixosTests (x86_64, aarch64)
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ 3. Binary Cache Upload   │  Compresses NARs, signs .narinfo -> cache.nixos.org
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│ 4. Channel Promotion     │  If `tested` succeeds: generates nixexprs.tar.xz
+└──────────────────────────┘  and atomically flips channel symlink
 ```
 
-Nix checks that signature against `trusted-public-keys`. The name `cache.nixos.org-1` is the key id, not a promise that the key rotates every year. The rotation proposal (so the cache can sign with a new key and the old key during a transition) is still an open draft. Nix itself can verify a path that carries more than one signature. The live cache has not finished moving clients onto a second key.
+> [!IMPORTANT]
+> The `tested` job is a release-blocking aggregate (`releaseTools.aggregate`). Even if 99.9% of packages build cleanly, a single failing constituent job in `tested` prevents the channel pointer from advancing.
 
-Consequences for a lab:
+## Stage 1: Evaluation and Jobset Generation
 
-- Leave `require-sigs` on.
-- Keep `cache.nixos.org-1` in `trusted-public-keys`. The NixOS module does this when you have not replaced the defaults.
-- Add a key only for a cache you run or a cache whose operators you have named in the config. The key sits next to the substituter URL in `nix.settings`.
-- A flake `nixConfig.extra-trusted-public-keys` is a hint. The daemon ignores it until the user accepts flake config or the same key is in the system config.
-- Do not point the host at the GitHub Actions cache, an OfBorg result, or a substituter URL copied from a PR comment.
+Hydra does not run `nix-build` directly on a single giant expression. Instead, its evaluator walks the attribute set produced by `nixos/release-combined.nix` and emits a list of build jobs, each mapped to a `.drv` store path and a target system (`x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, `aarch64-darwin`).
 
-A Hydra build page can exist for a path that is absent from the bucket. The queue that uploads has had periods where a finished build never became a `narinfo`. The client is right to build locally in that case. Check before you disable anything:
+In modern 2025–2026 Nix infrastructure, parallel evaluation is performed by `nix-eval-jobs`, which forks worker processes to evaluate attributes concurrently while bounding per-worker RSS memory via garbage collection thresholds.
+
+You can inspect what a release jobset evaluates locally without building everything:
 
 ```bash
-store=$(readlink -f /run/current-system)
-hash=$(basename "$store" | cut -d- -f1)
-curl -fsS -o /dev/null -w '%{http_code}\n' \
-  "https://cache.nixos.org/${hash}.narinfo"
+# Evaluate the minimal ISO derivation path from a local nixpkgs checkout
+nix-instantiate '<nixpkgs/nixos/release.nix>' \
+  -A iso_minimal.x86_64-linux \
+  --argstr system x86_64-linux
+
+# Or using flakes and nix eval to inspect the drvPath of an ISO image
+nix eval --raw 'nixpkgs#nixosConfigurations.minimal-iso.config.system.build.isoImage.drvPath' 2>/dev/null || \
+  nix eval --raw --impure --expr '(import <nixpkgs/nixos/release.nix> {}).iso_minimal.x86_64-linux.drvPath'
 ```
 
-`200` means the cache has a signed record. `404` means it does not. Build the path, or wait until a later channel commit has it. The same test works for any store path you were about to compile by hand.
+During evaluation, `nixpkgs` enforces `hydraJobs` conventions:
 
-## How a channel moves
+- Derivations marked with `meta.broken = true` or unsupported `meta.platforms` are filtered out before entering critical jobsets.
+- `constituents` of the `tested` job are curated to cover core toolchains, kernels, systemd, desktop stacks, and critical `nixosTests`.
 
-`channels.nixos.org` is a second bucket, also behind Fastly. A channel name (`nixos-26.05`, `nixos-unstable`, `nixos-26.05-small`, the Darwin variants) advances when Hydra's **tested** job for that jobset succeeds. `status.nixos.org` shows the commit and whether the job is green. A "build problem" line means the channel did not move. Your `flake.lock` is unaffected until you update.
+## Stage 2: Building Packages and Running `nixosTests`
 
-| Name | What it is |
-|------|------------|
-| `nixos-26.05` | Stable branch. The pin for this book. |
-| `nixos-26.05-small` | A smaller jobset of the same release. NixOS's own infra pins the small channel tarball. This book uses the full branch unless you have measured that the small set is enough. |
-| `nixos-unstable` | Rolling, but only commits whose tested job passed. |
-| `master`, `staging`, `staging-next` | Where nixpkgs integrates. Hydra builds them. They are not a channel you put in a desk flake. |
+Once `.drv` files are queued, build machines pull inputs, execute builders inside isolated sandboxes (no network access, fixed `/build` directory, UID isolation), and produce immutable `/nix/store/<hash>-<name>` outputs.
 
-Two honest ways to pin 26.05:
+Crucially, a NixOS release does not stop at compiling binaries. `nixos/tests/` contains hundreds of declarative multi-VM integration tests built on QEMU/KVM and a Python test driver (`nixos/lib/testing-python.nix`). These tests boot real NixOS kernels and systemd PID 1 inside VMs to verify:
 
-```nix
-{
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-}
+- Bootloaders (`systemd-boot`, GRUB, UKI) and encrypted root (`LUKS2`, `systemd-cryptenroll`).
+- Networking stacks (`systemd-networkd`, `NetworkManager`, firewall rules, WireGuard).
+- Stateful services (PostgreSQL upgrades, Nginx TLS, container runtimes, Wayland compositors).
+- Installer flows (partitioning, `nixos-install`, and booting the installed disk image).
+
+You can run any release VM test locally on a Linux host with KVM enabled:
+
+```bash
+# Run the systemd-networkd basic test from nixpkgs
+nix build 'nixpkgs#nixosTests.systemd-networkd-ipv6-ra' -L
+
+# Or drop into an interactive Python shell to debug a failing VM test
+nix run 'nixpkgs#nixosTests.openssh.driverInteractive'
 ```
 
-```nix
-{
-  inputs.nixpkgs.url =
-    "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
-}
+Inside the interactive driver, `start_all()` boots the VMs, and `machine.succeed("systemctl status sshd")` executes commands over the virtio serial console.
+
+## Stage 3: Image Composition and Closure Assembly
+
+Release artifacts such as `iso_minimal` are themselves Nix derivations. An ISO build executes roughly four steps:
+
+1. **System Evaluation**: Evaluates a NixOS configuration (`nixos/modules/installer/cd-dvd/installation-cd-minimal.nix`) to produce `config.system.build.toplevel`.
+2. **Closure Export**: Computes the transitive runtime dependency graph (`closureInfo`) of `toplevel` and registers a pre-populated Nix store database (`/nix/store` + SQLite DB) so the live ISO can run `nixos-install` offline or inspect store paths immediately.
+3. **SquashFS Creation**: Packs the entire `/nix/store` closure into a compressed `nix-store.squashfs` image using `zstd` or `xz`.
+4. **ISO9660 Assembly**: Combines the kernel (`bzImage`), `initrd`, bootloader configs (`grub` / `systemd-boot` EFI image), and `nix-store.squashfs` into a hybrid bootable `.iso` via `xorriso`.
+
+To build a minimal installation ISO directly from a pinned `nixpkgs` revision:
+
+```bash
+nix build 'github:NixOS/nixpkgs/nixos-25.11#nixosConfigurations' --no-link 2>/dev/null || \
+  nix-build '<nixpkgs/nixos/release.nix>' -A iso_minimal.x86_64-linux --out-link ./result-iso
 ```
 
-The GitHub ref is what the rest of this book uses: a branch plus a lock, easy to review in a diff. The channel tarball is what you want when you care about a smaller download and IPv6 on the channel host. Prefer `.tar.zst`. The `.tar.xz` channel tarballs are on a retirement path that finishes with the 27.05 release, after 31 December 2027.
+> [!NOTE]
+> Building an ISO locally requires `squashfsTools` and `xorriso`, which Nix fetches automatically. If `cache.nixos.org` already holds the constituent packages for that exact commit, your machine downloads the binary closures and only runs the final SquashFS and `xorriso` steps locally.
 
-`nix flake update nixpkgs` moves the lock along the ref you wrote. It does not change the ref. Switching to 26.11 is an edit to `flake.nix`, then an update, then a lab boot. Commit `flake.lock` with the rebuild that worked.
+## Stage 4: Binary Cache Signing and Channel Promotion
 
-## What you do on the desk
+Before a release becomes visible to `nix-channel --update` or `nixpkgs` branch mirrors (such as `nixos-unstable` or `nixos-25.11`), the channel promotion pipeline performs strict ordering guarantees:
 
-1. Pin `nixos-26.05` (or the 26.05 channel tarball) and commit the lock.
-2. Trust `cache.nixos.org` and any cache whose key you set yourself.
-3. Read `status.nixos.org` when substitutes disappear on a day you did not change the lock. A red tested job explains a stuck channel. It does not explain a lock you already have.
-4. When a path 404s, build it. Keep signatures required.
-5. Update one input at a time. `nix flake update nixpkgs`, rebuild, then the next input.
-6. Keep the previous generation bootable. A rollback swaps which closure is active. It does not revert the git tree, and it does not unmigrate a database.
+1. **NAR Compression and Upload**: Every store path referenced by the release is serialized into a Nix Archive (`.nar`), compressed (`.nar.xz` or `.nar.zst`), hashed, and uploaded to `cache.nixos.org`.
+2. **Cryptographic Signing**: Each `.narinfo` metadata file is signed with the `cache.nixos.org-1` Ed25519 private key. Clients verify this signature against `trusted-public-keys` before trusting any downloaded store path.
+3. **Channel Tarball Generation**: `nixos-channel-scripts` generates `nixexprs.tar.xz` (a clean snapshot of the `nixpkgs` source tree plus `programs.sqlite` for `command-not-found`), writes `git-revision`, and updates `binary-cache-url`.
+4. **Atomic Pointer Flip**: Only after all store paths are verified present in the binary cache does the script update the channel's `nixos-*` git branch and release symlink.
 
-The production-labs chapters turn the infra repo into a desk factory, a keys file, and a promotion table. The table there is the small version of Hydra's tested job: a closure you are willing to name, pushed to a cache you signed.
+## Reproducing and Bisecting Release Failures
 
-## The boring rule
+When a build or test breaks in a release branch, you can reproduce the exact environment using the channel's `git-revision`:
 
-- OfBorg and GitHub Actions inform a merge. Hydra signs a release.
-- The trust anchor is `cache.nixos.org-1` on the narinfo, checked by your daemon.
-- A channel advances when its tested job is green. A flake advances when you update the lock.
-- `master` is not `nixos-unstable`. `nixos-unstable` is not `nixos-26.05`.
-- Another person's CI cache stays out of `nix.settings`.
+```bash
+# Inspect the exact nixpkgs commit currently backing your nixos-unstable channel
+curl -fsSL https://channels.nixos.org/nixos-unstable/git-revision
+echo ""
+
+# Evaluate and build a specific package at that exact commit
+REV=$(curl -fsSL https://channels.nixos.org/nixos-unstable/git-revision)
+nix build "github:NixOS/nixpkgs/${REV}#hello" --rebuild
+```
+
+Passing `--rebuild` forces Nix to re-run the build locally even if the output is already in your store, allowing you to verify determinism or capture build logs.
+
+## Failure Modes and Operational Pitfalls
+
+| Failure Mode | Root Cause | Diagnosis & Mitigation |
+| :--- | :--- | :--- |
+| **`nixos-unstable` channel stalls for days** | A single blocker in `release-combined.nix` (`tested` job) is failing or timed out on Hydra. | Check `status.nixos.org` or Hydra jobset `nixos/trunk-combined` for failing `constituents`; cherry-pick or override the broken package in your flake rather than waiting blindly. |
+| **404 on `cache.nixos.org` right after a commit** | You pinned a raw `nixpkgs` Git commit before Hydra finished building and uploading `.narinfo` files. | Pin the channel branch (`nixos-unstable` or `nixos-25.11`) instead of `master` or `release-25.11` HEAD, because channel branches only advance after cache upload completes. |
+| **Evaluator OOM during `release.nix` checks** | Unbounded recursion or evaluating all systems simultaneously in single-process `nix-instantiate`. | Use `nix-eval-jobs --gc-roots-dir ... --max-memory-size 4096` to bound worker memory and isolate failing attributes. |
+| **QEMU VM test passes locally but flakes in CI** | Timing-sensitive service startup races (e.g., `sleep 2` instead of `wait_for_unit` or `wait_for_open_port`). | Replace fixed sleeps in Python test scripts with `machine.wait_for_unit(...)` and `machine.wait_for_open_port(...)`, and test under load with `--max-jobs`. |
+| **Untrusted binary cache error during local reproduction** | Custom substituter or local cache key missing from `trusted-public-keys`. | Add the public key to `nix.settings.trusted-public-keys` in `/etc/nixos/configuration.nix` or pass `--option extra-trusted-public-keys ...` as a trusted user. |

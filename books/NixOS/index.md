@@ -4,102 +4,103 @@ unnumbered: true
 
 # Notes on Nix & NixOS
 
-Personal **journey notes** for learning **Nix** and **NixOS** the way practitioners who already live in this ecosystem would sequence the work: early feedback loops, modern defaults, depth when you have something real to debug.
+Nix replaces mutable, imperative system state with a pure functional build graph and an immutable, cryptographically addressed store at `/nix/store`. Every package, configuration file, systemd unit, kernel, and initrd is realized as a store path of the form `/nix/store/<32-char-base32-hash>-<name>`, where the hash is computed over the complete closure of build inputs, build scripts, and dependencies. NixOS extends this architecture to the entire Linux operating system: switching configurations atomically swaps symlinks under `/nix/var/nix/profiles/system` and updates bootloader entries without mutating `/usr` or `/etc` in place.
 
-**Baseline:** NixOS / nixpkgs **26.05 “Yarara”** · Nix **2.35 / 2.36** (26.05 packages `nixVersions.nix_2_35` at **2.35.3** on the tip checked 13 November 2026 while stock `nixVersions.stable` is **2.34.9**; upstream 2.35 reached **2.35.6** on 10 November 2026, and **Nix 2.36.0** was announced on 19 November 2026 adopting the Rust `nix-installer` — see [Nix 2.36 and the official installer](content/16-misc/13-nix-2-36-release-and-installer.md)). 26.11 “Zokor” is scheduled for 30 November 2026 and is not the pin until it is released.
+> [!IMPORTANT]
+> **Immutability boundary:** Everything inside `/nix/store` is mounted read-only during normal operation and owned by `root` (or the `nixbld` daemon). Runtime state, databases, and decrypted secrets live outside the store in `/var/lib`, `/run/secrets`, or ephemeral `tmpfs` mounts, never baked into derivations.
 
-This is a **normal topic-oriented book** (parts and chapters), not a day-calendar or certification track. Chapter contract: **[Syllabus](content/00-front-matter/00-syllabus.md)**.
+## Core Architecture and 2025–2026 Baseline
 
-## What “done” looks like
+Traditional package managers (`dnf`, `apt`, `pacman`) mutate a shared `/usr` namespace in place, making partial upgrades, dependency version conflicts, and configuration drift unavoidable. Nix eliminates shared global state through three mechanisms:
 
-- Explain store, derivations, evaluation vs realization, generations, and GC roots in plain language
-- Run **one** flake-defined NixOS 26.05 host; break it, roll back, recover
-- Prefer **modern CLI + flakes** as the default; recognize classic commands when you meet them
-- Separate **system** (NixOS) and **user** (Home Manager) concerns cleanly
-- Package something you actually use; write modules with real options
-- Keep secrets out of the store; layout disks with Disko when you reinstall
-- Deploy beyond one box, use a binary cache and CI, harden without cargo-cult
+1. **Pure evaluation to a derivation graph (`.drv`)**: The Nix evaluator reads `.nix` expressions—lazily evaluated, pure functional descriptions—and emits `.drv` files describing exact build inputs, environment variables, and builder executables.
+2. **Sandboxed realization**: The `nix-daemon` executes each builder inside an isolated Linux namespace (separate mount, PID, IPC, UTS, and network namespaces, except for fixed-output derivations that verify a cryptographic output hash).
+3. **Atomic profile activation**: User environments, devShells, and NixOS system generations are symlink trees pointing into `/nix/store`. Activating a new generation is an atomic `rename()` of the `current-system` symlink followed by `switch-to-configuration` unit reconciliation.
 
-## How the book is organized
+In 2025–2026 production environments, three standards anchor Nix and NixOS workflows:
 
-| Part | Path | Focus |
-|------|------|--------|
-| Front matter | `00-front-matter/` | Syllabus, Reproducibility Crisis + **Lab 0** |
-| Concepts | `01-concepts/` | Why Nix, store, language, CLI, flakes |
-| **Nix on Linux** | `02-nix-on-linux/` | **Fedora 44+** official Nix; dual-stack bridge to NixOS |
-| NixOS host | `03-nixos-host/` | Install, rebuild, users, net, modules, boot, Wayland & GPU workstations |
-| Home & layout | `04-home-and-flake-layout/` | Flake layout, locks, Home Manager, shells/editors, polyglot devShells, Docker migration |
-| Services & security | `05-services-and-security/` | Secrets (SOPS/Agenix/Vault), hardening, TLS front door, containers |
-| Packaging | `06-packaging/` | stdenv, overlays, caches, language ecosystems, cross-compilation, **ROS 2**, downstream distributions, automated packaging pipelines & AI review, security backporting, complex build systems |
-| Ops & fleet | `07-ops-and-fleet/` | Disko, deploy, Clan & nix-darwin hybrid fleets, tests, CI, images, backups |
-| Internals | `08-internals/` | Evaluator, Lix/Tvix/Snix/Determinate Nix, module system, upgrades, troubleshooting |
-| Capstone | `09-capstone/` | Rebuildability proof and recovery notes |
-| **CI/CD** | `10-cicd/` | Binary caches, GitHub Actions, GitLab CI, remote builders, caching |
-| **Containers & K8s** | `11-containers-and-kubernetes/` | Nix-built container images, K8s modules, Helm charts, Argo/Flux GitOps, Talos Linux |
-| **IaC & Cloud** | `12-iac-and-cloud/` | Terraform/OpenTofu with Nix, Ansible provisioning, multi-cloud, Proxmox VE, Ceph storage |
-| **Platform Engineering** | `13-platform-engineering/` | Internal developer platform, monorepos, Colmena fleet deploys, MicroVMs |
-| **Production Labs** | `14-production-labs/` | Infrastructure audits, operator keys, builder factories, Home Labs (H1–H4) & Production Labs (P1–P4) |
-| **Production Capstones**| `15-production-capstones/` | Multi-region production infrastructure, deployable edge cloud stack & Conclusion |
-| **Misc** | `16-misc/` | Current pin (Nix 2.35/2.36 & NixOS 26.05), how a release is built, minimal ISO to a desktop, a builder that sleeps |
-| **Projects** | `99-projects/` | Derivations, branded distro (ISO, themes, editions), bare-metal fleet provisioner |
-| **Appendices** | `100-appendices/` | Master glossary, CLI cheatsheets, Nix language syntax reference |
+- **Flakes (`flake.nix` + `flake.lock`)**: Hermetic entry points that pin every input (`nixpkgs`, `home-manager`, `disko`, `sops-nix`, `deploy-rs`) to an exact Git revision and NAR hash, eliminating `NIX_PATH` channel drift.
+- **Evaluator and daemon diversity**: Alongside upstream CppNix (`2.24`–`2.36+`) and Determinate Nix, production fleets increasingly evaluate with **Lix** (a community-maintained fork focused on correctness and performance) or experimental Rust evaluators such as **Tvix/Snix**, all targeting the same store and derivation semantics. See [Nix Implementations & Conformance](content/08-internals/01b-nix-implementations-conformance.md) and [Alternative Evaluators](content/08-internals/14-alternative-evaluators-lix-tvix-snix.md).
+- **Declarative host lifecycle**: Provisioning combines `disko` for declarative partitioning/LUKS/ZFS, `nixos-anywhere` for remote bare-metal bootstrap over SSH, `sops-nix` or `agenix` for runtime secret decryption, `lanzaboote` for Secure Boot + TPM2 sealing, and `deploy-rs` or `colmena` for fleet rollouts with automatic rollback.
 
-Chapters are **topics**, not “Day 1…Day 90”. Read in order when learning; use the sidebar as a reference index when you already know where to jump.
+## Quick Verification: Inspecting a Store Closure and Hermetic Shell
 
-## Recommended path if your daily driver is Fedora
+Before building or deploying systems, verify that the local Nix daemon, flake evaluation, and binary cache substitution work without network or sandbox errors:
 
-1. **Concepts** — store, language, flakes
-2. **Nix on Linux** — `dnf install nix` on **Fedora 44+**, profiles, devShells, standalone Home Manager, dnf coexistence
-3. **NixOS host** — when ready, same skills apply to a full OS flake
+```bash
+# 1. Verify nix-daemon connectivity, sandbox mode, and active experimental features
+nix --extra-experimental-features "nix-command flakes" store ping --store daemon
+nix --extra-experimental-features "nix-command flakes" config show | grep -E '^(sandbox|substituters|experimental-features)'
 
-See [Nix on Linux — Fedora bridge path](content/02-nix-on-linux/00-index.md).
+# 2. Evaluate and build a pinned package from nixpkgs without mutating any profile
+nix --extra-experimental-features "nix-command flakes" build nixpkgs#jq --no-link --print-out-paths
 
-## Lab 0 (recommended before first host work)
+# 3. Inspect the runtime closure size and exact store dependencies
+nix --extra-experimental-features "nix-command flakes" path-info -Sh nixpkgs#jq
 
-If you have a spare machine (example profile: **HP Elitebook 2570p · 16 GB**), set up the lab first:
+# 4. Enter an isolated, reproducible shell with pinned tools (no global install)
+nix --extra-experimental-features "nix-command flakes" shell nixpkgs#jq nixpkgs#ripgrep --command jq --version
+```
 
-1. Roles & topology — [`01a-lab-overview-and-roles.md`](content/00-front-matter/01a-lab-overview-and-roles.md)
-2. Journey single-server (KVM, VMs, containers) — [`01b-lab-journey-single-server.md`](content/00-front-matter/01b-lab-journey-single-server.md)
-3. NixOS **dev** machine — [`01c-lab-nixos-dev-machine.md`](content/00-front-matter/01c-lab-nixos-dev-machine.md)
-4. Elitebook hardware profile — [`01d-lab-elitebook-2570p.md`](content/00-front-matter/01d-lab-elitebook-2570p.md)
-5. Ops cheatsheet — [`01e-lab-ops-cheatsheet.md`](content/00-front-matter/01e-lab-ops-cheatsheet.md)
+If `flake.nix` is used in a repository, commit `flake.lock` alongside it and verify evaluation purity with `nix flake check`:
 
-## How I intend to study
+```nix
+{
+  description = "Minimal pinned devShell and check baseline";
 
-| Slice | Share | Purpose |
-|-------|-------|---------|
-| Concept | ~25% | Manuals, mental models, *why* |
-| Hands-on | ~55% | Configs and builds that can fail |
-| Review | ~20% | Refactor modules, commit, write gotchas |
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  };
 
-Rules that match expert practice:
+  outputs = { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+    in
+    {
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [ pkgs.jq pkgs.ripgrep pkgs.nix-diff ];
+      };
 
-- **Disposable VM** (or spare disk) for breakage; keep a daily driver safe
-- **Flakes + modern CLI by default** from early chapters
-- **One change → rebuild → observe** — avoid huge untested diffs
-- Budget disk for `/nix/store`
-- Pin **26.05** deliberately; upgrade only with a written plan
+      checks.${system}.smoke = pkgs.runCommand "smoke-check" { } ''
+        ${pkgs.jq}/bin/jq -n '{status: "ok"}' > $out
+      '';
+    };
+}
+```
 
-## Prerequisites
+> [!TIP]
+> Pin `nix-command` and `flakes` permanently in `/etc/nix/nix.conf` (or `nix.settings.experimental-features = [ "nix-command" "flakes" ];` on NixOS) so `--extra-experimental-features` is unnecessary in daily workflows.
 
-- Comfortable Unix shell
-- Processes, files, SSH, basic networking
-- Willingness to reinstall a VM
+## Common Failure Modes at Entry
 
-## Related books
+| Failure Symptom | Root Cause | Immediate Remediation |
+| :--- | :--- | :--- |
+| `error: experimental Nix feature 'flakes' is disabled` | Daemon or client config lacks `flakes` in `experimental-features` | Add `experimental-features = nix-command flakes` to `~/.config/nix/nix.conf` or `/etc/nix/nix.conf` |
+| `error: path '/nix/store/...' is not valid` during offline build | Untracked file in a Git-backed flake (`git` tree filtering) | Stage new `.nix` files with `git add` before running `nix build` or `nixos-rebuild` |
+| `error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket'` | `nix-daemon.service` stopped or user not in `trusted-users` | Start `nix-daemon`; add operator to `nix.settings.trusted-users` for remote builders/substituters |
+| Build falls back to compiling GCC/LLVM from source | `substituters` or `trusted-public-keys` overridden without `cache.nixos.org` | Ensure `extra-substituters` is used instead of replacing `substituters` |
+| `GC` removes a working `devShell` offline | `nix develop` paths lack persistent GC roots | Use `direnv` with `nix-direnv`, or create an explicit root via `nix build .#devShells.x86_64-linux.default -o .direnv/gc-root` |
 
-| Book | Overlap |
-|------|---------|
-| **Linux** | Classic ops literacy before (and beside) NixOS |
-| **VCS** | Flake repos, CI, and signed history |
-| **Networking** | Lab networks you may declare on NixOS hosts |
+> [!WARNING]
+> **Git tree visibility trap:** When a flake resides inside a Git repository, Nix evaluates **only** tracked (or `git add`-staged) files. Creating a new module and running `nixos-rebuild switch` without `git add` fails with `path does not exist`, even though the file is visible on disk.
 
-## Formats
+## Book Structure and Reading Paths
 
-HTML (primary), PDF, and EPUB via the library portal when built.
-
-## Acknowledgments
-
-Path designed as an expert learning sequence for Nix/NixOS. Topic inventory drawn from personal study notes and production practice.
-
-Official docs (nixos.org, nix.dev, release notes) win when notes and reality disagree. No exam-vendor affiliation.
+| Part | Focus Area | Entry Point |
+| :--- | :--- | :--- |
+| **Front Matter** | Curriculum, reproducibility failure modes, lab hardware topology | [Syllabus](content/00-front-matter/00-syllabus.md), [Reproducibility Crisis](content/00-front-matter/00b-reproducibility-crisis.md), [Lab Overview](content/00-front-matter/01a-lab-overview-and-roles.md) |
+| **1. Core Concepts** | Store, closures, Nix language, derivations, flakes, modern & classic CLI | [Core Concepts](content/01-concepts/00-index.md) |
+| **2. Nix on Linux** | Installing Nix on Fedora/Linux, profiles, GC, `chroot` stores, standalone Home Manager | [Nix on Linux](content/02-nix-on-linux/00-index.md) |
+| **3. NixOS Host** | Installation, flake hosts, generations, systemd, networking, custom modules, LUKS/stage-1 | [NixOS Host](content/03-nixos-host/00-index.md) |
+| **4. Home & Flake Layout** | Repository layout, `flake.lock` discipline, `direnv`, `flake-parts`, overlays, schemas | [Home & Flake Layout](content/04-home-and-flake-layout/00-index.md) |
+| **5. Services & Security** | `sops-nix`, `agenix`, Vault, systemd hardening, BIRD BGP, TLS, containers, observability | [Services & Security](content/05-services-and-security/00-index.md) |
+| **6. Packaging** | `stdenv`, fixed-output fetchers, language ecosystems, cross-compilation, binary caches | [Packaging](content/06-packaging/00-index.md) |
+| **7. Ops & Fleet** | `disko`, `impermanence`, `deploy-rs`, `colmena`, `nixos-anywhere`, `nixos-tests`, TPM2 | [Ops & Fleet](content/07-ops-and-fleet/00-index.md) |
+| **8. Internals** | Evaluator, module system, store daemon, CA derivations, performance, Lix/Tvix/Snix | [Internals](content/08-internals/00-index.md) |
+| **9. Capstone** | End-to-end implementation, rebuild verification, disaster recovery, rollback tests | [Capstone](content/09-capstone/00-index.md) |
+| **10–13. Platform & Cloud** | CI/CD, Nix container images, Kubernetes/Talos, OpenTofu/Proxmox/Ceph, IDPs | [CI/CD](content/10-cicd/01-binary-caches.md), [Containers & K8s](content/11-containers-and-kubernetes/01-container-images-with-nix.md), [IaC & Cloud](content/12-iac-and-cloud/01-terraform-providers-with-nix.md), [Platform Engineering](content/13-platform-engineering/01-internal-developer-platform.md) |
+| **14–15. Production Labs** | Real-world infra patterns, Harmonia cache, canary/OTA, enterprise threat models | [Production Labs](content/14-production-labs/01-reading-nixos-infra.md), [Production Capstones](content/15-production-capstones/01-enterprise-architecture-and-threat-model.md) |
+| **16. Field Notes & Releases** | Release mechanics, NixCon 2024–2026 field guides, Nix 2.36 installer, VPS & backup reports | [Field Notes & Releases](content/16-misc/00-index.md) |
+| **99. Projects** | Hands-on derivations, overlays, custom ISO branding, bare-metal provisioner, build farm | [Projects](content/99-projects/00-index.md) |
+| **100. Appendices** | Terminology, command reference, version matrix | [Glossary](content/100-appendices/01-glossary.md), [Command Cheat Sheet](content/100-appendices/02-command-cheat-sheet.md), [Nix Version Reference](content/100-appendices/03-nix-version-reference.md) |

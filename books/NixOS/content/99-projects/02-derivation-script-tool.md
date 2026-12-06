@@ -1,323 +1,202 @@
 ---
 title: 'Project 2: Script tool derivation'
 ---
-
 # Project 2 — Real script tool with deps and wrap
 
-**Goal:** Package a Bash (or tiny Python) script that **depends on other programs** (`jq`, `curl`, …) so the **runtime closure is correct**—using `writeShellApplication` or `stdenv` + `wrapProgram`.
+Packaging a shell or interpreted script in Nix fails silently if you only copy the script into `$out/bin`. On a target machine—or inside a minimal container or `systemd` unit—utilities like `jq`, `curl`, or `rg` may not exist on `PATH`, or the host may supply incompatible versions (such as BusyBox or macOS BSD variants). A production Nix package binds its exact `/nix/store` runtime dependencies directly to the executable via wrapper scripts.
 
-| Field | Value |
-|-------|-------|
-| Baseline | Nix **2.34**, nixpkgs **`nixos-26.05`** |
-| Time | ~1–3 hours |
-| Depends on | Project 1 (or equivalent `stdenv` comfort) |
-| Artifact | Runnable tool whose `references` include runtime inputs |
+## The script to package
 
----
-
-## Why this project exists
-
-Raw `install` of scripts often shebang-points at `/usr/bin/env bash` and assumes `jq` is on `PATH`. That works on your fat laptop and **fails in the sandbox, on servers, and for users who `nix shell` only your package**.
-
-Nix’s rule: **runtime tools are dependencies**, not ambient hope. This project makes that rule visceral: remove `jq` from `runtimeInputs`, watch the tool fail closed, restore it, and see the store reference reappear.
-
----
-
-## Prerequisites
-
-- Project 1 green (you know `$out/bin` and `nix run`).
-- Rough idea of *build-time* vs *run-time* inputs.
-- Optional reading: the stdenv phases chapter phases; wrappers are a packaging pattern, not a new language.
-
----
-
-## Theory
-
-### Ways to ship script tools with dependencies
-
-| Helper | Best for | Runtime deps |
-|--------|----------|--------------|
-| `writeShellApplication` | Shell scripts with linting | `runtimeInputs` → PATH wrap + shellcheck |
-| `pkgs.writers.writePython3Bin` | Python scripts with Python & system deps | `libraries` (PYTHONPATH) + `makeWrapperArgs` (PATH) + pyflakes |
-| `writeShellScriptBin` | One-liners / tiny glue | Manual or none |
-| `stdenv.mkDerivation` + `makeWrapper` | Multi-file layouts, custom share/ | `wrapProgram` |
-
-Prefer **`writeShellApplication`** for shell tools and **`pkgs.writers.writePython3Bin`** for Python tools unless you need a multi-file tree.
-
-### What the wrapper actually does
-
-Inspect the built binary:
-
-```bash
-nix build
-head -40 ./result/bin/weather-lab
-```
-
-You will typically see a shell wrapper that **prefixes `PATH`** with store paths of `jq`, `curl`, etc., then `exec`s the real script. The script’s shebang is rewritten to a store bash when using the write\* helpers—another purity win.
-
-### Closure vs references
-
-```bash
-nix-store -q --references ./result     # direct refs
-nix path-info -r ./result              # full closure walk
-nix path-info -rS ./result | sort -nk2 # size-aware
-```
-
-If `jq` is a true runtime input, its store path appears in the graph. If you only *mention* jq in a comment, it will not.
-
-### Build-time vs run-time (again)
-
-| Kind | Example | In this project |
-|------|---------|-----------------|
-| `nativeBuildInputs` | `makeWrapper`, compilers | stdenv+wrap path |
-| `buildInputs` | libs to link | rare for pure scripts |
-| `runtimeInputs` | `jq`, `curl` | writeShellApplication |
-| propagated\* | infect dependents | **avoid** in this lab |
-
----
-
-## Lab tree
+Consider `repo-audit`, a Bash utility that queries a JSON endpoint or local manifest, filters results with `jq`, and scans files with `ripgrep` (`rg`):
 
 ```text
-~/lab/nixos-projects/script-tool/
-  flake.nix
-  flake.lock
-  weather.nix          # writeShellApplication path
-  weather-wrap.nix     # optional stdenv + wrapProgram
-  weather.sh           # only if using wrap path
-  NOTES.md
+project-02/
+├── flake.nix
+├── default.nix
+└── bin/
+    └── repo-audit
 ```
 
 ```bash
-mkdir -p ~/lab/nixos-projects/script-tool
-cd ~/lab/nixos-projects/script-tool
+#!/usr/bin/env bash
+# bin/repo-audit
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: repo-audit <directory>" >&2
+  exit 2
+fi
+
+target="$1"
+matches="$(rg --json "TODO|FIXME" "$target" | jq -s '[.[] | select(.type == "match")] | length')"
+jq -n --arg dir "$target" --argjson count "$matches" '{directory: $dir, todo_count: $count}'
 ```
 
----
+## Approach 1: `stdenv.mkDerivation` with `makeWrapper`
 
-## Step 1 — Preferred path: `writeShellApplication`
-
-`weather.nix`:
+When packaging an existing script file from an upstream repository, use `stdenv.mkDerivation` with `makeWrapper` (or `makeBinaryWrapper`) in `nativeBuildInputs`, and wire `shellcheck` into `nativeCheckInputs` for automated linting during `checkPhase`.
 
 ```nix
-{ writeShellApplication, jq, curl }:
+# default.nix
+{
+  lib,
+  stdenv,
+  makeBinaryWrapper,
+  shellcheck,
+  bash,
+  coreutils,
+  jq,
+  ripgrep,
+}:
 
-writeShellApplication {
-  name = "weather-lab";
-  runtimeInputs = [ jq curl ];
+let
+  runtimeDeps = [
+    coreutils
+    jq
+    ripgrep
+  ];
+in
+stdenv.mkDerivation (finalAttrs: {
+  pname = "repo-audit";
+  version = "0.1.0";
+
+  src = ./bin;
+
+  nativeBuildInputs = [ makeBinaryWrapper ];
+  buildInputs = [ bash ];
+  nativeCheckInputs = [ shellcheck ];
+
+  dontBuild = true;
+  doCheck = true;
+
+  checkPhase = ''
+    runHook preCheck
+    shellcheck repo-audit
+    runHook postCheck
+  '';
+
+  installPhase = ''
+    runHook preInstall
+    install -Dm755 repo-audit "$out/bin/repo-audit"
+    wrapProgram "$out/bin/repo-audit" \
+      --prefix PATH : "${lib.makeBinPath runtimeDeps}"
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "Audit repository TODO/FIXME counts as JSON";
+    license = lib.licenses.mit;
+    mainProgram = "repo-audit";
+    platforms = lib.platforms.unix;
+  };
+})
+```
+
+### Key design choices
+
+- **`makeBinaryWrapper` vs `makeWrapper`**: `makeWrapper` generates a Bash wrapper script around the target, whereas `makeBinaryWrapper` compiles a small C binary wrapper. Binary wrappers avoid extra shell startup overhead, preserve `argv[0]` cleanly, and work reliably when used as shebang interpreters or under restricted environments.
+- **`buildInputs = [ bash ]`**: `fixupPhase` runs `patchShebangs` automatically, rewriting `#!/usr/bin/env bash` to `#!/nix/store/<hash>-bash-.../bin/bash`. Because `bash` is a runtime dependency of the target platform, it belongs in `buildInputs` rather than `nativeBuildInputs`.
+- **`--prefix PATH` vs `--set PATH`**: `--prefix PATH` places the Nix-managed `jq`, `rg`, and `coreutils` ahead of the caller's `PATH` while still allowing the script to invoke user-configured tools (like `$EDITOR` or `git`) if needed. Use `--set PATH` only when complete isolation from host binaries is mandatory.
+
+## Approach 2: `pkgs.writeShellApplication`
+
+When the script lives directly inside your Nix codebase rather than an upstream tarball, `pkgs.writeShellApplication` eliminates the boilerplate: it automatically injects `set -euo pipefail`, prepends `runtimeInputs` to `PATH`, and runs `shellcheck` during build.
+
+```nix
+# Inside flake.nix or a module
+{ pkgs }:
+pkgs.writeShellApplication {
+  name = "repo-audit";
+  runtimeInputs = with pkgs; [
+    coreutils
+    jq
+    ripgrep
+  ];
   text = ''
-    set -euo pipefail
-
-    usage() {
-      echo "usage: weather-lab [--live URL]" >&2
-      echo "  default: offline demo JSON (CI-friendly)" >&2
-    }
-
-    if [[ "''${1:-}" == "-h" || "''${1:-}" == "--help" ]]; then
-      usage
-      exit 0
+    if [[ $# -lt 1 ]]; then
+      echo "usage: repo-audit <directory>" >&2
+      exit 2
     fi
 
-    # Default: no network required for reproducible demos / CI.
-    if [[ "''${1:-}" == "--live" ]]; then
-      url="''${2:-https://httpbin.org/json}"
-      curl -fsSL "$url" | jq -c .
-    else
-      echo '{"temp":21,"city":"lab"}' | jq -r '"\(.city): \(.temp)C"'
-    fi
+    target="$1"
+    matches="$(rg --json "TODO|FIXME" "$target" | jq -s '[.[] | select(.type == "match")] | length')"
+    jq -n --arg dir "$target" --argjson count "$matches" '{directory: $dir, todo_count: $count}'
   '';
 }
 ```
 
-> [!IMPORTANT]
-> In real Nix strings, `''${...}` escapes `${...}` so Bash—not Nix—expands the variable. When you type the file, keep that escaping for any Bash `${...}` inside `'' ... ''` multiline strings.
+> [!TIP]
+> `writeShellApplication` enforces `shellcheck` by default and fails the build on any lint warning. If you intentionally need to pass extra flags or disable a specific rule, use `derivationArgs` or `excludeShellChecks`.
 
-
-### Flake
-
-`flake.nix`:
+## Flake wiring and isolation test
 
 ```nix
+# flake.nix
 {
-  description = "weather-lab — Project 2";
+  description = "Project 2: Script tool derivation";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
 
   outputs = { self, nixpkgs }:
     let
-      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
-      forAll = nixpkgs.lib.genAttrs systems;
-    in {
-      packages = forAll (system:
-        let pkgs = nixpkgs.legacyPackages.${system};
-        in {
-          default = pkgs.callPackage ./weather.nix { };
-          weather-lab = pkgs.callPackage ./weather.nix { };
-        });
+      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
+    in
+    {
+      packages = forAllSystems (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
+        {
+          repo-audit = pkgs.callPackage ./default.nix { };
+          default = self.packages.${system}.repo-audit;
+        }
+      );
 
-      apps = forAll (system: {
-        default = {
-          type = "app";
-          program = "${self.packages.${system}.default}/bin/weather-lab";
-        };
+      checks = forAllSystems (system: {
+        package = self.packages.${system}.repo-audit;
       });
     };
 }
 ```
 
-### Build and inspect
+Verify runtime isolation by stripping the environment with `env -i`:
 
 ```bash
-nix flake lock
-nix build -L
-./result/bin/weather-lab
-# expect: lab: 21C
+git add flake.nix default.nix bin/repo-audit
+nix build .#repo-audit
 
-head -30 ./result/bin/weather-lab
-nix-store -q --references ./result
-nix path-info -rS ./result | rg 'jq|curl|bash' || true
-nix run
+# Execute with an empty PATH to prove all dependencies resolve from /nix/store
+env -i PATH=/nonexistent ./result/bin/repo-audit ./bin
 ```
 
----
+Expected output:
 
-## Step 2 — Fail closed (required demo)
-
-1. Edit `weather.nix`: remove `jq` from `runtimeInputs` (leave `curl` or empty).
-2. Rebuild and run:
-
-```bash
-nix build --rebuild -L
-./result/bin/weather-lab
-# should fail: jq: command not found (or similar)
-```
-
-3. Restore `jq`, rebuild, confirm success.
-4. In `NOTES.md`, paste **before/after** `nix-store -q --references` lines showing jq appear/disappear.
-
-This single demo is the educational core of Project 2.
-
----
-
-## Step 3 — Alternative: `stdenv` + `wrapProgram`
-
-Use when you already have a multi-file tree or want to see `makeWrapper` explicitly.
-
-`weather.sh`:
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-echo '{"temp":21,"city":"lab"}' | jq -r '"\(.city): \(.temp)C"'
-```
-
-`weather-wrap.nix`:
-
-```nix
-{ stdenv, lib, makeWrapper, jq, curl }:
-
-stdenv.mkDerivation {
-  pname = "weather-lab";
-  version = "0.1.0";
-  src = lib.cleanSource ./.;
-
-  nativeBuildInputs = [ makeWrapper ];
-
-  dontConfigure = true;
-  dontBuild = true;
-
-  installPhase = ''
-    runHook preInstall
-    mkdir -p $out/bin
-    cp weather.sh $out/bin/weather-lab
-    chmod +x $out/bin/weather-lab
-    wrapProgram $out/bin/weather-lab \
-      --prefix PATH : ${lib.makeBinPath [ jq curl ]}
-    runHook postInstall
-  '';
-
-  meta = with lib; {
-    description = "weather-lab via makeWrapper";
-    license = licenses.mit;
-    mainProgram = "weather-lab";
-    platforms = platforms.all;
-  };
+```json
+{
+  "directory": "./bin",
+  "todo_count": 0
 }
 ```
 
-```bash
-# point flake default at weather-wrap.nix once, build, compare wrapper text
-head -40 ./result/bin/weather-lab
-```
+## Failure modes
 
-Note: `wrapProgram` renames the original to `.weather-lab-wrapped` (or similar) and installs a wrapper—inspect both.
+### `patchShebangs` leaves `#!/usr/bin/env bash` unpatched
 
----
+If `bash` (or `python3`, `perl`, etc.) is omitted from `buildInputs`, `patchShebangs` cannot find an interpreter for the host platform and leaves `/usr/bin/env` in place, which fails inside minimal containers or `systemd` sandboxes without `/usr/bin/env`.
 
-## Step 4 — Optional live mode (network at **runtime**)
+**Fix:** Declare the interpreter in `buildInputs` and verify with `head -n1 ./result/bin/.repo-audit-wrapped` after building.
 
-`--live` uses network when **you run** the tool, not when Nix **builds** it. That is allowed and normal: purity applies to the build sandbox, not to every program you ship.
+### `wrapProgram` called twice or on a symlink
 
-Still:
+Running `wrapProgram` on a symlink or wrapping an already-wrapped binary produces recursive wrapper chains or broken relative paths.
 
-- Default offline path keeps CI and classrooms network-free.
-- Do not `curl` during `installPhase` without a FOD fetcher—that fights the sandbox.
-- Document that live mode needs network + DNS.
+**Fix:** Always install the real file into `$out/bin/<name>` first, or use `wrapProgram` only once inside `installPhase`. If the package provides multiple binaries sharing the same environment, use `symlinkJoin` with `wrapProgram` or wrap each real binary individually.
 
-```bash
-./result/bin/weather-lab --live https://httpbin.org/json || echo "network optional"
-```
+### Undeclared `coreutils` or `gnugrep` failures in `systemd` services
 
----
+Scripts often work interactively on a workstation because `/run/current-system/sw/bin` provides `sed`, `awk`, and `grep`, then fail when run from a `systemd` service with a restricted `PATH`.
 
-## Lab tasks
+**Fix:** Always test with `env -i PATH=/nonexistent ./result/bin/<tool>` during development, and include `coreutils`, `gnused`, `gawk`, and `gnugrep` in `runtimeDeps` whenever the script invokes them.
 
-1. Build with `writeShellApplication` and offline JSON path.
-2. Remove `jq` from `runtimeInputs`; show runtime failure.
-3. Restore; show references include jq.
-4. Document store path of the wrapper (`readlink -f result` + `head`).
-5. (Optional) Port once to `wrapProgram`; note differences in `NOTES.md`.
-
----
-
-## Pitfalls
-
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Works in dev shell, fails via `nix run` | Ambient PATH only | Declare `runtimeInputs` / wrap |
-| Bash `${var}` eaten by Nix | Unescaped `${` in `''` string | Use `''${var}` |
-| `curl` missing only on live path | Not in runtimeInputs | Declare it |
-| Dirty rebuild loops | Outputs under `src` | cleanSource; keep result out |
-
----
-
-## Acceptance criteria
-
-- [ ] `nix run` prints `lab: 21C` (or equivalent).
-- [ ] Missing-dep experiment fails closed; notes capture the lesson.
-- [ ] Closure/references include runtime tools (`jq` at minimum).
-- [ ] Wrapper inspected with `head`.
-- [ ] `flake.lock` committed; `NOTES.md` compares wrapper vs plain install.
-
----
-
-## Stretch goals
-
-1. `--version` from installed metadata.
-2. Second binary in the same derivation.
-3. `checks.weather` asserting offline output.
-4. `symlinkJoin` “kit” metapackage; compare closure.
-5. **Python tool with dual dependencies (`pkgs.writers.writePython3Bin`):** Port `weather-lab` or an article processor to Python. Use `libraries` for `requests` and `makeWrapperArgs = [ "--prefix" "PATH" ":" (lib.makeBinPath [ jq curl ]) ];` to ensure CLI binaries are present on `PATH`. Inspect `./result/bin/<name>` with `head` to verify how `PYTHONPATH` and `PATH` are wrapped together.
-
----
-
-## Theory recap
-
-| Question | Target answer |
-|----------|---------------|
-| Why not `/usr/bin/jq`? | Not in the closure; not reproducible |
-| Who rewrites shebangs? | write\* helpers / patchShebangs |
-| Runtime network impure for Nix? | Build purity ≠ runtime policy |
-| When wrapProgram? | Custom layout, multi-bin |
-
-Next: [Project 3 — Language package](03-derivation-language-package.md).
+Continue to [Project 3 — Language package](03-derivation-language-package.md) for ecosystem-specific builders (`buildGoModule`, `buildRustPackage`, `buildPythonApplication`).

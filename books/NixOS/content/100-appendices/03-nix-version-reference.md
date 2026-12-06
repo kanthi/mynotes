@@ -2,623 +2,224 @@
 title: Nix and NixOS Version Reference
 ---
 
-
 # Nix and NixOS Version Reference
 
-A structured reference for Boring-NixOS readers tracking which Nix CLI
-features and NixOS system options became available in each release.
-Coverage spans **Nix 2.18 – 2.35** and **NixOS 23.05 – 26.05**. This book's examples target the Nix **2.35** line and **NixOS 26.05 “Yarara”**. Upstream tag on 10 November 2026 is 2.35.6. The 26.05 package of that line, on the tip checked 13 November 2026, is 2.35.3, and the stock package is 2.34.9. Earlier rows are history so you can read old flakes. The Misc part is the dated picture: what 26.11 has announced, and how a channel commit becomes a signed NAR.
+Operational debugging, upgrade planning, and CI parity in NixOS require tracking four independent version axes rather than a single OS version number. A host can run NixOS `26.05` packages evaluated by Nix `2.36`, booted with `system.stateVersion = "24.11"`, and managed by a user environment pinned to `home.stateVersion = "25.05"`. Conflating these axes leads to broken database upgrades, evaluator flag mismatches, and silent drift between `nixos-rebuild` and ad-hoc shell commands.
 
-Each section contains a table of reader-relevant changes followed by one
-short runnable example that exercises the most impactful addition in that
-release.  All examples assume the infrastructure desk scenario: a
-shared flake that builds team tooling and drives a set of NixOS
-workstations.
+## The Four Version Axes
 
----
+Every NixOS host and flake repository carries four distinct version identifiers:
 
-## Nix CLI Releases
+| Axis | What It Identifies | Where It Lives | Changes On |
+| :--- | :--- | :--- | :--- |
+| **Nix implementation** | Evaluator, store daemon, and CLI (`CppNix`, `Lix`, `Determinate Nix`) | `nix.package` / `/run/current-system/sw/bin/nix` | `nix.package` bump or installer upgrade |
+| **Nixpkgs / NixOS release** | Package set, kernel, systemd, and NixOS module tree | `flake.lock` (`nixpkgs` node) or root `nix-channel` | `nix flake update` or `nix-channel --update` |
+| **`system.stateVersion`** | Backward-compatibility floor for stateful NixOS modules | `configuration.nix` / host module | Never during normal upgrades; only on fresh install or manual data migration |
+| **`home.stateVersion`** | Backward-compatibility floor for Home Manager XDG/config defaults | `home.nix` / Home Manager module | Never during normal upgrades; only after migrating user state |
 
-### Nix 2.18
+### Inspecting All Four Axes on a Live Host
 
-| Area | Change |
-|---|---|
-| `nix flake metadata` | Prints flake description, inputs, and their resolved URLs; last-modified timestamp now shown per input. |
-| `--log-format` | Accepts `raw`, `internal-json`, `bar`, `bar-with-logs`; useful for CI pipelines that consume structured output. |
-| Evaluator | `builtins.fetchTree` no longer fetches tarballs eagerly when the hash is already in the store. |
-| Error messages | Multi-line errors now include a source excerpt with a caret pointing at the offending token. |
-
-**Key feature — `nix flake metadata`**
-
-Save as `show-meta.sh`:
+Run these commands directly on a target machine to capture an exact version inventory before debugging or upgrading:
 
 ```bash
-# show-meta.sh
-nix flake metadata \
-  --log-format bar \
-  github:NixOS/nixpkgs/nixos-26.05
-```
-
-Run:
-
-```bash
-bash show-meta.sh
-```
-
-Output:
-
-```
-Resolved URL:  github:NixOS/nixpkgs/nixos-26.05
-Locked URL:    github:NixOS/nixpkgs/a1b2c3d4e5f6...
-Description:   Nix Packages collection & NixOS
-Path:          /nix/store/xxxxxxxx-source
-Last modified: 2024-11-30 12:00:00
-Inputs:
-└───nixpkgs: (this flake)
-```
-
----
-
-### Nix 2.19
-
-| Area | Change |
-|---|---|
-| `nix store gc` | Replaces `nix-collect-garbage` progressively; supports `--max-freed <bytes>` to cap space reclaimed per run. |
-| `nix store gc --dry-run` | Reports paths that *would* be deleted without touching the store. |
-| `nix profile` | `nix profile diff-closures` added; shows package diff between two profile generations. |
-| Daemon | Store lock contention reduced for concurrent multi-user builds. |
-
-**Key feature — `nix store gc --dry-run`**
-
-Save as `gc-preview.sh`:
-
-```bash
-# gc-preview.sh
-# Preview how much the desk workstation store can shrink
-# before committing to deletion.
-nix store gc --dry-run --max-freed $((10 * 1024 * 1024 * 1024))
-```
-
-Run:
-
-```bash
-bash gc-preview.sh
-```
-
-Output:
-
-```
-Would delete: /nix/store/aaa...-old-toolchain-2023
-Would delete: /nix/store/bbb...-devshell-2023-11
-...
-Would free 7.4 GiB (limit was 10.0 GiB)
-```
-
----
-
-### Nix 2.20
-
-| Area | Change |
-|---|---|
-| `nix flake archive` | Copies all flake inputs into a binary cache or a local store, enabling fully offline evaluation afterwards. |
-| `nix flake archive --to` | Accepts `file:///path`, `s3://bucket`, or `ssh://host` as destination. |
-| `nix copy` | `--substitute-on-destination` flag added; destination fetches missing paths from its own substituters before failing. |
-| Build sandbox | Linux sandbox now mounts `/proc` as `tmpfs` by default, improving isolation. |
-
-**Key feature — `nix flake archive` to a local mirror**
-
-Save as `archive-inputs.sh`:
-
-```bash
-# archive-inputs.sh
-# Snapshot all flake inputs into a local binary cache so the
-# desk's air-gapped build box can evaluate without internet.
-nix flake archive \
-  --to file:///srv/nix-cache \
-  /home/ops/desk-infra
-```
-
-Run:
-
-```bash
-bash archive-inputs.sh
-```
-
-Output:
-
-```
-archiving input 'nixpkgs'
-  /nix/store/xxxxxxxx-source → file:///srv/nix-cache
-archiving input 'home-manager'
-  /nix/store/yyyyyyyy-source → file:///srv/nix-cache
-done — 2 inputs archived
-```
-
----
-
-### Nix 2.21
-
-| Area | Change |
-|---|---|
-| `nix eval --apply` | Applies a Nix function to the evaluated result before printing; enables one-liner transformations. |
-| `nix eval --json` | Now handles `null` and `true`/`false` correctly in all output formatters. |
-| `nix flake update` | `--commit-lock-file` flag commits the updated `flake.lock` with a machine-generated commit message. |
-| Repl | `:reload` re-reads the current file without restarting the session. |
-
-**Key feature — `nix eval --apply`**
-
-Save as `list-packages.sh`:
-
-```bash
-# list-packages.sh
-# Print just the names of packages exposed by the desk flake
-# without writing a separate script.
-nix eval \
-  /home/ops/desk-infra#packages.x86_64-linux \
-  --apply 'pkgs: builtins.attrNames pkgs' \
-  --json
-```
-
-Run:
-
-```bash
-bash list-packages.sh
-```
-
-Output:
-
-```json
-["desk-tools","lint-runner","release-packager"]
-```
-
----
-
-### Nix 2.22
-
-| Area | Change |
-|---|---|
-| `nix build --rebuild` | Rebuilds a derivation even if its output is in the store, then compares the new result to the cached one — a fast reproducibility check. |
-| `nix copy --from` / `--to` | Both flags marked stable; no longer experimental. |
-| `nix flake check` | Reports unfree license violations when `--allow-unfree` is absent. |
-| Evaluator | `builtins.readFileType` added: returns `"regular"`, `"directory"`, `"symlink"`, or `"unknown"`. |
-
-**Key feature — `nix build --rebuild`**
-
-Save as `verify-repro.sh`:
-
-```bash
-# verify-repro.sh
-# Rebuild the desk tool and confirm the output hash is stable.
-# A mismatch here means a non-deterministic build is lurking.
-nix build \
-  /home/ops/desk-infra#packages.x86_64-linux.desk-tools \
-  --rebuild
-```
-
-Run:
-
-```bash
-bash verify-repro.sh
-```
-
-Output (reproducible):
-
-```
-warning: performing a check build
-[3/0/1 built] building desk-tools-1.4.0...
-/nix/store/abc123...-desk-tools-1.4.0 (deterministic ✓)
-```
-
-Output (non-reproducible):
-
-```
-warning: performing a check build
-error: derivation '/nix/store/...-desk-tools-1.4.0.drv' may not
-       be deterministic: output '/nix/store/abc123...' differs
-       from '/nix/store/def456...'
-```
-
----
-
-### Nix 2.23
-
-| Area | Change |
-|---|---|
-| Lazy trees | Flake inputs are fetched only when their subtree is actually evaluated; large monorepo inputs no longer block evaluation. |
-| `nix fmt` | Declared stable; runs the formatter specified in `flake.nix` `formatter` output. |
-| `nix repl` `:doc` | Prints the docstring attached to any Nix function or built-in. |
-| `nix repl` `:log` | Shows the build log for a derivation path without leaving the REPL. |
-| `nix flake update` | Accepts multiple named inputs: `nix flake update nixpkgs home-manager`. |
-
-**Key feature — `nix fmt` enforced in CI**
-
-Save as `fmt-check.sh`:
-
-```bash
-# fmt-check.sh
-# Fail CI if any Nix file in the desk flake needs reformatting.
-nix fmt /home/ops/desk-infra -- --check
-```
-
-Run:
-
-```bash
-bash fmt-check.sh
-```
-
-Output (clean):
-
-```
-All Nix files already formatted.
-```
-
-Output (needs formatting):
-
-```
-Would reformat: /home/ops/desk-infra/modules/workstation.nix
-error: 1 file would be reformatted
-```
-
----
-
-### Nix 2.24
-
-| Area | Change |
-|---|---|
-| `nix path-info --json` | Output is now a structured JSON array with `path`, `narHash`, `narSize`, `references`, `registrationTime`, and `deriver` fields. |
-| `nix flake check` | Checks `nixosConfigurations`, `darwinConfigurations`, and `homeConfigurations` outputs for module evaluation errors. |
-| `nix store diff-closures` | Declared stable; compares the full runtime closure of two store paths and reports added/removed/changed paths. |
-| `nix build --print-build-logs` | Default changed to `true` in interactive terminals. |
-
-**Key feature — `nix store diff-closures`**
-
-Save as `diff-release.sh`:
-
-```bash
-# diff-release.sh
-# Compare the desk-tools closure between the last release and
-# HEAD so the team knows exactly what changed before shipping.
-OLD=$(nix build \
-  "/home/ops/desk-infra?ref=v1.3.0#packages.x86_64-linux.desk-tools" \
-  --no-link --print-out-paths)
-
-NEW=$(nix build \
-  /home/ops/desk-infra#packages.x86_64-linux.desk-tools \
-  --no-link --print-out-paths)
-
-nix store diff-closures "$OLD" "$NEW"
-```
-
-Run:
-
-```bash
-bash diff-release.sh
-```
-
-Output:
-
-```
-desk-tools: 1.3.0 → 1.4.0
-openssl: 3.2.1 → 3.2.2 (+12 KiB)
-python3: 3.11.8 → 3.12.3 (+1.1 MiB)
-curl: (unchanged)
-added: zlib 1.3.1
-```
-
----
-
-## NixOS Releases
-
-### NixOS 23.05 — Stoat
-
-| Area | Change |
-|---|---|
-| systemd | 253; `systemd-oomd` enabled by default on desktop profiles. |
-| Python | 3.11 is the default interpreter; `python3` symlink resolves to `python3.11`. |
-| Nix | Ships Nix 2.13; flake support via `nix.settings.experimental-features` is opt-in stable. |
-| Module system | `config.system.stateVersion` warning added for stale values. |
-| Security | `services.fail2ban` updated to 1.0; new `ignoreIP` list option. |
-
-**Key feature — enabling flakes on a Stoat workstation**
-
-Save as `configuration.nix`:
-
-```nix
-# configuration.nix
-{ pkgs, ... }:
-{
-  # Enable the two features that make flakes and the new nix
-  # command available on every desk workstation running 23.05.
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
-
-  # Pin the channel so every workstation evaluates identically.
-  nix.registry.nixpkgs.flake = import <nixpkgs> { };
-
-  environment.systemPackages = [ pkgs.git ];
-}
-```
-
-Run:
-
-```bash
-sudo nixos-rebuild switch --flake /etc/nixos#workstation
-```
-
-Output:
-
-```
-building the system configuration...
-activating the configuration...
-setting up /etc...
-the following new units were started: nix-daemon.service
-```
-
----
-
-### NixOS 23.11 — Tapir
-
-| Area | Change |
-|---|---|
-| GNOME | 45; Mutter gains explicit sync support for tear-free rendering on variable-refresh monitors. |
-| PHP | 8.2 is default; `services.phpfpm` pools now set `pm.max_spare_servers` automatically. |
-| Kernel | 6.1 LTS; default for most hardware profiles. |
-| `services.avahi` | `openFirewall` now defaults to `false`; must be set explicitly. |
-| Nix | Ships Nix 2.18. |
-
-**Key feature — explicit Avahi firewall declaration**
-
-Save as `configuration.nix`:
-
-```nix
-# configuration.nix
-{ ... }:
-{
-  # 23.11 changed the default: openFirewall is now false.
-  # Desk printers and mDNS service discovery need this set
-  # explicitly or discovery will silently fail.
-  services.avahi = {
-    enable = true;
-    nssmdns4 = true;   # allow getaddrinfo to resolve .local
-    openFirewall = true;
-  };
-}
-```
-
-Run:
-
-```bash
-sudo nixos-rebuild switch --flake /etc/nixos#workstation
-```
-
-Output:
-
-```
-activating the configuration...
-setting up /etc...
-reloading the following units: firewall.service
-```
-
----
-
-### NixOS 24.05 — Uakari
-
-| Area | Change |
-|---|---|
-| systemd | 255; `systemd-boot` gains UKI (Unified Kernel Image) signing support. |
-| Python | 3.12 is default; `python3.11` still available as explicit attribute. |
-| Nix | Ships Nix 2.22 — `nix build --rebuild` and stable `nix copy` available out of the box. |
-| `system.etc.overlay` | Experimental option; mounts `/etc` as an overlay for impermanence workflows. |
-| `boot.initrd.systemd` | Available as an opt-in Stage-1; **not** the channel default yet (that lands in 26.05). |
-| `services.postgresql` | `enableJIT` now defaults to `true` for 14+. |
-
-**Key feature — opt-in systemd initrd (pre-26.05)**
-
-Save as `configuration.nix`:
-
-```nix
-# configuration.nix
-{ ... }:
-{
-  # On 24.05 this is opt-in. 26.05 flips the default to true and
-  # deprecates the scripted Stage 1. Prefer the systemd path early
-  # if the desk host uses LUKS / TPM2 unlock.
-  boot.initrd.systemd.enable = true;
-  boot.initrd.luks.devices."cryptroot" = {
-    device = "/dev/disk/by-uuid/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
-    allowDiscards = true;
-  };
-
-  # Pin Nix to 2.22 features in this release.
-  nix.settings.experimental-features = [
-    "nix-command"
-    "flakes"
-  ];
-}
-```
-
-Run:
-
-```bash
-sudo nixos-rebuild boot --flake /etc/nixos#desk-build
-```
-
-Output:
-
-```
-building the system configuration...
-updating GRUB 2 menu...
-Done. The new configuration will be used when the machine is rebooted.
-```
-
----
-
-### NixOS 24.11 — Vicuna
-
-| Area | Change |
-|---|---|
-| GNOME | 47; default font is now Cantarell 11; GNOME Color Manager updated. |
-| Kernel | 6.6 LTS; `amdgpu` gains firmware for RDNA 3.5 integrated graphics. |
-| Nix | Ships Nix 2.24 — `nix path-info --json`, `nix store diff-closures` stable. |
-| `services.openssh.settings` | New sub-options: `MaxSessions`, `PermitUserEnvironment`, `AllowGroups`. |
-| `security.apparmor` | `enableCache` option added; profile compile cache speeds boot on profile-heavy machines. |
-| Python | 3.12 remains default; 3.13 available as `python313`. |
-
-**Key feature — locked-down SSH with `services.openssh.settings`**
-
-Save as `configuration.nix`:
-
-```nix
-# configuration.nix
-{ ... }:
-{
-  # 24.11 exposes AllowGroups directly in the settings attrset,
-  # eliminating the need for extraConfig string concatenation.
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      PermitRootLogin = "no";
-      MaxSessions = 4;
-      AllowGroups = [ "ops" "developers" ];
-    };
-  };
-
-  # AppArmor with compile cache — useful on desk machines that
-  # load many profiles at boot.
-  security.apparmor = {
-    enable = true;
-    enableCache = true;
-  };
-}
-```
-
-Run:
-
-```bash
-sudo nixos-rebuild switch --flake /etc/nixos#workstation
-```
-
-Output:
-
-```
-activating the configuration...
-reloading the following units: sshd.service apparmor.service
-```
-
----
-
-### Nix 2.28 – 2.34 (bridge)
-
-| Area | Change |
-|---|---|
-| Fetchers | Stricter NAR hash mismatches; prefer SRI `hash = "sha256-…"` over legacy `sha256`. |
-| Flakes | Source trees copied into the store more lazily (completed in 2.35). |
-| `nix store` | `diff-closures`, `copy`, `ping` remain the daily ops set. |
-
-Pin `nixos-25.11` only to read old machines. Do not start new desk hosts there: it reached EOL on 2026-06-30.
-
----
-
-### Nix 2.35
-
-| Area | Change |
-|---|---|
-| Flake sources | Copied to the store lazily; unused flake files are not hashed into evaluation unless needed. |
-| Sandbox | FreeBSD jail sandboxing; Linux sandbox unchanged. |
-| Installer | Upstream tag **2.35.6** (10 November 2026). NixOS 26.05 packages `nixVersions.nix_2_35` at **2.35.3** on the tip checked 13 November 2026. `nixVersions.stable` on that tip is **2.34.9**. |
-| Security | Recursive-nix advisory fix from the 2.35.0 series. |
-
-**Key feature — current CLI on a 26.05 host**
-
-Stock 26.05 prints the `nixVersions.stable` line (2.34.9 on the 13 November 2026 tip). For the 2.35 line, install the upstream Nix installer on foreign Linux, or set `nix.package = pkgs.nixVersions.nix_2_35;` on NixOS. The patch in nixpkgs can lag the upstream tag. Then:
-
-```bash
+# 1. Nix client and daemon versions
 nix --version
-nix flake metadata github:NixOS/nixpkgs/nixos-26.05
+nix store ping --store daemon --json | jq .
+
+# 2. Active NixOS release, nixpkgs revision, and configuration revision
+nixos-version --json | jq .
+
+# 3. Compare currently active closure vs booted kernel/initrd closure
+readlink /run/current-system /run/booted-system
+
+# 4. Inspect locked nixpkgs commit in a flake repository
+nix flake metadata --json | jq '.locks.nodes.nixpkgs.locked'
 ```
 
-Output (shape, after pinning 2.35):
+If `/run/current-system` and `/run/booted-system` diverge, a `nixos-rebuild switch` updated user-space services without rebooting into the new kernel, initrd, or `systemd` PID 1.
 
-```
-nix (Nix) 2.35.3
-Resolved URL:  github:NixOS/nixpkgs/nixos-26.05
-```
+> [!NOTE]
+> `nixos-version --json` reports `nixpkgsRevision` and `configurationRevision` only when the system was built from a clean Git tree or flake with a `nixpkgs` rev. Dirty Git working trees omit `configurationRevision` to prevent false provenance claims.
 
----
+## NixOS Release Trains and Support Lifecycle
 
-### NixOS 25.05 / 25.11
+NixOS cuts two stable releases per year—in May (`YY.05`) and November (`YY.11`)—alongside continuous rolling branches. Before cutting a stable branch, release managers run a Zero Hydra Failures (ZHF) stabilization window to clear build regressions and verify the `nixosTests` VM integration suite.
 
-25.05 and 25.11 are previous stables. 25.11 “Xantusia” is **deprecated** (EOL 2026-06-30). If `system.stateVersion` is `"25.11"`, **leave it** and move the flake input to `nixos-26.05`.
+### Branch and Channel Matrix (2025–2026)
 
----
+| Branch / Channel | Cadence | Security & Backport Policy | Recommended Workload |
+| :--- | :--- | :--- | :--- |
+| `nixos-26.05` | Current stable (May 2026) | Security patches, bug fixes, no breaking module renames | Production servers, fleets, and primary workstations |
+| `nixos-25.11` | Previous stable (Nov 2025) | Supported until ~1 month after `26.05` release, then EOL | Hosts mid-migration to `26.05` |
+| `nixos-25.05` | Legacy stable (May 2025) | End-of-life; no security backports | Decommission or upgrade immediately |
+| `nixos-26.05-small` | Fast-track server subset | Same base as `26.05`, smaller Hydra test gate for faster security delivery | Headless servers and CI runners needing rapid CVE turnaround |
+| `nixos-unstable` | Rolling integration | Advances whenever Hydra `tested` jobset passes | Developer laptops, bleeding-edge toolchains, selective overlays |
+| `nixpkgs-unstable` | Rolling package-only | Advances faster than `nixos-unstable` (no full NixOS VM gate) | Non-NixOS Linux/macOS dev shells and standalone Home Manager |
 
-### NixOS 26.05 — Yarara
+> [!WARNING]
+> Running an end-of-life release such as `nixos-24.11` or `nixos-25.05` in production leaves the kernel, OpenSSL, OpenSSH, and `systemd` unpatched. Stable NixOS branches do not receive long-term support (LTS) beyond the ~7-month window ending roughly one month after the next release.
 
-| Area | Change |
-|---|---|
-| Support | Bugfix/security until 2026-12-31. |
-| Initrd | Stage-1 systemd initrd is the default (not the old scripted initrd). |
-| Toolchain | GCC 15; GNOME 50 on desktop ISOs. |
-| Nix | Channel ships Nix **2.34**; book CLI baseline remains **2.35+** (installer or `nix.package`). |
-| Modules | New options; confirm names with `nixos-option` if a 24.11 snippet fails eval. |
+### Mixing Stable Base with Selective Unstable Packages
 
-**Key feature — pin 26.05 in the desk flake**
-
-Save as `flake.nix`:
+Production hosts should track the current stable release (`nixos-26.05`) for kernel, `systemd`, and module stability, while pulling individual fast-moving developer tools from `nixos-unstable` via a dedicated flake input:
 
 ```nix
-# flake.nix
+# flake.nix excerpt: stable system closure + selective unstable packages
 {
-  description = "Desk workstation on NixOS 26.05";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    nixosConfigurations.desk-workstation = nixpkgs.lib.nixosSystem {
+  outputs = { self, nixpkgs, nixpkgs-unstable, ... }:
+    let
       system = "x86_64-linux";
-      modules = [
-        {
-          networking.hostName = "desk-workstation";
-          system.stateVersion = "26.05";
-        }
-      ];
+      unstablePkgs = import nixpkgs-unstable {
+        inherit system;
+        config.allowUnfree = true;
+      };
+    in {
+      nixosConfigurations.app-01 = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          ({ pkgs, ... }: {
+            environment.systemPackages = [
+              pkgs.postgresql_16
+              unstablePkgs.neovim
+              unstablePkgs.nil
+            ];
+          })
+        ];
+      };
+    };
+}
+```
+
+For broader lifecycle planning across hosts, see [current Nix and NixOS](../16-misc/01-current-nix-and-nixos.md) and [upgrade planning](../08-internals/10-upgrade-planning.md).
+
+## Nix Implementations and Feature Matrix
+
+In 2025–2026, three Nix implementations share the `nixpkgs` evaluator ecosystem and store format while differing in release cadence, diagnostics, and enterprise features:
+
+| Implementation | Upstream Base | Key Characteristics | NixOS Selection |
+| :--- | :--- | :--- | :--- |
+| **CppNix (`2.24`–`2.36+`)** | `NixOS/nix` | Reference implementation; lazy-tree work, cgroups, `auto-allocate-uids`, `--eval-profiler` | Default (`pkgs.nix`) |
+| **Lix** | `lix.systems` | Fork prioritizing strict evaluator behavior, cleaner error traces, conservative CLI | `nix.package = pkgs.lix;` |
+| **Determinate Nix** | Determinate Systems | Parallel evaluation, `determinate-nixd`, FlakeHub cache integration | Determinate NixOS module |
+
+For installation mechanics, daemon supervision, and `nix-installer` receipt handling on non-NixOS hosts, see [Nix 2.36 and the official installer](../16-misc/13-nix-2-36-release-and-installer.md).
+
+### Standardized `nix.settings` Baseline
+
+Declare evaluator and store daemon behavior explicitly in NixOS configuration so interactive shells, `sudo`, and CI runners evaluate with identical semantics:
+
+```nix
+{ pkgs, ... }:
+{
+  # Pin explicitly to upstream Nix or pkgs.lix
+  nix.package = pkgs.nixVersions.nix_2_36 or pkgs.nix;
+
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    auto-optimise-store = true;
+    use-cgroups = true;
+    auto-allocate-uids = true;
+    trusted-users = [ "root" "@wheel" ];
+    fallback = true;
+  };
+}
+```
+
+> [!TIP]
+> Set `fallback = true` on production build hosts so a temporary binary-cache outage or `404` on a substituter falls back to local building rather than failing the deployment.
+
+### Key `experimental-features` Reference
+
+| Feature Flag | Purpose | Safe for Production? |
+| :--- | :--- | :--- |
+| `nix-command` | Enables unified `nix build`, `nix eval`, `nix develop`, `nix store` CLI | Yes; standard baseline |
+| `flakes` | Enables `flake.nix`, `flake.lock`, and hermetic input pinning | Yes; standard baseline |
+| `cgroups` | Runs each build inside a dedicated systemd cgroup for clean teardown | Yes on Linux with systemd |
+| `auto-allocate-uids` | Replaces static `nixbld1`..`nixbld32` pool with dynamic ephemeral UIDs | Yes on Linux with `use-cgroups = true` |
+| `ca-derivations` | Content-addressed store paths instead of input-addressed hashes | Experimental; avoid on shared caches unless all builders match |
+
+## Compatibility Floors: `system.stateVersion` and `home.stateVersion`
+
+`system.stateVersion` does **not** select which NixOS release or package versions you run. It is a frozen compatibility anchor recording the NixOS release on which the host's persistent state (databases, `/var/lib` layouts, default UIDs) was originally initialized.
+
+When NixOS modules introduce a breaking default change—such as bumping the default PostgreSQL major version from `15` to `16`, changing a service's `dataDir`, or altering firewall/stateful unit defaults—the module checks `lib.versionOlder config.system.stateVersion "25.11"` and preserves the older layout for existing hosts while giving fresh installs the new default.
+
+```nix
+# Correct: stateVersion stays at the original install release across upgrades
+{
+  system.stateVersion = "24.11";
+}
+```
+
+> [!CAUTION]
+> Never bump `system.stateVersion` as part of a routine `25.11` -> `26.05` upgrade. Changing `stateVersion` silently alters default stateful package versions (for example `services.postgresql.package`), causing databases to fail to start against incompatible on-disk data directories.
+
+If you want a newer database major version, set the package explicitly (`services.postgresql.package = pkgs.postgresql_16;`) and run `pg_upgrade` or a dump/restore migration rather than touching `system.stateVersion`. See [stateVersion](../03-nixos-host/18-state-version.md) for the full module mechanics.
+
+## Pinning, Lockfiles, and Reproducible Upgrades
+
+### `flake.lock` Anatomy and Selective Updates
+
+A `flake.lock` file pins every input to an exact Git commit (`rev`), timestamp (`lastModified`), and content hash (`narHash`). Inspecting and updating inputs selectively prevents unrelated dependencies from churning during security updates:
+
+```bash
+# Update only nixpkgs while leaving home-manager, disko, and sops-nix pinned
+nix flake update nixpkgs
+
+# Inspect the diff in locked commits before rebuilding
+git diff flake.lock
+
+# Verify the target host closure builds before switching
+nixos-rebuild build --flake .#app-01
+```
+
+### Deduplicating Inputs with `follows`
+
+Third-party flakes (`home-manager`, `sops-nix`, `disko`, `lanzaboote`) declare their own `nixpkgs` input. Without `follows`, Nix evaluates and downloads multiple separate `nixpkgs` trees, inflating evaluation memory and build closures:
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 }
 ```
 
-```bash
-nix flake metadata
-sudo nixos-rebuild dry-build --flake .#desk-workstation
-```
+### Eliminating `nix-channel` and `NIX_PATH` Drift
 
----
-
-## Quick-Reference Matrix
-
-The table below maps each NixOS release to the Nix CLI it ships and
-highlights the single most operationally significant change per pair.
-
-| NixOS Release | Nix Version Shipped | Most Impactful Addition |
-|---|---|---|
-| 23.05 Stoat | 2.13 | Flakes opt-in stable via `experimental-features` |
-| 23.11 Tapir | 2.18 | `nix flake metadata` improvements; `--log-format` for CI |
-| 24.05 Uakari | 2.22 | `nix build --rebuild` reproducibility check; systemd initrd opt-in |
-| 24.11 Vicuna | 2.24 | `nix store diff-closures` stable; `services.openssh.settings.AllowGroups` |
-| 25.05 | 2.28 | `nix flake check` / fetch-tree hardening; module cleanups |
-| 25.11 Xantusia | 2.31 | EOL 2026-06-30; last train before Yarara |
-| 26.05 Yarara | 2.34.9 stable; 2.35.3 via `nix_2_35` | Current baseline through 2026-12-31; systemd stage-1 default; GCC 15 |
-| 26.11 Zokor | 2.35 (draft) | Scheduled 2026-11-30. Not a pin until the release exists. |
-
-Nix 2.19–2.34 intermediate releases are available via `pkgs.nixVersions` even when the channel ships another version. Pin only when you need a CLI feature the channel does not have yet:
+On flake-managed hosts, legacy channels and `NIX_PATH` entries frequently cause `nix-shell -p` or `nix run nixpkgs#...` to pull packages from an unpinned or stale `nixpkgs` checkout that differs from the running system. Disable channels and bind both the flake registry and `NIX_PATH` to the locked `nixpkgs` input:
 
 ```nix
-# configuration.nix  (pin Nix version independently of channel)
-{ pkgs, ... }:
+{ inputs, ... }:
 {
-  nix.package = pkgs.nixVersions.nix_2_35;
+  nix.channel.enable = false;
+  nix.registry.nixpkgs.flake = inputs.nixpkgs;
+  nix.nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
 }
 ```
+
+## Version-Drift Failure Modes and Diagnostics
+
+| Failure Mode | Symptom | Root Cause | Diagnostic & Fix |
+| :--- | :--- | :--- | :--- |
+| **Client / daemon mismatch** | `error: unexpected Nix daemon message` or unsupported flag errors after upgrade | `nix` CLI upgraded in user profile while `nix-daemon` still runs an older binary | Compare `nix --version` and `nix store ping --store daemon`; run `sudo systemctl restart nix-daemon` |
+| **Channel vs flake split** | `nix-shell -p python3` provides a different version than `nixos-rebuild` | Root or user `~/.nix-channels` overrides `NIX_PATH` | Run `nix-channel --list` and `echo $NIX_PATH`; disable channels via `nix.channel.enable = false` |
+| **Multi-`nixpkgs` eval OOM** | `nixos-rebuild` killed by OOM killer on 2–4 GB hosts | Missing `inputs.*.inputs.nixpkgs.follows = "nixpkgs"` evaluates 3+ `nixpkgs` copies | Run `nix flake metadata` to spot duplicate `nixpkgs` nodes; add `follows` or build remotely |
+| **Stateful service crash after upgrade** | `postgresql.service` fails with `database files are incompatible with server` | `system.stateVersion` was bumped during an OS upgrade | Revert `system.stateVersion`, pin `services.postgresql.package` to the old major version, then migrate data |
+| **Evaluator flag rejection** | `error: experimental Nix feature 'flakes' is disabled` under `sudo` or CI | Flags set only in `~/.config/nix/nix.conf`, not system-wide `/etc/nix/nix.conf` | Declare `nix.settings.experimental-features = [ "nix-command" "flakes" ];` in NixOS config |
+| **Stale `ca-derivations` cache miss** | Local rebuilds trigger despite identical inputs on shared cache | Client has `ca-derivations` enabled while remote builder/cache uses input-addressed paths | Align `experimental-features` across all builders, caches, and workstations |

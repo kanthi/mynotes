@@ -4,202 +4,179 @@ title: Operator Keys and Groups
 
 # Operator Keys and Groups
 
-NixOS/infra keeps every operator and machine pubkey in one `keys.nix`: users, groups (`infra-core`, `infra`, `ofborg`), machine host keys, age recipients. The boring default is: **the same file for the desk — public keys only — and `users.mutableUsers = false` so a leftover `authorized_keys` on disk cannot add a human**.
+On mutable Linux fleets, SSH keys and `sudo` rules accumulate in `~/.ssh/authorized_keys` and `/etc/sudoers.d/` over years of incident response, making offboarding error-prone and audits unreliable. In NixOS, setting `users.mutableUsers = false` and generating accounts from a single declarative registry guarantees that the exact set of authorized operators on every host matches the current Git commit—no stale keys, no hidden local passwords, and no manual `visudo` drift.
 
-Do not copy their key strings. Copy the attrset.
+## Designing a Centralized Key and Group Registry
 
-## Mental model
-
-```
-keys.nix
-  ssh.users.alice    = [ "ssh-ed25519 AAAA… alice@laptop" ]
-  ssh.groups.desk-core = alice ++ bob
-  ssh.machines.gw-01 = "ssh-ed25519 AAAA…"   # host key, for knownHosts
-  age.recipients.alice = [ "age1…" ]
-        │
-        ▼
-users.users.root.openssh.authorizedKeys.keys = keys.ssh.groups.desk-core;
-```
-
-Groups are concatenations of user lists. Adding alice to `desk-core` is one line; every host that imports the group gets her key on the next switch. Removing her is the same line, plus a rebuild — not `sed` on five boxes.
-
-`mutableUsers = false` means NixOS owns `/etc/passwd` and authorized keys. A `useradd` on the box dies at next activation.
-
-Age groups in their file mix SSH groups with YubiKey `age1yubikey1…` recipients. Desk: sops `.sops.yaml` creation rules point at the same people. One list of humans.
-
-## Worked examples
-
-### Case 1: Desk `keys.nix`
-
-Save as `keys.nix`:
+Rather than repeating `users.users.alice` across `hosts/*.nix`, define all operators in one pure Nix data file (for example `lib/operators.nix`). Each operator entry records their username, stable UID, SSH public keys, optional `age` public key (for `sops-nix` or `agenix`), and assigned fleet roles:
 
 ```nix
-# keys.nix
-rec {
-  ssh = {
-    users = {
-      alice = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskAliceExampleKeyOnlyNotReal alice@laptop"
+# lib/operators.nix
+{
+  operators = {
+    alice = {
+      uid = 1001;
+      description = "Alice Chen (Platform Lead)";
+      sshKeys = [
+        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t... alice@yubikey-1"
+        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29t... alice@yubikey-backup"
       ];
-      bob = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskBobExampleKeyOnlyNotReal bob@laptop"
-      ];
-      hydra-queue = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskHydraExampleKeyOnlyNotReal hydra-queue@ops-01"
-      ];
+      ageKey = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p";
+      roles = [ "infra-admins" "deployers" ];
     };
 
-    groups = with ssh.users; {
-      desk-core = alice ++ bob;
-      desk-builders = desk-core;
-      desk-ci = desk-core ++ hydra-queue;
+    bob = {
+      uid = 1002;
+      description = "Bob Patel (SRE)";
+      sshKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... bob@workstation"
+      ];
+      ageKey = "age1yubikey1qv...bob";
+      roles = [ "deployers" "observers" ];
     };
 
-    machines = {
-      gw-01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskGw01HostKeyExampleOnly";
-      app-01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskApp01HostKeyExampleOnly";
-      ops-01 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeskOps01HostKeyExampleOnly";
-    };
-  };
-
-  age = {
-    recipients = {
-      alice = [ "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2w4k7f" ];
-    };
-    groups = {
-      desk-core = ssh.groups.desk-core;
+    carol = {
+      uid = 1003;
+      description = "Carol Diaz (On-Call Read-Only)";
+      sshKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... carol@workstation"
+      ];
+      roles = [ "observers" ];
     };
   };
 }
 ```
 
-Replace every `AAAA…` / `age1…` with **your** pubkeys (`ssh-keygen -y`, `ssh-to-age < ~/.ssh/id_ed25519.pub`). The strings above are placeholders; they must not be committed as if they opened a box.
+### Generating NixOS Users and Groups from the Registry
 
-```bash
-nix eval --file keys.nix 'ssh.groups.desk-core' --apply builtins.length
-```
-
-```
-2
-```
-
-### Case 2: Root and a named admin from the group
-
-Save as `modules/users-from-keys.nix`:
+A companion module (`modules/users.nix`) transforms `lib/operators.nix` into `users.users`, `users.groups`, and `nix.settings.trusted-users`. Hosts or roles can then opt in to specific groups without duplicating key material:
 
 ```nix
-# modules/users-from-keys.nix
-{ pkgs, ... }:
+# modules/users.nix
+{ lib, config, ... }:
 
 let
-  keys = import ../keys.nix;
+  inherit (import ../lib/operators.nix) operators;
+
+  hasRole = role: op: builtins.elem role op.roles;
+
+  activeOperators = lib.filterAttrs (_: op:
+    lib.any (r: builtins.elem r config.fleet.allowedOperatorRoles) op.roles
+  ) operators;
 in
 {
-  users.mutableUsers = false;
-
-  users.users.root.openssh.authorizedKeys.keys = keys.ssh.groups.desk-core;
-
-  users.users.deskadmin = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = keys.ssh.groups.desk-core;
+  options.fleet.allowedOperatorRoles = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ "infra-admins" "deployers" "observers" ];
+    description = "Operator roles granted SSH access on this host.";
   };
 
-  security.sudo.wheelNeedsPassword = false; # lab; prod: password or SSH-only + sudoers
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "prohibit-password";
+  config = {
+    users.mutableUsers = false;
+
+    users.groups = {
+      infra-admins = {};
+      deployers = {};
+      observers = {};
     };
+
+    users.users = lib.mapAttrs (name: op: {
+      isNormalUser = true;
+      inherit (op) uid description;
+      extraGroups =
+        op.roles
+        ++ lib.optionals (hasRole "infra-admins" op) [ "wheel" "systemd-journal" ]
+        ++ lib.optionals (hasRole "observers" op) [ "systemd-journal" ];
+      openssh.authorizedKeys.keys = op.sshKeys;
+    }) activeOperators;
   };
 }
 ```
 
-NixOS/infra uses `users.extraUsers.root` (legacy alias). On 26.05 write `users.users.root`. Same option.
+With `fleet.allowedOperatorRoles`, a sensitive database or PKI host can restrict access exclusively to `[ "infra-admins" ]`, while staging or runner nodes allow all three roles.
 
-```bash
-nix eval .#nixosConfigurations.ops-01.config.users.users.root.openssh.authorizedKeys.keys --json | jq 'length'
-```
+## Role-Based Access and Least Privilege
 
-Must equal the length of `desk-core`.
+Separating operators into distinct capability tiers prevents routine observability or deployment accounts from holding unrestricted root privileges.
 
-### Case 3: `knownHosts` from `ssh.machines`
+### Why `nix.settings.trusted-users` Is Root-Equivalent
 
-Save as `modules/known-hosts.nix`:
+A common mistake in NixOS fleet configs is adding `@deployers` or `@users` to `nix.settings.trusted-users` so operators can run `nix copy` or `nixos-rebuild`. In reality, **anyone in `trusted-users` effectively has root access on the machine**:
+
+- A trusted user can pass `--option post-build-hook /tmp/evil.sh` or disable the build sandbox (`--option sandbox false`), executing arbitrary code as a build user or reading host files.
+- A trusted user can import unsigned NARs into `/nix/store`, overriding system binaries if they can trigger an activation or trick another user's `PATH`.
+
+Apply strict separation:
+
+| Role | `wheel` (sudo) | `trusted-users` | Typical Capabilities |
+| :--- | :--- | :--- | :--- |
+| `infra-admins` | Yes | Yes (via `@wheel`) | Break-glass debugging, emergency `nixos-rebuild`, hardware recovery |
+| `deployers` | Scoped or via CI | Dedicated deploy user only | Triggering signed `deploy-rs` / Colmena switches or pushing signed closures |
+| `observers` | No | No | `journalctl`, `systemctl status`, `htop`, reading Prometheus metrics |
+
+> [!CAUTION]
+> Never add general developer accounts or `observers` to `nix.settings.trusted-users`. If `observers` need to query the store, they already have read access through `allowed-users = [ "*" ]` without needing `trusted-users`.
+
+### Separating CI Deployment Accounts from Human Operators
+
+For automated deployments (GitHub Actions, Buildkite, or a central Colmena controller), create a dedicated non-interactive `deploy` system user rather than sharing a human operator's key:
 
 ```nix
-# modules/known-hosts.nix
+users.users.deploy = {
+  isSystemUser = true;
+  group = "deploy";
+  shell = pkgs.bashInteractive;
+  openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ci-deployer@infra"
+  ];
+};
+users.groups.deploy = {};
+
+nix.settings.trusted-users = [ "root" "@wheel" "deploy" ];
+```
+
+If using `deploy-rs` or Colmena without full `sudo`, you can scope `security.sudo.extraRules` for `deploy` strictly to `NOPASSWD` on `/run/current-system/sw/bin/switch-to-configuration` or `nix-env --profile /nix/var/nix/profiles/system --set *`.
+
+## Hardware-Backed Keys and Secret Synchronization
+
+### Preferring FIDO2 Hardware Keys (`sk-ssh-ed25519`)
+
+OpenSSH 8.2+ natively supports FIDO2 security keys (`sk-ssh-ed25519@openssh.com`). Generating a hardware-backed key with `ssh-keygen -t ed25519-sk -O resident` ensures the private key never leaves the physical token and requires physical touch for every SSH session. Always register **two** hardware keys per admin (primary + offline backup) in `lib/operators.nix` so a lost YubiKey does not lock an engineer out during an outage.
+
+### Keeping Secret Recipients in Sync
+
+When an operator leaves or rotates a key, removing them from `lib/operators.nix` revokes SSH access on the next deployment—but they can still decrypt historical or current `sops-nix`/`agenix` secrets if their `age` key remains in `.sops.yaml` or `secrets.nix`.
+
+Drive your `agenix` `secrets.nix` directly from the same `lib/operators.nix` file:
+
+```nix
+# secrets/secrets.nix
+let
+  inherit (import ../lib/operators.nix) operators;
+  adminAgeKeys = builtins.map (op: op.ageKey)
+    (builtins.filter (op: builtins.elem "infra-admins" op.roles)
+      (builtins.attrValues operators));
+in
 {
-  programs.ssh.knownHosts = let
-    keys = import ../keys.nix;
-  in
-    builtins.mapAttrs (_name: publicKey: { inherit publicKey; }) keys.ssh.machines;
+  "wireguard-privkey.age".publicKeys = adminAgeKeys ++ [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... host-hydra01"
+  ];
 }
 ```
 
-Colmena/SSH from `ops-01` then does not prompt on first connect. Rotate a host key → change `keys.nix` → switch `ops-01`. Leaving `StrictHostKeyChecking=no` in Colmena is how you accept a MITM once.
+After editing `lib/operators.nix`, run `agenix -r` (or `sops updatekeys`) and rotate the underlying secret values (API tokens, database passwords) that the departed operator had access to.
 
-Host keys on ephemeral roots must be **persisted** (`/etc/ssh/ssh_host_ed25519_key`) or this file and the metal disagree every boot.
+## Failure Modes and Lockout Prevention
 
-### Case 4: Drop a human in one commit
+### Self-Lockout via `mutableUsers = false`
 
-```nix
-# keys.nix fragment after alice leaves
-groups = with ssh.users; {
-  desk-core = bob;          # alice removed
-  desk-ci = bob ++ hydra-queue;
-};
-```
+If `users.mutableUsers = false` is enabled and a typo in `lib/operators.nix` removes all admin SSH keys—or if `openssh.settings.AllowUsers` is misconfigured—you will be locked out of every host simultaneously upon `switch`.
 
-```bash
-nix eval --file keys.nix 'ssh.groups.desk-core' --apply 'xs: builtins.any (k: builtins.match ".*alice.*" k != null) xs'
-```
+Mitigate lockout risk before deploying key changes:
 
-```
-false
-```
-
-Then `colmena apply --on @core`. There is no “disable the account on the bastion wiki.” The next generation has no alice key. Rotate anything she could have copied (sops recipients, age, Cachix tokens).
-
-### Case 5: sops creation rules share the same people
-
-Save as `.sops.yaml` (desk, not their file):
-
-```yaml
-# .sops.yaml
-keys:
-  - &alice age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq2w4k7f
-  - &bob   age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp9z7n0h
-creation_rules:
-  - path_regex: secrets/core/.*
-    key_groups:
-      - age: [*alice, *bob]
-  - path_regex: secrets/apps/.*
-    key_groups:
-      - age: [*alice, *bob]
-```
-
-Need-to-have: `secrets/apps/` does not need a laptop that only ships CI. NixOS/infra’s non-critical README says the same: add your key on a PR, someone with access runs `sops updatekeys`. Desk: PR to `keys.nix` **and** `.sops.yaml`, then `sops updatekeys secrets/core/*.yaml`.
-
-## The trap
-
-The trap is **pasting NixOS/infra `keys.nix` into the desk repo**. Those keys open *their* machines. Generate yours. The other trap is `mutableUsers = true` plus this file: a human `ssh-copy-id`s a third key and Nix never removes it.
-
-A third: listing alice in `desk-core` but forgetting `.sops.yaml` — she can SSH and cannot decrypt. Or the reverse: she decrypts on the laptop and cannot log in.
-
-## The boring rule
-
-- One `keys.nix`. Public keys only. Groups are concatenations.
-- `mutableUsers = false`. Authorized keys come from the group.
-- `knownHosts` from `ssh.machines`. Persist host keys on tmpfs roots.
-- Drop a human in `keys.nix` + sops recipients + apply. Then rotate.
-- Never commit private keys. Never copy another org’s pubkeys as if they were yours.
-
-## Try this
-
-1. Put two of *your* pubkeys in `keys.nix`. `nix eval` the group length.
-2. Import `users-from-keys.nix` on a lab VM; `ssh -i` as each key; remove one; switch; confirm the removed key is refused.
-3. `ssh-keyscan` a lab host; put it in `ssh.machines`; rebuild `ops-01`; `ssh` without a prompt.
-4. `git grep -n 'ssh-ed25519' keys.nix` — every line is a key you can name.
+1. Validate the evaluated `users.users` output locally before pushing:
+   ```bash
+   nix eval .#nixosConfigurations.hydra01.config.users.users.alice.openssh.authorizedKeys.keys
+   ```
+2. Test on a single `non-critical` host first using `nixos-rebuild test` (which reverts on reboot) or `deploy-rs` magic rollback.
+3. Maintain an out-of-band serial console (IPMI/iDRAC, cloud serial console, or Tailscale SSH fallback) with a root password hash stored only in an offline break-glass vault if `PermitRootLogin` is disabled.

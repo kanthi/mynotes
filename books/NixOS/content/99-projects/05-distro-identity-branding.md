@@ -4,352 +4,227 @@ title: 'Project 5: Distro identity and branding'
 
 # Project 5 — Name your distro: identity, versioning, branding assets
 
-**Goal:** Define a **product identity** for a NixOS-based derivative: codename, version scheme, artwork, and modules that surface branding (`os-release`, issue/banner, optional loader labels, shipped logo).
-
-This is the “what is this OS called?” project—**before** ISO polish (Project 6) and product packaging (Project 7).
-
-| Field | Value |
-|-------|-------|
-| Baseline | Nix **2.34**, NixOS / nixpkgs **26.05** |
-| Time | ~2–4 hours |
-| Depends on | Stage II host flake comfort; the modules as consumer chapter–19 modules |
-| Artifact | Distro flake slice + `PRODUCT.md` + `branding/` |
+Every Linux distribution exposes its identity through `/etc/os-release`, boot loader menu labels, `/etc/issue`, and desktop metadata. On NixOS, those files are generated declaratively from `system.nixos.*` options rather than edited in place. Packaging your branding assets (logos, wallpapers, MOTD, and `/etc/os-release` metadata) into a dedicated NixOS module and asset derivation ensures every host and installer ISO built from your flake carries a consistent, traceable build identity.
 
 ---
 
-## Why this project exists
+## How NixOS generates OS identity
 
-A “custom distro” that still says `NAME=NixOS` everywhere is only a config repo. Identity work forces you to:
+NixOS synthesizes `/etc/os-release`, `nixos-version`, and boot entry titles from the `system.nixos` namespace:
 
-- Pick a **distinct name** (trademark-safe).
-- Encode version/codename policy.
-- Express branding as **NixOS modules**, not ad-hoc files after install.
-- Treat artwork and licenses as first-class inputs.
-
-Projects 6–7 reuse this module graph. Do not skip `PRODUCT.md`.
+| Option | Target field in `/etc/os-release` / CLI | Example value |
+|--------|------------------------------------------|---------------|
+| `system.nixos.distroName` | `NAME`, `PRETTY_NAME` | `"AcmeOS"` |
+| `system.nixos.distroId` | `ID` (lowercase, no spaces) | `"acmeos"` |
+| `system.nixos.codeName` | `VERSION_CODENAME` | `"Granite"` |
+| `system.nixos.release` | `VERSION_ID` | `"26.05"` |
+| `system.nixos.versionSuffix` | Appended to `VERSION` and `nixos-version` | `".20260501.a1b2c3d"` |
+| `system.nixos.revision` | Git revision reported by `nixos-version --json` | `self.shortRev or "dirty"` |
+| `system.nixos.label` | Bootloader entry name (`systemd-boot` / GRUB) | `"26.05-acmeos-a1b2c3d"` |
+| `system.nixos.variant_id` | `VARIANT_ID` (edition discriminator) | `"workstation"` |
 
 > [!IMPORTANT]
-> **Trademark:** “NixOS” is a trademark of the NixOS Foundation. Use a distinct product name; say “NixOS-based” when describing heritage. Do not ship official snowflake art as *your* logo. See [community branding guidance](https://nixos.org/community/).
-
-
----
-
-## Prerequisites
-
-- A NixOS VM or machine you can rebuild (prefer disposable).
-- Flake-based `nixosConfigurations` experience (the flake hosts chapter+).
-- Optional: copy book sample assets from `content/99-projects/branding/`.
+> Keep `system.nixos.distroId` strictly lowercase ASCII (`[a-z0-9._-]`) and consider setting `system.nixos.extraOSReleaseArgs` or leaving `ID_LIKE="nixos"` intact if third-party installers or monitoring agents inspect `/etc/os-release` to detect NixOS.
 
 ---
 
-## Theory
+## Packaging branding assets as a derivation
 
-### Identity surfaces
-
-| Surface | User-visible? | Typical mechanism |
-|---------|----------------|-------------------|
-| `/etc/os-release` | Tools, neofetch, support scripts | NixOS options / etc files |
-| `/etc/issue` | TTY login banner | `environment.etc.issue` |
-| System label | Boot loader generations | `system.nixos.label` |
-| `/etc/<distro>/logo.svg` | Docs, greeter hooks later | `environment.etc` |
-| Pretty hostname motd | SSH banners | `users.motd` / issue.net |
-
-Not every surface must be perfect on day one. Pick **≥3** and make them consistent.
-
-### Version scheme for derivatives
-
-Track **base nixpkgs** explicitly:
-
-```text
-<distro-version> = <nixpkgs-release>.<distro-patch>[-label]
-example: 26.05.0-lab1
-```
-
-| Component | Meaning |
-|-----------|---------|
-| `26.05` | Upstream release train you track |
-| `.0` | Your product revision on that train |
-| `-lab1` | Optional channel/codename tag |
-
-Record the **flake input rev** in `PRODUCT.md` when you cut a “release.”
-
-### Modules as product API
-
-```text
-options.myDistro.*   →  config that applies branding
-```
-
-Downstream hosts set:
-
-```nix
-myDistro.enable = true;
-myDistro.name = "YararaOS";
-```
-
-instead of copy-pasting os-release text into every host.
-
-### os-release merge reality
-
-NixOS already generates os-release-related content. On **26.05**, prefer **documented options** when they exist (names evolve—verify on your pin), for example patterns around distro id / pretty name if available. Overwriting `environment.etc."os-release"` can fight the module system.
-
-**Lab rule:** after rebuild, `cat /etc/os-release` is the source of truth. Adjust the module until **your name** is visible without breaking activation.
-
----
-
-## Product sheet (`PRODUCT.md`)
-
-Create and fill:
-
-```markdown
-# PRODUCT.md
-
-| Field | Value |
-|-------|-------|
-| Distro name | |
-| Version | 26.05.0-lab1 |
-| Codename | |
-| Homepage | |
-| Bug tracker | |
-| Base | nixos-26.05 |
-| Default edition | minimal |
-| Trademark notes | distinct name; NixOS-based |
-| Flake input rev (optional) | |
-```
-
-Example names: `YararaOS`, `MyLabOS`, `RiverNix`—anything **not** “NixOS” alone.
-
----
-
-## Repo layout
+Never reference raw asset paths like `../../assets/logo.png` directly inside multiple NixOS modules without a derivation. Wrapping assets in `stdenvNoCC.mkDerivation` gives them a stable store path, validates their presence at build time, and lets desktop, Plymouth, and greeter modules consume `pkgs.acme-branding` uniformly.
 
 ```text
 my-distro/
-  flake.nix
-  flake.lock
-  PRODUCT.md
-  branding/
-    logo.svg
-    README.md          # license for assets
-  modules/
-    identity.nix
-  hosts/
-    lab.nix            # disposable VM/host
-    iso.nix            # stub for Project 6
+├── flake.nix
+├── assets/
+│   ├── logo.svg
+│   ├── wallpaper.png
+│   └── issue.txt
+├── pkgs/
+│   └── branding-assets.nix
+└── modules/
+    └── identity.nix
 ```
 
-### Copy sample branding from this book
+```nix
+# pkgs/branding-assets.nix
+{ lib, stdenvNoCC }:
 
-```bash
-# adjust path to your checkout of this monorepo
-cp -r /path/to/books/NixOS/content/99-projects/branding ./branding
-# remix logo.svg; keep license notes honest
+stdenvNoCC.mkDerivation {
+  pname = "acme-branding-assets";
+  version = "1.0.0";
+
+  src = lib.cleanSource ../assets;
+
+  dontBuild = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    install -Dm644 logo.svg "$out/share/acmeos/logo.svg"
+    install -Dm644 wallpaper.png "$out/share/backgrounds/acmeos/default.png"
+    install -Dm644 issue.txt "$out/share/acmeos/issue.txt"
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "AcmeOS logos, wallpapers, and console banner assets";
+    license = lib.licenses.cc-by-sa-40;
+  };
+}
 ```
-
-Book kit:
-
-| File | Purpose |
-|------|---------|
-| `logo.svg` | Sample mark (CC0) |
-| `os-release.fragment.example` | Field checklist |
-| `01-plymouth-theme-notes.md` | Splash strategy (Projects 6–7) |
-| `README.md` | License + trademark notes |
 
 ---
 
-## Step 1 — Identity module
+## Versioning from Git flake metadata
 
-`modules/identity.nix`:
+Flakes expose `self.rev`, `self.shortRev`, `self.dirtyShortRev`, and `self.lastModifiedDate` without invoking `git` impurily at evaluation time. Wiring these into `system.nixos.*` binds every deployed system generation to the exact commit that built it:
 
 ```nix
-{ config, lib, pkgs, ... }:
+# modules/identity.nix
+{ config, lib, pkgs, self, ... }:
+
 let
-  cfg = config.myDistro;
-in {
-  options.myDistro = {
-    enable = lib.mkEnableOption "distro identity defaults";
+  cfg = config.acmeos.identity;
+  gitRev = self.shortRev or self.dirtyShortRev or "dev";
+  buildDate = builtins.substring 0 8 (self.lastModifiedDate or "19700101");
+in
+{
+  options.acmeos.identity = {
+    enable = lib.mkEnableOption "AcmeOS distribution identity and branding";
 
-    name = lib.mkOption {
-      type = lib.types.str;
-      default = "MyLabOS";
-      description = "Pretty distro name (distinct from NixOS trademark).";
+    variant = lib.mkOption {
+      type = lib.types.enum [ "workstation" "server" "installer" ];
+      default = "workstation";
+      description = "Edition identifier written to /etc/os-release VARIANT_ID.";
     };
 
-    id = lib.mkOption {
+    bannerText = lib.mkOption {
       type = lib.types.str;
-      default = "mylabos";
-      description = "Lowercase ID-like token for os-release ID=";
-    };
-
-    version = lib.mkOption {
-      type = lib.types.str;
-      default = "26.05.0-lab1";
-    };
-
-    codename = lib.mkOption {
-      type = lib.types.str;
-      default = "lab";
-    };
-
-    homeUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "https://example.invalid/";
+      default = "AcmeOS (NixOS 26.05) \\n \\l";
+      description = "Console login banner written to /etc/issue.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    system.nixos.label = "${cfg.name}-${cfg.version}";
+    system.nixos = {
+      distroName = "AcmeOS";
+      distroId = "acmeos";
+      codeName = "Granite";
+      release = "26.05";
+      variant_id = cfg.variant;
+      revision = gitRev;
+      versionSuffix = ".${buildDate}.${gitRev}";
+      label = "${config.system.nixos.release}-${cfg.variant}-${gitRev}";
+    };
 
-    # Validate on 26.05: prefer first-class options if present on your pin.
-    # The etc approach is a lab lever—adjust when it conflicts with generators.
-    environment.etc."os-release".text = lib.mkDefault ''
-      NAME="${cfg.name}"
-      ID=${cfg.id}
-      ID_LIKE=nixos
-      VERSION="${cfg.version}"
-      VERSION_CODENAME=${cfg.codename}
-      PRETTY_NAME="${cfg.name} ${cfg.version} (NixOS-based)"
-      HOME_URL="${cfg.homeUrl}"
-      DOCUMENTATION_URL="${cfg.homeUrl}docs"
-      SUPPORT_URL="${cfg.homeUrl}support"
-      BUG_REPORT_URL="${cfg.homeUrl}issues"
+    # Ship branding assets in the system profile
+    environment.systemPackages = [ pkgs.acme-branding-assets ];
+
+    # Declarative console login banner (/etc/issue)
+    environment.etc."issue".text = ''
+      ${cfg.bannerText}
+      Build: ${config.system.nixos.label}
+
     '';
 
-    environment.etc.issue.text = lib.mkDefault ''
-      ${cfg.name} ${cfg.version} \n \l
-    '';
-
-    users.motd = lib.mkDefault ''
-      Welcome to ${cfg.name} ${cfg.version} (${cfg.codename})
-      Base: NixOS / nixpkgs 26.05 track — lab derivative
-    '';
-
-    environment.etc."${cfg.id}/logo.svg".source = ../branding/logo.svg;
-
-    # Optional: make support tooling discover the brand easily
-    environment.variables.DISTRIB_ID = cfg.id;
-  };
-}
-```
-
-> [!WARNING]
-> If activation or other modules fight `environment.etc."os-release"`, switch to the **documented 26.05 options** for distro naming and keep `issue` + logo + `system.nixos.label` as your guaranteed branding. Record what worked in `PRODUCT.md`.
-
-
-Use the field checklist in `branding/os-release.fragment.example` when editing.
-
----
-
-## Step 2 — Lab host + flake
-
-`hosts/lab.nix`:
-
-```nix
-{ config, lib, pkgs, ... }: {
-  imports = [ ../modules/identity.nix ];
-
-  myDistro.enable = true;
-  myDistro.name = "MyLabOS";
-  myDistro.id = "mylabos";
-  myDistro.version = "26.05.0-lab1";
-
-  networking.hostName = "mylabos-lab";
-
-  # Minimal disposable VM assumptions — adapt to your hardware config:
-  # boot.loader, fileSystems, users.users.... from your existing lab host.
-}
-```
-
-`flake.nix` (sketch):
-
-```nix
-{
-  description = "MyLabOS — Project 5 identity";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    nixosConfigurations.lab = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux"; # or your arch
-      modules = [
-        ./hosts/lab.nix
-        # ./hardware-configuration.nix  # real disk/boot
-      ];
+    # Expose a machine-readable build manifest for fleet inventory scripts
+    environment.etc."acmeos-release.json".text = builtins.toJSON {
+      distro = config.system.nixos.distroName;
+      variant = cfg.variant;
+      release = config.system.nixos.release;
+      revision = gitRev;
+      buildDate = buildDate;
     };
   };
 }
 ```
 
-```bash
-nix flake lock
-sudo nixos-rebuild switch --flake .#lab
-# or: nixos-rebuild build-vm --flake .#lab && ./result/bin/run-*-vm
+### Wiring the module and overlay in `flake.nix`
+
+```nix
+# flake.nix
+{
+  description = "AcmeOS identity and branding module";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  };
+
+  outputs = { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+    in
+    {
+      overlays.branding = final: prev: {
+        acme-branding-assets = final.callPackage ./pkgs/branding-assets.nix { };
+      };
+
+      nixosModules.identity = ./modules/identity.nix;
+
+      nixosConfigurations.acme-demo = nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit self; };
+        modules = [
+          self.nixosModules.identity
+          {
+            nixpkgs.overlays = [ self.overlays.branding ];
+            acmeos.identity = {
+              enable = true;
+              variant = "workstation";
+            };
+            # Minimal stub so nixosSystem evaluates without hardware-configuration.nix
+            boot.loader.systemd-boot.enable = true;
+            fileSystems."/" = {
+              device = "/dev/disk/by-label/nixos";
+              fsType = "ext4";
+            };
+            system.stateVersion = "26.05";
+          }
+        ];
+      };
+    };
+}
 ```
 
 ---
 
-## Step 3 — Verify identity
+## Failure modes and diagnostics
 
-On the running system:
+1. **Invalid characters in `system.nixos.label`**
+   - *Symptom*: `systemd-boot` fails during `nixos-rebuild switch` or writes malformed `.conf` filenames in `/boot/loader/entries/`.
+   - *Cause*: `system.nixos.label` contains spaces, slashes, or shell metacharacters.
+   - *Fix*: Restrict `label` to `[A-Za-z0-9._-]`. Use `lib.strings.sanitizeDerivationName` if incorporating dynamic branch names.
+2. **`self.shortRev` missing on a dirty working tree**
+   - *Symptom*: `error: attribute 'shortRev' missing` during local `nixos-rebuild build` when uncommitted edits exist.
+   - *Fix*: Always chain `self.shortRev or self.dirtyShortRev or "dev"`. In CI, enforce a clean tree (`git diff --exit-code`) so production artifacts never ship `-dirty` revisions.
+3. **Asset path not found in pure flake evaluation**
+   - *Symptom*: `error: getting status of '.../assets/logo.svg': No such file or directory`.
+   - *Cause*: New files in `assets/` were not staged with `git add`. Flakes copy only Git-tracked files into `/nix/store`.
+   - *Fix*: Run `git add assets/` before building.
+4. **Overwriting `/etc/issue` conflicts with another module**
+   - *Symptom*: `error: The option 'environment.etc.issue.text' has conflicting definition values`.
+   - *Fix*: Use `lib.mkForce` only if intentionally overriding a base profile, or set `services.getty.greetingLine` / `services.getty.helpLine` when using the `getty` module.
+
+---
+
+## Verification
+
+Build the system toplevel derivation without switching the host and inspect the generated identity files directly inside `./result`:
 
 ```bash
-cat /etc/os-release
-cat /etc/issue
-cat /etc/motd 2>/dev/null || true
-ls -la /etc/mylabos/   # or your cfg.id
-hostnamectl 2>/dev/null || true
+# Build the NixOS system closure
+nix build .#nixosConfigurations.acme-demo.config.system.build.toplevel
+
+# Inspect generated /etc/os-release and custom manifest
+cat ./result/etc/os-release
+cat ./result/etc/acmeos-release.json
+cat ./result/etc/issue
+
+# Verify nixos-version reports the Git-derived suffix
+./result/sw/bin/nixos-version --json
+
+# Confirm branding assets are present in the system profile
+ls -la ./result/sw/share/acmeos/
+ls -la ./result/sw/share/backgrounds/acmeos/
 ```
-
-Capture outputs into `lab-evidence.md` or paste under `PRODUCT.md` “Evidence” section.
-
-Optional screenshot: TTY login showing `/etc/issue`.
-
----
-
-## Step 4 — Artwork + consistency
-
-1. Sample or custom `logo.svg`; license note in `branding/README.md`.
-2. No official NixOS snowflake as *your* mark.
-3. Prefer SVG; `rsvg-convert -w 256 branding/logo.svg -o branding/logo.png` if a greeter needs PNG later.
-4. Confirm **name/version** match across options defaults, os-release, issue, `system.nixos.label`, motd—drift multiplies in Project 6.
-
----
-
-## Pitfalls
-
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Still says NixOS everywhere | Module not imported / disabled | Import + `enable` |
-| os-release reverts | Lost merge to generator | Supported options; less force |
-| Logo missing | Bad relative path | Path relative to module file |
-| Trademark risk | Named only “NixOS …” | Distinct `NAME` / `ID` |
-| Rebuild fails after clean eval | Missing boot/fs modules | Add real hardware config |
-
----
-
-## Acceptance criteria
-
-- [ ] `PRODUCT.md` complete (name, version, base, trademark note).
-- [ ] `branding/logo.svg` + license note.
-- [ ] Identity module: clean rebuild of lab host/VM.
-- [ ] os-release and/or issue show **your** name (document option path if needed).
-- [ ] Logo under `/etc/<id>/` (or equivalent).
-- [ ] `flake.lock` committed; no official NixOS marks as product logo.
-
----
-
-## Stretch goals
-
-1. `myDistro.edition` option varying motd.
-2. Doc package installing `PRODUCT.md` under `$out/share/doc/...`.
-3. `hosts/iso.nix` stub importing only identity (ready for Project 6).
-
----
-
-## Self-check
-
-1. Why put `26.05` in the product version string?
-2. `NAME` vs `ID` in os-release?
-3. Why modules instead of editing files after first boot?
-4. Which surfaces survive headless installs?
-
-Next: [Project 6 — ISO and themes](06-distro-iso-themes.md).

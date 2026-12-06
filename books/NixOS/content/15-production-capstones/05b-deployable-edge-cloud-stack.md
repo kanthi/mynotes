@@ -4,221 +4,165 @@ title: 'Deployable Edge Cloud ("Verlegefähige Cloud"): Talos, Proxmox, and NixO
 
 # Deployable Edge Cloud ("Verlegefähige Cloud"): Talos, Proxmox, and NixOS
 
-A portable, ruggedized cloud rack ("verlegefähige Cloud") shipped to a field exercise ("Übungsvorhaben") or operated in a high-security public-sector network cannot call `cache.nixos.org`, `registry-1.docker.io`, or `registry.opentofu.org` when the uplink goes dark. The boring default for a deployable open-source edge cloud is: **three physical Proxmox + Ceph nodes hosting one NixOS Seed/Bastion VM that serves every cache, image, git repo, and time signal locally, plus a Talos Linux Kubernetes cluster provisioned end-to-end by OpenTofu and GitOps**.
+A deployable edge cloud (*Verlegefähige Cloud*) is a self-contained compute rack or ruggedized transit case designed to operate in Disconnected, Intermittent, or Limited-bandwidth (DIL) environments. Combining **Proxmox VE** for bare-metal virtualization, **Talos Linux** for immutable API-driven Kubernetes nodes, and **NixOS** as the declarative management and air-gap distribution plane eliminates manual drift when hardware is shipped, powered on in the field, and isolated from upstream registries.
 
-## Mental model
+## Three-Layer Architecture and Role Separation
 
-In a deployable rack, every external internet dependency must be terminated and mirrored on a single, deterministic **NixOS Seed VM** (`seed-01`) inside the rack. When the rack rolls out at a new site or powers up cold during an exercise, `seed-01` boots first from local storage and provides the entire supply chain to the rest of the stack.
+Each layer owns a strict boundary so that no single component becomes a snowflake:
 
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│ Portable 3-Node Rack: Proxmox VE + Ceph (pve-01, pve-02, pve-03)           │
-│                                                                            │
-│  ┌──────────────────────────────────────────────────────────────────────┐  │
-│  │ NixOS Seed & Bastion VM (seed-01 · 10.100.10.30)                     │  │
-│  │  • Harmonia / nix-serve   (:5000)  ← nix flake archive + closures    │  │
-│  │  • Zot OCI Registry       (:5001)  ← skopeo sync / dockerTools tars  │  │
-│  │  • Forgejo Git Server     (:3000)  ← flake + generated Flux YAML     │  │
-│  │  • Chrony NTP + CoreDNS   (:123/:53)                                 │  │
-│  │  • OpenTofu + talosctl + Colmena operator devShell                   │  │
-│  └──────────────┬───────────────────────────────────────┬───────────────┘  │
-│                 │ OpenTofu (bpg/proxmox)                │ Flux GitOps +    │
-│                 ▼ + talosctl (TCP 50000)                ▼ OCI mirror       │
-│  ┌──────────────────────────────────────────────────────────────────────┐  │
-│  │ Talos Linux Kubernetes Cluster (cp-01..03, wk-01..03)                │  │
-│  │  • Ceph-CSI RBD PVCs backed by Proxmox Ceph (ceph-k8s pool)          │  │
-│  │  • Pulls all container images from https://seed-01.rack.internal:5001│  │
-│  │  • Reconciles workloads from https://seed-01.rack.internal:3000      │  │
-│  └──────────────────────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────────────────┘
-```
+| Layer | Platform | Responsibility | Persistence |
+|---|---|---|---|
+| Hypervisor | Proxmox VE | Bare-metal KVM, ZFS/Ceph local storage, VLAN bridges (`vmbr0`, `vmbr1`) | ZFS pool, VM images |
+| Workload Cluster | Talos Linux (K8s) | Immutable container runtime, Cilium CNI, declarative `machineconfig` | Ephemeral root, Ceph/Longhorn PVCs |
+| Control & Supply Plane | NixOS (`ops-edge`) | PXE/iPXE boot server, `harmonia` Nix cache, `zot` OCI mirror, WireGuard uplink, `sops-nix` | `/persist` (bundles, keys, state) |
 
-| Phase | Action | Network Required |
-|---|---|---|
-| **1. Home Base Prep** | Build NixOS closures, OCI images, and Helm YAML; pack onto `seed-01` or transport disk | Connected (staging network) |
-| **2. Field Cold Start** | Power on Proxmox nodes → verify Ceph quorum → boot `seed-01` | **Air-gapped / Disconnected** |
-| **3. Automated Rollout** | From `seed-01`, run `tofu apply` + `talosctl` bootstrap against local mirrors | **Air-gapped / Disconnected** |
-| **4. App Delivery** | Flux pulls manifests from `seed-01` Forgejo; kubelet pulls images from `seed-01` Zot | **Air-gapped / Disconnected** |
+Running the control plane on NixOS solves the hardest problem in edge deployments: **reproducible offline staging**. Before shipping the rack, an engineer populates the NixOS control node's store and OCI mirror from a pinned `flake.lock`, verifies every closure offline, and seals the system.
 
-## Worked examples
+## NixOS as the Air-Gap Supply and Boot Plane
 
-### Case 1: The NixOS Seed VM (`seed-01`) module
-
-`seed-01` combines an offline Nix binary cache ([Harmonia](../10-cicd/01-binary-caches.md)), an OCI container registry (`services.zot`), a local Git server (`services.forgejo`), and an authoritative local stratum-10 NTP server (`services.chrony`) so TLS certificates and `etcd` leases never fail when GPS or internet NTP is absent.
-
-Save as `hosts/seed-01.nix`:
+When the rack boots in a field site without internet access, `ops-edge` provides DNS, DHCP/iPXE boot images, Nix binary caching, and OCI container images on the local management VLAN (`10.200.0.0/24`).
 
 ```nix
-# hosts/seed-01.nix
+# hosts/ops-edge.nix (air-gapped services excerpt)
 { config, pkgs, ... }:
 {
-  imports = [ ../modules/proxmox-guest.nix ];
+  networking.interfaces.eth1.ipv4.addresses = [
+    { address = "10.200.0.10"; prefixLength = 24; }
+  ];
 
-  networking.hostName = "seed-01";
-  system.stateVersion = "26.05";
-
-  # 1. Local NTP for disconnected rack (Talos & Proxmox sync here)
-  services.chrony = {
-    enable = true;
-    extraConfig = ''
-      allow 10.100.0.0/16
-      local stratum 10
-    '';
-  };
-
-  # 2. Local Nix binary cache (signed with offline cache key)
-  sops.secrets."harmonia-sign-key" = { mode = "0400"; };
+  # Local Nix binary cache for field rebuilds without upstream cache.nixos.org
   services.harmonia = {
     enable = true;
-    signKeyPaths = [ config.sops.secrets."harmonia-sign-key".path ];
-    settings.bind = "0.0.0.0:5000";
+    signKeyPaths = [ config.sops.secrets."harmonia/signing_key".path ];
+    settings.bind = "10.200.0.10:5000";
   };
 
-  # 3. Local OCI registry for Talos system images & app workloads
+  # Local OCI registry mirror for Talos system extensions and Kubernetes workloads
   services.zot = {
     enable = true;
     settings = {
-      storage.rootDirectory = "/var/lib/zot";
       http = {
-        address = "0.0.0.0";
-        port = "5001";
+        address = "10.200.0.10";
+        port = 5001;
       };
+      storage.rootDirectory = "/persist/zot";
     };
   };
 
-  # 4. Local Git server for GitOps (Flux / Argo CD) and flake repo
-  services.forgejo = {
+  # Local NTP stratum-1/2 fallback so TLS and Talos mTLS do not fail on clock drift
+  services.chrony = {
     enable = true;
-    settings.server = {
-      HTTP_PORT = 3000;
-      DOMAIN = "seed-01.rack.internal";
-      ROOT_URL = "http://seed-01.rack.internal:3000/";
-    };
+    extraConfig = ''
+      local stratum 8
+      allow 10.200.0.0/24
+    '';
   };
 
-  networking.firewall.allowedTCPPorts = [ 22 3000 5000 5001 ];
-  networking.firewall.allowedUDPPorts = [ 123 ];
+  networking.firewall.interfaces.eth1.allowedTCPPorts = [ 5000 5001 8080 ];
+  networking.firewall.interfaces.eth1.allowedUDPPorts = [ 67 69 123 ];
 }
 ```
 
-### Case 2: Packing the offline release bundle before transport
+### Offline Bundle Transfer with `nix copy`
 
-Before the rack leaves the staging facility (or when preparing an encrypted transport SSD for an air-gapped site), populate `seed-01`'s Nix store and OCI registry with the exact closure of your flake, OpenTofu providers, and container images.
+Before deployment, copy the exact NixOS closures and `devShell` tools from a connected build machine onto removable NVMe media or directly to `ops-edge`:
 
 ```bash
-# 1. Archive all flake inputs and build the full rack closure
-nix flake archive --to ssh://ops@10.100.10.30
-nix copy --to ssh://ops@10.100.10.30 \
-  .#nixosConfigurations.seed-01.config.system.build.toplevel \
-  .#devShells.x86_64-linux.default \
-  .#manifests
+# Export the complete edge-ops closure to portable media
+nix copy --to "file:///mnt/airgap-store?compression=zstd" .#nixosConfigurations.ops-edge.config.system.build.toplevel
 
-# 2. Push Nix-built container images directly into seed-01's Zot registry
-nix build .#desk-api-image
-skopeo copy --dest-tls-verify=false \
-  docker-archive:./result \
-  docker://10.100.10.30:5001/desk/desk-api:26.05
-
-# 3. Mirror Talos & Kubernetes control-plane images listed by talosctl
-nix develop --command talosctl image default | while read -r img; do
-  target="10.100.10.30:5001/${img#*/}"
-  skopeo copy --dest-tls-verify=false "docker://$img" "docker://$target"
-done
+# On ops-edge in the field: import and verify cryptographic signatures
+nix copy --from "file:///mnt/airgap-store" /nix/store/...-nixos-system-ops-edge --no-check-sigs
+nix store verify --all
 ```
 
-Once `nix copy` and `skopeo copy` finish, unplug the rack's WAN uplink and run `nix develop --offline` on `seed-01` to prove no hidden network calls remain before shipping.
+> [!WARNING]
+> Never use `--no-check-sigs` in production unless you are importing into a signed local cache (`harmonia`) with a pre-verified hardware medium. Prefer signing the export at build time with `nix store sign --key-file /path/to/cache-priv-key.pem --recursive`.
 
-### Case 3: Pointing Talos at the NixOS Seed VM
+## Provisioning Proxmox VMs and Talos Nodes Declaratively
 
-In `talconfig.yaml` (from the [Talos chapter](../11-containers-and-kubernetes/06-talos-linux-with-nix.md)), patch every Talos node to use `seed-01` (`10.100.10.30`) for both NTP and all container image registries:
+Pin `talosctl`, `kubectl`, `cilium-cli`, and `opentofu` in a Nix `devShell` on `ops-edge` so field operators never depend on random binary downloads:
+
+```nix
+# flake.nix (edge-ops devShell)
+{
+  outputs = { nixpkgs, ... }:
+    let
+      pkgs = import nixpkgs { system = "x86_64-linux"; };
+    in
+    {
+      devShells.x86_64-linux.default = pkgs.mkShell {
+        packages = with pkgs; [
+          talosctl
+          kubectl
+          kubernetes-helm
+          cilium-cli
+          opentofu
+          sops
+          age
+        ];
+      };
+    };
+}
+```
+
+### Generating Air-Gapped Talos `machineconfig`
+
+Point Talos's registry mirrors and NTP servers at `ops-edge` (`10.200.0.10`) using a strategic merge patch:
 
 ```yaml
-# patches section in talconfig.yaml
-patches:
-  - |-
-    machine:
-      time:
-        servers:
-          - 10.100.10.30
-      registries:
-        mirrors:
-          docker.io:
-            endpoints: ["http://10.100.10.30:5001"]
-          registry.k8s.io:
-            endpoints: ["http://10.100.10.30:5001"]
-          ghcr.io:
-            endpoints: ["http://10.100.10.30:5001"]
-          gcr.io:
-            endpoints: ["http://10.100.10.30:5001"]
+# talos/patches/airgap-mirrors.yaml
+machine:
+  time:
+    servers:
+      - 10.200.0.10
+  registries:
+    mirrors:
+      docker.io:
+        endpoints:
+          - http://10.200.0.10:5001
+      ghcr.io:
+        endpoints:
+          - http://10.200.0.10:5001
+      registry.k8s.io:
+        endpoints:
+          - http://10.200.0.10:5001
+  network:
+    interfaces:
+      - interface: eth0
+        mtu: 1400
 ```
 
-Without `local stratum 10` on `seed-01` and this `machine.time.servers` patch, Talos nodes waiting for internet NTP (`time.cloudflare.com`) will stall during boot and refuse to complete the bootstrap sequence in an air-gapped tent or bunker.
-
-### Case 4: Zero-touch field rollout script
-
-On site, an operator connects to `seed-01` and runs a single deterministic rollout script from the local git checkout:
+Generate the final Talos configurations and apply them over the local management LAN:
 
 ```bash
-#!/usr/bin/env bash
-# scripts/rollout-rack.sh
-set -euo pipefail
+# Generate base Talos secrets and configs, then apply air-gap patch
+talosctl gen secrets -o secrets.yaml
+talosctl gen config edge-cluster https://10.200.0.20:6443 \
+  --with-secrets secrets.yaml \
+  --config-patch @talos/patches/airgap-mirrors.yaml \
+  --output-dir _out
 
-echo "[1/5] Checking Proxmox Ceph storage quorum..."
-ssh root@10.100.20.11 'ceph health | grep -q HEALTH_OK'
+# Apply to Talos nodes booted via Proxmox ISO or iPXE
+talosctl apply-config --insecure --nodes 10.200.0.21 --file _out/controlplane.yaml
+talosctl apply-config --insecure --nodes 10.200.0.31 --file _out/worker.yaml
 
-echo "[2/5] Provisioning VMs on Proxmox via OpenTofu (offline providers)..."
-nix develop --offline --command bash -c '
-  cd tofu/proxmox
-  tofu init -input=false
-  tofu apply -input=false -auto-approve
-'
-
-echo "[3/5] Applying Talos machine configs and bootstrapping etcd..."
-nix develop --offline --command bash -c '
-  talhelper genconfig
-  for ip in 10.100.10.11 10.100.10.12 10.100.10.13 10.100.10.21; do
-    host=$(jq -r --arg ip "$ip" ".nodes[] | select(.ipAddress==\$ip) | .hostname" talconfig.yaml)
-    talosctl apply-config --insecure --nodes "$ip" --file "clusterconfig/desk-edge-${host}.yaml"
-  done
-  talosctl bootstrap --nodes 10.100.10.11 --endpoints 10.100.10.11
-  talosctl health --nodes 10.100.10.11 --wait-timeout 10m
-  talosctl kubeconfig ./clusterconfig/kubeconfig --nodes 10.100.10.11 --endpoints 10.100.10.11
-'
-
-echo "[4/5] Applying Nix-generated CNI, Ceph-CSI, and Flux GitOps manifests..."
-nix develop --offline --command kubectl apply -f ./generated/bootstrap/
-
-echo "[5/5] Verifying cluster and application rollout..."
-nix develop --offline --command kubectl get nodes,pods -A
+# Bootstrap etcd and Kubernetes API on the first control-plane node
+talosctl bootstrap --nodes 10.200.0.21 --talosconfig _out/talosconfig
 ```
 
-### Case 5: Field exercise ("Übungsvorhaben") drill and training runbook
+> [!IMPORTANT]
+> Encrypt `secrets.yaml` and `_out/talosconfig` immediately with `sops -e -i secrets.yaml`. Talos `secrets.yaml` contains the Kubernetes CA private key and etcd encryption keys; leaving it unencrypted on `ops-edge` compromises the entire cluster.
 
-A deployable cloud is only as good as the operators running it under stress without the original author on the call. Keep a 1-page `docs/field-runbook.md` inside the repository and execute these four drills before signing off any release:
+## Intermittent WAN Synchronization
 
-| Exercise Drill | Action | Pass Criterion |
-|---|---|---|
-| **1. WAN Unplug Cold Boot** | Pull the uplink cable; cold-boot all 3 Proxmox nodes | `seed-01` chrony serves NTP; Ceph reaches `HEALTH_OK`; Talos K8s API and pods recover in `< 8 min` |
-| **2. Worker Node Loss** | Hard-power-off `pve-03` during active app traffic | Ceph RBD PVCs fail over cleanly; pods reschedule onto `wk-01`/`wk-02` within 5 minutes |
-| **3. Node Re-Provision** | Destroy `wk-01` VM in Proxmox; re-run `scripts/rollout-rack.sh` | OpenTofu recreates VM; Talos pulls images from `seed-01:5001` and rejoins with zero internet traffic |
-| **4. Operator Handover** | Hand a second engineer the locked hardware + `docs/field-runbook.md` + offline age key | Engineer completes a full cluster rebuild and app rollout without external help |
+When satellite or LTE backhaul becomes available, `ops-edge` establishes an outbound WireGuard tunnel to the central hub (`gw-01`) with `persistentKeepalive = 25`. Because the edge site initiates the connection, no inbound public IP or port forwarding is needed at the field location. Prometheus (`prometheus-agent`) on `ops-edge` buffers metrics locally during WAN blackouts and remote-writes compressed batches once `wg0` comes up.
 
-## The trap
+## Failure-Mode Analysis
 
-The trap is **testing your "offline" rollout while the lab VLAN still has a default route to the internet**. Everything looks green during staging because one missed container image (`pause:3.10`, a `ceph-csi` sidecar, or an init container) silently falls back to Docker Hub, and `tofu init` silently fetches a provider. Then the rack arrives at the exercise site without internet and the bootstrap hangs at `ImagePullBackOff`. Always test the full wipe-and-rollout with the upstream gateway physically disconnected or dropped at the firewall.
-
-The second trap is **forgetting NTP in an air-gapped environment**. Without `local stratum 10` on `seed-01`, `chrony` refuses to serve time when its own upstream servers are unreachable, causing Talos nodes to block boot indefinitely waiting for clock synchronization.
-
-## The boring rule
-
-- Every rack has a NixOS `seed-01` VM serving local NTP (`chrony` stratum 10), Nix binary cache (`harmonia`), OCI registry (`zot`), and Git (`forgejo`).
-- Populate `seed-01` before transport with `nix flake archive`, `nix copy`, and `skopeo copy` for every output of `talosctl image default` plus your application images.
-- Always run staging acceptance tests with the WAN uplink disabled and `nix develop --offline`.
-- Keep the field exercise runbook (`docs/field-runbook.md`) in the same flake repository and verify it with a second operator.
-
-## Try this
-
-1. Run `talosctl image default` inside the `devShell` and compare that list against the images mirrored in your local registry script.
-2. Disconnect network access in a test shell (`unshare -rn` or firewall drop) and verify `nix develop --offline --command tofu init -input=false` succeeds using only `/nix/store`.
-3. Verify `chronyc sources` and `chronyc tracking` on a disconnected NixOS VM configured with `local stratum 10`.
-4. Write the four-step cold-shutdown checklist for a 3-node Proxmox + Ceph + Talos rack (drain workers → `ceph osd set noout` → shutdown guests → power off hypervisors).
+| Failure Mode | Symptom | Root Cause | Mitigation |
+|---|---|---|---|
+| Talos mTLS handshake failure on field power-on | `talosctl` returns `x509: certificate has expired or is not yet valid` | Hardware RTC drifted while disconnected from public NTP | Configure `services.chrony` on `ops-edge` with `local stratum 8` and point Talos `machine.time.servers` to `10.200.0.10` |
+| Packet drops inside Kubernetes pods over WireGuard | Large HTTP/gRPC payloads stall while `ping` works | Outer WireGuard (`1420`) + inner Cilium VXLAN (`50` bytes) exceeds default `1500` MTU | Clamp Talos interface MTU to `1360`–`1400` and enable TCP MSS clamping on `ops-edge` |
+| `nix rebuild` fails offline with `unable to download` | Flake input or substitution attempts to reach GitHub or `cache.nixos.org` | Missing `--offline` flag or uncached derivation | Pass `--option substitute false` or point `--substituters http://10.200.0.10:5000` and vendor all flake inputs |
+| Proxmox local-lvm/ZFS pool fills to 100% | Talos worker nodes enter `DiskPressure` and pause | Unbounded container image layers and `zot` cache growth | Configure `zot` GC retention policies and Proxmox ZFS `quota`/`reservation` per VM |

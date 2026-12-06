@@ -4,126 +4,77 @@ title: Current Nix and NixOS
 
 # Current Nix and NixOS
 
-> [!NOTE]
-> **Update, 19 November 2026:** Nix 2.36.0 was announced after this chapter was checked. See [Nix 2.36 and the official installer](13-nix-2-36-release-and-installer.md). The pins below describe the 13 November state.
+Production NixOS engineering in 2025–2026 operates across a fast-moving but well-defined baseline: six-month NixOS release trains (`25.05`, `25.11`, `26.05`), multiple compatible Nix implementations (CppNix, Lix, and Determinate Nix), and modern system defaults centered on `systemd` Stage 1, `nftables`, and declarative disk/secret management. Knowing how these pieces fit together prevents subtle mismatches between documentation, CI runners, and deployed hosts.
 
-**Goal:** Know which Nix and which NixOS this book means by "current" on 13 November 2026, and which number you are allowed to bump later.
+## NixOS Release Cadence and Support Windows
 
-Three different clocks get called "the version":
+NixOS cuts two stable branches per year—in May (`YY.05`) and November (`YY.11`)—alongside the rolling `nixos-unstable` branch.
 
-| Clock | What moves it | What you type |
-|-------|----------------|---------------|
-| Nix, the program | The Nix release | `nix --version` |
-| nixpkgs branch | Release managers, then your lock | `github:NixOS/nixpkgs/nixos-26.05` |
-| `system.stateVersion` | You, once, at install | `"26.05"` and then you stop |
+| Branch | Role | Typical Lifecycle | Best Fit |
+|---|---|---|---|
+| `nixos-25.11` | Previous stable | Supported until ~1 month after `26.05` release | Legacy hosts mid-migration |
+| `nixos-26.05` | Current stable | 6 months active + ~1 month overlap | Production servers, fleets, and workstations |
+| `nixos-unstable` | Rolling integration | Continuous updates after Hydra tests pass | Developer laptops, bleeding-edge packages, overlays |
 
-A host can run Nix 2.35.3 from nixpkgs (or 2.35.6 from the upstream installer), evaluate nixpkgs 26.05, and still carry `system.stateVersion = "25.11"` from the day it was installed. All three are correct at once.
+Before cutting a `YY.05` or `YY.11` release, the community runs a **Zero Hydra Failures (ZHF)** stabilization phase to fix broken builds and regression-test core `nixosTests` VM suites. Once released, stable branches receive security backports and bug fixes without breaking module APIs.
 
-## Nix 2.35.6
+### Inspecting a Running Host
 
-The current stable Nix tag is **2.35.6**, tagged 10 November 2026. The 2.35 line opened in mid-2026 (2.35.0). Patch releases since then are fixes on that line. There is no 2.36 stable tag. On the `nixos-26.05` tip, `nixVersions.git` is a 2.36 pre-release snapshot. Leave it off the lab.
+Never guess which release or nixpkgs revision a server is running. Query the active system profile directly:
 
-Features from 2.35 that change daily work:
+```bash
+# Show NixOS version, nixpkgs revision, and configuration revision
+nixos-version --json
 
-| Area | What you do with it |
-|------|---------------------|
-| Flake sources | Nix copies flake files into the store lazily. A file the evaluation never reads is not part of the eval hash. |
-| HTTP/3 | Off unless you set `http3 = true` in `nix.conf` or pass `--http3`. Leave it off until a fetch fails in a way you have measured. |
-| FreeBSD | The FreeBSD build can sandbox with jails. Linux sandbox behaviour is unchanged. |
-| Allocator | The `nix` binary links mimalloc for non-GC allocations. You do not configure this. |
+# Compare the active system closure against the booted kernel/initrd
+readlink /run/current-system /run/booted-system
 
-Stock NixOS 26.05 uses `nixVersions.stable`. On the 26.05 tip checked with this chapter, that attribute is **2.34.9**, so `nix --version` prints a 2.34 line until you override it. The 26.11 draft notes are the first NixOS branch that moves the channel Nix to 2.35.
+# Inspect the pinned nixpkgs commit in a flake-based repo
+nix flake metadata --json | jq '.locks.nodes.nixpkgs.locked'
+```
 
-`nixVersions.nix_2_35` exists on 26.05, and `nixVersions.latest` points at it. The package version follows the nixpkgs commit, not the newest upstream tag. On this same tip the attribute is **2.35.3**, not 2.35.6. A later lock of `nixos-26.05` may bump the patch. Set the attribute when you want the 2.35 line:
+## The Nix Implementation Landscape
+
+While `nixpkgs` and the NixOS module system remain the shared foundation, three Nix implementations are widely used in 2025–2026:
+
+1. **Upstream CppNix (`2.24`–`2.36+`)**: The reference implementation shipped by default in NixOS. Recent releases focus on lazy-tree evaluation performance, `nix` CLI stabilization, and incremental store/protocol refinements (detailed further in [Nix 2.36 Release and Installer](13-nix-2-36-release-and-installer.md)).
+2. **Lix**: A community-maintained fork of CppNix prioritizing evaluator strictness, bug fixes, predictable error messages, and conservative CLI ergonomics. Selectable declaratively on NixOS via `nix.package = pkgs.lix;`.
+3. **Determinate Nix**: A downstream distribution of Nix tailored for enterprise CI and fleet ergonomics, featuring parallel evaluation optimizations, `determinate-nixd`, and FlakeHub integration.
 
 ```nix
+# Example: pinning Lix or a specific Nix package on a NixOS host
 { pkgs, ... }:
 {
-  nix.package = pkgs.nixVersions.nix_2_35;
+  nix.package = pkgs.lix;
+
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    auto-optimise-store = true;
+  };
 }
 ```
 
-Confirm after the rebuild:
+> [!NOTE]
+> Regardless of whether you run CppNix, Lix, or Determinate Nix, keep `flake.nix` inputs, outputs, and NixOS modules compatible with standard Nix syntax so any contributor or CI runner can evaluate the repository.
 
-```bash
-nix --version
-```
+## Modern NixOS System Defaults
 
-A 2.35 line means the option applied. The patch number is the one in your lock (2.35.3 on the tip above). A 2.34 line means you are still on `nixVersions.stable`, or you booted a generation from before the rebuild.
+Configurations written in 2025–2026 increasingly standardize on a clean set of modern NixOS subsystems:
 
-Foreign Linux (the Fedora path in this book) gets Nix from the upstream installer, which tracks the current stable tag. The 10 November 2026 installer is 2.35.6. That number and the NixOS package number are allowed to differ by a few patches.
+- **Initrd (`systemd` Stage 1)**: `boot.initrd.systemd.enable = true` replaces legacy scripted `initrd` stages with `systemd` units, enabling cleaner TPM2/Clevis LUKS unlocking, network-bound disk encryption, and `systemd-bless-boot` boot counting.
+- **Networking & Firewall**: `networking.nftables.enable = true` replaces legacy `iptables` wrappers with native atomic `nftables` rulesets, while `systemd-networkd` (`networking.useNetworkd = true`) handles server interfaces and WireGuard cleanly.
+- **Declarative Storage & Ephemeral Roots**: `disko` defines GPT partitions, LUKS2, Btrfs subvolumes, and ZFS pools in Nix, often paired with `impermanence` or `tmpfs` root filesystems.
+- **Secrets**: `sops-nix` (age/YubiKey/SSH-key encryption) and `agenix` decrypt secrets into `/run/secrets` at activation time without ever writing plaintext into `/nix/store`.
+- **Desktop & Audio**: Wayland compositors (`niri`, `hyprland`, `sway`, GNOME, Plasma 6) paired with `services.pipewire` and `xdg-desktop-portal` replace legacy X11/PulseAudio setups.
 
-## NixOS 26.05 "Yarara"
+## Common Version and Tooling Pitfalls
 
-26.05 is the stable release you install today.
+| Pitfall | Symptom | Root Cause | Fix |
+|---|---|---|---|
+| Mixed `nix-channel` and `flake.lock` | `nix-shell -p foo` installs a different version than `nixos-rebuild` | `NIX_PATH` still points to an old `/nix/var/nix/profiles/per-user/root/channels` | Set `nix.channel.enable = false;` and pin `nix.registry.nixpkgs.flake = nixpkgs;` |
+| Bumping `system.stateVersion` on upgrade | PostgreSQL or stateful service fails to start after upgrading to `26.05` | Changing `stateVersion` altered default `dataDir` or package major version | Keep `system.stateVersion` at the original install release; upgrade stateful schemas explicitly |
+| Evaluator mismatch on `experimental-features` | `error: experimental Nix feature 'flakes' is disabled` in CI or sudo | `nix.settings.experimental-features` omitted or overridden by user `~/.config/nix/nix.conf` | Set `experimental-features = [ "nix-command" "flakes" ]` in `/etc/nix/nix.conf` via NixOS |
+| Evaluation OOM on 1–2 GB VPS | `nixos-rebuild switch` killed by kernel OOM killer | Evaluating `nixpkgs` + building Rust/Go derivations directly on a tiny target | Evaluate and build on a workstation or CI runner, then deploy with Colmena or `--build-host` |
 
-| Fact | Value |
-|------|--------|
-| Released | 30 May 2026 |
-| Support | Bugfixes and security updates through 31 December 2026 |
-| Previous stable | 25.11 "Xantusia", end of life 30 June 2026 |
-| Next stable | 26.11 "Zokor", scheduled, not released |
-| Initrd | systemd stage 1 is the default. The scripted initrd is deprecated. |
-| Desktop ISO | GNOME 50 |
-| Compiler | GCC 15. LLVM stays at 21. |
-| Darwin | Last nixpkgs release that builds `x86_64-darwin`. That platform is dropped for 26.11. |
-
-The release was 59,703 commits from 2,842 contributors: about 20,442 packages added, 20,641 updated, 17,532 removed, plus 85 new NixOS modules. Those counts are the size of the branch, not a list you need to read. Read the release notes for modules you actually enable. The internals chapter on reading release notes is the method.
-
-Pin the branch, then let the lock pick the commit:
-
-```nix
-{
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-}
-```
-
-```bash
-nix flake metadata
-nix flake update nixpkgs
-```
-
-`nixos-26.05` moves when Hydra's tested job is green. `flake.lock` does not move until you update it. Commit the lock in the same change as the rebuild that survived.
-
-## NixOS 26.11 "Zokor" is not the pin yet
-
-Release managers scheduled 26.11 for 30 November 2026. The date moved from 23 November because the staging cycle was long, and the schedule says it can still slip. Branch-off of `staging` was estimated for 14 November 2026, inside the current staging cycle, with a single staging cycle before the release branch. The Zero Hydra Failures campaign for 26.11 opened on 7 November 2026 and runs until the release.
-
-Until the release announcement exists, new lab hosts stay on `nixos-26.05`. `nixos-unstable` is a tested rolling channel. It is the wrong accident to land in because a helper flag wrote it for you. It is a reasonable second input when a tool is only packaged there, named as its own input, with `follows` left off on purpose.
-
-Draft notes already on `master` for 26.11, useful so the upgrade runbook is not a surprise:
-
-| Draft note | What it means on a machine you already installed |
-|------------|---------------------------------------------------|
-| Channel Nix becomes 2.35 | The `nix.package` pin above may become redundant. Check `nix --version` after the bump before you delete it. |
-| GNOME 51 | Matters if you enable GNOME. Plasma is a separate module. |
-| PostgreSQL 18 for `stateVersion >= "26.11"` | New installs pick 18. An existing data directory stays on the version its `stateVersion` selected. Do not bump `stateVersion` to "match the release". |
-| `nixexprs.tar.xz` retired with 27.05 after 31 December 2027 | Channel-tarball inputs should use `.tar.zst`. |
-| Scripted stage 1 scheduled for removal | 26.05 already defaults to systemd stage 1. A host that still sets the scripted initrd needs a boot test before 26.11. |
-
-When 26.11 is announced, the upgrade is: change `26.05` to `26.11` in the input, `nix flake update nixpkgs`, eval, build, boot a lab generation, read the final release notes. `system.stateVersion` stays `"26.05"` on this lab.
-
-## What to trust when a page disagrees
-
-| Source | Use it for |
-|--------|------------|
-| [NixOS 26.05 announcement](https://nixos.org/blog/announcements/2026/nixos-2605/) | Support dates, headline changes |
-| NixOS and nixpkgs release notes for 26.05 | Options you must change |
-| [status.nixos.org](https://status.nixos.org/) | Whether `nixos-26.05` and `nixos-unstable` have moved, and whether the tested job is red |
-| `nix --version` and `flake.lock` | What this machine actually runs |
-| A draft 26.11 note on `master` | A forecast. The released note wins later. |
-
-```bash
-curl -fsS https://channels.nixos.org/nixos-26.05/git-revision
-nix flake metadata github:NixOS/nixpkgs/nixos-26.05
-```
-
-The first command is the commit the channel is serving. The second is the commit your flake would lock if you updated now. They match when you just updated. They diverge on purpose between updates.
-
-## The boring rule
-
-- Install and pin **26.05** until 26.11 is released and the lab has a written bump.
-- CLI baseline is the **2.35 line**. Upstream tag **2.35.6** (10 November 2026). On NixOS 26.05, `nix.package = pkgs.nixVersions.nix_2_35` (2.35.3 on the tip checked here). Stock remains 2.34.9 until you set that.
-- `system.stateVersion` is the install release. It is not a badge you refresh.
-- 25.11 is for reading old machines. Its security updates have stopped.
-- `x86_64-darwin` work ends with 26.05. New Darwin pins are `aarch64-darwin`.
+> [!TIP]
+> On flake-managed hosts, disable legacy channels (`nix.channel.enable = false`) and map the system registry to your locked `nixpkgs` input (`nix.registry.nixpkgs.flake = nixpkgs;`). That guarantees `nix shell nixpkgs#ripgrep` uses the exact same `nixpkgs` commit as the running system.

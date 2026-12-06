@@ -1,91 +1,179 @@
 # Installing NixOS on a small VPS: a field report
 
-**Goal:** Learn which install routes work for a low-memory VPS, which fail and why, and what to expect in the first weeks of a Nix newcomer's experience.
+Small virtual private servers—typically 1–2 vCPU, 1–2 GB RAM, and 20–40 GB NVMe storage—break naive NixOS installation workflows. Running `nixos-install` or `nixos-rebuild` directly on a 1 GB host frequently triggers the Linux OOM killer while evaluating `nixpkgs`. Building the system closure on a workstation or CI runner and pushing it over SSH avoids local evaluation completely.
+
+## Architecture for constrained VPS hosts
+
+In 2025–2026 production workflows, `nixos-anywhere` paired with `disko` is the standard path for provisioning small VPS instances without fighting custom ISO uploads:
+
+1. Boot the target VPS into any standard Linux image (Debian, Ubuntu, or the provider's rescue environment) with root SSH access.
+2. `nixos-anywhere` uploads a kexec tarball, reboots the VPS into an in-memory NixOS installer kernel, and partitions the disk declaratively using `disko`.
+3. Your local machine (or remote builder) evaluates the flake, builds the full NixOS closure, and copies it via `nix copy` over SSH.
+4. `nixos-anywhere` runs `nixos-install` against the pre-built store paths and reboots into the installed system.
 
 > [!NOTE]
-> Source: Will Richardson, [Inevitably, NixOS](https://willhbr.net/2026/10/11/inevitably-nixos/) (11 October 2026), a first-person report from an Ubuntu and Alpine user. Commands are quoted from the post as the author used them. Our commentary is marked as advice.
+> If the target VPS is `aarch64-linux` and your workstation is `x86_64-linux`, enable `boot.binfmt.emulatedSystems = [ "aarch64-linux" ];` on your workstation or configure a remote `aarch64-linux` builder before running `nixos-anywhere`.
 
-## The setting
+## Declarative partitioning with disko
 
-| Item | Detail |
-|------|--------|
-| Author's background | Ubuntu since about 2008, development over SSH to a server, a home server moved to Alpine in 2025 |
-| Target | A small VPS (about 1 GB of memory) and later a home server |
-| Motivation | **Declarative configuration**: a new machine uses the same config, and the config is the source of truth |
-| Problem with the old way | Fixing a server over SSH with a one-off command (for example `ufw enable`) leaves that machine different from the others, so servers drift |
+On a 20 GB disk with 1 GB RAM, avoid ZFS (ARC memory overhead and module rebuilds) and multi-subvolume complexity unless snapshots are explicitly required. A single GPT layout with a BIOS boot partition (for legacy VPS hypervisors), an EFI System Partition (for UEFI hypervisors), and an `ext4` root partition works across both KVM/QEMU and cloud hypervisors.
 
-The server setup the author wanted: Tailscale, a separate no-sudo user for Podman, a firewall, node exporter and the right SSH public keys. Compare with [Firewall discipline](../05-services-and-security/05-firewall-discipline.md) and [Users and access](../03-nixos-host/04-users-and-access.md).
-
-## Step 1: practise on a spare laptop
-
-The author installed on an old ThinkPad first, so a configuration error could not lock out SSH. The graphical installer needed only a few clicks, offered several desktop environments, and set up wireless drivers correctly. Daily work was editing `/etc/nixos/configuration.nix` and running `sudo nixos-rebuild switch`. See [Rebuild and generations](../03-nixos-host/03-rebuild-and-generations.md).
-
-> [!TIP]
-> Our advice: practise on hardware or a VM where a mistake costs nothing, then repeat on the server.
-
-## Step 2: four server install routes
-
-| Route | Result | Why |
-|-------|--------|-----|
-| **Manual install from the wiki** (`fdisk`, `nixos-generate-config`, edit, `nixos-install`) | Abandoned | Partitioning by hand, including the DOS versus UEFI decision, felt unlike the guided installers of Ubuntu and Alpine |
-| **nixos-up** script (Samuel Ainsworth) | Failed | Partitions, creates a user and calls `nixos-install` with a default config, but `nixos-install` evaluates the whole configuration on the small machine and ran out of memory |
-| **nixos-infect** (convert an existing Ubuntu VM in place) | Worked, not trusted | The script had to be edited to avoid `/tmp` (a tmpfs, too small) and installed an older NixOS release, so the author did not want it in a server setup process |
-| **Build locally, copy the closure** | Failed on 1 GB | See below |
-| **nixos-anywhere with disko** | Worked | A fully declarative install including partitioning, then the same config for updates |
-
-### Build locally, copy over
-
-The idea is to evaluate and build on a powerful machine, so nothing is evaluated on the VPS:
-
-```bash
-nixos-rebuild build -I nixos-config=./configuration.nix
-nix-store --export $(nix-store -qR result) | ssh root@target "nix-store --import --store /mnt"
-ssh root@target "nixos-install --system $(readlink result)"
+```nix
+# hosts/vps-edge/disko.nix
+{ ... }:
+{
+  disko.devices = {
+    disk.main = {
+      type = "disk";
+      device = "/dev/vda"; # Verify with lsblk on the target VPS (/dev/sda or /dev/nvme0n1)
+      content = {
+        type = "gpt";
+        partitions = {
+          boot = {
+            size = "1M";
+            type = "EF02"; # BIOS boot partition for GRUB on GPT
+          };
+          ESP = {
+            size = "512M";
+            type = "EF00";
+            content = {
+              type = "filesystem";
+              format = "vfat";
+              mountpoint = "/boot";
+              mountOptions = [ "umask=0077" ];
+            };
+          };
+          root = {
+            size = "100%";
+            content = {
+              type = "filesystem";
+              format = "ext4";
+              mountpoint = "/";
+            };
+          };
+        };
+      };
+    };
+  };
+}
 ```
 
-What went wrong:
+For more complex storage layouts, see [Filesystems](../03-nixos-host/11-filesystems.md) and [PXE Netboot and Disko Provisioning](../14-production-labs/09-lab-h4-pxe-netboot-and-disko-provisioning.md).
 
-- `nix-store --import` stalled, and the process had been **OOM killed**. It uses a lot of memory to validate input even when piped. Exporting to an archive first did not help.
-- The source blog advised creating a **swap file** (its machine had 512 MB); the author skipped that, assuming 1 GB was enough.
-- `nix-copy-closure` cannot override the destination store path, which matters when the target booted from an ISO and the new system is mounted at `/mnt/nix/store`.
+## Minimal VPS host configuration
+
+A small VPS needs compressed in-memory swap (`zram`), bounded bootloader generations so `/boot` never fills up, and automated store garbage collection.
+
+```nix
+# hosts/vps-edge/configuration.nix
+{ pkgs, modulesPath, ... }:
+{
+  imports = [
+    (modulesPath + "/profiles/qemu-guest.nix")
+    ./disko.nix
+  ];
+
+  # Hybrid BIOS + EFI GRUB configuration for maximum hypervisor compatibility
+  boot.loader.grub = {
+    enable = true;
+    efiSupport = true;
+    efiInstallAsRemovable = true;
+    device = "nodev";
+    configurationLimit = 5;
+  };
+
+  # Zram swap prevents OOM spikes during systemd service restarts or nix-daemon runs
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
+  # Keep disk usage bounded on a 20 GB volume
+  nix = {
+    settings = {
+      auto-optimise-store = true;
+      experimental-features = [ "nix-command" "flakes" ];
+    };
+    gc = {
+      automatic = true;
+      dates = "weekly";
+      options = "--delete-older-than 14d";
+    };
+  };
+
+  # Predictable networking across hypervisor NIC renames
+  networking.useDHCP = false;
+  systemd.network = {
+    enable = true;
+    networks."10-wan" = {
+      matchConfig.Name = "en* eth*";
+      networkConfig = {
+        DHCP = "yes";
+        IPv6AcceptRA = true;
+      };
+    };
+  };
+
+  services.openssh = {
+    enable = true;
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      PasswordAuthentication = false;
+    };
+  };
+
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleOperatorPublicKey operator@workstation"
+  ];
+
+  system.stateVersion = "25.11";
+}
+```
 
 > [!WARNING]
-> Our advice: on a VPS with 1 GB or less, create swap before importing a large closure, or use a route that copies with `nix copy --to ssh-ng://...?root=/mnt`, which accepts an alternative root. Test the method on a throwaway machine first.
+> Some VPS providers (notably Hetzner Cloud) assign a `/64` IPv6 prefix with an off-subnet link-local gateway (`fe80::1`). If `IPv6AcceptRA` does not configure a default route, add `gateway = [ "fe80::1" ];` and `routes = [ { Gateway = "fe80::1"; GatewayOnLink = true; } ];` inside `systemd.network.networks."10-wan"`.
 
-### The route that worked: nixos-anywhere
+## Running the installation
 
-nixos-anywhere takes a flake that includes a disko disk layout and installs over SSH. The author booted a NixOS image on the VPS (kexec from another distribution is also possible), added a public key for root, set the right disk in the disko config and ran:
+Test the flake evaluation and disk layout in a local VM first, or run `nixos-anywhere` directly against the target IP:
 
 ```bash
+# Dry-run evaluation locally to verify the closure builds before touching the VPS
+nix build .#nixosConfigurations.vps-edge.config.system.build.toplevel
+
+# Execute remote kexec + disko + install from the workstation
 nix run github:nix-community/nixos-anywhere -- \
-  --generate-hardware-config nixos-generate-config ./hardware-configuration.nix \
-  --flake .#<flake name> \
-  --target-host root@<ip address>
+  --flake .#vps-edge \
+  --target-host root@203.0.113.10
 ```
 
-`--generate-hardware-config` writes `hardware-configuration.nix` from the real target and saves it locally; the tool then performs the `nixos-install` steps. The same config is used for later updates. This is the path the book teaches: see [disko](../07-ops-and-fleet/01-disko.md) and the install chapter ([Install](../03-nixos-host/01-install.md)).
+Once installed, never run `nixos-rebuild` directly on the VPS. Always build and push from your workstation or CI:
 
-The author estimated about $0.10 of cloud time for a few hours of tinkering, a cheap way to rehearse.
+```bash
+nixos-rebuild switch \
+  --flake .#vps-edge \
+  --target-host root@203.0.113.10 \
+  --build-host localhost
+```
 
-## Verdict: what surprised a newcomer
+## Failure modes and recovery
 
-| Observation | What it means for you |
-|-------------|-----------------------|
-| Editing a file then `nixos-rebuild switch` is satisfying | The workflow is the main benefit |
-| **Changing a user's UID did not apply** | NixOS would have to delete and recreate the account, and it silently did nothing. Plan UID changes as a manual migration |
-| **Removing zsh left a user with zsh as login shell but no binary** | Set `users.users.<name>.shell` explicitly (for example `pkgs.bashInteractive`) whenever you remove a shell |
-| Error messages feel like "undefined is not a function" | Errors are correct for the evaluator but not for the user; read the trace from the bottom for your file's line, or use `--show-trace` |
-| CLI sits between old commands (`nixos-rebuild`, `nix-copy-closure`) and the unified `nix` CLI | Pick the one family per task and write it into your runbook |
-| Everyone uses flakes, documentation pretends they do not exist | Flakes are still experimental. This book treats them as the working layout: [Flake host](../03-nixos-host/02-flake-host.md) |
-| Starting from "install NixOS" rather than learning Nix first | Workable, but plan to read the language reference once you start sharing config between hosts |
+### Kexec fails on the provider's stock kernel
 
-The author's next task: structure the configurations so Podman, SSH and the firewall are shared and only hostname, mounts and partitions are per host. That is the pattern in [Shared modules](../07-ops-and-fleet/05-shared-modules.md).
+Some providers ship hardened or container-based kernels (or old kernels with `CONFIG_KEXEC=n`), causing `nixos-anywhere` to hang or fail during the kexec step.
 
-## Checklist for your own small VPS
+**Mitigation:** Boot the provider's rescue ISO (Debian/Alpine live environment with standard kernel) and run `nixos-anywhere` against the rescue environment, or use `--kexec` pointing to a rescue-compatible tarball.
 
-- [ ] Rehearsed on a laptop or throwaway VM
-- [ ] Disk layout in disko, not typed into `fdisk`
-- [ ] Install via nixos-anywhere with `--generate-hardware-config`
-- [ ] Swap or a remote builder if the target has 1 GB of memory or less
-- [ ] Login shells and UIDs set explicitly
-- [ ] Before the data-holding home server moves: backups, plus a diff of the new config ([Diffing configurations](../07-ops-and-fleet/15c-nix-diff-between-revisions.md))
+### Unreachable host after reboot due to interface naming
+
+If `networking.interfaces.eth0.useDHCP = true` is hardcoded, a kernel or QEMU driver change that names the interface `ens3` or `enp1s0` leaves the VPS offline.
+
+**Mitigation:** Match `en* eth*` in `systemd.network` as shown above, and enable serial console output (`boot.kernelParams = [ "console=ttyS0,115200n8" ];`) so you can inspect boot logs through the provider's VNC/serial console.
+
+### `/boot` partition exhaustion
+
+Even with `configurationLimit = 5`, kernel updates and large initrds can fill a 256 MB ESP if an earlier bootloader left stale artifacts. Size `/boot` to at least `512M` in `disko` and monitor usage; see [Boot Partition Full](../03-nixos-host/19-boot-partition-full.md) for cleanup procedures.
+
+### OOM during remote `nix copy` or activation
+
+On 1 GB RAM hosts, `nix-daemon` can still spike memory when unpacking large closures or running `systemd` daemon-reloads simultaneously. Ensure `zramSwap.enable = true` is active from boot and avoid running heavy services during large upgrades without swap headroom.

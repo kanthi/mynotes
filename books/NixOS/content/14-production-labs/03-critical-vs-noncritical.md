@@ -4,207 +4,139 @@ title: Critical vs Non-Critical Hives
 
 # Critical vs Non-Critical Hives
 
-NixOS/infra splits **builders / hydra / ofborg** from `non-critical-infra/` (community hosts, staging hydra, a second Colmena hive, its own `.sops.yaml` and `devShells.non-critical-infra`). The boring default is: **two Colmena tags (or two flakes) so a botched app host cannot share sops keys or apply waves with `gw-01`**.
+Deploying an entire NixOS fleet in a single undifferentiated batch turns routine package updates into fleet-wide outage risks. A broken systemd unit, an upstream kernel regression, or a misconfigured firewall rule can take down your binary cache, identity provider, bastion host, and worker nodes all at once—leaving you unable to rebuild or push a fix because the build infrastructure itself is offline.
 
-The capstone hive is one file. This lab splits it the way a real org does once “the website” and “the CA / builders” must not share a blast radius.
+Partitioning your fleet into **Critical** and **Non-Critical** hives bounds the blast radius of every deployment and lets each tier operate at the cadence, pinning policy, and rollback strictness appropriate to its role.
 
-## Mental model
+## Blast-Radius Partitioning in Fleet Management
 
-```
-flake.nix
-  colmena.meta
-  defaults            →  ssh keys, firewall, stateVersion
-  @core  gw-01 db-01 ops-01     secrets/core/
-  @apps  app-01 app-02          secrets/apps/
-```
+Classify every machine into one of two tiers based on **recovery impact** and **statefulness**:
 
-NixOS/infra goes further: a **directory** with its own sops and `colmena.sh`. Desk: one flake, two tags, two secret trees. Two flakes when the team that owns apps must not eval the core modules.
+| Dimension | Critical Hive (`@critical`) | Non-Critical Hive (`@non-critical`) |
+| :--- | :--- | :--- |
+| **Example Roles** | Binary cache (Harmonia/Attic), Hydra/CI coordinator, bastion/VPN hub, DNS/PKI, primary PostgreSQL | Ephemeral build agents, GitHub/Buildkite runners, stateless web workers, staging nodes |
+| **Nixpkgs Channel** | Pinned stable release (`nixos-25.11` / `nixos-26.05`) with tested security backports | `nixos-unstable` or weekly `flake.lock` bumps |
+| **Deployment Trigger** | Manual approval + canary validation + health-check gate | Automated CI rollout on merge to `main` |
+| **Rollback Strategy** | `deploy-rs` magic rollback or Colmena `switch` with post-activation probes | Stateless re-provision (`nixos-anywhere` / `disko`) or reboot to previous generation |
+| **Storage & State** | Persistent ZFS/Btrfs with snapshots and off-site backups (PITR/Restic) | Impermanent root (`tmpfs`) + aggressive `nix.gc` |
 
-Their non-critical README: secrets are need-to-have; add your key on a PR; someone who already has access runs `updatekeys`. That is the onboarding ritual. Not a Slack DM of `key.txt`.
+> [!IMPORTANT]
+> If a host must be healthy for you to **build, sign, or reach** other hosts during an incident (your VPN gateway, DNS resolver, SSH bastion, or binary cache), it belongs in the **Critical** hive—even if its CPU load is tiny.
 
-## Worked examples
+## Implementing Tiered Hives in Colmena and Flakes
 
-### Case 1: Tags on the existing hive
-
-Save as `flake.nix`:
+Colmena natively supports grouping hosts with `deployment.tags` and assigning independent `nixpkgs` inputs per node via `meta.nodeNixpkgs`. This lets you manage both tiers from a single `flake.nix` while enforcing different update cadences and deployment commands.
 
 ```nix
 # flake.nix
 {
-  description = "Desk hive with core vs apps";
+  inputs = {
+    nixpkgs-stable.url = "github:NixOS/nixpkgs/nixos-25.11";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    colmena.url = "github:zhaofengli/colmena";
+  };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  outputs = { self, nixpkgs-stable, nixpkgs-unstable, colmena }:
+    let
+      mkNodePkgs = input: system: import input { inherit system; };
+    in
+    {
+      colmenaHive = colmena.lib.makeHive {
+        meta = {
+          nixpkgs = mkNodePkgs nixpkgs-stable "x86_64-linux";
+          nodeNixpkgs = {
+            runner01 = mkNodePkgs nixpkgs-unstable "x86_64-linux";
+            runner02 = mkNodePkgs nixpkgs-unstable "x86_64-linux";
+          };
+        };
 
-  outputs = { self, nixpkgs }: {
-    colmena = {
-      meta.nixpkgs = import nixpkgs { system = "x86_64-linux"; };
+        defaults = {
+          imports = [ ./modules/common.nix ];
+        };
 
-      defaults = { ... }: {
-        system.stateVersion = "26.05";
-        deployment.targetUser = "root";
-        imports = [ ./modules/users-from-keys.nix ];
-      };
+        # --- Critical Hive ---
+        bastion01 = {
+          deployment = {
+            targetHost = "bastion01.internal";
+            tags = [ "critical" "edge" ];
+          };
+          imports = [ ./hosts/bastion01/default.nix ];
+        };
 
-      gw-01 = {
-        deployment.targetHost = "203.0.113.10";
-        deployment.tags = [ "core" "edge" ];
-        imports = [ ./hosts/gw-01.nix ];
-      };
-      db-01 = {
-        deployment.targetHost = "203.0.113.21";
-        deployment.tags = [ "core" "db" ];
-        imports = [ ./hosts/db-01.nix ];
-      };
-      ops-01 = {
-        deployment.targetHost = "203.0.113.30";
-        deployment.tags = [ "core" "ops" ];
-        imports = [ ./hosts/ops-01.nix ];
-      };
-      app-01 = {
-        deployment.targetHost = "203.0.113.11";
-        deployment.tags = [ "apps" ];
-        imports = [ ./hosts/app-01.nix ];
-      };
-      app-02 = {
-        deployment.targetHost = "203.0.113.12";
-        deployment.tags = [ "apps" ];
-        imports = [ ./hosts/app-02.nix ];
+        cache01 = {
+          deployment = {
+            targetHost = "cache01.internal";
+            tags = [ "critical" "cache" ];
+          };
+          imports = [ ./hosts/cache01/default.nix ];
+        };
+
+        # --- Non-Critical Hive ---
+        runner01 = {
+          deployment = {
+            targetHost = "runner01.internal";
+            tags = [ "non-critical" "runners" ];
+          };
+          imports = [ ./hosts/runner01/default.nix ];
+        };
+
+        runner02 = {
+          deployment = {
+            targetHost = "runner02.internal";
+            tags = [ "non-critical" "runners" ];
+          };
+          imports = [ ./hosts/runner02/default.nix ];
+        };
       };
     };
-  };
 }
 ```
 
-```bash
-nix shell nixpkgs#colmena --command colmena eval -E '{ nodes }: builtins.attrNames nodes'
-```
+### Targeted Rollout Workflows
 
-Five names. Apply waves:
+With tags in place, CI pipelines and operators never run an unscoped `colmena apply`:
 
 ```bash
-colmena apply --on @core --dry-run
-colmena apply --on @apps --dry-run
+# Routine CI: update only non-critical workers and runners
+colmena apply --on @non-critical
+
+# Canary check on a single critical node using dry-activate first
+colmena apply --on cache01 dry-activate
+
+# Explicit critical deployment after canary + backup verification
+colmena apply --on @critical --parallel 1
 ```
 
-Never `--on @all` for a kernel bump on `@core`. Apps can fan out. `db-01` stays serial inside `@core` (capstone DR).
+Setting `--parallel 1` on `@critical` ensures that if the first critical host fails activation or fails a post-deploy health check, Colmena halts before touching the remaining critical nodes.
 
-### Case 2: Two sops trees
+## Divergent Operational Policies per Tier
 
-```
-secrets/
-  core/
-    luks.yaml          # recipients: desk-core only
-    restic.yaml
-  apps/
-    db-password.yaml   # recipients: desk-core + app runtime? no — hosts decrypt
-```
+### Health Checks and Automatic Rollback
 
-App hosts decrypt `db-password` with the **host** age key, not alice’s laptop. Alice’s key is for editing the YAML. That is the same split as NixOS/infra: humans in `.sops.yaml`, machines as extra recipients.
+On non-critical workers, a failed `switch` is cheap: you can drain the runner and re-image it in minutes. On critical hosts, a broken network or SSH config can sever management access. Pair critical deployments with:
 
-Save as `modules/sops-core.nix`:
+- **Pre-deploy `nixosTest` gates**: Run an integration VM test in `checks.x86_64-linux` that boots the critical role (e.g., `cache01` with Harmonia + Nginx + WireGuard) and verifies HTTP `200` on `/nix-cache-info` before `colmena apply --on @critical` is permitted.
+- **Canary + Magic Rollback**: If using `deploy-rs` for critical nodes, its `autoRollback = true` and `magicRollback = true` (default) automatically revert the system profile within `confirmTimeout` (default `30s`) if the controller loses SSH connectivity to the target after activation.
 
-```nix
-# modules/sops-core.nix
-{ config, ... }:
-{
-  sops.defaultSopsFile = ../secrets/core/luks.yaml;
-  sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-}
-```
+### Independent Lockfile Promotion
 
-Save as `modules/sops-apps.nix`:
-
-```nix
-# modules/sops-apps.nix
-{
-  sops.defaultSopsFile = ../secrets/apps/db-password.yaml;
-  sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-}
-```
-
-Import `sops-core.nix` only on `@core`. Import `sops-apps.nix` on `@apps` (and `db-01` if the DB password lives there). An app box that can decrypt LUKS material is the wrong blast radius.
-
-### Case 3: Named devShells, not one kitchen sink
-
-NixOS/infra exposes `devShells.builders` (agenix) and `devShells.non-critical-infra` (colmena, sops, ssh-to-age) and `devShells.terraform` (OpenTofu `withPlugins`). Desk:
-
-```nix
-# flake.nix fragment
-{
-  devShells.x86_64-linux.core = pkgs.mkShell {
-    packages = [ pkgs.colmena pkgs.sops pkgs.ssh-to-age ];
-  };
-  devShells.x86_64-linux.apps = pkgs.mkShell {
-    packages = [ pkgs.colmena pkgs.sops ];
-  };
-  devShells.x86_64-linux.tf = pkgs.mkShell {
-    packages = [
-      (pkgs.opentofu.withPlugins (p: [ p.aws p.local ]))
-    ];
-  };
-}
-```
-
-The app team’s direnv is `use flake .#apps`. They do not get the OpenTofu wrapper or core sops files in `$PWD` if those live in another worktree. Need-to-have.
-
-### Case 4: Staging is a host, not a branch of secrets
-
-Their Colmena list includes `staging-hydra.targetHost = "staging-hydra.nixos.org"` **in the non-critical hive**. A hydra change is exercised there before the production hydra input moves.
-
-Desk equivalent:
-
-```nix
-# hosts/staging-app.nix
-{
-  imports = [ ./app-01.nix ];
-  networking.hostName = "staging-app";
-  # acmeCA staging; smaller RAM; same modules
-}
-```
+Using two flake inputs (`nixpkgs-stable` and `nixpkgs-unstable`) allows you to run `nix flake update nixpkgs-unstable` in an automated weekly PR to refresh developer runners and CI agents while holding `nixpkgs-stable` fixed until security advisories or scheduled maintenance windows require a bump:
 
 ```bash
-colmena apply --on staging-app
-curl -sf https://staging.api.desk.internal/healthz
-colmena apply --on @apps
+# Update only the non-critical channel input
+nix flake update nixpkgs-unstable
 ```
 
-Do not “staging” by decrypting prod sops on a laptop and hoping. Same modules, different host, different ACME, different tag.
+## Failure Modes and Anti-Patterns
 
-### Case 5: `colmena.sh` is a one-liner, not a platform
+### Hidden Cross-Tier Dependencies
 
-NixOS/infra’s `non-critical-infra/colmena.sh` is a thin wrapper so humans do not forget `--flake`. Desk:
+A frequent failure mode occurs when a host tagged `non-critical` silently sits in the critical path—for example, a staging reverse proxy that also routes internal ACME DNS-01 challenges, or a build runner that hosts the only copy of an internal Git mirror. Map runtime dependencies explicitly: if any `@critical` service depends on a host at boot or during incident recovery, promote that host to `@critical`.
 
-```bash
-# colmena-apps.sh
-#!/usr/bin/env bash
-set -euo pipefail
-exec nix shell nixpkgs#colmena --command colmena "$@" --on @apps
-```
+### Configuration Drift Between Tiers
 
-```bash
-chmod +x colmena-apps.sh
-./colmena-apps.sh apply --dry-run
-```
+Running `nixpkgs-unstable` on non-critical hosts and `nixpkgs-stable` on critical hosts means module option names or systemd service behaviors can diverge across the two inputs. Avoid sharing complex, version-sensitive service overrides across both `nixpkgs` trees without testing both in `nix flake check`. Keep `modules/common.nix` minimal so it evaluates cleanly against both inputs.
 
-No extra DSL. The wrapper only *restricts* the tag. A wrapper that defaults to `@all` is worse than none.
+### Unbounded `colmena apply` in Operator Muscle Memory
 
-## The trap
-
-The trap is **one sops file for LUKS, restic, and the app DB password**. A contractor who needs `desk-api` then decrypts disk keys. Split trees. Split tags.
-
-The other trap is applying `@core` and `@apps` in one command because “it’s faster.” Core is serial and canary. Apps are tagged.
-
-## The boring rule
-
-- `@core` vs `@apps` (or two flakes). No `@all` for kernels.
-- `secrets/core/` vs `secrets/apps/`. Host age keys decrypt; humans rekey.
-- Staging is a host with the same modules.
-- Named `devShells` per team. Need-to-have sops.
-- A 10-line `colmena-*.sh` that pins the tag is enough.
-
-## Try this
-
-1. Add tags to the capstone hive; `colmena eval` and list `@core` vs `@apps`.
-2. Move a dummy secret into `secrets/apps/` and confirm a `--dry-run` on `@core` does not need it.
-3. Write `colmena-apps.sh`; run `--dry-run`; confirm it refuses to take `--on gw-01` or wrap so that `--on` is ignored.
-4. Add `staging-app` as a sixth host; apply it before `@apps`.
+If an operator runs `colmena apply` without `--on`, Colmena targets **every** node in the hive, bypassing your critical/non-critical boundary. Enforce `--on` in your CI scripts and wrap interactive usage in a `justfile` or shell wrapper that requires an explicit tier argument (`just deploy non-critical` or `just deploy critical <host>`).

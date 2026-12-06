@@ -1,70 +1,118 @@
 # NixCon 2025: Nix infrastructure and build internals
 
-**Goal:** Understand how the Nix project's own infrastructure works and which build-layer experiments from NixCon 2025 are worth tracking.
+Scaling Nix beyond a single workstation exposes two bottlenecks that dominate infrastructure engineering discussions: single-threaded evaluation memory/latency and redundant binary cache storage/transfer. Modern 2025–2026 Nix build infrastructure addresses both by decoupling evaluation into bounded worker processes, streaming builds over multiplexed `ssh-ng://` protocols, and deduplicating store closures at the chunk or NAR level.
 
-> [!NOTE]
-> Based on the published talk abstracts. Experimental tools below are early-stage; check their repositories before use.
+## Parallel Evaluation with `nix-eval-jobs`
 
-## How a change reaches `/nix/store`
+Traditional `nix flake check` or `nix eval` runs in a single Boehm-GC-managed process. On a monorepo containing 50 NixOS hosts and custom package overlays, that single process can easily consume 16+ GiB of RAM and block CI pipelines for minutes before a single build starts.
 
-"How NixOS is built: from Pull Request to your /nix/store" follows a nixpkgs change through every CI system, how they are defined in the codebases, and the security implications of each step. Pair it with [How a release is built](02-how-a-release-is-built.md).
+`nix-eval-jobs` solves this by spawning a pool of worker processes that evaluate flake attributes in parallel and emit newline-delimited JSON containing each job's `drvPath`, `outputs`, and `system`. Each worker restarts automatically when its heap crosses `--max-memory-size`, bounding peak memory usage.
 
-```text
- PR in nixpkgs -> CI checks -> merge -> Hydra evaluates -> builders build
-      -> outputs signed and uploaded -> cache.nixos.org -> your substituter
+```bash
+# Evaluate all x86_64-linux packages in a flake using 4 workers, capped at 4 GiB each
+nix run nixpkgs#nix-eval-jobs -- \
+  --flake .#packages.x86_64-linux \
+  --workers 4 \
+  --max-memory-size 4096 \
+  --gc-roots-dir /tmp/eval-gc-roots \
+  | jq -c '{attr, drvPath, error}'
 ```
 
-## cache.nixos.org
+Passing `--gc-roots-dir` is essential in CI: without rooted `.drv` paths, a concurrent `nix-collect-garbage` run can delete freshly evaluated derivations before the build stage picks them up.
 
-The fireside chat "The Nix Binary Cache and AWS" described:
-- The cache handles thousands of requests per second, nearly **6 billion requests per month**.
-- AWS and the Nix Foundation have a partnership that keeps it available.
-- Its **simple ("dumb") design is deliberate**: static objects keyed by store path hash. That is why it scales and why you can run your own.
+> [!IMPORTANT]
+> `nix-eval-jobs` evaluates each top-level attribute independently. If your flake exports a nested attribute set (such as `nixosConfigurations`), expose a flat `hydraJobs` or `checks` output so `nix-eval-jobs` can parallelize across every host rather than serializing inside one attribute.
 
-Related talks:
+## Store Protocol and Remote Build Internals
 
-| Talk | Idea |
-|------|------|
-| Building a Nix Binary Cache for Fun and Profit | Lessons from implementing a cache server from scratch |
-| Styx | Deduplicates a Nix store on disk and on the wire, adds differential compression and on-demand fetching, aimed at faster NixOS updates with less disk |
-| Share your daemons with your peers | Forwarding a remote Nix daemon over **P2P** instead of `ssh-ng`, which is the only built-in active remote store |
+When Nix offloads a derivation to a remote machine, it uses the `ssh-ng://` daemon protocol (superseding legacy `ssh://`). Understanding its wire flow explains why certain build farm configurations stall:
 
-See [Binary caches](../10-cicd/01-binary-caches.md) for running your own cache.
+1. **Query Missing Paths**: The client sends the `.drv` closure and queries which input and output store paths already exist on the remote builder.
+2. **Input Substitution vs Upload**: If `builders-use-substitutes = true` is set on the client, the remote builder fetches cached inputs directly from `cache.nixos.org` or your internal cache. Otherwise, the client serializes and uploads every missing input NAR over SSH.
+3. **Sandbox Execution**: The remote `nix-daemon` builds the `.drv` inside a Linux mount/network/PID/user namespace sandbox.
+4. **Output Retrieval**: The client pulls the resulting output paths back over SSH (unless the builder pushes directly to a shared binary cache).
 
-## Hydra, rewritten
+Configure a NixOS build farm client with explicit `supportedFeatures` and `speedFactor` so Nix schedules heavy jobs (such as kernels or `nixosTests`) onto capable hosts:
 
-Simon Hauser's talk covers the rewrite of the Hydra **Queue Runner** in Rust.
+```nix
+{
+  nix.distributedBuilds = true;
+  nix.settings = {
+    builders-use-substitutes = true;
+    max-jobs = 0; # Force offloading on thin CI orchestrators
+  };
 
-| Before | After |
-|--------|-------|
-| SSH to builders; talks directly to the running Nix daemon | **gRPC** protocol |
-| Hard limit on connected builders | Substantially more concurrent machines |
-| Limited tracing | Comprehensive tracing |
-| One scheduling view | A separate queue per platform; builder utilisation monitoring informs scheduling |
+  nix.buildMachines = [
+    {
+      hostName = "build01.internal";
+      protocol = "ssh-ng";
+      sshUser = "nix-builder";
+      sshKey = "/run/keys/builder-ssh-key";
+      system = "x86_64-linux";
+      maxJobs = 32;
+      speedFactor = 4;
+      supportedFeatures = [ "nixos-test" "benchmark" "big-parallel" "kvm" ];
+    }
+    {
+      hostName = "arm01.internal";
+      protocol = "ssh-ng";
+      sshUser = "nix-builder";
+      sshKey = "/run/keys/builder-ssh-key";
+      system = "aarch64-linux";
+      maxJobs = 16;
+      speedFactor = 2;
+      supportedFeatures = [ "nixos-test" "big-parallel" "kvm" ];
+    }
+  ];
+}
+```
 
-Components named in the talk: evaluator, Queue Runner, PostgreSQL, hydra-notify, hydra-web.
+## Binary Cache Architectures: Harmonia, Attic, and S3
 
-## Sandboxing and the Nix library
+A binary cache stores two object types: `.narinfo` metadata files (containing the store path, NAR hash, compression type, references, and Ed25519 signature) and compressed `.nar` archives.
 
-John Ericson's **DerivationBuilder** work extracts the sandboxing logic from the build scheduler into its own component with a simple FFI interface, so other programs (not only Nix) can build derivations in the same sandbox. Why it matters: sandbox mistakes are silent until the wrong derivation arrives.
+```text
+Client (nix build)
+   │
+   ├─► GET /<hash>.narinfo ──► Verify Ed25519 signature (trusted-public-keys)
+   │
+   └─► GET /nar/<narhash>.nar.zst ──► Stream, decompress, hash-verify into /nix/store
+```
 
-## Evaluation and build speed
+Three cache architectures dominate 2025–2026 deployments:
 
-| Talk | Result |
-|------|--------|
-| Embarrassingly parallel evaluations | 300+ packages evaluated for a Bazel monorepo: **5 minutes down to 5 seconds** using several eval caches, flakes, hand-crafted store paths and parallel evaluation; two PRs to Nix |
-| Nix Ninja | Uses the experimental **dynamic derivations** to build at compilation-unit granularity from ninja files (CMake, meson). Can compile CppNix, still early |
-| garn | Define derivations in TypeScript; v2 aims to use Nix only to build `.drv` files |
+- **Direct Store Serving (`harmonia`)**: Written in Rust, `harmonia` serves `/nix/store` directly over HTTP without copying or duplicating NARs to disk. It signs `.narinfo` responses on the fly and streams `zstd`-compressed NARs with minimal RAM overhead—ideal for LAN build servers and ephemeral CI caches.
+- **Chunk-Deduplicated Cache (`attic`)**: `attic` splits NARs using Content-Defined Chunking (FastCDC) before storing chunks in S3-compatible object storage. When a flake bump rebuilds a large derivation with 90% unchanged files, `attic` stores and transfers only the modified chunks.
+- **Direct S3 (`s3://`)**: Zero-server option using Nix's native S3 store URI (`s3://my-cache?region=us-east-1&compression=zstd&secret-key=/run/keys/cache.pem`). Simple to operate, though it lacks chunk deduplication and incurs higher PUT/GET request counts on small derivations.
 
-> [!TIP]
-> For your own fleet, the cheap lessons are: cache evaluation results, split independent evaluations, and avoid import-from-derivation in hot paths. See [Build optimization tuning](../13-platform-engineering/04-build-optimization-tuning.md).
+Verify cache signing and substitution end-to-end before pointing production hosts at a new cache:
 
-## Formatting
+```bash
+# Generate an Ed25519 cache keypair
+nix key generate-secret --key-name internal-cache-1 > /tmp/cache-priv-key.pem
+nix key convert-secret-to-public < /tmp/cache-priv-key.pem
 
-"The bikes have been shed" tells how **nixfmt** became official: Nix had no formatter for 15 years, the standardisation RFC took **3 years, 50 meetings and 600 comments**, and about 40k Nix files with 15k monthly commits were reformatted. Run `nixfmt` in CI so formatting never appears in review.
+# Push a closure to a local/S3 cache and verify signature readability
+nix copy --to 's3://my-nix-cache?compression=zstd&secret-key=/tmp/cache-priv-key.pem' ./result
+nix store verify --store 'https://cache.internal.example' --sigs-needed 1 ./result
+```
 
-## Ports and research
+## Cross-Compilation vs Native Builders vs `binfmt`
 
-- **NixOS on LoongArch64:** state of the ecosystem and issues met porting nixpkgs/NixOS.
-- **Graph2Diff for nixpkgs (thesis progress report):** harvest failure/fix PR pairs plus ASTs and build logs, train a graph neural network to propose edits; chosen over LLM repair partly for cost at nixpkgs scale.
-- **Deterministic logos with Nix:** generate logo SVGs as fixed-output derivations; lesson: expose **overlays and NixOS modules** rather than making consumers hack flake outputs.
+Building `aarch64-linux` images from `x86_64-linux` CI runners offers three paths with sharp performance and reliability tradeoffs:
+
+1. **Native `aarch64-linux` Remote Builders**: Fastest and most reliable; zero emulation bugs.
+2. **Cross-Compilation (`pkgsCross.aarch64-multiplatform`)**: Fast on `x86_64` CPUs, but requires upstream packages to separate `buildInputs` from `nativeBuildInputs` cleanly; some language ecosystems fail to cross-compile.
+3. **QEMU User-Mode Emulation (`boot.binfmt.emulatedSystems = [ "aarch64-linux" ];`)**: Convenient for small shell/config derivations, but 10x–30x slower for C++/Rust/Go builds and prone to `qemu-user` multithreading hangs.
+
+> [!WARNING]
+> Never rely on `binfmt` QEMU emulation for heavy compilation in production CI. Use native ARM64 builders (or cloud spot instances) for `aarch64-linux` closures, and reserve `binfmt` for lightweight image assembly or occasional local testing.
+
+## Failure Modes in Build Infrastructure
+
+| Failure Mode | Symptom | Root Cause & Fix |
+| :--- | :--- | :--- |
+| **`narinfo` signature rejected** | `error: path '...' is not signed by any of the trusted keys` | Client's `trusted-public-keys` lacks the cache's public key, or the key name prefix (`cache-1:...`) mismatches the `.narinfo` `Sig:` header. |
+| **Remote build hangs before compiling** | `copying 4500 paths to 'ssh-ng://...'` saturates WAN link. | `builders-use-substitutes` is `false` (default in some setups); set `nix.settings.builders-use-substitutes = true;` on the client. |
+| **`auto-optimise-store` slows builds** | High disk I/O and lock contention during parallel CI builds. | Hardlinking every identical file across thousands of store paths contends on filesystem locks; run `nix store optimise` on a scheduled timer instead of inline during builds. |
+| **Local overlay store permission errors** | Build failures when layering ephemeral CI builds over a read-only `/nix/store`. | Ensure the kernel supports `overlayfs` inside user namespaces or run `nix-daemon` with `local-overlay-store` properly mounted on an `xfs`/`ext4` upperdir (not `tmpfs` without `xattr`). |

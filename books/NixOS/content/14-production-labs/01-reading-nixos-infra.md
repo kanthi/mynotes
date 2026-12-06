@@ -4,177 +4,145 @@ title: Reading NixOS.org Infra as a Pattern Source
 
 # Reading NixOS.org Infra as a Pattern Source
 
-The public tree at `github:NixOS/infra` is how the NixOS project runs hydra, ofborg, builders, DNS, and terraform. The boring default is: **steal the *shapes* (keys file, host factory, critical/non-critical split, restricted builder SSH, channel table) and re-express them on the desk fleet — do not clone the repo and do not deploy their hosts**.
+The official `NixOS/infra` repository manages the real-world infrastructure behind `nixos.org`: Hydra build coordinators, build farm agents, `cache.nixos.org` ingress and monitoring, GitHub self-hosted runners, channel promotion pipelines, and community services. Rather than treating it as a template to copy verbatim, reading `NixOS/infra` as a **pattern source** reveals how experienced NixOS maintainers structure multi-host fleets, separate provisioning from configuration, and keep operational complexity bounded as node counts grow.
 
-This part is labs. The capstone already has five desk roles. Here we add the org-scale habits that tree actually uses in 2026.
+## Anatomy of a Production Infra Repository
 
-## Mental model
+Large NixOS infrastructure repositories converge on a predictable top-level layout that separates **topology**, **roles**, **shared baselines**, and **cloud provisioning**:
 
-| Path in NixOS/infra | What it is | Desk equivalent |
-|---|---|---|
-| `flake.nix` | Live contract: 26.05-small, `follows`, extra substituter | One lock, one cache |
-| `keys.nix` | People and machines as SSH/age groups | `keys.nix` for desk-ops |
-| `builders/` | `mkNixOS` factory + common modules | `lib/mkHost.nix` |
-| `non-critical-infra/` | Separate Colmena hive + sops | `hive-apps` vs `hive-core` |
-| `channels.nix` | Hydra job → channel name + status | Attic/Cachix “tested” attr |
-| `terraform/` | OpenTofu `withPlugins` for the cloud envelope | IaC chapters, same wrapper |
-| `checks/` | Group host toplevels by arch for CI | `checks.x86_64-linux.hosts` |
-| `docs/inventory.md` | **Stale** (NixOps, Packet, DataDog) | Do not copy; flake wins |
-
-The README still says “managed using NixOps.” The flake says Colmena, Disko, sops-nix, agenix, nix-darwin 26.05, OpenTofu. **Trust the flake.** Inventory docs rot; `flake.lock` does not.
-
-They use **flake-parts**. We do not. The factory is a function in `flake.nix`. Same hosts, no extra DSL.
-
-They pin `https://channels.nixos.org/nixos-26.05-small/nixexprs.tar.zst` (the *small* channel). The desk default stays `github:NixOS/nixpkgs/nixos-26.05` unless you have measured that you only need the small jobset.
-
-```
-NixOS/infra (read)
-    keys, factory, split hives, restricted SSH, channel table
-         │  rewrite
-         ▼
-desk flake (write)  —  26.05, Colmena, sops, Disko
+```text
+infra/
+├── flake.nix                  # Pins nixpkgs, colmena/deploy-rs, disko, sops-nix/agenix
+├── flake.lock
+├── hosts/                     # Per-machine hardware, IPs, disk layouts, and role imports
+│   ├── build01/
+│   │   ├── default.nix
+│   │   └── hardware-configuration.nix
+│   └── hydra01/
+│       └── default.nix
+├── modules/                   # Reusable cross-cutting NixOS modules
+│   ├── common.nix             # Baseline SSH, Nix settings, firewall, telemetry
+│   ├── users.nix              # Operator keys and group definitions
+│   └── monitoring.nix         # Prometheus exporters and alert rules
+├── roles/                     # Composable host personas
+│   ├── builder.nix
+│   ├── cache-proxy.nix
+│   └── ci-runner.nix
+├── secrets/                   # Encrypted age/sops blobs (never plaintext)
+└── terraform/                 # OpenTofu/Terraform for DNS, VMs, buckets, IAM
 ```
 
-## Worked examples
+Three structural principles make this layout scale:
 
-### Case 1: Map the live flake, ignore the stale README
+1. **Hosts declare *what* they are, not *how* services work**: A file under `hosts/<name>/default.nix` should rarely exceed 50–100 lines. It sets `networking.hostName`, imports hardware/disko configs, declares its static/mesh addressing, and imports one or two `roles/*.nix` modules.
+2. **Roles compose modules, not other hosts**: A role (`roles/builder.nix`) enables specific services, tunes kernel `sysctl` parameters, and opens only the firewall ports required for that persona.
+3. **Flake inputs are the single dependency graph**: Tooling (`colmena`, `sops-nix`, `agenix`, `disko`, `nixpkgs`) is pinned in `flake.lock` so every operator and CI job evaluates the exact same module definitions.
 
-On a throwaway clone (read-only; you will not `colmena apply`):
+## Core Architectural Patterns to Extract
 
-```bash
-git clone --depth 1 https://github.com/NixOS/infra.git /tmp/nixos-infra
-cd /tmp/nixos-infra
-rg -n 'nixos-26.05|colmena|nixops|disko|sops' flake.nix README.md | head
-```
+### 1. The Shared Baseline Module (`modules/common.nix`)
 
-Output (shape):
-
-```
-flake.nix:    nixpkgs.url = "https://channels.nixos.org/nixos-26.05-small/nixexprs.tar.zst";
-flake.nix:    colmena = { url = "github:zhaofengli/colmena"; ...
-flake.nix:    disko = { url = "github:nix-community/disko"; ...
-flake.nix:    sops-nix = { url = "github:Mic92/sops-nix"; ...
-README.md:All the hosts are currently managed using NixOps.
-```
-
-README lost. Flake won. That is the first lab skill: **the deploy tool is the flake output, not the first paragraph of the README**.
-
-```bash
-nix flake metadata --json 2>/dev/null | jq -r '.locks.nodes.nixpkgs.original.url // .locks.nodes.nixpkgs.locked.rev' | head
-```
-
-You should see a 26.05-small tarball or its `narHash`, not `nixpkgs-unstable` as the default OS pin. Unstable is a **second** input (`nixpkgs-unstable`) for tools that need it.
-
-### Case 2: Extra substituter on the flake, daemon still needs the key
-
-They set:
+Every host in a fleet—from a tiny DNS forwarder to a 128-core builder—shares a baseline configuration. Extracting this into `modules/common.nix` guarantees uniform security posture and observability:
 
 ```nix
-# flake.nix fragment — pattern only
+# modules/common.nix
+{ lib, pkgs, ... }:
+
 {
-  nixConfig.extra-substituters = [ "https://nixos-infra-dev.cachix.org" ];
-  nixConfig.extra-trusted-public-keys = [
-    "nixos-infra-dev.cachix.org-1:OvwhqPPs81cInrtRAX0K7dG6lw8wXcQEX4xyp4AnSXw="
-  ];
-}
-```
-
-`nixConfig` in a flake is a **hint**. Untrusted users need `accept-flake-config` or the same keys in `/etc/nix/nix.conf`. The desk already puts the team cache in `nix.settings`. Do not copy their Cachix name onto the desk fleet; copy the *habit*: one extra cache, key next to URL, never a signing secret in `nixConfig`.
-
-### Case 3: `follows` is how a 20-input flake stays on one nixpkgs
-
-Their `colmena`, `disko`, `sops-nix`, `srvos`, `agenix` all `inputs.nixpkgs.follows = "nixpkgs"`. Darwin follows `nixpkgs-darwin`. That is the same `follows` rule as the tooling-flake chapter, at org scale.
-
-```bash
-# in the clone
-rg 'follows = "nixpkgs"' flake.nix | wc -l
-```
-
-A two-digit count is success. An input that does **not** follow is a second stdenv. Hunt those on purpose (hydra, ofborg) — they are the exceptions, documented by existing.
-
-### Case 4: Desk flake that *looks* like infra without flake-parts
-
-Save as `flake.nix`:
-
-```nix
-# flake.nix
-{
-  description = "Desk fleet — shapes from NixOS/infra, not their hosts";
-
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    disko.url = "github:nix-community/disko";
-    disko.inputs.nixpkgs.follows = "nixpkgs";
-    sops-nix.url = "github:Mic92/sops-nix";
-    sops-nix.inputs.nixpkgs.follows = "nixpkgs";
+  nix = {
+    settings = {
+      experimental-features = [ "nix-command" "flakes" ];
+      auto-optimise-store = true;
+      trusted-users = [ "root" "@wheel" ];
+      min-free = 10 * 1024 * 1024 * 1024; # 10 GiB
+      max-free = 30 * 1024 * 1024 * 1024; # 30 GiB
+    };
+    gc = {
+      automatic = true;
+      dates = "daily";
+      options = "--delete-older-than 14d";
+    };
   };
 
-  outputs = { self, nixpkgs, disko, sops-nix }:
-    let
-      mkHost = name: extraModules:
-        nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          modules = [
-            { networking.hostName = name; system.stateVersion = "26.05"; }
-            disko.nixosModules.disko
-            sops-nix.nixosModules.sops
-          ] ++ extraModules;
-        };
-    in
-    {
-      nixosConfigurations = {
-        gw-01  = mkHost "gw-01"  [ ./hosts/gw-01.nix ];
-        app-01 = mkHost "app-01" [ ./hosts/app-01.nix ];
-        ops-01 = mkHost "ops-01" [ ./hosts/ops-01.nix ];
-      };
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "prohibit-password";
     };
+  };
+
+  services.prometheus.exporters.node = {
+    enable = true;
+    enabledCollectors = [ "systemd" ];
+  };
+
+  networking.firewall.enable = true;
 }
 ```
 
-`mkHost` is their `mkNixOS` without flake-parts. Three hosts are enough for the labs in this part. Capstone still has five.
+> [!TIP]
+> Keep `modules/common.nix` strictly additive and conservative. Any setting placed here applies to every host in the fleet, so avoid opinionated storage or network-interface assumptions that break heterogeneous hardware.
 
-```bash
-nix flake show
+### 2. Centralized Inventory and Cross-Host References
+
+In ad-hoc setups, Prometheus scrape targets, WireGuard peers, and `/etc/hosts` entries are duplicated by hand across multiple files. Production NixOS repos replace duplication with a centralized inventory attribute set (or read `nodes.<name>.config` inside Colmena/NixOS evaluations):
+
+```nix
+# lib/inventory.nix
+{
+  hosts = {
+    hydra01 = {
+      ipv4 = "10.20.0.10";
+      wgPubkey = "wg-pubkey-hydra01...";
+      tags = [ "critical" "hydra" ];
+      metricsPort = 9100;
+    };
+    build01 = {
+      ipv4 = "10.20.0.21";
+      wgPubkey = "wg-pubkey-build01...";
+      tags = [ "non-critical" "builder" ];
+      metricsPort = 9100;
+    };
+  };
+}
 ```
 
-```
-nixosConfigurations
-├──── app-01
-├──── gw-01
-└──── ops-01
-```
+Prometheus scrape configs, firewall allowlists, and `ssh_known_hosts` then iterate over `lib.attrValues inventory.hosts`, eliminating stale IPs when a node is replaced.
 
-### Case 5: What we will not copy
+### 3. Clean Separation Between OpenTofu/Terraform and NixOS
 
-| NixOS/infra | Why not on the desk |
-|---|---|
-| Hydra of all of nixpkgs | A queue-runner for the world. Desk CI is `nix flake check`. |
-| ofborg eval fleet | GitHub PR eval for nixpkgs. Not your app. |
-| `srvos` as a required input | Fine later; not the first module. |
-| flake-parts | Extra DSL. A function is enough. |
-| Their `keys.nix` values | Public SSH keys of *their* operators. Never paste into yours. |
-| `isoImage.contents` of `key.txt` | Private keys stay off git. |
-| NixOps | The README; not the flake. |
+Provisioning tools (OpenTofu/Terraform) manage external state: DNS records, cloud instances, VPCs, S3 buckets, and IAM roles. NixOS manages everything *inside* the OS.
 
-Open `keys.nix` in the clone, **look at the shape** (`ssh.users`, `ssh.groups`, `ssh.machines`, `age.recipients`), then close it. Next chapter you write *your* keys.
+Avoid tight, impure coupling where `nix build` shells out to `terraform output` at evaluation time. Instead:
 
-## The trap
+- Have OpenTofu export non-secret topology (IPs, bucket names, instance IDs) to a committed `terraform/outputs.json` file or generate a static `.nix` data file during provisioning.
+- Pass secrets via `sops-nix` or `agenix`, encrypted to the host's SSH/age public key, rather than embedding cloud outputs into `/nix/store`.
 
-The trap is **`git clone` + `colmena apply` against `staging-hydra.nixos.org`**. That hive is not yours. Read-only clone. Rewrite patterns into the desk flake.
+### 4. Tag-Based Deployment Partitioning
 
-The other trap is treating `docs/inventory.md` as current. Packet.net, NixOps, and DataDog in that file are archaeology. The flake and `non-critical-infra/` are the live map.
+Using Colmena's `deployment.tags` (covered further in [Critical vs Non-Critical Hives](03-critical-vs-noncritical.md)), `NixOS/infra`-style repos separate stateful control-plane hosts from stateless workers so routine updates never risk core infrastructure.
 
-## The boring rule
+## Adapting Patterns Without Over-Engineering
 
-- Flake is the contract. README and inventory can lie.
-- Steal shapes: keys file, host factory, hive split, restricted builder SSH, channel table.
-- Do not steal hosts, secrets, flake-parts, or Hydra-for-nixpkgs.
-- `follows` on every input that can. Extra substituter + key, never a signing secret.
-- Desk pin stays `nixos-26.05` unless you have a reason for `-small`.
+Not every team operates at `nixos.org` scale. Use the following filter when deciding what to adopt:
 
-## Try this
+| Pattern in `NixOS/infra` | Adopt for 3–20 Node Fleet? | Why / Alternative |
+| :--- | :--- | :--- |
+| Shared `common.nix` + `roles/` | **Yes** | Prevents configuration drift immediately |
+| Centralized operator key registry | **Yes** | Essential for clean onboarding/offboarding |
+| `agenix` / `sops-nix` per-host secrets | **Yes** | Keeps secrets out of world-readable `/nix/store` |
+| Dedicated restricted SSH builders | **Yes** | Prevents builder compromise from becoming root |
+| Multi-CDN Fastly + S3 cache plumbing | **No** | Use a single Harmonia or Attic instance until egress demands a CDN |
+| Custom bare-metal PXE/Equinix automation | **No** | Use `nixos-anywhere` + `disko` until fleet size justifies netboot infra |
 
-1. Clone NixOS/infra at depth 1. Diff `README.md` vs `flake.nix` for the deploy tool.
-2. Count `follows = "nixpkgs"` in `flake.nix`.
-3. `rg NixOps` the repo; note which files still say it.
-4. Write `mkHost` as in Case 4 in a throwaway dir; `nix flake show`. Do not add their Cachix.
+## Failure Modes When Copying Infra Repos
+
+### Importing Hardcoded Upstream Assumptions
+
+Copying a host or monitoring module verbatim often brings in hardcoded domain names, upstream maintainer SSH keys, or specific NVMe device paths (`/dev/nvme0n1p2`). Always audit `users.users`, `services.openssh.authorizedKeys`, `networking.nameservers`, and `nix.settings.trusted-public-keys` before deploying.
+
+### Evaluation Bloat from Unbounded Cross-Node Inspection
+
+When Colmena or a flake evaluates all `nixosConfigurations` together, having every host's `prometheus` config inspect `nodes.<other>.config` across 50+ hosts forces Nix to evaluate the entire fleet even when deploying a single node. Keep cross-node references lightweight by reading a plain `inventory.nix` metadata file rather than evaluating full `config` trees of sibling machines.

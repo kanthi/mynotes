@@ -4,171 +4,195 @@ title: Hardened Networking and WireGuard Mesh
 
 # Hardened Networking and WireGuard Mesh
 
-Public IPs should not see Postgres. The boring default is: **WireGuard mesh `10.100.0.0/24`, keys via sops on `/run/secrets`, nftables so `5432` exists only on `wg0`**.
+Production NixOS fleets should never expose internal RPCs, database ports, Prometheus exporters, or SSH administrative endpoints on public or shared-datacenter interfaces. Declarative `systemd-networkd` paired with `nftables` default-drop rules and an encrypted WireGuard mesh establishes a zero-trust transport layer where every inter-node packet is cryptographically authenticated.
 
-## Mental model
+## `systemd-networkd` and Deterministic Interface Naming
 
-| Node | `wg0` |
-|---|---|
-| `gw-01` | `10.100.0.1` |
-| `app-01` / `app-02` | `10.100.0.11` / `.12` |
-| `db-01` | `10.100.0.21` |
-| `ops-01` | `10.100.0.30` |
-
-Public: UDP **51820** on every peer; TCP **80/443** only on `gw-01`. Everything else: `wg0` or drop.
-
-Private keys never enter `/nix/store`. `privateKeyFile` points at sops.
-
-`persistentKeepalive = 25` keeps NAT mappings alive toward cloud UDP.
-
-## Worked examples
-
-### Case 1: Shared mesh module
-
-Save as `modules/wireguard-mesh.nix`:
+Disable `networking.networkmanager` on servers and use `systemd-networkd` for deterministic, event-driven interface bring-up. Match physical interfaces by MAC address or PCI path via `systemd.network.links` so kernel interface renames never break firewall or routing rules across hardware revisions.
 
 ```nix
-# modules/wireguard-mesh.nix
-{ config, lib, ... }:
-
+# modules/network/base-networkd.nix
+{ ... }:
 {
-  networking.firewall.allowedUDPPorts = [ 51820 ];
+  networking = {
+    useNetworkd = true;
+    useDHCP = false;
+    firewall.enable = false; # Replaced by declarative nftables below
+  };
 
-  networking.wireguard.interfaces.wg0 = {
-    ips = [ config.cluster.nodeIp ];
-    listenPort = 51820;
-    privateKeyFile = config.sops.secrets."wireguard/private".path;
-    peers = [
+  systemd.network.enable = true;
+
+  systemd.network.networks."10-wan" = {
+    matchConfig.Name = "enp1s0";
+    networkConfig = {
+      DHCP = "ipv4";
+      IPv6AcceptRA = true;
+      DNSSEC = "allow-downgrade";
+    };
+    dhcpV4Config.UseDNS = false;
+    linkConfig.RequiredForOnline = "routable";
+  };
+
+  services.resolved = {
+    enable = true;
+    dnssec = "allow-downgrade";
+    fallbackDns = [ "9.9.9.9#dns.quad9.net" "1.1.1.1#cloudflare-dns.com" ];
+  };
+}
+```
+
+## Encrypted WireGuard Mesh via `systemd-networkd`
+
+Configuring WireGuard directly inside `systemd.network.netdevs` and `systemd.network.networks` keeps interface lifecycle synchronized with `systemd-networkd-wait-online.service` and avoids race conditions with services binding to mesh IPs.
+
+Store the node's WireGuard private key outside `/nix/store` using `sops-nix` and grant `systemd-network` read access (`0440`, group `systemd-network`).
+
+```nix
+# modules/network/wireguard-mesh.nix
+{ config, ... }:
+{
+  sops.secrets."wireguard-privkey" = {
+    owner = "systemd-network";
+    group = "systemd-network";
+    mode = "0440";
+  };
+
+  systemd.network.netdevs."20-wg0" = {
+    netdevConfig = {
+      Kind = "wireguard";
+      Name = "wg0";
+      MTUBytes = "1420";
+    };
+    wireguardConfig = {
+      PrivateKeyFile = config.sops.secrets."wireguard-privkey".path;
+      ListenPort = 51820;
+    };
+    wireguardPeers = [
       {
-        publicKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-        allowedIPs = [ "10.100.0.1/32" ];
-        endpoint = "203.0.113.10:51820";
-        persistentKeepalive = 25;
+        # obs-01
+        PublicKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        AllowedIPs = [ "10.100.0.10/32" ];
+        Endpoint = "obs-01.example.net:51820";
+        PersistentKeepalive = 25;
       }
       {
-        publicKey = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
-        allowedIPs = [ "10.100.0.11/32" ];
-        endpoint = "203.0.113.11:51820";
-        persistentKeepalive = 25;
-      }
-      {
-        publicKey = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=";
-        allowedIPs = [ "10.100.0.21/32" ];
-        endpoint = "203.0.113.21:51820";
-        persistentKeepalive = 25;
+        # db-01
+        PublicKey = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
+        AllowedIPs = [ "10.100.0.20/32" ];
+        Endpoint = "db-01.example.net:51820";
+        PersistentKeepalive = 25;
       }
     ];
   };
-}
-```
 
-Replace `AAA…` with real **public** keys. Private keys stay in sops.
-
-Each peer must include **itself** in `ips` and every **other** node in `peers` with `/32` `allowedIPs`. A missing self IP is a silent blackhole. `endpoint` is the **public** UDP address; omit `endpoint` only for peers that only receive (roaming laptop) and then they need `persistentKeepalive` toward a fixed peer.
-
-```nix
-# cluster option (tiny)
-{ lib, ... }:
-{
-  options.cluster.nodeIp = lib.mkOption {
-    type = lib.types.str;
-    description = "This host's wg0 CIDR, e.g. 10.100.0.11/24";
+  systemd.network.networks."20-wg0" = {
+    matchConfig.Name = "wg0";
+    address = [ "10.100.0.11/24" ];
+    networkConfig.IPMasquerade = "no";
+    linkConfig.RequiredForOnline = "no";
   };
 }
 ```
 
-### Case 2: Database host — Postgres only on `wg0`
+> [!TIP]
+> Set `MTUBytes = "1420"` (or `1380` if traversing PPPoE/encapsulated cloud VPCs) on `wg0`. Oversized WireGuard packets trigger silent PMTUD blackholes when ICMP `Fragmentation Needed` is dropped by upstream firewalls.
 
-Save as `hosts/db-01.nix`:
+## Default-Drop `nftables` Firewall with Per-Interface Policy
+
+NixOS's legacy `networking.firewall` uses `iptables-nft` translation rules that can be awkward to scope strictly per interface and protocol family. Native `networking.nftables` evaluates a single atomic ruleset on activation, eliminating transient open windows during reloads.
 
 ```nix
-# hosts/db-01.nix
+# modules/network/nftables-strict.nix
+{ ... }:
 {
-  imports = [
-    ../modules/base-system.nix
-    ../modules/wireguard-mesh.nix
-  ];
-
-  cluster.nodeIp = "10.100.0.21/24";
-
-  networking.firewall = {
+  networking.nftables = {
     enable = true;
-    interfaces.wg0.allowedTCPPorts = [ 5432 ];
-    interfaces.eth0.allowedTCPPorts = [ ];
+    ruleset = ''
+      table inet filter {
+        chain input {
+          type filter hook input priority filter; policy drop;
+
+          # Allow loopback and established/related flows
+          iifname "lo" accept
+          ct state established,related accept
+          ct state invalid drop
+
+          # Essential ICMPv4 / ICMPv6 (PMTUD and Neighbor Discovery)
+          ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 10/second accept
+          ip6 nexthdr ipv6-icmp icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+
+          # Public WAN: allow only WireGuard UDP and HTTPS (if edge node)
+          iifname "enp1s0" udp dport 51820 accept
+
+          # WireGuard mesh: allow SSH, Prometheus scraping, and internal RPCs
+          iifname "wg0" tcp dport { 22, 9100, 9187 } accept
+
+          # Log and drop everything else
+          limit rate 5/minute log prefix "nft-drop-in: "
+          counter drop
+        }
+
+        chain forward {
+          type filter hook forward priority filter; policy drop;
+        }
+
+        chain output {
+          type filter hook output priority filter; policy accept;
+        }
+      }
+    '';
   };
 }
 ```
 
-```bash
-nix eval .#nixosConfigurations.db-01.config.networking.firewall.interfaces.wg0.allowedTCPPorts
-```
+> [!IMPORTANT]
+> Never block ICMPv6 Neighbor Discovery (`nd-neighbor-solicit`, `nd-neighbor-advert`) or `packet-too-big` on `input`. Dropping them breaks IPv6 connectivity and Path MTU Discovery across the entire host.
 
-Output:
+## SSH Hardening and Bastion-Only Access
 
-```
-[ 5432 ]
-```
-
-### Case 3: Gateway — HTTP public, API only over mesh
+Bind `sshd` strictly to the WireGuard mesh IP (never `0.0.0.0`) or enforce FIDO2/SSH-CA authentication on bastions:
 
 ```nix
-# hosts/gw-01.nix fragment
+# modules/base/ssh-ca.nix
+{ ... }:
 {
-  cluster.nodeIp = "10.100.0.1/24";
-  networking.firewall.allowedTCPPorts = [ 80 443 ];
-  networking.firewall.interfaces.wg0.allowedTCPPorts = [ ];
+  services.openssh = {
+    enable = true;
+    listenAddresses = [
+      { addr = "10.100.0.11"; port = 22; }
+    ];
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "prohibit-password";
+      AuthenticationMethods = "publickey";
+      AllowUsers = [ "ops" "deploy" ];
+      X11Forwarding = false;
+    };
+  };
 }
 ```
 
-Caddy binds `0.0.0.0:443`. It **proxies to** `10.100.0.11:8080`, which is not open on the public NIC of `app-01`.
+### Validating the Mesh and Firewall Ruleset
 
-### Case 4: App node does not open 8080 publicly
-
-```nix
-{
-  cluster.nodeIp = "10.100.0.11/24";
-  networking.firewall.interfaces.wg0.allowedTCPPorts = [ 8080 ];
-}
-```
-
-Health checks from Caddy use `10.100.0.11`. A scanner on the cloud IP should not see 8080.
-
-### Case 5: Prove the path
-
-On `ops-01` (once deployed):
+Verify WireGuard handshakes, effective `nftables` counters, and socket bindings after activation:
 
 ```bash
-sudo wg show
-ping -c 1 10.100.0.21
-nc -zv 10.100.0.21 5432
+# Check WireGuard peer handshake timestamps and transfer counters
+sudo wg show wg0
+
+# Verify nftables ruleset is loaded with zero legacy iptables conflicts
+sudo nft list ruleset
+
+# Confirm sshd is bound only to the WireGuard IP
+ss -tlnp | grep :22
 ```
 
-From a laptop **not** on the mesh, `nc` to the public IP port 5432 should fail. That is the test, not a green `wg show` alone.
+## Failure-Mode Analysis
 
-```bash
-sudo wg show wg0 dump
-ip route get 10.100.0.21
-```
-
-Handshake age of minutes is NAT; `persistentKeepalive = 25`. Handshake never: wrong pubkey, UDP 51820 blocked, or `allowedIPs` does not contain that `/32`.
-
-## The trap
-
-The trap is **`privateKey = "…"` in Nix**. World-readable store. `privateKeyFile` + sops. Public keys in git are fine.
-
-The other trap is `allowedIPs = [ "0.0.0.0/0" ]` turning the mesh into a default route. Use `/32` per peer unless you **mean** to route the internet through `gw-01`.
-
-## The boring rule
-
-- Mesh IPs in git. Private keys in sops → `/run/secrets`.
-- `5432` / `8080` on `wg0` only.
-- Public: 80/443 on gateway, UDP 51820 on peers.
-- `/32` `allowedIPs` unless you are building a router.
-- `persistentKeepalive = 25` behind NAT.
-
-## Try this
-
-1. Eval Case 2; confirm `eth0` TCP list is empty.
-2. Generate a keypair with `wg genkey | tee priv | wg pubkey`; put **only** the pubkey in the module.
-3. Two VMs, one peer each; `ping` over `wg0`.
-4. `ss -lntp` on `db-01` — Postgres on `10.100.0.21:5432`, not `0.0.0.0`.
+| Failure Mode | Symptom | Root Cause | Mitigation |
+| :--- | :--- | :--- | :--- |
+| `sshd` fails to start on boot | `Cannot assign requested address` in `journalctl -u sshd` | `sshd` started before `wg0` received `10.100.0.11` | Add `after = [ "sys-subsystem-net-devices-wg0.device" ]` or set `net.ipv4.ip_nonlocal_bind = 1` via sysctl |
+| WireGuard handshake succeeds but large payloads stall | `ping` works, `ssh` or `psql` hangs after initial banner | Path MTU blackhole over encapsulated WAN | Lower `MTUBytes` on `wg0` to `1360` and test with `ping -M do -s 1300 10.100.0.20` |
+| `systemd-networkd` cannot read WireGuard key | `wg0: Could not load private key: Permission denied` | `sops.secrets."wireguard-privkey"` owned by `root:root` `0400` | Set `owner = "systemd-network"; group = "systemd-network"; mode = "0440";` |
+| `nftables` blocks WireGuard peer behind dynamic NAT | Handshake drops after NAT mapping expires | Missing `PersistentKeepalive` or `ct state invalid` dropping asymmetric return | Set `PersistentKeepalive = 25` on peers behind NAT and verify `udp dport 51820 accept` on WAN |

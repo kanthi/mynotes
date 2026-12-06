@@ -4,266 +4,239 @@ title: 'Lab H4: Zero-Touch PXE Netboot and Disko Bare-Metal Provisioning'
 
 # Lab H4: Zero-Touch PXE Netboot and Disko Bare-Metal Provisioning
 
-Clicking through an ISO installer across twenty bare-metal servers or freshly created VMs does not scale. The boring default for zero-touch bare-metal provisioning is: **build a custom NixOS `netbootRamdisk` and iPXE script from your flake, serve DHCP/TFTP/HTTP from a gateway NixOS node running `dnsmasq` and `nginx`, and run an unattended `disko-install` systemd service on boot that formats the target disk and reboots into the installed OS**.
+Manual USB imaging does not scale beyond a handful of servers. A reproducible bare-metal provisioning pipeline combines **NixOS netboot images**, **iPXE over HTTP**, and **Disko** declarative partitioning so any racked server boots from the network, partitions its NVMe drives deterministically, installs the target flake configuration, and reboots into production without interactive input.
 
-## Mental model
+## Building a Custom NixOS Netboot Image
 
-A NixOS configuration importing `netboot-minimal.nix` produces three artifacts in a single derivation (`config.system.build.netboot`):
-
-1. `bzImage` — the Linux kernel
-2. `initrd` — Stage-1 ramdisk containing the squashfs root store (`netbootRamdisk`)
-3. `netboot.ipxe` — the iPXE boot script passing `init=/nix/store/.../init`
-
-When a blank VM or bare-metal server powers on with network boot enabled, `dnsmasq` hands it an IP and chainloads `netboot.ipxe`. The node pulls `bzImage` and `initrd` over HTTP, boots straight into RAM, runs a one-shot `systemd` unit that executes `disko-install` against `/dev/vda`, and powers down or reboots into the freshly formatted disk.
-
-```text
-Blank Target VM (no disk format, PXE first)
-    │
-    ├── 1. DHCP + TFTP chainload  ──►  pxe-gw (10.100.60.1 · dnsmasq)
-    ├── 2. HTTP GET bzImage + initrd ─► pxe-gw (http://10.100.60.1/netboot/)
-    │
-    ▼
-Target boots NixOS Installer in RAM (squashfs store)
-    │
-    ├── 3. systemd unit: auto-provision.service
-    │        ├── disko-install --flake .#target-node --disk main /dev/vda
-    │        └── efibootmgr / reboot into local disk
-    ▼
-Target reboots into installed NixOS 26.05 on /dev/vda (zero prompts)
-```
-
-## Worked examples
-
-### Case 1: Define the target node's Disko layout and OS configuration
-
-First, declare the final NixOS host (`target-01`) that will be installed onto `/dev/vda`.
-
-Save as `hosts/target-01.nix`:
+NixOS includes `installer/netboot/netboot-minimal.nix`, which produces three outputs: a compressed kernel (`bzImage`), a squashfs-backed `initrd` containing the NixOS live environment, and an `netboot.ipxe` script. Customizing this image in your flake lets you embed operator SSH keys, `disko`, and provisioning tools directly into the live RAM disk.
 
 ```nix
-# hosts/target-01.nix
-{ ... }:
+# flake.nix (netboot image excerpt)
 {
-  networking.hostName = "target-01";
-  system.stateVersion = "26.05";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
-  disko.devices.disk.main = {
-    type = "disk";
-    device = "/dev/vda";
-    content = {
-      type = "gpt";
-      partitions = {
-        ESP = {
-          size = "512M";
-          type = "EF00";
-          content = {
-            type = "filesystem";
-            format = "vfat";
-            mountpoint = "/boot";
-            mountOptions = [ "umask=0077" ];
+  outputs = { self, nixpkgs, disko, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = nixpkgs.legacyPackages.${system};
+
+      netbootSystem = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          "${nixpkgs}/nixos/modules/installer/netboot/netboot-minimal.nix"
+          disko.nixosModules.disko
+          ({ ... }: {
+            # Embed SSH key for nixos-anywhere or emergency debugging
+            users.users.root.openssh.authorizedKeys.keys = [
+              "ssh-ed25519 AAAA... provisioning-operator@lab"
+            ];
+            services.openssh = {
+              enable = true;
+              settings.PermitRootLogin = "prohibit-password";
+            };
+            environment.systemPackages = with pkgs; [
+              disko
+              git
+              nvme-cli
+              parted
+            ];
+            # Avoid OOM on 4-8 GiB nodes when squashfs lives in tmpfs
+            systemd.services.sshd.wantedBy = [ "multi-user.target" ];
+          })
+        ];
+      };
+    in
+    {
+      packages.${system}.netboot = pkgs.symlinkJoin {
+        name = "nixos-netboot-bundle";
+        paths = [
+          netbootSystem.config.system.build.netbootRamdisk
+          netbootSystem.config.system.build.kernel
+          netbootSystem.config.system.build.netbootIpxeScript
+        ];
+      };
+    };
+}
+```
+
+Build the netboot bundle:
+
+```bash
+nix build .#netboot -o result-netboot
+ls -lh result-netboot/
+# bzImage  initrd  netboot.ipxe
+```
+
+## Serving iPXE Over DHCP, TFTP, and HTTP
+
+Standard TFTP transfers blocks synchronously and takes minutes—or times out completely—on a 400+ MB NixOS `initrd`. The production pattern uses TFTP only to chainload **iPXE** (`ipxe.efi` for UEFI, `undionly.kpxe` for legacy BIOS), then fetches `bzImage` and `initrd` over **HTTP** at line rate:
+
+```text
+Bare-Metal Node                    Provisioning Server (NixOS)
+      │                                     │
+      ├── 1. DHCP Discover ────────────────▶│ dnsmasq (DHCP + TFTP)
+      │◀─ 2. Offer IP + ipxe.efi ───────────│
+      ├── 3. TFTP fetch ipxe.efi ──────────▶│
+      │                                     │
+      ├── 4. DHCP (iPXE User-Class) ───────▶│ dnsmasq returns http://.../netboot.ipxe
+      ├── 5. HTTP GET bzImage + initrd ────▶│ Caddy / Nginx (:80)
+      │◀─ 6. Stream 400 MB squashfs ────────│
+      └── 7. Boot live NixOS in RAM
+```
+
+Configure `dnsmasq` and `caddy` on the provisioning host:
+
+```nix
+# hosts/pxe-server/default.nix
+{ pkgs, ... }:
+
+let
+  ipxeDir = pkgs.symlinkJoin {
+    name = "ipxe-tftp-root";
+    paths = [
+      (pkgs.runCommand "ipxe-bins" { } ''
+        mkdir -p $out
+        cp ${pkgs.ipxe}/ipxe.efi $out/ipxe.efi
+        cp ${pkgs.ipxe}/undionly.kpxe $out/undionly.kpxe
+      '')
+    ];
+  };
+in
+{
+  services.dnsmasq = {
+    enable = true;
+    settings = {
+      interface = "eth1"; # Dedicated provisioning VLAN
+      bind-interfaces = true;
+      dhcp-range = "10.20.0.100,10.20.0.200,12h";
+
+      enable-tftp = true;
+      tftp-root = "${ipxeDir}";
+
+      # Detect iPXE user-class to avoid an infinite iPXE chainload loop
+      dhcp-match = [
+        "set:ipxe,175"
+        "set:efi-x86_64,option:client-arch,7"
+        "set:efi-x86_64,option:client-arch,9"
+      ];
+
+      dhcp-boot = [
+        "tag:!ipxe,tag:efi-x86_64,ipxe.efi"
+        "tag:!ipxe,tag:!efi-x86_64,undionly.kpxe"
+        "tag:ipxe,http://10.20.0.1/netboot/netboot.ipxe"
+      ];
+    };
+  };
+
+  services.caddy = {
+    enable = true;
+    virtualHosts."http://10.20.0.1" = {
+      extraConfig = ''
+        handle_path /netboot/* {
+          root * /var/lib/netboot
+          file_server
+        }
+      '';
+    };
+  };
+
+  networking.firewall = {
+    allowedTCPPorts = [ 80 ];
+    allowedUDPPorts = [ 67 69 ]; # DHCP + TFTP
+  };
+}
+```
+
+Copy `result-netboot/*` into `/var/lib/netboot/` and update `netboot.ipxe` so its `kernel` and `initrd` URLs point to `http://10.20.0.1/netboot/bzImage` and `http://10.20.0.1/netboot/initrd`.
+
+## Declarative Disk Partitioning with Disko
+
+`disko` turns disk layouts into a Nix module that both formats the drive during installation and generates `fileSystems.*` entries for the installed NixOS configuration. Always bind to `/dev/disk/by-id/...` (or `/dev/disk/by-path/...` for identical chassis slots) rather than `/dev/nvme0n1`, because kernel NVMe enumeration order can change across reboots.
+
+```nix
+# hosts/baremetal-01/disko.nix
+{ ... }:
+
+{
+  disko.devices = {
+    disk.main = {
+      type = "disk";
+      device = "/dev/disk/by-id/nvme-SAMSUNG_MZQL2960HCJR-00A07_S64GNE0R";
+      content = {
+        type = "gpt";
+        partitions = {
+          ESP = {
+            size = "1G";
+            type = "EF00";
+            content = {
+              type = "filesystem";
+              format = "vfat";
+              mountpoint = "/boot";
+              mountOptions = [ "umask=0077" ];
+            };
           };
-        };
-        root = {
-          size = "100%";
-          content = {
-            type = "filesystem";
-            format = "ext4";
-            mountpoint = "/";
+          luks = {
+            size = "100%";
+            content = {
+              type = "luks";
+              name = "cryptroot";
+              settings.allowDiscards = true;
+              content = {
+                type = "btrfs";
+                extraArgs = [ "-f" ];
+                subvolumes = {
+                  "@root" = {
+                    mountpoint = "/";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                  "@nix" = {
+                    mountpoint = "/nix";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                  "@log" = {
+                    mountpoint = "/var/log";
+                    mountOptions = [ "compress=zstd" "noatime" ];
+                  };
+                };
+              };
+            };
           };
         };
       };
     };
   };
-
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
-
-  services.openssh = {
-    enable = true;
-    settings.PasswordAuthentication = false;
-  };
-  users.users.root.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ops@desk"
-  ];
 }
 ```
 
-### Case 2: Build the custom PXE netboot installer image with embedded closure
+## Zero-Touch Provisioning via `nixos-anywhere`
 
-The netboot image embeds the **entire closure** of `nixosConfigurations.target-01.config.system.build.toplevel` inside its squashfs store so the unattended install needs zero external internet access. To prevent a re-provision loop if the VM leaves PXE first in its boot order, the installer checks a sentinel label before touching `/dev/vda`.
-
-Save as `hosts/netboot-installer.nix`:
-
-```nix
-# hosts/netboot-installer.nix
-{ config, lib, pkgs, modulesPath, targetSystem, flakeSelf, ... }:
-{
-  imports = [
-    "${modulesPath}/installer/netboot/netboot-minimal.nix"
-  ];
-
-  system.stateVersion = "26.05";
-
-  # Embed the target system's full store closure inside the netboot squashfs
-  system.extraDependencies = [
-    targetSystem.config.system.build.toplevel
-    targetSystem.config.system.build.diskoScript
-  ];
-
-  systemd.services.auto-provision = {
-    description = "Zero-Touch Disko Bare-Metal Provisioner";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    path = [
-      pkgs.disko
-      pkgs.nixos-install-tools
-      pkgs.util-linux
-      pkgs.e2fsprogs
-      pkgs.dosfstools
-      pkgs.git
-    ];
-    serviceConfig = {
-      Type = "oneshot";
-      StandardOutput = "journal+console";
-      StandardError = "journal+console";
-    };
-    script = ''
-      set -euo pipefail
-      if blkid | grep -q 'PARTLABEL="disk-main-root"'; then
-        echo "Disk already provisioned (disk-main-root exists); skipping install."
-        exit 0
-      fi
-
-      echo "Running Disko partition & format on /dev/vda..."
-      ${targetSystem.config.system.build.diskoScript}
-
-      echo "Installing target-01 closure from local squashfs store..."
-      nixos-install \
-        --root /mnt \
-        --system ${targetSystem.config.system.build.toplevel} \
-        --no-root-passwd \
-        --no-channel-copy
-
-      sync
-      echo "Provisioning complete. Powering off / rebooting..."
-      systemctl reboot
-    '';
-  };
-}
-```
-
-Notice how `${targetSystem.config.system.build.diskoScript}` and `nixos-install --system ${targetSystem.config.system.build.toplevel}` install directly from the pre-populated squashfs store in RAM—finish time is under 45 seconds.
-
-### Case 3: Wire the PXE Gateway VM (`pxe-gw`) with `dnsmasq` and HTTP netboot assets
-
-In `flake.nix`, combine `bzImage`, `initrd` (`netbootRamdisk`), and `netbootIpxeScript` using `pkgs.symlinkJoin` and serve them from `pxe-gw`:
-
-```nix
-# fragment in flake.nix outputs
-let
-  system = "x86_64-linux";
-  pkgs = nixpkgs.legacyPackages.${system};
-
-  target01 = nixpkgs.lib.nixosSystem {
-    inherit system;
-    modules = [ disko.nixosModules.disko ./hosts/target-01.nix ];
-  };
-
-  netbootNode = nixpkgs.lib.nixosSystem {
-    inherit system;
-    specialArgs = { targetSystem = target01; flakeSelf = self; };
-    modules = [ ./hosts/netboot-installer.nix ];
-  };
-
-  netbootBundle = pkgs.symlinkJoin {
-    name = "netboot-bundle";
-    paths = with netbootNode.config.system.build; [
-      netbootRamdisk
-      kernel
-      netbootIpxeScript
-    ];
-  };
-in
-{
-  packages.${system}.netboot-bundle = netbootBundle;
-}
-```
-
-Configure `hosts/pxe-gw.nix` to serve DHCP/TFTP via `services.dnsmasq` and fast HTTP transfers for the large `initrd` via `services.nginx`:
-
-```nix
-# hosts/pxe-gw.nix
-{ pkgs, netbootBundle, ... }:
-{
-  networking.hostName = "pxe-gw";
-  system.stateVersion = "26.05";
-
-  networking.interfaces.eth1.ipv4.addresses = [
-    { address = "10.100.60.1"; prefixLength = 24; }
-  ];
-
-  services.dnsmasq = {
-    enable = true;
-    settings = {
-      interface = "eth1";
-      bind-interfaces = true;
-      dhcp-range = [ "10.100.60.50,10.100.60.150,12h" ];
-      enable-tftp = true;
-      tftp-root = "${pkgs.ipxe}";
-      # Chainload iPXE over HTTP to avoid slow UDP TFTP for the 800MB initrd
-      dhcp-match = [ "set:ipxe,175" ];
-      dhcp-boot = [
-        "tag:!ipxe,ipxe.efi"
-        "tag:ipxe,http://10.100.60.1/netboot/netboot.ipxe"
-      ];
-    };
-  };
-
-  services.nginx = {
-    enable = true;
-    virtualHosts."10.100.60.1".locations."/netboot/" = {
-      alias = "${netbootBundle}/";
-    };
-  };
-
-  networking.firewall.interfaces.eth1 = {
-    allowedTCPPorts = [ 80 ];
-    allowedUDPPorts = [ 53 67 69 ];
-  };
-}
-```
-
-### Case 4: Verification — boot a blank VM over PXE
-
-Create a blank KVM guest with an unformatted 20 GB `/dev/vda` disk attached to the `10.100.60.0/24` bridge and boot it:
+Once the bare-metal server boots into the netboot RAM disk (or any existing Linux OS with SSH), `nixos-anywhere` executes the entire `disko` partition/format step, copies the pre-built system closure, injects host secrets, and reboots into the installed NixOS system in one command:
 
 ```bash
-qemu-img create -f qcow2 /tmp/target-01.qcow2 20G
-# Boot VM on bridge attached to pxe-gw eth1 with serial console (-nographic)
+# Provision baremetal-01 from a workstation or CI runner
+nix run github:nix-community/nixos-anywhere -- \
+  --flake .#baremetal-01 \
+  --extra-files ./secrets/baremetal-01 \
+  --disk-encryption-keys /tmp/secret.key ./secrets/baremetal-01-luks.key \
+  root@10.20.0.142
 ```
 
-Observe the serial log:
-1. iPXE receives `10.100.60.51` from `dnsmasq` and fetches `http://10.100.60.1/netboot/netboot.ipxe`.
-2. `bzImage` and `initrd` stream over HTTP in 3 seconds and boot the NixOS netboot ramdisk.
-3. `auto-provision.service` formats `/dev/vda` via Disko, installs `target-01`'s closure with `nixos-install --no-channel-copy`, and reboots.
-4. On the second boot, the node boots `target-01` from `/dev/vda` and accepts SSH on `ops@desk`.
+If the target server is not running the NixOS netboot image yet (for instance, a cloud/colocation provider's Ubuntu rescue environment), `nixos-anywhere` automatically `kexec`s into a minimal NixOS installer in memory before running `disko`.
 
-## The trap
+> [!TIP]
+> Validate your `disko.nix` layout before wiping real hardware by running `nix run .#nixosConfigurations.baremetal-01.config.system.build.diskoScript` inside a disposable QEMU VM using `disko`'s `--mode zap_create_mount` test harness.
 
-The trap is **serving the 800 MB `initrd` squashfs over raw TFTP instead of chainloading iPXE HTTP**. Standard UDP TFTP uses tiny block sizes and frequently times out or takes 15+ minutes on virtual and physical switches. Always serve `ipxe.efi` via TFTP and fetch `netboot.ipxe`, `bzImage`, and `initrd` over HTTP (`nginx`).
+## Failure Modes and Mitigations
 
-The second trap is **an infinite wipe loop when the BIOS boot order keeps PXE above the local disk**. Without the `blkid | grep -q 'PARTLABEL="disk-main-root"'` guard in `auto-provision.service` (or a MAC-specific iPXE handoff on `pxe-gw`), every reboot re-triggers `diskoScript` and wipes the machine again.
-
-## The boring rule
-
-- Embed `targetSystem.config.system.build.toplevel` and `diskoScript` in `system.extraDependencies` of the netboot image so installs never hit the internet.
-- Chainload iPXE to fetch `bzImage` and `initrd` over HTTP, never raw TFTP.
-- Guard `auto-provision.service` against already-formatted disks (`PARTLABEL="disk-main-root"`).
-- Always pass `--no-root-passwd --no-channel-copy` to `nixos-install` inside automated scripts.
-
-## Try this
-
-1. Build `.#packages.x86_64-linux.netboot-bundle` and inspect `cat result/netboot.ipxe` to see the exact kernel parameters (`init=...`, `initrd=initrd`).
-2. Test the netboot image directly in QEMU without `dnsmasq` first using `qemu-system-x86_64 -kernel result/bzImage -initrd result/initrd -append "$(grep -o 'init=.*' result/netboot.ipxe)"`.
-3. Add a post-install webhook (`curl -X POST http://10.100.60.1/done`) so the gateway switches the host's MAC address to local-disk boot after `nixos-install` succeeds.
+| Failure Mode | Root Cause | Mitigation |
+| :--- | :--- | :--- |
+| **Infinite PXE boot loop after install** | UEFI boot order puts PXE NIC ahead of the newly installed NVMe ESP, or `dnsmasq` keeps serving iPXE to that MAC. | Configure UEFI boot order to try NVMe first (PXE only when unformatted) or statically ignore provisioned MACs in `dnsmasq`. |
+| **Wrong disk wiped by `disko`** | `/dev/nvme0n1` and `/dev/nvme1n1` swap device names between boots. | Reference `/dev/disk/by-id/...` or `/dev/disk/by-path/...` exclusively in `disko.devices.disk.*.device`. |
+| **TFTP transfer stalls or times out** | `dhcp-boot` serves `bzImage`/`initrd` directly over TFTP instead of chainloading iPXE + HTTP. | Verify `dhcp-match = set:ipxe,175` triggers HTTP URLs on the second DHCP request. |
+| **Netboot OOM on low-RAM nodes** | Squashfs `initrd` (~450 MB) plus Nix evaluation exceeds available tmpfs on 2 GiB nodes. | Build the target closure on the provisioning server/CI and copy it over via `nixos-anywhere` rather than evaluating on the netbooted node. |

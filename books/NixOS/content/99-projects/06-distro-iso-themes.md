@@ -4,354 +4,263 @@ title: 'Project 6: Distro ISO and themes'
 
 # Project 6 — Installer ISO with themes (Plymouth / greeter / console)
 
-**Goal:** Produce a **bootable installer ISO** (or live image) for your branded distro using NixOS installer profiles (`isoImage`) and/or `nixos-generators`, with **visible theming**: console colors/fonts, optional Plymouth splash, greeter/wallpaper hooks for a graphical profile, and ISO volume metadata.
-
-| Field | Value |
-|-------|-------|
-| Baseline | Nix **2.34**, NixOS **26.05** |
-| Time | ~3–8 hours (downloads + iteration) |
-| Depends on | Project 5 identity module; the images/generators chapter images helpful |
-| Artifact | `.iso` that boots in QEMU + branding checklist |
-
----
-
-## Why this project exists
-
-A distro people can **boot** beats a distro that only exists as `nixosConfigurations.laptop`. ISO generation connects:
-
-- Module graph (identity + themes + installer profile)
-- Image format (`system.build.isoImage`)
-- Runtime verification (QEMU)
-
-You will also learn why **theme options differ by display manager** and why console branding is the reliable baseline.
-
----
-
-## Prerequisites
-
-- Project 5 green (`myDistro` identity, logo, PRODUCT.md).
-- Disk space: plan for multi‑GB store growth.
-- KVM recommended:
-
-```bash
-ls /dev/kvm && echo "KVM ok"
-```
-
-- Patience: first ISO eval/build is the slowest.
-
----
-
-## Theory / architecture
+A custom NixOS installer ISO combines the standard `installation-cd` module with three visual layers: **early console** (`console.*`), **boot splash** (`boot.plymouth`), and **graphical greeter** (`greetd` + `regreet`, or `sddm` / `gdm`). Because NixOS builds ISO-9660 images deterministically inside a sandbox, every theme asset, font, and initrd DRM driver must be declared explicitly.
 
 ```text
-flake.nix
-  nixosConfigurations.iso
-       │
-       ├─ installer profile (minimal or graphical)
-       ├─ modules/identity.nix     (Project 5)
-       └─ modules/themes.nix       (this project)
-       │
-       ▼
-  config.system.build.isoImage
-       │
-       ▼
-  result/iso/*.iso  →  QEMU / VirtualBox / USB
-```
-
-| Approach | Notes |
-|----------|-------|
-| `modulesPath` installer CD profiles | Classic; well documented |
-| `nixos-generators` `format = "iso"` | Same modules, format abstraction (the images/generators chapter) |
-| Graphical Calamares/GNOME profiles | Heavier; better greeter experiments |
-
-### Theme layers (cheap → expensive)
-
-| Layer | Cost | Reliability in QEMU |
-|-------|------|---------------------|
-| Console font/colors + issue | Low | High |
-| ISO volume label / isoName | Low | High |
-| Plymouth stock theme | Medium | Medium (needs quiet splash path) |
-| Custom Plymouth package | High | Medium |
-| GDM/SDDM logos | Medium | Option names move across pins |
-
-**Lab strategy:** nail console + os-release + volume label first; add Plymouth/greeter after the ISO boots cleanly.
-
----
-
-## Lab tree (extends Project 5)
-
-```text
-my-distro/
-  PRODUCT.md
-  flake.nix
-  flake.lock
-  branding/
-    logo.svg
-    README.md
-  modules/
-    identity.nix
-    themes.nix
-  hosts/
-    lab.nix
-    iso.nix
-  NOTES-ISO.md          # build time, size, QEMU line
+UEFI / BIOS ──▶ systemd-boot / GRUB ──▶ initrd (KMS + Plymouth) ──▶ greetd / regreet ──▶ live desktop
 ```
 
 ---
 
-## Step 1 — ISO host configuration
+## Base ISO profile and boot configuration
 
-`hosts/iso.nix`:
+NixOS ships composable installer profiles under `nixos/modules/installer/cd-dvd/`. Import `installation-cd-minimal.nix` for a CLI-first rescue/installer image or `installation-cd-graphical-base.nix` when adding a Wayland/X11 greeter and desktop session.
 
 ```nix
-{ config, pkgs, lib, modulesPath, ... }: {
+# modules/iso-base.nix
+{ lib, modulesPath, ... }:
+
+{
   imports = [
-    "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
-    # Graphical experiment (much larger) — pick one profile only:
-    # "${modulesPath}/installer/cd-dvd/installation-cd-graphical-calamares-gnome.nix"
-    ../modules/identity.nix
-    ../modules/themes.nix
+    "${modulesPath}/installer/cd-dvd/installation-cd-graphical-base.nix"
   ];
 
-  myDistro.enable = true;
-  myDistro.name = "MyLabOS";
-  myDistro.id = "mylabos";
-  myDistro.version = "26.05.0-iso1";
+  # Keep volumeID <= 32 ASCII characters (ISO-9660 limit)
+  isoImage = {
+    volumeID = "ACMEOS_2605_X86_64";
+    makeEfiBootable = true;
+    makeUsbBootable = true;
+    # zstd builds significantly faster than xz while keeping good compression
+    squashfsCompression = "zstd -Xcompression-level 15";
+  };
 
-  # Live image ergonomics
-  networking.wireless.enable = lib.mkForce false; # avoid iwd/wpa fights on minimal ISOs if forced elsewhere
-  services.openssh.enable = true;
+  # Use systemd in stage-1 initrd so Plymouth transitions cleanly into stage-2
+  boot.initrd.systemd.enable = true;
 
-  # Installer images often define a `nixos` user — keep passwords per template docs.
-  # Do not bake production secrets into public ISO flakes.
+  # Ensure KMS/DRM drivers load early in stage 1 for Plymouth and Wayland greeters
+  boot.initrd.kernelModules = [
+    "virtio_gpu"
+    "i915"
+    "amdgpu"
+    "nouveau"
+  ];
 
-  # ISO metadata — confirm option names on your 26.05 pin if eval fails
-  isoImage.volumeID = lib.mkDefault "MYLABOS_2605";
-  isoImage.isoName = lib.mkDefault "mylabos-26.05-x86_64.iso";
+  boot.kernelParams = [
+    "quiet"
+    "splash"
+    "boot.shell_on_fail"
+    "udev.log_level=3"
+    "rd.systemd.show_status=auto"
+  ];
 }
 ```
 
 > [!NOTE]
-> Exact attribute names under `isoImage.*` can differ slightly by release. If eval errors, `nixos-option` / source grep on your pin and adjust. Volume label is a branding surface either way.
-
+> `isoImage.squashfsCompression = "zstd -Xcompression-level 15"` trades a small amount of image size for 3–5× faster ISO builds compared to `xz`, which is ideal during iterative theme development. Switch to `"xz -Xdict-size 100%"` only for final release artifacts where download size is critical.
 
 ---
 
-## Step 2 — Themes module
+## Layer 1: Console font, keymap, and palette
 
-`modules/themes.nix`:
+Before Plymouth starts—or when switching to a virtual terminal (`Ctrl+Alt+F2`)—the Linux virtual console uses `console.*` settings:
 
 ```nix
-{ config, lib, pkgs, ... }: {
-  # --- Console branding (do this first) ---
+# modules/console-theme.nix
+{ pkgs, ... }:
+
+{
   console = {
-    font = "Lat2-Terminus16";
+    earlySetup = true;
+    font = "${pkgs.terminus_font}/share/consolefonts/ter-v16n.psf.gz";
+    packages = [ pkgs.terminus_font ];
+    keyMap = "us";
+    # 16-color ANSI palette (hex RGB without '#')
     colors = [
-      # 16-color palette, hex without leading #
-      "1d1e28" "ff5555" "50fa7b" "f1fa8c"
-      "bd93f9" "ff79c6" "8be9fd" "f8f8f2"
-      "6272a4" "ff6e6e" "69ff94" "ffffa5"
-      "d6acff" "ff92df" "a4ffff" "ffffff"
+      "181825" "f38ba8" "a6e3a1" "f9e2af" "89b4fa" "cba6f7" "94e2d5" "cdd6f4"
+      "45475a" "f38ba8" "a6e3a1" "f9e2af" "89b4fa" "cba6f7" "94e2d5" "ffffff"
+    ];
+  };
+}
+```
+
+---
+
+## Layer 2: Packaging and wiring a Plymouth theme
+
+Plymouth themes consist of a `.plymouth` descriptor file, a `.script` (or `two-step` / `bgrt` module configuration), and PNG assets. Because Plymouth reads absolute paths from the `.plymouth` file at runtime, patch `ImageDir` and `ScriptFile` to `$out/share/plymouth/themes/<name>` during `installPhase`.
+
+```nix
+# pkgs/plymouth-acme.nix
+{ lib, stdenvNoCC, brandingAssets }:
+
+stdenvNoCC.mkDerivation {
+  pname = "plymouth-theme-acme";
+  version = "1.0.0";
+
+  dontUnpack = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    themeDir="$out/share/plymouth/themes/acme"
+    mkdir -p "$themeDir"
+
+    cp "${brandingAssets}/share/acmeos/logo.svg" "$themeDir/logo.svg"
+
+    cat > "$themeDir/acme.plymouth" <<EOF
+    [Plymouth Theme]
+    Name=AcmeOS Splash
+    Description=Minimalist AcmeOS boot splash
+    ModuleName=two-step
+
+    [two-step]
+    ImageDir=$themeDir
+    HorizontalAlignment=.5
+    VerticalAlignment=.5
+    Transition=none
+    TransitionDuration=0.0
+    BackgroundStartColor=0x181825
+    BackgroundEndColor=0x181825
+    ProgressBarBackgroundColor=0x313244
+    ProgressBarForegroundColor=0x89b4fa
+    MessageBelowAnimation=true
+    EOF
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "AcmeOS Plymouth boot splash theme";
+    license = lib.licenses.mit;
+  };
+}
+```
+
+Enable Plymouth in NixOS and register the custom theme package:
+
+```nix
+# modules/plymouth.nix
+{ pkgs, ... }:
+
+{
+  boot.plymouth = {
+    enable = true;
+    theme = "acme";
+    themePackages = [ pkgs.plymouth-theme-acme ];
+  };
+}
+```
+
+> [!TIP]
+> Using Plymouth's built-in `two-step` or `bgrt` module avoids writing custom `.script` code and automatically supports LUKS passphrase prompts, firmware logo handoff, and progress bars.
+
+---
+
+## Layer 3: Wayland greeter with `greetd` + `regreet`
+
+For a lightweight, modern graphical live ISO, `greetd` paired with `cage` (a single-application Wayland kiosk compositor) and `regreet` (GTK4 greeter) starts fast and requires no heavy desktop daemon at login time.
+
+```nix
+# modules/greeter.nix
+{ pkgs, ... }:
+
+{
+  services.greetd = {
+    enable = true;
+    settings = {
+      default_session = {
+        command = "${pkgs.cage}/bin/cage -s -- ${pkgs.regreet}/bin/regreet";
+        user = "greeter";
+      };
+    };
+  };
+
+  programs.regreet = {
+    enable = true;
+    settings = {
+      background = {
+        path = "${pkgs.acme-branding-assets}/share/backgrounds/acmeos/default.png";
+        fit = "Cover";
+      };
+      GTK = {
+        application_prefer_dark_theme = true;
+      };
+    };
+  };
+
+  # Provide a live session desktop entry (for example Sway or GNOME)
+  programs.sway.enable = true;
+}
+```
+
+Combine all modules in `flake.nix` and expose the ISO image directly under `packages.<system>.iso`:
+
+```nix
+# flake.nix excerpt
+{
+  nixosConfigurations.acme-iso = nixpkgs.lib.nixosSystem {
+    system = "x86_64-linux";
+    modules = [
+      ./modules/iso-base.nix
+      ./modules/console-theme.nix
+      ./modules/plymouth.nix
+      ./modules/greeter.nix
     ];
   };
 
-  # --- Plymouth (optional; enable after minimal ISO works) ---
-  # boot.plymouth.enable = true;
-  # boot.plymouth.theme = "spinner";
-  # boot.plymouth.themePackages = [ ]; # custom later
-
-  # --- Graphical greeter hooks (only on graphical installer profiles) ---
-  # Option paths vary by DM + nixpkgs revision. Verify before relying on them.
-  # services.displayManager.sddm… / services.xserver.displayManager.gdm…
-  # services.xserver.displayManager.gdm.logo = ./../branding/logo.png;
-
-  environment.systemPackages = with pkgs; [
-    git
-    vim
-    # fastfetch or neofetch — nice for DEMO screenshots
-  ];
+  packages.x86_64-linux.iso =
+    self.nixosConfigurations.acme-iso.config.system.build.isoImage;
 }
 ```
 
-Read book notes: [`branding/01-plymouth-theme-notes.md`](branding/01-plymouth-theme-notes.md).
+---
 
-> [!TIP]
-> If greeter logo options moved on your pin, **do not block** the project. Ship console + os-release + volume label + logo under `/etc/<id>/`, and document greeter as stretch.
+## Failure modes and diagnostics
 
+1. **Plymouth falls back to three text dots**
+   - *Symptom*: No graphical splash appears; only `[ ... ]` or three squares render during boot.
+   - *Cause*: Framebuffer/DRM driver (`virtio_gpu`, `i915`, `amdgpu`) was not loaded in stage 1, or `splash` is missing from `boot.kernelParams`.
+   - *Fix*: Add the GPU KMS driver to `boot.initrd.kernelModules` and verify `boot.initrd.systemd.enable = true;`.
+2. **Greeter fails to launch under QEMU**
+   - *Symptom*: Black screen after Plymouth exits; `journalctl -u greetd` reports `Failed to open DRM device` or `No outputs found`.
+   - *Fix*: Boot QEMU with `-device virtio-vga-gl -display gtk,gl=on` (or `-vga virtio`) instead of legacy `-vga std` / Cirrus, which lack modern KMS/Wayland support.
+3. **ISO build fails with `volumeID` error**
+   - *Symptom*: `xorriso` aborts with `Volume ID too long`.
+   - *Fix*: Shorten `isoImage.volumeID` to 32 characters or fewer, using only uppercase letters, digits, and underscores.
+4. **SquashFS creation runs out of `/tmp` space**
+   - *Symptom*: `mksquashfs` fails with `No space left on device`.
+   - *Fix*: Ensure the Nix daemon's `TMPDIR` (usually `/var/tmp` or `/tmp`) has at least 10 GiB free, and avoid mounting `/tmp` as a small `tmpfs` on build hosts.
 
 ---
 
-## Step 3 — Flake output
+## Verification
 
-```nix
-{
-  description = "MyLabOS ISO — Project 6";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    nixosConfigurations.iso = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [ ./hosts/iso.nix ];
-    };
-
-    # Optional convenience package-like output via apps/scripts in README
-  };
-}
-```
-
-### Build
+Build the ISO image and boot it in QEMU/KVM with UEFI firmware (`OVMF`):
 
 ```bash
-nix build -L .#nixosConfigurations.iso.config.system.build.isoImage
-ls -lh result/iso/
-```
+# Build the ISO derivation
+nix build .#iso
 
-Record in `NOTES-ISO.md`:
+# Locate the generated .iso file
+ISO_PATH=$(echo ./result/iso/*.iso)
+echo "Built ISO: $ISO_PATH"
 
-- Wall-clock time
-- ISO size
-- nixpkgs rev from `flake.lock`
-- Exact build command
-
-### Alternative: nixos-generators
-
-```nix
-# sketch — pin nixos-generators and follows nixpkgs
-# packages.x86_64-linux.iso = nixos-generators.nixosGenerate {
-#   system = "x86_64-linux";
-#   format = "iso";
-#   modules = [ ./hosts/iso.nix ];
-# };
-```
-
-Prefer **one** path for the lab so debugging stays sane.
-
----
-
-## Step 4 — Boot test (QEMU)
-
-```bash
-ISO=$(ls result/iso/*.iso | head -1)
-qemu-system-x86_64 \
-  -m 2048 \
-  -cdrom "$ISO" \
-  -boot d \
+# Boot in QEMU with UEFI + VirtIO GPU (requires qemu_kvm / OVMF)
+nix shell nixpkgs#qemu nixpkgs#OVMF -c qemu-system-x86_64 \
   -enable-kvm \
-  -serial mon:stdio
+  -m 4096 \
+  -smp 4 \
+  -bios "$(nix build --no-link --print-out-paths nixpkgs#OVMF.fd)/FV/OVMF.fd" \
+  -device virtio-vga-gl \
+  -display gtk,gl=on \
+  -cdrom "$ISO_PATH" \
+  -boot d
 ```
 
-Without KVM, drop `-enable-kvm` and expect slower boots; raise `-m` if the graphical profile OOMs.
-
-### VirtualBox / UTM
-
-Import the ISO as an optical drive, boot order CD first. Same verification checklist.
-
-### Verification checklist (live session)
-
-| Check | Pass? | Notes |
-|-------|-------|-------|
-| Boots to installer/live environment | | |
-| `cat /etc/os-release` shows product name | | |
-| `cat /etc/issue` branded | | |
-| Console palette/font applied | | |
-| Logo present under `/etc/<id>/` | | |
-| SSH or local login works | | |
-| ISO volume label visible (where shown) | | |
-| Plymouth (if enabled) | | optional |
+Inside the booted VM, verify Plymouth and `greetd` logs from a TTY (`Ctrl+Alt+F2`):
 
 ```bash
-# inside live system
+journalctl -b -u plymouth-start.service --no-pager
+journalctl -b -u greetd.service --no-pager
 cat /etc/os-release
-cat /etc/issue
-ls /etc/mylabos
 ```
-
----
-
-## Step 5 — Branding matrix
-
-Copy into `NOTES-ISO.md` and fill status:
-
-| Surface | Status | How verified |
-|---------|--------|--------------|
-| os-release / issue | | |
-| Console colors/font | | |
-| ISO volumeID / isoName | | |
-| Logo on live FS | | |
-| Plymouth | skipped / ok | |
-| Installer wallpaper/logo | skipped / ok | |
-
-**Acceptance for Project 6:** branding visible on **≥2 surfaces** in the live environment, ISO boots, build command documented.
-
----
-
-## Step 6 — Iterate without tears
-
-ISO rebuilds are expensive. Iteration tips:
-
-1. Test **identity module** on `build-vm` / normal host first (Project 5).
-2. Change **one** theme knob per ISO rebuild when debugging.
-3. Keep a `hosts/iso-minimal.nix` and `hosts/iso-graphical.nix` if you experiment—do not thrash a single file blindly.
-4. Use binary caches; do not disable substitutes “for purity theater” on ISO day.
-5. Tag git when an ISO is good: `iso-26.05.0-iso1-green`.
-
-```bash
-# eval-only sanity (faster than full ISO when checking option typos)
-nix eval .#nixosConfigurations.iso.config.networking.hostName
-nix eval .#nixosConfigurations.iso.config.myDistro.name
-```
-
----
-
-## Plymouth (optional after minimal ISO is green)
-
-```nix
-boot.plymouth.enable = true;
-boot.plymouth.theme = "spinner";
-# later: themePackages + custom theme derivation; test only in a fat VM
-```
-
-Timebox custom Plymouth—failures are expensive.
-
----
-
-## Pitfalls
-
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Out of disk | `/nix` full | Free tens of GB; careful GC |
-| QEMU hang | Wrong arch / low RAM | Match `system`; raise `-m` |
-| Unbranded live | Modules not on iso host | Fix `imports` |
-| `isoImage.*` unknown | Pin difference | Grep installer modules |
-| Graphical ISO never ends | Huge closure | Minimal profile for green |
-
----
-
-## Acceptance criteria
-
-- [ ] ISO builds (`system.build.isoImage` or generators).
-- [ ] VM boots live/installer environment.
-- [ ] Branding on **≥2** surfaces.
-- [ ] Build command, size, time in `NOTES-ISO.md`.
-- [ ] ISO version tag (`-iso1`) noted; no production secrets.
-
----
-
-## Stretch goals
-
-1. Graphical installer + greeter logo.
-2. Custom Plymouth from `logo.svg`.
-3. Generators: qcow2 **and** iso from same modules.
-4. Serial QEMU smoke grepping os-release.
-
----
-
-## Self-check
-
-1. Why console theming first?
-2. Which derivation path built the ISO?
-3. How does Project 5 prevent ISO-only drift?
-4. What do you drop first under a 30‑minute CI budget?
-
-Next: [Project 7 — Complete distro product](07-distro-complete-product.md).

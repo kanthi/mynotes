@@ -4,152 +4,165 @@ title: Production Architecture and Threat Model
 
 # Production Architecture and Threat Model
 
-Toy VMs taught the pieces. The capstone is one **desk fleet** on NixOS 26.05: five roles, WireGuard, ephemeral workers, sops-nix, Colmena. The boring default is: **write the threat model first, then the flake — not a mesh of tools looking for a problem**.
+Operating a multi-tier NixOS fleet in production requires treating infrastructure definition, build provenance, secret distribution, and runtime isolation as a single coupled system. A declarative configuration flake is only as trustworthy as the build farm that evaluates it, the binary cache that serves it, and the network boundary that isolates its control plane.
 
-## Mental model
+## Fleet Topology and Trust Zones
 
-![Production Capstone Fleet Architecture](../../images/diagram-production-cluster.svg)
+![Production Capstone Fleet Architecture: control plane, build farm, edge nodes, and observability plane](../../images/diagram-production-cluster.svg)
 
-| Host | Role | Persist |
-|---|---|---|
-| `gw-01` | Caddy, ACME, nftables; WireGuard `10.100.0.1` | certs, Caddy state |
-| `app-01`, `app-02` | desk-api; tmpfs root; `DynamicUser` | nothing (ephemeral) |
-| `db-01` | PostgreSQL; Disko LUKS + Btrfs | `/persist` |
-| `ops-01` | Colmena, Prometheus, sops key broker | hive checkout, keys |
+A production NixOS cluster separates duties across four distinct trust zones so that a compromise in a public-facing ingress node cannot pivot into the build farm or key-signing infrastructure:
 
-Invariants:
+1. **Ingress and Edge Tier (`edge-01`, `edge-02`)**: Public-facing reverse proxies (Nginx/Caddy) and WireGuard gateways terminating TLS and forwarding authenticated traffic over the private mesh. These nodes hold zero database credentials and only short-lived ACME or mTLS leaf certificates.
+2. **Application and Data Tier (`app-01..03`, `db-01`)**: Internal compute nodes running systemd-hardened services and PostgreSQL with continuous WAL archiving. Reachable exclusively over the WireGuard mesh (`10.100.0.0/16`).
+3. **Build and Artifact Plane (`builder-01`, `cache-01`)**: Dedicated Nix remote builders and a Harmonia or Attic binary cache signing NARs with an isolated ed25519 cache-signing key. Production hosts never run `nix build` or hold build-time secrets; they only pull signed store paths.
+4. **Control and Observability Plane (`obs-01`, `bastion-01`)**: Central Prometheus, Alertmanager, Loki, Grafana, and deployment orchestrators (`colmena` or `deploy-rs`) authenticating via hardware-backed SSH certificates or FIDO2 keys.
 
-1. No secret bytes in git or `/nix/store`.
-2. Store is read-only. Payloads in `/etc` die on reboot (workers).
-3. WireGuard for all east-west. No DB port on the public NIC.
-4. `flake.lock` on **nixos-26.05**; rollback is a generation, not a restore CD.
-5. Backups of `/persist` (restic), not of `/nix/store`.
+> [!IMPORTANT]
+> Never grant production application nodes push access to the binary cache or read access to `flake.lock` signing keys. If an application node is compromised, an attacker must not be able to poison cache artifacts consumed by the rest of the fleet.
 
-Public surface: TCP 443 on `gw-01` (and UDP 51820 on every peer). SSH from the office VPN or the `ops-01` jump only.
+## Flake Architecture and Modular Separation
 
-## Worked examples
+Structure the repository so host-specific hardware/network facts are isolated from reusable security profiles and service modules. Every host imports a shared hardened baseline before layering role-specific modules:
 
-### Case 1: Inventory in the flake
+```text
+.
+├── flake.nix
+├── flake.lock
+├── hosts/
+│   ├── edge-01/
+│   │   ├── default.nix
+│   │   ├── disko.nix
+│   │   └── hardware-configuration.nix
+│   ├── db-01/
+│   └── obs-01/
+├── modules/
+│   ├── base/
+│   │   ├── ephemeral.nix
+│   │   ├── hardened-kernel.nix
+│   │   └── ssh-ca.nix
+│   ├── network/
+│   │   ├── wireguard-mesh.nix
+│   │   └── nftables-strict.nix
+│   └── services/
+└── secrets/
+    └── .sops.yaml
+```
 
-Save as `flake.nix`:
+Pin `nixpkgs` to a tracked release branch (`nixos-25.05` or `nixos-unstable` pinned via CI) and commit `flake.lock` updates through automated pull requests that pass `nix flake check` and closure diffing (`nvd` / `nix store diff-closures`) before deployment.
 
 ```nix
 # flake.nix
 {
-  description = "Desk production fleet";
+  description = "Production NixOS Fleet";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    impermanence.url = "github:nix-community/impermanence";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, disko, impermanence, sops-nix, lanzaboote, ... }:
     let
-      mk = name: modules: nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
+      mkHost = system: hostPath: nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit self; };
         modules = [
-          { networking.hostName = name; system.stateVersion = "26.05"; }
-        ] ++ modules;
+          disko.nixosModules.disko
+          impermanence.nixosModules.impermanence
+          sops-nix.nixosModules.sops
+          lanzaboote.nixosModules.lanzaboote
+          ./modules/base/hardened-kernel.nix
+          hostPath
+        ];
       };
-    in
-    {
+    in {
       nixosConfigurations = {
-        gw-01  = mk "gw-01"  [ ./hosts/gw-01.nix ];
-        app-01 = mk "app-01" [ ./hosts/app-01.nix ];
-        app-02 = mk "app-02" [ ./hosts/app-02.nix ];
-        db-01  = mk "db-01"  [ ./hosts/db-01.nix ];
-        ops-01 = mk "ops-01" [ ./hosts/ops-01.nix ];
+        edge-01 = mkHost "x86_64-linux" ./hosts/edge-01;
+        db-01   = mkHost "x86_64-linux" ./hosts/db-01;
+        obs-01  = mkHost "x86_64-linux" ./hosts/obs-01;
       };
     };
 }
 ```
 
-Five names. Five `system.stateVersion = "26.05"` because they are born here. Do not copy a `stateVersion` from a laptop that was installed on 24.11.
+## STRIDE Threat Model for a NixOS Fleet
+
+Applying STRIDE systematically exposes NixOS-specific attack surfaces that generic Linux hardening guides miss:
+
+| Threat Category | NixOS Attack Surface | Concrete Mitigation |
+| :--- | :--- | :--- |
+| **Spoofing** | Rogue binary cache or MITM on `substituters`; forged SSH host keys | Enforce `require-sigs = true`; pin `trusted-public-keys`; sign host SSH keys with an internal SSH CA |
+| **Tampering** | Mutated `/etc` or `/var` state surviving reboots; evil-maid attack on unencrypted `/boot` | Ephemeral root (`tmpfs` or ZFS rollback on boot) via [Disko Storage and Ephemeral Base System](02-disko-storage-and-ephemeral-base.md); Lanzaboote Secure Boot + TPM2 |
+| **Repudiation** | Local root clearing `/var/log/journal` after intrusion | Forward journald logs in real time via Grafana Alloy over WireGuard to append-only Loki storage on `obs-01` |
+| **Information Disclosure** | Secrets accidentally interpolated into `/nix/store` (world-readable `0444`) | Never pass secrets in `writeText` or Nix strings; decrypt at activation into `ramfs` (`/run/secrets`) via `sops-nix` |
+| **Denial of Service** | `/nix/store` or `/boot` ESP exhaustion blocking security rollbacks | Automated `nix.gc` with `min-free` / `max-free` bounds; cap `systemd-boot.configurationLimit` |
+| **Elevation of Privilege** | Unprivileged user adding themselves to `nix.settings.trusted-users` or exploiting SUID binaries | Keep `trusted-users = [ "root" "@wheel" ]` minimal; set `security.allowSimultaneousMultithreading` / kernel lockdown and strip unnecessary SUID wrappers |
+
+### Preventing `/nix/store` Secret Leakage
+
+Every Nix derivation output in `/nix/store` is world-readable by design so unprivileged users and builders can share closures. Any secret passed as a Nix string literal—even inside `systemd.services.<name>.environment` or `environment.etc."foo".text`—is written to `/nix/store` and readable by every local user and backup snapshot.
+
+Audit your evaluated configuration in CI by scanning for accidental secret patterns or verifying that all credential paths resolve to `/run/secrets/`:
 
 ```bash
-nix flake show
+# Inspect evaluated systemd Environment= lines for hardcoded tokens
+nix eval .#nixosConfigurations.db-01.config.systemd.services.postgresql.serviceConfig.EnvironmentFile
 ```
 
-You should see five `nixosConfigurations`.
+> [!CAUTION]
+> Setting `nix.settings.trusted-users` to include a CI or application service account grants that account full root-equivalent privilege on the host, because trusted users can import unsigned store paths or load arbitrary `nix` build hooks.
 
-Save as `hosts/gw-01.nix` (shape — later chapters fill Caddy and WireGuard):
+## Kernel and Runtime Hardening Baseline
+
+Enforce a shared kernel sysctl and systemd sandboxing profile across all production nodes in `modules/base/hardened-kernel.nix`:
 
 ```nix
-# hosts/gw-01.nix
+# modules/base/hardened-kernel.nix
+{ lib, ... }:
 {
-  imports = [ ../modules/base-system.nix ../modules/wireguard-mesh.nix ];
-  networking.firewall.allowedTCPPorts = [ 80 443 ];
-  networking.firewall.allowedUDPPorts = [ 51820 ];
-  # services.caddy … in the hardened-network chapter
+  security.lockKernelModules = false; # Set true on fixed-hardware nodes without hotplug
+  security.protectKernelImage = true;
+  security.sudo.execWheelOnly = true;
+
+  boot.kernelParams = [
+    "slab_nomerge"
+    "init_on_alloc=1"
+    "init_on_free=1"
+    "page_alloc.shuffle=1"
+    "pti=on"
+    "randomize_kstack_offset=on"
+  ];
+
+  boot.kernel.sysctl = {
+    "kernel.kptr_restrict" = 2;
+    "kernel.dmesg_restrict" = 1;
+    "kernel.unprivileged_bpf_disabled" = 1;
+    "net.core.bpf_jit_harden" = 2;
+    "kernel.yama.ptrace_scope" = 2;
+    "fs.protected_fifos" = 2;
+    "fs.protected_regular" = 2;
+  };
 }
 ```
 
-If a port is not in `docs/threats.md`, it is not in this module.
+> [!WARNING]
+> Setting `kernel.unprivileged_bpf_disabled = 1` and `kernel.yama.ptrace_scope = 2` blocks unprivileged eBPF profilers and non-root `strace`/`gdb` attachment. Whitelist specific capabilities (`CAP_BPF`, `CAP_SYS_PTRACE`) on dedicated observability agents rather than weakening host-wide defaults.
 
-### Case 2: Trust boundary in git
+## Failure-Mode Analysis
 
-Save as `docs/threats.md`:
-
-```markdown
-# docs/threats.md
-Public NIC: 443/tcp on gw-01, 51820/udp on every peer.
-SSH: office VPN or ops-01 jump. No 22/tcp from 0.0.0.0/0.
-Postgres: 5432/tcp on 10.100.0.21, wg0 only.
-desk-api: 8080 on wg0; Caddy reverse-proxies from gw-01.
-Attacker with a stolen app-01 disk: tmpfs, no secrets.
-Attacker with a stolen db-01 disk: LUKS; restic passphrase is not on the disk.
-```
-
-If a port is not in this file, the firewall and the cloud SG must not open it.
-
-```bash
-git grep -n 'allowedTCPPorts\|allowedUDPPorts' -- '*.nix'
-```
-
-Every port in that grep lands in `docs/threats.md` or it is a bug. `0.0.0.0/0` on 22 is a bug even if the module lists 22.
-
-### Case 3: Secret inventory
-
-| Secret | Mechanism | Lives |
-|---|---|---|
-| WireGuard private keys | sops-nix → `/run/secrets` | encrypted in git |
-| Postgres password | sops-nix `EnvironmentFile` | encrypted in git |
-| ACME account / certs | Caddy module + `/persist` | `gw-01` persist |
-| Colmena SSH key | `ops-01` persist | **not** the flake |
-| restic password | sops-nix on `db-01` / `ops-01` | encrypted in git |
-
-A secret that is only in a password manager is a secret that will not survive the next hire.
-
-### Case 4: Failure drill list
-
-| Failure | Response |
-|---|---|
-| Lose `app-01` | traffic already on `app-02`; nixos-anywhere a replacement; Colmena |
-| Lose `db-01` | restic restore onto a new Disko disk; Colmena; check `pg_isready` on `wg0` |
-| Bad generation on `app-01` | previous generation / Colmena rollback; revert git |
-| Lose `gw-01` | ACME + persist restore; DNS TTL is why you kept it short |
-| Stolen laptop with ops checkout | sops age key is **not** on the laptop; rotate the Colmena SSH key |
-
-Write the restic repository URL in `docs/threats.md`. Not the password.
-
-### Case 5: What this capstone is not
-
-Not multi-region Kubernetes. Not Vault HA. Not a service mesh. Those are later, optional, and they each add a new trust boundary. If the five hosts rebuild from git + restic, you passed.
-
-Order of the remaining capstone chapters: Disko + impermanence, WireGuard, application stack, Colmena + restic. Do not start with Istio.
-
-## The trap
-
-The trap is **starting with three clouds and a mesh** before SSH keys persist across reboot. Finish Disko, impermanence, sops, WireGuard, Colmena, restic. In that order. A threat model that lists “Zero Trust” and does not list `/persist` is a slide, not an ops doc.
-
-## The boring rule
-
-- 26.05 lock. Five hosts. One mesh. One secret system (sops).
-- Public surface is 443 (+ 22 only from a tight SG / VPN).
-- `/persist` is the backup. Store is the cache.
-- Rollback is a generation.
-- Write the threat model in git next to the flake.
-
-## Try this
-
-1. Copy the host table into `docs/threats.md`. Fill module file names.
-2. List every port you think is open; compare to firewall + cloud SG in later chapters.
-3. Name the restic repository in `docs/threats.md`.
-4. Confirm `stateVersion` will be `"26.05"` on new metal — not copied from an old laptop.
+| Failure Mode | Symptom | Root Cause | Mitigation |
+| :--- | :--- | :--- | :--- |
+| Build farm outage halts security deploys | `deploy-rs` fails with `error: unable to download ...` from `cache-01` | Control plane depends on single `builder-01` without local fallback | Configure redundant `substituters` and allow emergency `--build-host localhost` only from signed bastion |
+| `kernel.unprivileged_bpf_disabled` breaks exporter | eBPF-based monitoring agent fails startup with `EPERM` | Agent lacks `CAP_BPF` and `CAP_PERFMON` in its systemd unit | Grant minimal `AmbientCapabilities = [ "CAP_BPF" "CAP_PERFMON" ]` in `systemd.services.<agent>.serviceConfig` |
+| Lockout during `sudo.execWheelOnly` rollout | Ops user cannot run `sudo` after activation | Operator account was removed from `wheel` or lacks SSH CA principal | Verify `users.groups.wheel.members` and test `sudo -l` before closing active SSH session (`deploy-rs` magic rollback catches this automatically) |

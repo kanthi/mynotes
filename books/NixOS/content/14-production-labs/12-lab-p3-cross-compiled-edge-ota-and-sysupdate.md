@@ -4,124 +4,90 @@ title: 'Lab P3: Cross-Compiled ARM64 Edge Images, DeviceTree, and systemd-sysupd
 
 # Lab P3: Cross-Compiled ARM64 Edge Images, DeviceTree, and systemd-sysupdate OTA
 
-Compiling an `aarch64-linux` kernel and robotics stack through QEMU `binfmt` emulation takes hours, and running `nixos-rebuild switch` over a lossy satellite or tactical radio link risks leaving a drone or edge box half-updated. The boring default for an embedded ARM64 / Jetson fleet is: **cross-compile the complete `aarch64-linux` system closure and SD image natively on `x86_64-linux` (`nixpkgs.crossSystem`), declare hardware buses via `hardware.deviceTree.overlays`, auto-enroll into a WireGuard mesh on first boot, and ship atomic A/B partition OTA images via `systemd-sysupdate`**.
+Deploying NixOS to fleets of ARM64 edge gateways or single-board computers (SBCs) introduces two constraints absent from x86_64 data centers: build hosts are almost always `x86_64-linux`, and field devices cannot rely on interactive `nixos-rebuild` over unstable cellular or WAN links. This lab builds cross-compiled `aarch64-linux` disk images with custom DeviceTree overlays and configures atomic A/B over-the-air (OTA) updates using `systemd-sysupdate`.
 
-## Mental model
+## Cross-Compilation vs. Emulated `binfmt` Builds
 
-```text
-+-------------------------------------------------------------------+
-|  x86_64 Build Host (CI Server)                                    |
-|  - nixpkgs.buildPlatform = "x86_64-linux"                         |
-|  - nixpkgs.hostPlatform  = "aarch64-linux" (Zero QEMU overhead)   |
-|  - DeviceTree overlays (SPI/CAN/GPIO) + WireGuard + sysupdate     |
-+---------------------------------+---------------------------------+
-                                  |
-                                  v (< 15 min cross-compile)
-                      +-----------------------+
-                      | Raw SD Image + A/B    |
-                      | Partition Payloads    |
-                      +-----------+-----------+
-                                  |
-                                  v
-+---------------------------------+---------------------------------+
-|  WireGuard Mesh Overlay Network (10.100.90.0/24)                  |
-|                                                                   |
-|  +------------------------------+   +---------------------------+ |
-|  | edge-arm-01 (10.100.90.21)   |   | edge-arm-02 (10.100.90.22)| |
-|  | - Active: Slot A (v26.05.1)  |   | - Active: Slot B (v26.05.2)| |
-|  | - Standby: Slot B            |   | - Rollback: automatic     | |
-|  +------------------------------+   +---------------------------+ |
-+-------------------------------------------------------------------+
-```
+Building `aarch64-linux` derivations on an `x86_64-linux` workstation via QEMU user-mode emulation (`boot.binfmt.emulatedSystems = [ "aarch64-linux" ]`) is convenient for small user-space packages, but compiling kernels, LLVM, or Rust crates under QEMU slows builds by 10x to 30x. True cross-compilation (`nixpkgs.buildPlatform = "x86_64-linux"`, `nixpkgs.hostPlatform = "aarch64-linux"`) runs the compiler natively on x86_64 while targeting ARM64.
 
-| Requirement | Mechanism | Why Not Standard Desktop NixOS? |
-|---|---|---|
-| Fast `aarch64` build on `x86_64` CI | `nixpkgs.buildPlatform` ≠ `nixpkgs.hostPlatform` | Native `aarch64-unknown-linux-gnu-gcc` cross-compiler is 8–10x faster than `binfmt` QEMU |
-| Expose CAN / SPI / UART pins | `hardware.deviceTree.overlays` (`.dts`) | ARM64 SoCs discover peripherals from compiled `.dtb` trees, not PCIe enumeration |
-| Resilient OTA over radio link | `systemd-sysupdate` + `systemd-boot` boot counting | Streams a compressed partition image into inactive Slot B; rolls back to Slot A if Slot B fails boot health |
+### Flake Configuration for Cross-Compiled Edge Hosts
 
-## Worked examples
-
-### Case 1: Pure cross-compiled `aarch64-linux` NixOS configuration in `flake.nix`
-
-Setting `nixpkgs.buildPlatform = "x86_64-linux"` and `nixpkgs.hostPlatform = "aarch64-linux"` inside a NixOS module tells Nixpkgs to compile every package with the `x86_64 → aarch64` cross toolchain without invoking QEMU emulation.
-
-Save as `flake.nix`:
+Separate the build architecture from the target architecture inside `flake.nix` using `nixpkgs.hostPlatform` and `nixpkgs.buildPlatform`.
 
 ```nix
 # flake.nix
 {
-  description = "Lab P3 — Cross-Compiled ARM64 Edge Fleet";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
+  };
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }: {
-    nixosConfigurations.edge-arm-01 = nixpkgs.lib.nixosSystem {
+  outputs = { self, nixpkgs, ... }: {
+    nixosConfigurations.edge-gw-arm64 = nixpkgs.lib.nixosSystem {
+      system = "aarch64-linux";
       modules = [
-        "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
-        ./hosts/edge-arm-01.nix
-        {
+        ({ ... }: {
           nixpkgs.buildPlatform = "x86_64-linux";
           nixpkgs.hostPlatform = "aarch64-linux";
-        }
+        })
+        ./hosts/edge-gw-arm64/configuration.nix
       ];
     };
-
-    # Expose the flashable .img.zst directly on the x86_64 CI server
-    packages.x86_64-linux.edge-arm-01-sd =
-      self.nixosConfigurations.edge-arm-01.config.system.build.sdImage;
   };
 }
 ```
 
-### Case 2: DeviceTree overlay for SPI / CAN bus and custom kernel patch
+> [!WARNING]
+> Not every package in `nixpkgs` is cross-compilation clean. Certain Python C-extensions, Haskell packages, and proprietary binaries assume `buildPlatform == hostPlatform`. Keep edge closures minimal—strip documentation, compilers, and GUI toolkits—and fall back to a native `aarch64-linux` remote builder (such as an Ampere Altra cloud runner) for any derivation that fails cross-compilation.
 
-On Raspberry Pi 4, Industrial CM4 carriers, or Jetson Orin boards, enable hardware buses by compiling `.dts` overlays via `hardware.deviceTree.overlays` and patching kernel config flags cleanly.
+## Kernel Customization and DeviceTree Overlays
 
-Save as `modules/edge-hardware.nix`:
+Industrial ARM64 boards (NXP i.MX8M, Rockchip RK3588, Raspberry Pi CM4) expose hardware buses—SPI, I2C, CAN, and UART—via compiled DeviceTree blobs (`.dtb`) and runtime overlays (`.dtbo`). In NixOS, `hardware.deviceTree` compiles `.dts` source files into `.dtbo` artifacts and installs them into `/boot/dtbs/overlays` for U-Boot or systemd-boot to apply during Stage 0.
 
 ```nix
-# modules/edge-hardware.nix
+# hosts/edge-gw-arm64/hardware-dt.nix
 { pkgs, ... }:
 {
-  # Don't bloat the embedded closure with missing desktop storage drivers
-  nixpkgs.overlays = [
-    (final: prev: {
-      makeModulesClosure = x:
-        prev.makeModulesClosure (x // { allowMissing = true; });
-    })
-  ];
+  boot.kernelPackages = pkgs.linuxPackages_6_12;
 
-  # Custom kernel configuration for CAN bus & hardware watchdog
-  boot.kernelPatches = [
-    {
-      name = "enable-can-and-watchdog";
-      patch = null;
-      extraConfig = ''
-        CAN y
-        CAN_RAW y
-        CAN_DEV y
-        CAN_MCP251X m
-        WATCHDOG y
-      '';
-    }
-  ];
-
-  # Declarative DeviceTree overlay exposing SPI0 for an MCP2515 CAN controller
   hardware.deviceTree = {
     enable = true;
+    filter = "*rpi-4-b.dtb";
     overlays = [
       {
-        name = "spi0-can0-overlay";
+        name = "enable-mcp2515-can0";
         dtsText = ''
           /dts-v1/;
           /plugin/;
+
           / {
             compatible = "brcm,bcm2711";
+
             fragment@0 {
-              target-path = "/soc/spi@7e204000";
+              target = <&spi0>;
               __overlay__ {
                 status = "okay";
+                #address-cells = <1>;
+                #size-cells = <0>;
+
+                can0: mcp2515@0 {
+                  compatible = "microchip,mcp2515";
+                  reg = <0>;
+                  spi-max-frequency = <10000000>;
+                  interrupt-parent = <&gpio>;
+                  interrupts = <25 8>;
+                  clocks = <&can0_osc>;
+                };
+              };
+            };
+
+            fragment@1 {
+              target-path = "/";
+              __overlay__ {
+                can0_osc: can0_osc {
+                  compatible = "fixed-clock";
+                  #clock-cells = <0>;
+                  clock-frequency = <16000000>;
+                };
               };
             };
           };
@@ -129,109 +95,173 @@ Save as `modules/edge-hardware.nix`:
       }
     ];
   };
-}
-```
 
-### Case 3: Automated WireGuard mesh enrollment and `systemd-sysupdate` A/B slots
-
-When the flashed board powers on in the field, it loads its pre-provisioned WireGuard key from the persistent `/persist` partition, joins the `10.100.90.0/24` fleet overlay, and checks the internal update server for new signed A/B partition images via `systemd-sysupdate`.
-
-Save as `hosts/edge-arm-01.nix`:
-
-```nix
-# hosts/edge-arm-01.nix
-{ config, pkgs, ... }:
-{
-  imports = [ ../modules/edge-hardware.nix ];
-
-  networking.hostName = "edge-arm-01";
-  system.stateVersion = "26.05";
-
-  # 1. Automatic WireGuard mesh enrollment on boot
-  networking.wireguard.interfaces.wg0 = {
-    ips = [ "10.100.90.21/24" ];
-    privateKeyFile = "/persist/secrets/wg0.key";
-    peers = [
-      {
-        publicKey = "wX8yZ9aB0cD1eF2gH3iJ4kL5mN6oP7qR8sT9uV0wXyZ=";
-        allowedIPs = [ "10.100.90.0/24" ];
-        endpoint = "203.0.113.10:51820";
-        persistentKeepalive = 25;
-      }
-    ];
-  };
-
-  # 2. systemd-sysupdate rule writing OTA rootfs payloads into the inactive A/B partition slot
-  environment.etc."sysupdate.d/50-rootfs.transfer".text = ''
-    [Transfer]
-    ProtectVersion=%A
-
-    [Source]
-    Type=url-file
-    Path=http://10.100.90.1/ota/
-    MatchPattern=edge-arm-rootfs_@v.raw.zst
-
-    [Target]
-    Type=partition
-    Path=/dev/disk/by-diskseq/1
-    MatchPattern=root-@v
-    MatchPartitionType=root-arm64
-    ReadOnly=yes
-  '';
-
-  # 3. Boot health gate: mark A/B slot good only after wg0 and telemetry are healthy
-  systemd.services.ota-boot-bless = {
-    description = "Bless current A/B boot slot after mesh & telemetry health check";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "wireguard-wg0.service" ];
-    serviceConfig.Type = "oneshot";
-    script = ''
-      ${pkgs.iputils}/bin/ping -c 3 -W 5 10.100.90.1
-      ${pkgs.systemd}/lib/systemd/systemd-bless-boot good
-    '';
-  };
-
-  # Hardware watchdog reboots into the previous healthy A/B slot if boot hangs
-  systemd.settings.Manager = {
-    RuntimeWatchdogSec = "30s";
-    RebootWatchdogSec = "2m";
+  # Bring up SocketCAN interface declaratively
+  systemd.network.networks."40-can0" = {
+    matchConfig.Name = "can0";
+    linkConfig.RequiredForOnline = "no";
+    canConfig = {
+      BitRate = 500000;
+      RestartSec = "100ms";
+    };
   };
 }
 ```
 
-### Case 4: Verification — cross-compile under 15 minutes and test A/B OTA rollback
+### Validating DeviceTree Compilation
 
-1. **Cross-compile the flashable SD image on the `x86_64-linux` host:**
+Build only the DeviceTree derivation before building the full image to catch syntax errors in seconds:
 
 ```bash
-time nix build .#packages.x86_64-linux.edge-arm-01-sd -L
-ls -lh result/sd-image/*.img.zst
+nix build .#nixosConfigurations.edge-gw-arm64.config.hardware.deviceTree.package
+ls -la result/broadcom/ result/overlays/
 ```
 
-Verify that no QEMU `binfmt` processes ran during compilation and that the compressed `.img.zst` finishes building in under 15 minutes.
+## Immutable A/B Partitioning and `systemd-sysupdate`
 
-2. **Verify A/B boot counting rollback:**
-   When `systemd-sysupdate update` writes version `26.05.2` into inactive Slot B, it labels the boot entry with a retry counter (`edge-arm-26.05.2+3-0.efi` — 3 tries left, 0 boots tried).
-   - If `26.05.2` boots and `ota-boot-bless.service` successfully pings the WireGuard gateway `10.100.90.1`, `systemd-bless-boot good` renames the entry to `edge-arm-26.05.2.efi` (permanently blessed).
-   - If `26.05.2` has a broken kernel or broken WireGuard config, `ota-boot-bless.service` fails, the hardware watchdog reboots the board, the counter decrements to `+0-3`, and `systemd-boot` automatically falls back to Slot A (`26.05.1`).
+Traditional `nixos-rebuild switch` mutates `/nix/store` in place and relies on GRUB or `systemd-boot` entries pointing to different store paths. On unattended edge devices, an interrupted download or power loss mid-activation can leave a fragmented store. `systemd-sysupdate` solves this by treating the OS as versioned, immutable partition images—specifically Unified Kernel Images (UKIs) in the ESP and `dm-verity` protected squashfs/erofs `/usr` or root partitions—updated atomically across A/B slots.
 
-## The trap
+### Partition Layout with `systemd-repart`
 
-The trap is **accidentally referencing `pkgs.foo` from the build platform or running a package's native test suite (`doCheck = true`) during cross-compilation**. If `boot.binfmt.emulatedSystems` is enabled on your CI server while you test `nixpkgs.crossSystem`, a broken derivation that mistakenly executes a host binary at build time will silently fall back to slow QEMU emulation instead of failing fast. Disable `binfmt` on dedicated cross-compilation runners so cross boundary bugs are caught immediately.
+Use `systemd-repart` to provision A/B root slots and a persistent `/var` partition on first boot from a minimal raw image:
 
-The second trap is **shipping A/B `systemd-sysupdate` updates without configuring `RuntimeWatchdogSec` and `systemd-bless-boot`**. Without boot counting (`+3-0` suffix on the loader entry) and a hardware watchdog, a kernel panic in Slot B leaves the remote device frozen until someone physically power-cycles and switches slots.
+```nix
+# hosts/edge-gw-arm64/partitions.nix
+{ ... }:
+{
+  boot.initrd.systemd.enable = true;
 
-## The boring rule
+  systemd.repart = {
+    enable = true;
+    partitions = {
+      "10-esp" = {
+        Type = "esp";
+        Format = "vfat";
+        SizeMinBytes = "512M";
+        SizeMaxBytes = "512M";
+      };
+      "20-root-a" = {
+        Type = "root-arm64";
+        Label = "nixos_a";
+        SizeMinBytes = "4G";
+        SizeMaxBytes = "4G";
+        Minimize = "off";
+      };
+      "30-root-b" = {
+        Type = "root-arm64";
+        Label = "nixos_b";
+        SizeMinBytes = "4G";
+        SizeMaxBytes = "4G";
+        Minimize = "off";
+      };
+      "40-var" = {
+        Type = "var";
+        Format = "ext4";
+        SizeMinBytes = "8G";
+      };
+    };
+  };
+}
+```
 
-- Use `nixpkgs.buildPlatform = "x86_64-linux"` and `nixpkgs.hostPlatform = "aarch64-linux"` for embedded ARM64 image builds; keep `binfmt` off on the cross-compile CI runner.
-- Declare board peripherals (`SPI`, `I2C`, `CAN`, `UART`) in `hardware.deviceTree.overlays` inside git, never by editing `/boot/config.txt` on the SD card by hand.
-- Pair `systemd-sysupdate` A/B partition transfers with `systemd-bless-boot` gated on WireGuard mesh reachability (`ping 10.100.90.1`) and a hardware watchdog (`RuntimeWatchdogSec = "30s"`).
+### Defining `systemd-sysupdate` Transfer Manifests
 
-## Try this
+`systemd-sysupdate` reads `.transfer` files from `/etc/sysupdate.d/` (or `/usr/lib/sysupdate.d/`), compares the local version against a remote HTTP/S3 manifest (`SHA256SUMS` + `.v` artifacts), downloads the new UKI and root filesystem image into the inactive slot, and sets the boot-loader next-entry.
 
-1. Inspect the cross-compiler triple used by the system closure with `nix eval .#nixosConfigurations.edge-arm-01.pkgs.stdenv.cc.targetPrefix`.
-2. Decompress the built SD image (`zstd -d result/sd-image/*.img.zst -o /tmp/edge.img`) and inspect its partitions with `fdisk -l /tmp/edge.img`.
-3. Run `/lib/systemd/systemd-sysupdate --verify=no list` inside a test VM to see how `sysupdate.d/*.transfer` matches active vs. standby partition slots.
+```nix
+# hosts/edge-gw-arm64/sysupdate.nix
+{ ... }:
+{
+  systemd.sysupdate.enable = true;
+
+  systemd.sysupdate.transfers = {
+    "10-uki" = {
+      Transfer = {
+        ProtectVersion = "%A";
+      };
+      Source = {
+        Type = "url-file";
+        Path = "https://ota.internal.example.net/edge-arm64/";
+        MatchPattern = "edge-gw_@v.efi";
+      };
+      Target = {
+        Type = "regular-file";
+        Path = "/EFI/Linux";
+        PathRelativeTo = "boot";
+        MatchPattern = "edge-gw_@v+@l-@d.efi";
+        Mode = "0644";
+        InstancesMax = 2;
+      };
+    };
+
+    "20-root" = {
+      Transfer = {
+        ProtectVersion = "%A";
+      };
+      Source = {
+        Type = "url-file";
+        Path = "https://ota.internal.example.net/edge-arm64/";
+        MatchPattern = "edge-gw_@v.root-arm64.raw.xz";
+      };
+      Target = {
+        Type = "partition";
+        Path = "auto";
+        MatchPattern = "nixos_@v";
+        InstancesMax = 2;
+      };
+    };
+  };
+
+  # Automatic boot counting: 3 failed boots roll back to the previous UKI
+  boot.loader.systemd-boot.enable = true;
+}
+```
+
+> [!IMPORTANT]
+> `systemd-sysupdate` verifies `SHA256SUMS` and `SHA256SUMS.gpg` by default. Never pass `--verify=no` in production. Embed your release signing public key in `/etc/systemd/import-pubring.gpg` via `environment.etc` so compromised mirrors cannot serve tampered UKIs.
+
+## Building and Publishing the OTA Artifacts
+
+Generate the raw image and UKI artifacts on the x86_64 CI runner, compute `SHA256SUMS`, sign with the offline or HSM-backed release key, and upload to the OTA bucket:
+
+```bash
+# Build the cross-compiled system toplevel and UKI
+VERSION="2026.12.04.1"
+nix build .#nixosConfigurations.edge-gw-arm64.config.system.build.uki -o result-uki
+nix build .#nixosConfigurations.edge-gw-arm64.config.system.build.rawImage -o result-img
+
+mkdir -p dist
+cp result-uki/*.efi "dist/edge-gw_${VERSION}.efi"
+xz -T0 -c result-img/*.raw > "dist/edge-gw_${VERSION}.root-arm64.raw.xz"
+
+(
+  cd dist
+  sha256sum edge-gw_${VERSION}.* > SHA256SUMS
+  gpg --batch --yes --detach-sign --armor -o SHA256SUMS.asc SHA256SUMS
+)
+```
+
+On the edge node, inspect pending updates and trigger an atomic A/B update:
+
+```bash
+# Check available remote versions
+systemd-sysupdate list
+
+# Download and stage into the inactive slot, then reboot
+systemd-sysupdate update
+systemctl reboot
+```
+
+After reboot, `systemd-bless-boot.service` marks the new UKI as good once `multi-user.target` is reached. If a bad kernel or broken network configuration prevents boot completion three times in a row, `systemd-boot` automatically falls back to the previous slot.
+
+## Failure-Mode Analysis
+
+| Failure Mode | Symptom | Root Cause | Mitigation |
+| :--- | :--- | :--- | :--- |
+| Cross-build fails on host Python/Node tool | `Exec format error` or missing host-arch headers during build | Derivation mixes `nativeBuildInputs` and `buildInputs`, running target binaries during build | Move build-time generators to `nativeBuildInputs`; test cross-builds with `nix build --dry-run` first |
+| DeviceTree overlay silently ignored | `/dev/can0` missing after boot; `dmesg` shows no `mcp2515` probe | `compatible` string in `.dts` does not match board DTB, or U-Boot `extlinux` / `config.txt` lacks overlay load | Inspect `/sys/firmware/devicetree/base/compatible` and verify overlay appears in `boot` config |
+| OTA update loops on rollback | Device boots new slot, reboots 3 times, reverts to old slot | `systemd-bless-boot.service` blocked by a failing `systemd` unit in `multi-user.target` | Keep critical health checks (network + telemetry) in `boot-complete.target` dependencies; inspect `bootctl list` after rollback |
+| `systemd-sysupdate` refuses update | `Signature verification failed` or `No matching partition` | Missing `/etc/systemd/import-pubring.gpg` or `nixos_a`/`nixos_b` partition labels mismatched | Verify GPT partition labels with `lsblk -o NAME,PARTLABEL` and test `gpgv` against `SHA256SUMS` manually |
 
 ## Image-based updates for long-lived edge systems
 

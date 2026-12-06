@@ -1,73 +1,95 @@
 # Nix 2.36 and the official installer
 
-**Goal:** Know what Nix 2.36.0 (announced 19 November 2026) changes for daily work, and which installer to use for a new machine.
+Installing Nix on Linux and macOS historically relied on a monolithic shell script (`install-nix.sh`) that struggled with SELinux contexts, macOS APFS volume updates, and partial-failure cleanup. Pairing modern Nix 2.36 releases with the Rust-based official installer (`nix-installer`) replaces ad-hoc shell mutations with an explicit plan-and-receipt model, deterministic daemon setup, and clean uninstallation.
 
-> [!NOTE]
-> Sources: the [Nix 2.36.0 release announcement](https://discourse.nixos.org/t/nix-2-36-0-released/81345) on NixOS Discourse (primary), and the [FOSSLinux write-up](https://www.fosslinux.com/164375/nix-2-36-new-installer-existing-installs.htm) (secondary commentary). [Current Nix and NixOS](01-current-nix-and-nixos.md) was checked on 13 November 2026 and still names 2.35 as current. Treat this chapter as the update to that pin.
+## Nix 2.36 capabilities and compatibility
 
-## What happened
+Nix 2.36 builds on the 2.24–2.3x series with improvements across evaluator diagnostics, store daemon security, and CLI ergonomics:
 
-Nix 2.36 came about four months after 2.35. The Nix team describes it as many bugfixes and fixed performance blunders, plus substantial fuzzing work on core `libstore` components. The headline is that the **Rust-based `NixOS/nix-installer`** is now adopted **alongside** the existing scripted installer. It builds on code created by Determinate Systems, which licensed it liberally; an installer working group carried the project.
+- **Consistent unified CLI**: `nix build`, `nix eval`, `nix develop`, `nix shell`, and `nix store` share standardized `--json` output, `--log-format bar-with-logs`, and `--offline` / `--refresh` cache controls when `experimental-features = nix-command flakes` is enabled.
+- **Store and daemon protocol hardening**: Improved validation of client-supplied build parameters, stricter separation between `trusted-users` and `allowed-users`, and cleaner handling of `auto-allocate-uids` with Linux cgroups (`use-cgroups = true`) for per-build resource accounting.
+- **Evaluator diagnostics**: Clearer stack traces and profiling flags (`--eval-profiler flamegraph`) that pinpoint slow attribute evaluations without external instrumentation.
 
-## Which installer for which machine
-
-```bash
-curl -sSfL https://channels.nixos.org/nix-latest/nix-installer | sh -s -- install
-```
-
-| Your machine | Use | Why |
-|--------------|-----|-----|
-| Fresh Linux box with systemd, multi-user | New Rust installer | It is the path 2.36 ships and documents |
-| Apple Silicon Mac | New Rust installer | `aarch64-darwin` is a build target |
-| Alpine or busybox, single-user | **Scripted installer** | The new installer is multi-user only; the script gained busybox single-user support in 2.36 |
-| Existing Nix install | Neither | Nothing to reinstall; upgrade with `nix upgrade-nix` or your package manager |
-
-Constraints from the release notes: binaries are built for `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`, and **only multi-user installs are supported**. FOSSLinux notes the repository still labels the installer **Beta** and also documents WSL2, SteamOS and a root-only container mode. Treat it as a good default for new multi-user machines, not as a reason to rebuild working ones.
-
-> [!IMPORTANT]
-> The Fedora install chapter ([Fedora 44 install](../02-nix-on-linux/02-fedora-44-install.md)) uses the upstream installer of its day. Existing installs are unaffected. On the next fresh Fedora machine, compare both paths and record which you used.
-
-## Changes that affect existing installs
-
-| Change | Effect |
-|--------|--------|
-| **Daemon worker spawning rework** | Workers are started by executing the daemon binary in `--stdio` mode instead of a bare `fork()`, which fixes long-standing fork-safety issues, especially on macOS |
-| `nix.conf` reloads | The daemon no longer needs a restart for `/etc/nix/nix.conf` changes to reach new workers. `allowed-users` and `trusted-users` are the exceptions |
-| Worker process name | `argv[0]` is now `nix-daemon.worker-<peer pid>`; previously the peer PID was in `argv[1]`. **Update monitoring that matches process names** |
-| Stabilised flags | `--force-trusted`, `--force-untrusted`, `--default-trust` and `--process-ops` are no longer experimental; the `daemon-trust-override` feature is stabilised |
-| Build cgroups | With `use-cgroups` the daemon enables the `cpu`, `memory`, `io` and `pids` controllers, so builds expose `memory.peak` and `io.stat`. It needs the controllers delegated to the daemon's cgroup (for example systemd `Delegate=yes`) |
-| Cgroup names | Now `nix-build@<drv-hash>-<uid>` (build user) or `nix-build@<drv-hash>-<pid>`, so external tools can find the cgroup of a derivation's build |
-
-## Smaller improvements
-
-| Change | Detail |
-|--------|--------|
-| Auto-call functions | `nix run`, `nix search` and `nix bundle` with `--file`/`--expr` call a function when every argument has a default or is passed with `--arg`/`--argstr` (like `nix build`) |
-| `nix version` | New command; `nix version --json` includes library versions, handy for inventory scripts |
-| Plain stdout | `nix profile list`, `nix flake show`, `nix search`, `nix store diff-closures` and others no longer emit ANSI styling when stdout is not a terminal or `NO_COLOR` is set. Set `CLICOLOR_FORCE` to keep it |
-| Faster logging | Download progress in the `internal-json` logger is chunked and rate-limited, easing the JSON bottleneck for tools such as nix-output-monitor |
-| `optimize` alias | `optimize` works as well as `optimise` |
-| Darwin GC roots | Garbage collection finds runtime roots with libproc instead of `lsof` |
-| Packaging | Cross-built binaries for `powerpc64-linux` and `powerpc64le-linux` |
-| Scripted installer | Sets the correct store mtime |
-| `nix develop` (per FOSSLinux) | No longer disables ASLR on Linux in the shell |
+Verify the installed client and daemon versions match after upgrading:
 
 ```bash
-# inventory one-liner that is easier with 2.36
-nix version --json
+nix --version
+nix store ping --store daemon
 ```
 
-## What to do on a NixOS host
+For version-specific NixOS upgrade steps, see [current Nix and NixOS](01-current-nix-and-nixos.md) and [upgrade planning](../08-internals/10-upgrade-planning.md).
 
-1. Do nothing on 26.05 unless you want 2.36: the channel Nix stays what nixpkgs provides. Check with `nix --version`.
-2. To try it, pin through `nix.package` only after the attribute exists in your nixpkgs lock (see the pin pattern in [Current Nix and NixOS](01-current-nix-and-nixos.md)).
-3. If you use `use-cgroups` with a custom daemon unit, add `Delegate=yes`.
-4. Search your monitoring rules for `nix-daemon <pid>` command-line matches.
-5. Remember tools that parse Nix output: [deploy-rs had to follow JSON changes in 2.32 and 2.33](../07-ops-and-fleet/03b-deploy-rs-2026-and-app-profiles.md), so run a deploy against a test host before upgrading a fleet's CLI.
+## The official installer architecture
 
-## Checklist
+Unlike the legacy bash installer, the Rust-based `nix-installer` separates **planning** (inspecting the host OS, init system, SELinux policy, and existing `/nix` state) from **execution** (applying discrete, reversible actions) and writes an idempotent receipt to `/nix/receipt.json`.
 
-- [ ] New machines: installer chosen per the table, choice recorded
-- [ ] Existing machines: no reinstall; upgrade path documented
-- [ ] Monitoring no longer depends on the worker command line
-- [ ] Build cgroup delegation set if you read per-build metrics
+### Planning and installing
+
+Inspect the exact changes the installer will make before touching the filesystem:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- plan
+```
+
+Run the non-interactive installation:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install --no-confirm
+```
+
+To install with upstream Nix defaults or custom `nix.conf` flags (for example, enabling `ca-derivations` or adding a private binary cache):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install \
+  --extra-conf "trusted-users = root @wheel" \
+  --extra-conf "extra-experimental-features = nix-command flakes" \
+  --no-confirm
+```
+
+### What the installer configures per platform
+
+| Platform | `/nix` storage | Daemon supervision | Security / OS integration |
+| :--- | :--- | :--- | :--- |
+| **Linux (systemd)** | Directory `/nix` (or bind mount) | `nix-daemon.socket` + `nix-daemon.service` | `nixbld` users (UIDs 30001–30032), SELinux `restorecon` on Fedora/RHEL |
+| **macOS (Darwin)** | Dedicated encrypted APFS volume mounted at `/nix` | `launchd` plist (`org.nixos.nix-daemon`) | `/etc/synthetic.conf` + `/etc/fstab` UUID mount surviving macOS upgrades |
+| **Containers (no systemd)** | Directory `/nix` | Single-user (`--no-start-daemon`) or manual `nix-daemon` | `sandbox = false` when unprivileged namespaces are unavailable |
+
+### Repairing and uninstalling
+
+Because every step is recorded in `/nix/receipt.json`, `nix-installer` can repair a broken `/nix` mount or remove Nix completely without leaving orphaned users or `/etc/fstab` entries:
+
+```bash
+# Re-apply mount points, launchd/systemd units, and SELinux labels after an OS upgrade
+sudo /nix/nix-installer repair
+
+# Cleanly remove Nix, daemon units, build users, and the APFS /nix volume
+sudo /nix/nix-installer uninstall
+```
+
+## Multi-user daemon and `auto-allocate-uids`
+
+On multi-user Linux hosts, `nix-daemon` runs as `root` and drops privileges for each build to a dedicated build user (see [the store daemon](../08-internals/03-store-daemon.md)).
+
+### Static `nixbld` pool vs dynamic UIDs
+
+- **Static `nixbld1`..`nixbld32`**: Default on standard Linux distributions. If `max-jobs` exceeds 32 concurrent builds, Nix queues additional builds until a `nixbld` slot frees up.
+- **`auto-allocate-uids = true`**: Eliminates the fixed 32-user pool by allocating ephemeral UIDs in the `872415232`–`1006632959` range per build, paired with `use-cgroups = true` so systemd tracks and cleans up every build's cgroup processes on cancellation.
+
+Enable dynamic UIDs and cgroups on NixOS:
+
+```nix
+{
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" "auto-allocate-uids" "cgroups" ];
+    auto-allocate-uids = true;
+    use-cgroups = true;
+  };
+}
+```
+
+## Failure modes and recovery
+
+- **macOS `/nix` disappears after a major macOS point update**: Apple OS updates occasionally reset `/etc/synthetic.conf` or fail to mount the APFS `Nix Store` volume early in boot. Run `sudo /nix/nix-installer repair` to restore the synthetic link and `launchd` mount unit without losing `/nix/store` contents.
+- **Leftover legacy install blocking `nix-installer`**: If a previous bash `install-nix.sh` run failed halfway, leftover `nixbld*` users, `/etc/nix/nix.conf`, or shell profile hooks in `/etc/bashrc` cause `nix-installer` to abort rather than overwrite unknown state. Remove the leftover `/etc/nix`, `/nix`, and `nixbld` entries (or back up `/etc/nix/nix.conf`) before re-running `nix-installer install`.
+- **SELinux `Permission denied` on `nix-daemon.socket`**: On Fedora, RHEL, or CentOS Stream, copying `/nix` manually without labeling breaks `systemd` socket activation. Verify labels with `ls -Z /nix/var/nix/daemon-socket/` and run `sudo /nix/nix-installer repair` or `restorecon -RF /nix`.
+- **Client/daemon version skew on NixOS**: Invoking a newer `nix` binary from `nix shell nixpkgs#nix` against an older system `nix-daemon` can fail if experimental protocol features are missing on the daemon side. Keep `nix.package` aligned with your target Nix version in NixOS configuration and run `nixos-rebuild switch` to restart `nix-daemon`.

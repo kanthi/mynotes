@@ -1,58 +1,127 @@
 # NixCon 2024 highlights
 
-**Goal:** Keep the lasting ideas from NixCon 2024 (Berlin, 25-27 October 2024) that are still useful when operating NixOS today.
+NixCon 2024 marked an inflection point for the Nix and NixOS ecosystem: governance formalized around elected steering structures, nixpkgs adopted structural changes (`pkgs/by-name`) to eliminate central merge bottlenecks, and developer workflows standardized on cached, lockfile-driven shells and multi-implementation conformance. Those 2024 decisions established the baseline used across 2025–2026 production setups.
 
-> [!NOTE]
-> Source: the public [NixCon 2024 schedule](https://talks.nixcon.org/nixcon-2024/schedule/), 43 sessions, using abstracts only. For later years see [NixCon 2025](05-nixcon-2025-field-guide.md) and [NixCon 2026](10-nixcon-2026-core-builds-and-stores.md).
+## Governance and multi-implementation conformance
 
-## Deployment and fleet management
+Following community governance reforms in 2024, NixOS and Nixpkgs moved toward clearer separation between Foundation infrastructure stewardship and technical steering (the NixOS Steering Committee and Nixpkgs maintainer teams). At the same time, the emergence of **Lix** and **Tvix/Snix** alongside upstream **Nix (CppNix)** shifted the ecosystem from treating a single C++ binary as the implicit specification to writing explicit conformance tests for evaluator semantics, store protocols, and CLI behavior.
 
-| Talk | Idea |
-|------|------|
-| **Comin: GitOps for NixOS machines** (lewo) | A **pull-mode** deployer: each machine polls Git, deploys its own configuration, supports testing branches, multiple remotes (no single point of failure), machine migrations and Prometheus metrics |
-| **Scalable and secure NixOS deploys on AWS** (Arian van Putten) | A company deploying dozens of times a day: your own S3 cache, custom AMIs, Auto Scaling Groups with Instance Refresh for zero-downtime rolling releases, AWS Systems Manager instead of NixOps for long-lived stateful hosts |
-| **Call-by-hash** (Julian Kirsten Arni) | Give NixOS machines hash-derived names so they talk to each other only by hash: addresses zero-downtime and "transactional" infrastructure deploys |
-| **Thymis** | A web front end for managing several NixOS devices |
-| **Clan** (Jörg Thalheim, Kenji Berthold) | Self-hosting made easy: VPN integration, backups, secrets |
-| **NixOS Facter** (Brian McGee) | Declarative hardware detection for NixOS |
-| **Deploy NixOS remotely with nixos-anywhere and disko** (workshop) | Install NixOS with ZFS on a remote Ubuntu host |
+For teams maintaining internal NixOS modules, this had an immediate practical consequence: relying on undocumented evaluator quirks or deprecated `nix-env` state became a liability. Writing strict, typed NixOS modules and pinning flake inputs with explicit lockfiles ensures portability across Nix and Lix clients alike. See [ecosystem map](../08-internals/07-ecosystem-map.md) and [Nix implementations conformance](../08-internals/01b-nix-implementations-conformance.md).
 
-Compare: [deploy-rs](../07-ops-and-fleet/03-deploy-rs.md), [Colmena](../07-ops-and-fleet/04-colmena.md), [disko](../07-ops-and-fleet/01-disko.md), [automatic upgrades](../07-ops-and-fleet/14-auto-upgrade.md). Pull-mode tools like comin fit fleets behind NAT, where push tools cannot reach.
+## Nixpkgs `pkgs/by-name` architecture
 
-## Modules and architecture
+Historically, adding a package to Nixpkgs required editing `pkgs/top-level/all-packages.nix`—a file exceeding 40,000 lines that generated constant Git merge conflicts and slowed CI evaluation.
 
-**Enabling incremental adoption of NixOS with module contracts** (Pierre Penninckx): most NixOS modules assume they own their runtime dependencies (the Nextcloud module installs its own database), so you cannot point it at a database on another host without forking. Contracts let a module declare *what* it needs and let any provider satisfy it. Use this thinking when you write shared modules: see [Shared modules](../07-ops-and-fleet/05-shared-modules.md).
+In 2024, Nixpkgs standardized on `pkgs/by-name/`, an auto-discovered directory sharded by the first two characters of the package name:
 
-## Build systems and CI
+```text
+pkgs/by-name/
+  ri/
+    ripgrep/
+      package.nix
+  fd/
+    fd/
+      package.nix
+```
 
-- **buildbot-nix** (Richard Brežák): Nix-native CI based on Buildbot: zero configuration for flake repositories, parallel evaluation, binary cache integration, failure caching, GitHub and Gitea integration, deployments via Hercules-CI effects. See [CI pipeline](../07-ops-and-fleet/10-ci-pipeline.md).
-- **Nix and Bazel** and **Integrating Nix and Buck2** (Aleksander Gondek et al., Claudio Bley): the premise is full reproducibility plus fast incremental builds; the practice is surprises and design clashes. Buck2 integration brings Nix packages in as fine-grained dependencies via flakes.
-- **nix-make** (Tobias Mayer): a Nix-native build system.
-- **FUSEd with Nix**: attach a shared `/nix/store` to container images through FUSE, giving images as small as about 500 KB. A forerunner of the lazy-store talks in [NixCon 2026](10-nixcon-2026-core-builds-and-stores.md).
-- **Beyond Docker: native Nix images** (Edgar Lee) and **Kubenix** (Pim Kunis): container images and Kubernetes manifests generated from Nix modules. See [Kubernetes manifests as modules](../11-containers-and-kubernetes/02-kubernetes-manifests-as-modules.md).
+Any directory matching `pkgs/by-name/<two-letter-prefix>/<attr-name>/package.nix` is automatically imported with `pkgs.callPackage` without touching `all-packages.nix`.
 
-## Supply chain security
+### Authoring a `by-name` package
 
-| Talk | Idea |
-|------|------|
-| **rebuilding builders instead of trusting trust** (Martin Schwaighofer) | Add builder provenance to signatures: from a "built it myself" flag up to source links and remote attestation of the builder |
-| **Signed Nix Expressions** (Finn Landweber) | Machine-in-the-middle attacks on Nixpkgs fetches; verify Git signatures, learning from Guix and RFC 100 |
-| **hashes all the way down** (Martin Schwaighofer) | Clear terminology for how build inputs are hashed, separate from how store contents are addressed |
-| **Pwning the entire Nix ecosystem** | A security-research lightning talk on ecosystem attack surface |
+```nix
+# pkgs/by-name/ex/example-cli/package.nix
+{
+  lib,
+  rustPlatform,
+  fetchFromGitHub,
+}:
 
-## Core tooling
+rustPlatform.buildRustPackage rec {
+  pname = "example-cli";
+  version = "1.2.0";
 
-- **Tvix** (flokli) and **devenv is switching to Tvix** (Domen Kožar): a Rust reimplementation of Nix and a developer-environment tool moving off C++ Nix.
-- **The C API is Surprisingly Fun** (Thomas Bereknyei, Yannik Sander): build your own utilities on the stable Nix C API.
-- **Developer environment with devenv.sh** (workshop): convert a PostgreSQL plus Rust project from docker-compose into devenv.
+  src = fetchFromGitHub {
+    owner = "example";
+    repo = "example-cli";
+    rev = "v${version}";
+    hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  };
 
-## Operations and small-scale use
+  cargoHash = "sha256-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=";
 
-- **Monitoring your system using NixOS** (João Thallis): Prometheus and Grafana configured declaratively. See [Observability patterns](../05-services-and-security/10-observability.md).
-- **Deterministic firmware with Nix** (Óli): reproducible firmware builds with hardware-in-the-loop testing in CI.
-- **Nix as the Swiss Army Knife in Cloud Development Environments**, **Nix as a static site generator** and **nix-bitcoin** (deploying Bitcoin nodes with krops): entry-level and unusual uses that show how far a derivation stretches.
-- **Deploying random AI models with dream2nix** (Yorick van Pelt) and **Nixpkgs CUDA news**: Python and GPU software packaged reproducibly.
+  meta = {
+    description = "Example CLI packaged with pkgs/by-name conventions";
+    homepage = "https://github.com/example/example-cli";
+    license = lib.licenses.mit;
+    mainProgram = "example-cli";
+  };
+}
+```
 
-## Community
+Key conventions enforced by `nixpkgs-vet` and CI checks:
 
-State of the Union 2024 (cache, finances, infrastructure, survey), the **Nix Constitutional Assembly** governance panel, **Becoming a Nixpkgs Contributor**, and the **Summer of Nix** mentorship experience report.
+- **No `with lib;` at the top of files**: Reference `lib.licenses.mit`, `lib.makeBinPath`, and `lib.optionalString` explicitly so scope stays readable and static analysis tools can trace every symbol.
+- **SRI hashes only**: Use `hash = "sha256-..."` (Subresource Integrity base64 format) instead of legacy `sha256 = "0abc..."` nix-base32 strings.
+- **Explicit `meta.mainProgram`**: Enables `nix run nixpkgs#example-cli` and `lib.getExe pkgs.example-cli` without hardcoding binary names.
+
+## Flake lockfile hygiene and `follows` deduplication
+
+Large multi-flake repositories frequently suffer from **input explosion**: if a project depends on 10 community flakes and each brings its own pinned `nixpkgs` and `flake-utils` in `flake.lock`, evaluating `nix flake check` or `nixos-rebuild` instantiates `nixpkgs` multiple times in memory and downloads redundant closures.
+
+Deduplicate shared inputs explicitly with `.follows`:
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-25.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+}
+```
+
+Inspect a `flake.lock` for duplicate `nixpkgs` nodes with:
+
+```bash
+jq '.nodes | to_entries[] | select(.value.original.repo? == "nixpkgs") | {key, rev: .value.locked.rev}' flake.lock
+```
+
+### Alternatives to flakes: `npins` and `lon`
+
+Not every production team adopted flakes. For projects that prioritize pure `nix-build` / `niv`-style pinning without experimental flags or Git-tree copying overhead, `npins` (storing pins in `npins/sources.json`) emerged as the lightweight standard in 2024–2025:
+
+```bash
+npins init
+npins add github NixOS nixpkgs --branch nixos-25.11
+```
+
+## Developer shells and `nix-direnv` caching
+
+Running `nix develop` interactively on every directory change re-evaluates `flake.nix` (often taking 2–10 seconds). Pairing `direnv` with `nix-direnv` caches the evaluated shell environment and creates persistent GC roots inside `.direnv/`, making subsequent `cd` transitions instantaneous (<50 ms) and protecting shell dependencies from `nix-collect-garbage`.
+
+Enable it declaratively in NixOS or Home Manager:
+
+```nix
+{
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+  };
+}
+```
+
+## Failure modes
+
+- **`flake.lock` `follows` mismatches breaking downstream builds**: Pointing an input's `nixpkgs.follows` to a much newer or older `nixpkgs` branch than the upstream flake tests against can trigger removed-attribute errors (for example, renamed Python packages or `stdenv` API changes). Pin release branches together (such as `nixos-25.11` with `home-manager/release-25.11`).
+- **`pkgs/by-name` sharding validation failures**: Placing `my-tool/package.nix` under `pkgs/by-name/my/` with an attribute name that does not match the directory name, or importing private helper files inside `pkgs/by-name` directly, fails `nixpkgs` CI checks. Keep internal helpers in `pkgs/by-name/my/my-tool/` and reference them relatively (`./helper.nix`).
+- **Stale `.direnv` GC roots consuming disk space**: Because `nix-direnv` pins every `devShell` dependency under `.direnv/flake-profile-*`, abandoned project directories accumulate gigabytes of uncollectable `/nix/store` paths. Periodically clean old project `.direnv` directories before running `nix-collect-garbage -d`.
+- **Uncommitted files invisible to flakes**: Flakes only evaluate files tracked by Git (`git add`). Creating a new `.nix` module without staging it produces `error: path '/nix/store/.../new-module.nix' does not exist`, even though the file is visible on disk.

@@ -4,39 +4,29 @@ title: Disko Storage and Ephemeral Base System
 
 # Disko Storage and Ephemeral Base System
 
-Every node in our production fleet must deploy onto clean physical or cloud storage without manual partitioning tools. In this chapter, we create the unified **Disko** storage specification and configure the **ephemeral root filesystem with Impermanence**.
+Imperative partitioning and long-lived mutable root filesystems are the primary source of configuration drift in Linux fleets. Over months of operation, stray files in `/etc`, `/var/tmp`, and `/opt` accumulate outside NixOS management. Pairing **Disko** (declarative GPT, LUKS2, and ZFS/Btrfs provisioning) with an **ephemeral root** (impermanence) guarantees that every reboot starts from a clean, known-good root filesystem where only explicitly declared state survives.
 
-## Mental model
+## Declarative Partitioning with Disko
 
-1. **Unified disk module (`disk-layout.nix`):** Disko formats the physical NVMe or virtual disk into an EFI system partition (`/boot`) and a LUKS2 encrypted partition. Metal uses `/dev/disk/by-id/…`; `lib.mkDefault "/dev/nvme0n1"` is a lab fallback, not a fleet device.
-2. **Btrfs subvolumes on LUKS:** Inside the decrypted container (`/dev/mapper/<luks.name>`), Btrfs subvolumes are created for `/nix` (the store), `/persist` (stateful data), and `/swap`. The LUKS **name** is the Stage-1 mapper name. Disko `name = "crypted"` must match `boot.initrd.luks.devices.crypted` (Disko usually emits this). A mismatch and systemd Stage 1 waits on `/sysroot` forever.
-3. **RAM root (`tmpfs`):** The root filesystem (`/`) is mounted in RAM (`mode=755`, size you can afford). Unmounted state is discarded on power-down.
-4. **Impermanence persistence:** System state required across reboots (SSH host keys, machine-id, WireGuard identity, sops keys) is bound into `/persist`. `/persist` is `neededForBoot = true` so Stage 1 mounts it before activation tries to link `machine-id`.
+Disko translates a single Nix attribute set into both the initial partitioning/formatting script (`disko-install`) and the runtime `fileSystems` and `swapDevices` NixOS options. This eliminates mismatches between `parted`/`mkfs` commands used at provisioning time and `hardware-configuration.nix`.
 
-## Worked examples
+### Encrypted ZFS-on-LUKS Layout for Production Nodes
 
-### Case 1: The Production Disko Module
-
-Save as `modules/disk-layout.nix`:
+The layout below provisions a 1 GiB EFI System Partition (ESP) and an encrypted LUKS2 container backing a ZFS pool (`zroot`). The root dataset (`zroot/local/root`) takes an empty `@blank` snapshot at creation time so Stage 1 can roll it back on every boot, while `/nix` and `/persist` live on separate datasets with tailored compression and snapshot policies.
 
 ```nix
-# modules/disk-layout.nix
-{ lib, ... }:
-
+# hosts/db-01/disko.nix
+{ ... }:
 {
   disko.devices = {
     disk.main = {
       type = "disk";
-      # Lab fallback. Per-host modules override with /dev/disk/by-id/nvme-….
-      device = lib.mkDefault "/dev/nvme0n1";
+      device = "/dev/nvme0n1";
       content = {
         type = "gpt";
         partitions = {
           ESP = {
-            priority = 1;
-            name = "ESP";
-            start = "1M";
-            end = "1024M";
+            size = "1G";
             type = "EF00";
             content = {
               type = "filesystem";
@@ -49,25 +39,14 @@ Save as `modules/disk-layout.nix`:
             size = "100%";
             content = {
               type = "luks";
-              name = "crypted";
-              settings.allowDiscards = true;
+              name = "cryptroot";
+              settings = {
+                allowDiscards = true;
+                bypassWorkqueues = true; # Improves NVMe IOPS on modern kernels
+              };
               content = {
-                type = "btrfs";
-                extraArgs = [ "-f" ];
-                subvolumes = {
-                  "/nix" = {
-                    mountpoint = "/nix";
-                    mountOptions = [ "compress=zstd" "noatime" ];
-                  };
-                  "/persist" = {
-                    mountpoint = "/persist";
-                    mountOptions = [ "compress=zstd" "noatime" ];
-                  };
-                  "/swap" = {
-                    mountpoint = "/swap";
-                    swap.swapfile.size = "8G";
-                  };
-                };
+                type = "zfs";
+                pool = "zroot";
               };
             };
           };
@@ -75,62 +54,114 @@ Save as `modules/disk-layout.nix`:
       };
     };
 
-    nodev = {
-      "/" = {
-        fsType = "tmpfs";
-        mountOptions = [ "defaults" "size=4G" "mode=755" ];
+    zpool.zroot = {
+      type = "zpool";
+      options = {
+        ashift = "12";
+        autotrim = "on";
+      };
+      rootFsOptions = {
+        compression = "zstd";
+        acltype = "posixacl";
+        xattr = "sa";
+        atime = "off";
+        mountpoint = "none";
+      };
+      datasets = {
+        "local/root" = {
+          type = "zfs_fs";
+          mountpoint = "/";
+          options."com.sun:auto-snapshot" = "false";
+          postCreateHook = "zfs list -t snapshot -H -o name | grep -E '^zroot/local/root@blank$' || zfs snapshot zroot/local/root@blank";
+        };
+        "local/nix" = {
+          type = "zfs_fs";
+          mountpoint = "/nix";
+          options."com.sun:auto-snapshot" = "false";
+        };
+        "safe/persist" = {
+          type = "zfs_fs";
+          mountpoint = "/persist";
+          options."com.sun:auto-snapshot" = "true";
+        };
       };
     };
   };
 
-  # Disko emits fileSystems."/persist" from the subvolume mountpoint.
-  # Stage 1 must mount it before activation links machine-id / SSH keys.
   fileSystems."/persist".neededForBoot = true;
 }
 ```
 
-`ls -l /dev/disk/by-id/` on the box (or rescue). Paste `nvme-eui.*` or `ata-*`, not a `-partN` suffix and not a `wwn-` alias you did not verify. Override per host:
+> [!IMPORTANT]
+> Always set `fileSystems."/persist".neededForBoot = true;`. Without this flag, `impermanence` bind-mounts and `sops-nix` host key lookups during Stage 1/early activation fail because `/persist` is not mounted yet.
+
+### Validating Disko Layouts Before Provisioning
+
+Inspect the generated `fileSystems` and `boot.initrd.luks` options without touching any disk:
+
+```bash
+nix eval .#nixosConfigurations.db-01.config.fileSystems --json | jq 'keys'
+```
+
+On a fresh target booted into the NixOS installer ISO, partition, format, and install the system in a single reproducible command:
+
+```bash
+sudo nix --experimental-features "nix-command flakes" run \
+  github:nix-community/disko/latest -- \
+  --mode disko ./hosts/db-01/disko.nix
+
+sudo nixos-install --flake .#db-01 --no-root-passwd
+```
+
+## Ephemeral Root Rollback in Stage 1
+
+With `boot.initrd.systemd.enable = true`, rolling back the root dataset happens as a deterministic `systemd` oneshot unit after ZFS pool import (`zfs-import-zroot.service`) and before `sysroot.mount`:
 
 ```nix
-# hosts/app-01/disk.nix
+# modules/base/ephemeral.nix
+{ lib, ... }:
 {
-  imports = [ ../../modules/disk-layout.nix ];
-  disko.devices.disk.main.device =
-    "/dev/disk/by-id/nvme-VENDOR_MODEL_SERIAL";
+  boot.initrd.systemd.enable = true;
+
+  boot.initrd.systemd.services.rollback = {
+    description = "Rollback ZFS root dataset to @blank snapshot";
+    wantedBy = [ "initrd.target" ];
+    after = [ "zfs-import-zroot.service" ];
+    before = [ "sysroot.mount" ];
+    path = [ ];
+    unitConfig.DefaultDependencies = "no";
+    serviceConfig.Type = "oneshot";
+    script = ''
+      zfs rollback -r zroot/local/root@blank
+    '';
+  };
 }
 ```
 
-LUKS `name = "crypted"` is `/dev/mapper/crypted` in Stage 1. Do not rename it in one file and leave `boot.initrd.luks.devices` on the old name.
+> [!WARNING]
+> `zfs rollback -r` destroys all snapshots newer than `@blank` on `zroot/local/root`. Never store databases, logs, or user home directories on `zroot/local/root`; keep them on `zroot/safe/persist` or dedicated datasets (`zroot/safe/postgres` with `recordsize=8K` for PostgreSQL).
 
-### Case 2: The Impermanence Persistent State Contract
+## Managing Persistent State with `impermanence`
 
-Save as `modules/base-system.nix`:
+`impermanence` bind-mounts declared directories and files from `/persist` into the ephemeral root during early boot. Anything not listed in `environment.persistence."/persist"` is discarded on the next reboot.
 
 ```nix
-# modules/base-system.nix
-{ inputs, pkgs, ... }:
-
+# modules/base/ephemeral.nix (continued)
+{ config, ... }:
 {
-  imports = [
-    inputs.impermanence.nixosModules.impermanence
-    ./disk-layout.nix
-  ];
-
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.systemd-boot.configurationLimit = 8;
-
-  fileSystems."/persist".neededForBoot = true;
-
-  # Persistent state mapping — if it is not listed, it dies at reboot.
   environment.persistence."/persist" = {
     hideMounts = true;
     directories = [
       "/var/log"
       "/var/lib/nixos"
       "/var/lib/systemd/coredump"
-      "/var/lib/systemd/timers"
-      "/var/lib/sops-nix"
+      "/var/lib/sbctl"
+      {
+        directory = "/var/lib/postgresql";
+        user = "postgres";
+        group = "postgres";
+        mode = "0750";
+      }
     ];
     files = [
       "/etc/machine-id"
@@ -138,88 +169,44 @@ Save as `modules/base-system.nix`:
       "/etc/ssh/ssh_host_ed25519_key.pub"
     ];
   };
-
-  # SSH configuration
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "prohibit-password";
-    };
-  };
-
-  system.stateVersion = "26.05";
 }
 ```
 
-Validating the base configuration:
+### Handling `sops-nix` and Machine Identity Ordering
+
+`sops-nix` decrypts secrets during Stage 2 activation using the host's SSH Ed25519 key (or age key). Because `/etc/ssh/ssh_host_ed25519_key` is bind-mounted by `impermanence` *after* `/persist` is mounted, point `sops.age.sshKeyPaths` directly at `/persist/etc/ssh/ssh_host_ed25519_key` so decryption never races the bind-mount:
+
+```nix
+sops.age.sshKeyPaths = [ "/persist/etc/ssh/ssh_host_ed25519_key" ];
+```
+
+Similarly, ensure `services.openssh.hostKeys` points to `/persist/etc/ssh/ssh_host_ed25519_key` if you want `openssh` to generate the initial key directly in persistent storage on first boot.
+
+## Auditing Unpersisted State Before Reboot
+
+Before rebooting a newly configured host, diff the live root filesystem against `/persist` and `/nix` to verify that no service is silently writing critical state to ephemeral storage:
 
 ```bash
-nix eval .#nixosConfigurations.app-01.config.disko.devices.nodev."/".fsType
+# Find files modified on the ephemeral root in the last 24 hours
+sudo find / -xdev -mtime -1 \
+  -not -path "/nix/*" \
+  -not -path "/persist/*" \
+  -not -path "/run/*" \
+  -not -path "/tmp/*" \
+  -not -path "/proc/*" \
+  -not -path "/sys/*"
 ```
 
-```
-"tmpfs"
-```
+Any unexpected path under `/var/lib/` or `/etc/` reported by this command must either be added to `environment.persistence."/persist".directories` or redirected to `/run/` if it is purely transient.
 
-A new SSH host key every boot means sops cannot decrypt. Persist the ed25519 host key **and** `/var/lib/sops-nix`. WireGuard private keys belong in sops at `/run/secrets`, not as leftover files on tmpfs.
+## Failure-Mode Analysis
 
-### Case 3: `neededForBoot` is a Stage-1 mount, not a comment
-
-```bash
-nix eval .#nixosConfigurations.app-01.config.fileSystems.\"/persist\".neededForBoot
-nix eval .#nixosConfigurations.app-01.config.boot.initrd.luks.devices.crypted.device
-```
-
-```
-true
-"/dev/disk/by-partlabel/disk-main-luks"
-```
-
-(Exact LUKS device path depends on Disko's GPT labels.) If `neededForBoot` is `false` or missing, activation looks for `/persist/etc/machine-id` before the subvolume is mounted. Emergency shell. Set it in the **same** module that owns Disko so a host cannot import the layout and forget the flag.
-
-### Case 4: Wrong disk, wrong mapper
-
-```bash
-ls -l /dev/disk/by-id/ | rg 'nvme|ata' | rg -v part
-lsblk -o NAME,SIZE,MODEL,SERIAL,MOUNTPOINT
-```
-
-`/dev/nvme0n1` on rescue is often the installer USB. `by-id` includes the serial. Two hosts sharing `disk-layout.nix` without a per-host `device` override will format whichever disk is `nvme0n1` on that firmware.
-
-Rename LUKS in Disko (`name = "cryptroot"`) only if **every** reference follows: `fileSystems."/nix".device`, Stage-1 `systemd-cryptsetup@cryptroot`, and any `crypttab` extra. The Stage-1 chapter uses `/sysroot` inside the initrd — a oneshot that writes `/persist` in Stage 1 is writing the initrd overlay unless `/persist` is already mounted under `/sysroot/persist`.
-
-### Case 5: Format is once; mounts are every boot
-
-```bash
-# lab VM only — destroys the disk
-nix run github:nix-community/disko -- --mode destroy,format,mount ./modules/disk-layout.nix
-mount | rg 'tmpfs on / | /nix | /persist | /boot'
-```
-
-`--mode mount` is the non-destructive path (installer / recovery). `--mode destroy,format,mount` is `nixos-anywhere`'s Disko phase. The running system never re-runs format: NixOS just mounts what Disko already described in `fileSystems.*`.
-
-## The trap
-
-The trap is **failing to mark `/persist` as `neededForBoot = true`**. During early boot, the initramfs must mount `/persist` before systemd starts generating symlinks for machine-id and SSH keys. Always ensure `/persist` is mounted before root pivot.
-
-The other trap is **one `device = "/dev/nvme0n1"` for the fleet**. Disk names move. Per-host `by-id`. The third is a LUKS mapper rename that Stage 1 still calls `crypted`.
-
-## The boring rule
-
-- Model all partition tables and filesystems in Disko. Same file for `nixos-anywhere` and for `fileSystems`.
-- `by-id` on metal. `mkDefault` + per-host override. Never a shared `nvme0n1`.
-- LUKS `name` is the Stage-1 mapper. Do not drift.
-- Keep `/` on tmpfs. `neededForBoot = true` on `/persist`.
-- Explicitly list persistent files and directories (host keys, sops, logs, nixos uid map).
-
-## Try this
-
-1. `nix eval` `fileSystems."/persist".neededForBoot` on `app-01`. Must be `true`.
-2. `nix eval` the LUKS mapper name and confirm it is `crypted` (or the name you chose everywhere).
-3. `ls -l /dev/disk/by-id` on a lab box; write the id you would put in `hosts/app-01/disk.nix`. Do not format that disk.
-4. Run `nix run github:nix-community/disko -- --mode mount ./modules/disk-layout.nix` only in a test VM. `mount | grep tmpfs`.
+| Failure Mode | Symptom | Root Cause | Mitigation |
+| :--- | :--- | :--- | :--- |
+| Boot drops to `initrd` emergency shell | `Failed to mount /sysroot` or `rollback.service` fails | `zfs-import-zroot.service` failed (dirty pool or missing `hostId`) or `@blank` snapshot missing | Set `networking.hostId` (8 hex chars) in NixOS config; verify `@blank` exists with `zfs list -t snapshot` before reboot |
+| `sops-nix` fails to decrypt on first boot | Services fail with missing `/run/secrets/*` | `sops.age.sshKeyPaths` points to `/etc/ssh/...` instead of `/persist/etc/ssh/...` | Always reference `/persist/etc/ssh/ssh_host_ed25519_key` in `sops.age.sshKeyPaths` |
+| ESP (`/boot`) fills up during kernel upgrades | `nixos-rebuild switch` fails with `No space left on device` | Multiple UKIs or old initrds exhaust small ESP | Allocate `1G` ESP in Disko and cap `boot.loader.systemd-boot.configurationLimit = 10` |
+| `zroot/safe/postgres` suffers write amplification | High NVMe wear and poor PostgreSQL throughput | Default ZFS `recordsize=128K` mismatches PostgreSQL `8K` pages | Create a dedicated `safe/postgres` dataset in Disko with `recordsize = "8K"` and `logbias = "throughput"` |
 
 ## Impermanent roots and explicit persistence
 

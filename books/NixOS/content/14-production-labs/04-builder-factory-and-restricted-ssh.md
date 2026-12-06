@@ -4,244 +4,171 @@ title: Builder Factory and Restricted Store SSH
 
 # Builder Factory and Restricted Store SSH
 
-NixOS/infra’s `builders/` is a function `mkNixOS system config` that always imports the same common modules (hardening, ssh, nix, hydra-queue-builder, users), then a per-box instance (CPU, disks). The hydra queue runner may SSH in **only** as `nix-store --serve --write` — not a shell. The boring default is: **the same factory for desk builders, and a forced SSH command so CI cannot `rm -rf`**.
+Offloading heavy builds (`aarch64-linux` cross/native builds, Rust/C++ LTO targets, or NixOS VM tests) from laptops and lightweight CI runners to dedicated remote builders requires giving clients SSH access to the builder's Nix daemon. If you grant that access using a normal shell account in `nix.settings.trusted-users`, any compromised CI runner or laptop gains interactive shell execution, SSH port forwarding, and root-equivalent control over the builder.
 
-The remote-builders chapter listed `nix.buildMachines`. This lab is the **other** side of that SSH: the box that receives the `.drv`.
+A **Builder Factory** solves this by provisioning standardized, stateless NixOS builder nodes whose SSH ingress is locked down exclusively to the Nix store protocol via `ForceCommand` and OpenSSH `restrict` directives.
 
-## Mental model
+## Restricted Store SSH (`ssh://` vs. `ssh-ng://`)
 
-```
-ops-01 / hydra-queue
-    ssh build@builder-01
-         forced command: nix-store --serve --write
-              │
-              ▼
-         builder-01  (kvm, big-parallel)
-              │  NAR
-              ▼
-         team cache
-```
+Nix supports two SSH store protocols, and your `ForceCommand` wrapper must match the protocol your clients use:
 
-`users.users.build` (uid 2000 in their tree) holds **only** that authorized key, wrapped:
+| Protocol | Remote Command Invoked by Nix | Capabilities |
+| :--- | :--- | :--- |
+| `ssh://` (legacy) | `nix-store --serve --write` | Basic store path upload/build; single-threaded framing |
+| `ssh-ng://` (modern) | `nix-daemon --stdio` | Full binary-cache/daemon protocol, multiplexed logs, modern flakes |
 
-```
-command="NIX_SSL_CERT_FILE=…/ca-bundle.crt  /nix/store/…-nix/bin/nix-store --serve --write" ssh-ed25519 AAAA…
-```
+In 2025–2026 deployments, `ssh-ng://` is the standard choice for remote builders because it supports full `nix-daemon` protocol features and clean error reporting. However, `nix-daemon --stdio` requires the connecting user to have permission to talk to the local daemon (and for remote builds that pass `builders` or custom store options, `trusted-users` or `allowed-users` must be configured deliberately).
 
-`authorizedKeys` `command=` is OpenSSH forced command. Agent forwarding and `pty` will not get you bash. That is the point.
+> [!WARNING]
+> Even with `ForceCommand` restricting SSH to `nix-daemon --stdio`, adding the `nix-builder` account to `nix.settings.trusted-users` allows a connected client to pass `--option sandbox false` or `--option post-build-hook ...` inside the Nix protocol unless you restrict those options or trust the client fleet. For **multi-tenant or untrusted CI runners**, keep `nix-builder` in `allowed-users` (not `trusted-users`) and require signed inputs or isolated per-tenant builder VMs.
 
-Common modules stay boring: UTC, `mutableUsers = false`, nftables, `openssh`, nix flakes, node-exporter. Instance files set Disko `by-id` and `system`.
+## Configuring a Builder Node with Restricted SSH
 
-## Worked examples
-
-### Case 1: `mkHost` factory with common modules
-
-Save as `lib/mk-builder.nix`:
+The following NixOS module (`roles/builder-factory.nix`) turns any host into a hardened remote builder. It creates a dedicated `nix-builder` user, disables interactive shells and SSH forwarding, and enforces a `ForceCommand` wrapper that accepts only `nix-daemon --stdio` (and optionally `nix-store --serve --write` for legacy clients):
 
 ```nix
-# lib/mk-builder.nix
-{ nixpkgs, disko }:
-
-system: extraModules:
-nixpkgs.lib.nixosSystem {
-  inherit system;
-  modules = [
-    disko.nixosModules.disko
-    ../builders/common/system.nix
-    ../builders/common/ssh.nix
-    ../builders/common/nix.nix
-    extraModules
-  ];
-}
-```
-
-Save as `builders/common/system.nix`:
-
-```nix
-# builders/common/system.nix
-{ pkgs, ... }:
-{
-  time.timeZone = "UTC";
-  users.mutableUsers = false;
-  environment.systemPackages = [ pkgs.git pkgs.jq ];
-  system.stateVersion = "26.05";
-}
-```
-
-Save as `flake.nix`:
-
-```nix
-# flake.nix
-{
-  description = "Desk builders";
-
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    disko.url = "github:nix-community/disko";
-    disko.inputs.nixpkgs.follows = "nixpkgs";
-  };
-
-  outputs = { self, nixpkgs, disko }:
-    let
-      mkBuilder = import ./lib/mk-builder.nix { inherit nixpkgs disko; };
-    in
-    {
-      nixosConfigurations = {
-        builder-01 = mkBuilder "x86_64-linux" [ ./builders/instances/builder-01.nix ];
-        builder-arm = mkBuilder "aarch64-linux" [ ./builders/instances/builder-arm.nix ];
-      };
-    };
-}
-```
-
-Two archs, one factory. NixOS/infra’s comments list cores and RAM next to each instance — do that in a comment, not in a wiki.
-
-### Case 2: Forced `nix-store --serve --write`
-
-Save as `builders/common/ssh.nix`:
-
-```nix
-# builders/common/ssh.nix
-{ config, lib, pkgs, ... }:
+# roles/builder-factory.nix
+{ pkgs, lib, config, ... }:
 
 let
-  keys = import ../../keys.nix;
-  authorizedNixStoreKey = key:
-    let
-      env = "NIX_SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-      nixStore = "${config.nix.package}/bin/nix-store";
-    in
-    ''command="${env} ${nixStore} --serve --write" ${key}'';
+  restrictedNixSsh = pkgs.writeShellScript "restricted-nix-ssh" ''
+    set -euo pipefail
+
+    case "''${SSH_ORIGINAL_COMMAND:-}" in
+      "nix-daemon --stdio")
+        exec ${config.nix.package}/bin/nix-daemon --stdio
+        ;;
+      "nix-store --serve --write")
+        exec ${config.nix.package}/bin/nix-store --serve --write
+        ;;
+      *)
+        echo "Error: command not permitted on builder host" >&2
+        exit 1
+        ;;
+    esac
+  '';
 in
 {
-  services.openssh.enable = true;
-  services.openssh.settings.PasswordAuthentication = false;
-  services.openssh.settings.KbdInteractiveAuthentication = false;
-
-  users.users.root.openssh.authorizedKeys.keys = keys.ssh.groups.desk-core;
-
-  users.users.build = {
-    isNormalUser = true;
-    uid = 2000;
-    # no extraGroups. no lingering.
-    openssh.authorizedKeys.keys =
-      map authorizedNixStoreKey keys.ssh.users.hydra-queue;
-  };
-
-  nix.settings.trusted-users = [ "root" "build" ];
-}
-```
-
-`trusted-users` is required for `--serve --write` to import paths. Keep it `root` + `build`, not `@wheel`.
-
-```bash
-nix eval .#nixosConfigurations.builder-01.config.users.users.build.openssh.authorizedKeys.keys --json | jq -r '.[0][0:40]'
-```
-
-Output (shape):
-
-```
-command="NIX_SSL_CERT_FILE=/nix/store/…
-```
-
-If the line is a bare `ssh-ed25519`, the force is missing and CI has a shell.
-
-### Case 3: Nix daemon knobs the factory always sets
-
-Save as `builders/common/nix.nix`:
-
-```nix
-# builders/common/nix.nix
-{
-  nix.settings = {
-    experimental-features = [ "nix-command" "flakes" ];
-    cores = 0;           # one job may use all CPUs; pair with max-jobs
-    max-jobs = 8;        # set from nproc / RAM on the instance
-    sandbox = true;
-    builders-use-substitutes = true;
-    extra-substituters = [ "https://cache.nixos.org" ];
-    extra-trusted-public-keys = [
-      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+  users.groups.nix-builder = {};
+  users.users.nix-builder = {
+    isSystemUser = true;
+    group = "nix-builder";
+    shell = pkgs.bashInteractive;
+    openssh.authorizedKeys.keys = [
+      # Replace with your CI runner / workstation public keys
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... ci-runner-01"
     ];
   };
-  nix.gc.automatic = true;
-  nix.gc.dates = "weekly";
-  nix.gc.options = "--delete-older-than 7d";
-  boot.binfmt.emulatedSystems = [ ]; # add aarch64-linux only if you meant qemu
+
+  services.openssh.extraConfig = ''
+    Match User nix-builder
+      AllowAgentForwarding no
+      AllowTcpForwarding no
+      PermitTTY no
+      X11Forwarding no
+      PermitUserEnvironment no
+      ForceCommand ${restrictedNixSsh}
+  '';
+
+  nix = {
+    settings = {
+      sandbox = true;
+      # Use allowed-users for untrusted clients; trusted-users only for trusted internal CI
+      allowed-users = [ "nix-builder" ];
+      trusted-users = [ "root" "@wheel" "nix-builder" ];
+      max-jobs = "auto";
+      cores = 0; # Use all available cores per build
+      auto-optimise-store = true;
+      min-free = 20 * 1024 * 1024 * 1024; # Trigger GC below 20 GiB free
+      max-free = 60 * 1024 * 1024 * 1024; # Free up to 60 GiB
+    };
+
+    gc = {
+      automatic = true;
+      dates = "hourly";
+      options = "--delete-older-than 3d";
+    };
+  };
 }
 ```
 
-NixOS/infra sets `cores = 0` in `modules/common.nix`. On a shared builder, `max-jobs` is the throttle; `cores = 0` lets a single Chromium use the box. Do not copy `max-jobs = 96` from their Epyc comment onto a 4-core lab VM.
+### Protecting Builder Stability Under Heavy Load
 
-### Case 4: Client `buildMachines` matches the forced user
-
-Save as `modules/use-builder-01.nix` on `ops-01`:
+Large parallel C++ or Rust LTO links can exhaust host RAM and trigger the kernel OOM killer, taking down `sshd` or `nix-daemon` itself. Add systemd resource controls to `nix-daemon.service` on every builder node:
 
 ```nix
-# modules/use-builder-01.nix
+systemd.services.nix-daemon.serviceConfig = {
+  MemoryHigh = "85%";
+  MemoryMax = "92%";
+  OOMPolicy = "kill";
+};
+```
+
+## Configuring Clients (`nix.buildMachines`)
+
+On client hosts (CI runners, workstations, or Hydra coordinators), configure `nix.distributedBuilds = true` and register the builder fleet declaratively. Because `nix-daemon` runs as `root` on the client, SSH reads `/root/.ssh/known_hosts` (or `/etc/ssh/ssh_known_hosts` via `programs.ssh.knownHosts`) and the specified `sshKey` (deployed via `sops-nix` or `agenix`, readable only by `root`):
+
+```nix
+# modules/remote-builders.nix
+{ ... }:
+
 {
-  nix.buildMachines = [{
-    hostName = "builder-01.desk.internal";
-    sshUser = "build";
-    sshKey = "/run/secrets/ops-builder-ssh";
-    system = "x86_64-linux";
-    protocol = "ssh-ng";
-    maxJobs = 8;
-    speedFactor = 4;
-    supportedFeatures = [ "kvm" "nixos-test" "big-parallel" ];
-  }];
-  nix.distributedBuilds = true;
-  nix.settings.builders-use-substitutes = true;
+  nix = {
+    distributedBuilds = true;
+    extraOptions = ''
+      builders-use-substitutes = true
+    '';
+    buildMachines = [
+      {
+        hostName = "build01.internal";
+        sshUser = "nix-builder";
+        sshKey = "/run/secrets/nix-builder-ssh-key";
+        protocol = "ssh-ng";
+        systems = [ "x86_64-linux" "aarch64-linux" ];
+        maxJobs = 16;
+        speedFactor = 4;
+        supportedFeatures = [ "nixos-test" "benchmark" "big-parallel" "kvm" ];
+      }
+    ];
+  };
+
+  programs.ssh.knownHosts."build01.internal".publicKey =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... build01-host-key";
 }
 ```
 
-The key in `sshKey` is the **private** half of `keys.ssh.users.hydra-queue`, on sops, mode `0400`. The public half is what Case 2 wrapped in `command=`. If you use alice’s laptop key here, alice can `--serve --write` **and** she still has a root shell from `desk-core` — two roles, two keys.
+Setting `builders-use-substitutes = true` is critical: it lets the builder fetch pre-built dependencies directly from `cache.nixos.org` or your internal Harmonia cache instead of forcing the client to upload hundreds of megabytes of build inputs over SSH.
+
+### Verifying End-to-End Connectivity
+
+Test the restricted SSH connection and remote build pipeline directly from the client:
 
 ```bash
-nix build .#nixosConfigurations.app-01.config.system.build.toplevel --max-jobs 0
+# 1. Verify interactive shell is rejected by ForceCommand
+sudo ssh -i /run/secrets/nix-builder-ssh-key nix-builder@build01.internal id
+# Expected: "Error: command not permitted on builder host" (exit 1)
+
+# 2. Verify Nix store ping succeeds over ssh-ng://
+sudo nix store ping --store "ssh-ng://nix-builder@build01.internal?ssh-key=/run/secrets/nix-builder-ssh-key"
+
+# 3. Force a local derivation to build remotely (0 local jobs)
+nix build --max-jobs 0 nixpkgs#hello
 ```
 
-`--max-jobs 0` forbids a local compile. The drv must go to `builder-01`. If it builds on `ops-01`, the feature flags or SSH forced command are wrong (`journalctl` on the builder, `ssh -v build@builder-01`).
+## Scaling the Builder Factory with Post-Build Hooks
 
-### Case 5: Instance file is disks + identity, not a second OS
+When multiple CI runners share a builder fleet, every build artifact produced on `build01` should immediately be signed and pushed to your central binary cache (Harmonia or S3/Attic) so subsequent runners get instant cache hits rather than re-triggering builds. Attach a `post-build-hook` script in `roles/builder-factory.nix` that uploads `$OUT_PATHS` asynchronously or via a local upload queue so slow cache uploads do not block builder slots.
 
-Save as `builders/instances/builder-01.nix`:
+## Failure Modes and Security Pitfalls
 
-```nix
-# builders/instances/builder-01.nix
-{ lib, ... }:
-{
-  networking.hostName = "builder-01";
-  # Epyc-class in prod; lab: one disk.
-  disko.devices.disk.main.device = lib.mkDefault "/dev/vda";
-  imports = [ ../disk-layouts/ext4.nix ];
+### Protocol Mismatch (`ssh://` vs. `ssh-ng://`)
 
-  nix.settings.max-jobs = 8;
-  nix.settings.system-features = [ "kvm" "nixos-test" "big-parallel" ];
-}
-```
+If a client uses `ssh://` (`nix-store --serve`) while the server's `ForceCommand` only permits `nix-daemon --stdio` (or vice versa), remote builds fail immediately with `error: cannot start nix-daemon` or `unexpected EOF reading a line`. Always test both `nix store ping` and a `--max-jobs 0` build after changing `protocol` or `ForceCommand`.
 
-Hardware comments belong here (“48C/96T, 256 GB”) so the next human does not schedule Chromium on a cloud burstable. The OS is the factory. The instance is numbers.
+### Missing Host Keys in `/etc/ssh/ssh_known_hosts`
 
-## The trap
+Because `nix-daemon` runs non-interactively as `root`, OpenSSH cannot prompt `Are you sure you want to continue connecting?`. If `programs.ssh.knownHosts` is missing the builder's host key, remote builds silently fall back to local execution or fail with `Host key verification failed`. Automate populating `knownHosts` from your centralized `lib/inventory.nix` whenever a new builder is provisioned.
 
-The trap is **a builder account with a login shell and `wheel`**. The queue runner then has root. Forced `command=` + `trusted-users = [ "build" ]` is the whole privilege.
+### Disk Exhaustion on Ephemeral Builders
 
-The other trap is wrapping `command=` around **root**’s keys so you cannot SSH in to repair. Root stays `desk-core` without a force. `build` is the restricted user.
-
-A third: `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` on an x86 builder so “we don’t need builder-arm.” Qemu is not a 96-thread Ampere. Separate `system` in the factory.
-
-## The boring rule
-
-- One `mkBuilder` function. Common modules always. Instance = disks + jobs + features.
-- `build` user: forced `nix-store --serve --write`, `trusted-users`, no `wheel`.
-- Root: `desk-core` keys, no force.
-- Client `sshUser = "build"` + sops private key. `--max-jobs 0` to prove it.
-- `system-features` advertised must match what you put in `supportedFeatures` on the client.
-
-## Try this
-
-1. Eval Case 2; confirm the `build` key starts with `command="`.
-2. On a lab VM, add the `build` user; `ssh build@vm` — must not get a shell; `nix store ping --store ssh-ng://build@vm` (or `nix ping-store`) from a client that has the matching key.
-3. `nix build nixpkgs#hello --max-jobs 0` from `ops-01` with Case 4; `journalctl -u nix-daemon` on the builder shows the compile (or a substitute).
-4. Add `builder-arm` with `system = "aarch64-linux"`; `nix flake show`. Do not binfmt it onto builder-01 for the lab.
+Builders accumulate intermediate outputs rapidly. Without `min-free` / `max-free` thresholds *and* an hourly `nix.gc` timer, a single large kernel or Chromium build can fill `/nix/store` to 100%, causing all subsequent builds—and even `sshd` state—to fail with `ENOSPC`.

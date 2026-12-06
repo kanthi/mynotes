@@ -1,29 +1,55 @@
 # Sample distro branding assets (lab only)
 
-These files are **teaching placeholders** for Projects 5–7 (custom NixOS-based distro).
+This directory holds reference notes and placeholder layout conventions for customizing NixOS boot splashes, greeters, and `/etc/os-release` identity in lab environments. Keeping branding assets isolated from upstream `nixpkgs` overrides ensures that visual customization remains modular, reproducible, and easy to strip before upstreaming packages.
 
-| File | Use |
-|------|-----|
-| `logo.svg` | System `environment.etc`, greeter/docs mockups, ISO branding notes |
-| `os-release.fragment.example` | Fields to merge into identity module experiments |
-| `01-plymouth-theme-notes.md` | How to think about splash themes without vendoring huge assets |
+## Asset Inventory and Licensing
 
-## License
+A minimal NixOS branding overlay typically groups four asset classes under a flake-local `branding/` directory:
 
-Original simple geometry in `logo.svg` is provided for this monorepo as **CC0-1.0** (public domain dedication) so you can remix freely for personal labs.
+```text
+branding/
+├── logo.svg                 # Vector mark used by Plymouth, greeters, and docs
+├── splash-1920x1080.png     # Rasterized fallback for framebuffer consoles
+├── plymouth/
+│   ├── lab-distro.plymouth  # Theme descriptor
+│   └── lab-distro.script    # Plymouth animation script
+└── os-release.nix           # Declarative distro identity module
+```
 
-## Trademark
+> [!WARNING]
+> Do not commit proprietary fonts, licensed stock imagery, or organization-specific trademarks into public repositories. Use self-authored SVGs and permissive fonts (such as Noto, Inter, or JetBrains Mono from `nixpkgs`) for lab and template repositories.
 
-Do **not** reuse official NixOS snowflake artwork as your distro mark. Use a **distinct name** (e.g. `MyNixOS`, `YararaLab`) and follow [NixOS branding guidance](https://nixos.org/community/) when mentioning upstream.
+## Integrating Branding into a Custom NixOS ISO and System
 
-## Wire into a flake
+Reference assets relative to the flake root (`./branding/...`) so Nix copies them into `/nix/store` hermetically without relying on ambient host paths:
 
 ```nix
-environment.etc."mynixos/logo.svg".source = ./branding/logo.svg;
+# branding/os-release.nix
+{ lib, ... }:
+
+{
+  system.nixos = {
+    distroName = "LabOS";
+    distroId = "labos";
+    codeName = "anvil";
+    vendorName = "Internal Infrastructure Lab";
+  };
+
+  # Ensure both live ISOs and installed hosts carry the same identity
+  boot.loader.grub.splashImage = lib.mkDefault ./splash-1920x1080.png;
+}
 ```
 
-Or copy into your own repo:
+Because `system.nixos.*` options feed `/etc/os-release`, `systemd-boot` entries, and `nixos-rebuild` generation descriptions, changing them requires no manual file edits under `/etc`.
+
+## Verification
+
+Build a headless or graphical VM from your flake to verify that all referenced asset paths evaluate cleanly and appear in the resulting `/nix/store` closure:
 
 ```bash
-cp -r path/to/books/NixOS/content/99-projects/branding ~/src/my-distro/branding
+nix flake check
+nixos-rebuild build-vm --flake .#lab-workstation
+./result/bin/run-lab-workstation-vm
 ```
+
+Inspect `/etc/os-release` inside the running VM to confirm `NAME`, `ID`, and `VERSION_CODENAME` match your branding module.

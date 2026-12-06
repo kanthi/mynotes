@@ -4,323 +4,209 @@ title: 'Project 4: Overlay pin and patch'
 
 # Project 4 — Overlay: pin or patch a package
 
-**Goal:** Change nixpkgs **without forking the tree**: apply a patch and/or pin behavior via an **overlay**, consume it from a flake package output and a `devShell`, and write a short comparison of overlay vs **extra flake input**.
-
-| Field | Value |
-|-------|-------|
-| Baseline | Nix **2.34**, nixpkgs **`nixos-26.05`** |
-| Time | ~2–4 hours |
-| Depends on | the overlays chapter (overlays light), the patching and overrides chapter (patching); Projects 1–3 helpful |
-| Artifact | Working overlay + `NOTES.md` (overlay vs input) |
-
----
-
-## Why this project exists
-
-Sooner or later you need:
-
-- A one-line fix before upstream merges.
-- A temporary pin while 26.05 carries a broken minor.
-- The **same** patched tool in a devShell **and** a NixOS host.
-
-Overlays modify the `pkgs` fixed-point. Done lightly, they are elegant. Done heavily, they make upgrades impossible. This project practices the light path with an observable demo (patched `hello` greeting or equivalent).
-
-> [!IMPORTANT]
-> Overlays are sharp tools. Prefer **module options**, **single-site `overrideAttrs`**, or **separate flake inputs** when they suffice. Learn overlays so you are not helpless—not so every problem becomes one.
-
-
----
-
-## Prerequisites
-
-- Can `import nixpkgs { overlays = [ ... ]; }` from a flake.
-- Comfortable reading `overrideAttrs (old: { ... })`.
-- Optional: `nix build nixpkgs#hello` works on your machine.
-
----
-
-## Theory
-
-### Overlay shape
-
-```nix
-final: prev: {
-  # attrs to add or replace
-}
-```
-
-| Argument | Meaning |
-|----------|---------|
-| `prev` | Package set **before** this overlay |
-| `final` | Fixed-point **after** all overlays—use when your new pkg depends on another overridden pkg |
-
-```nix
-final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./patches/hello-msg.patch ];
-  });
-}
-```
-
-Use **`prev.hello`** for the package you are overriding. Use **`final`** when composing packages that should see other overlays (e.g. `final.myLib`).
-
-### Three layers of change (recap)
-
-| Mechanism | Scope | Maintenance |
-|-----------|-------|-------------|
-| `override` / `overrideAttrs` at call site | One use | Lowest |
-| **Overlay** | Whole `pkgs` view for flake/host | Medium |
-| Fork / replace input | Anything | Highest |
+Forking all of `nixpkgs` to change one compiler flag, apply an upstream bugfix patch, or pin a single package version creates unnecessary maintenance overhead and cache misses. Nix **overlays** let you intercept the `nixpkgs` fixed-point attribute set and replace, wrap, or patch individual derivations while inheriting the rest of the package graph unchanged.
 
 ```text
-nixpkgs  →  overlay(s)  →  pkgs.hello (patched)
-                ↑
-         overrideAttrs / patches
-```
-
-### Overlay vs separate flake input
-
-| Approach | When it shines | Cost |
-|----------|----------------|------|
-| Overlay patch on 26.05 | Tiny delta, same channel | Patch may fail on bump |
-| Second input at a rev | Need many packages from another commit | Two evaluations; version skew |
-| `pkgs.hello.overrideAttrs` only in one module | Single consumer | Easy to forget other consumers |
-
-You will document this in `NOTES.md` after Lab B.
-
-### Infinite recursion classic
-
-```nix
-# BAD: final.hello depending on final.hello via careless composition
-final: prev: {
-  hello = final.hello.overrideAttrs (_: { }); # boom
-}
-```
-
-Prefer `prev` for the base package you modify.
-
----
-
-## Lab tree
-
-```text
-~/lab/nixos-projects/overlay-lab/
-  flake.nix
-  flake.lock
-  overlay.nix
-  patches/
-    hello-msg.patch
-  NOTES.md
-```
-
-```bash
-mkdir -p ~/lab/nixos-projects/overlay-lab/patches
-cd ~/lab/nixos-projects/overlay-lab
+nixpkgs base (prev) ──▶ overlay 1 (final: prev: ...) ──▶ overlay 2 ──▶ final pkgs
 ```
 
 ---
 
-## Step 1 — Flake wiring (overlay applied once)
+## How fixed-point overlays evaluate
 
-`flake.nix`:
+Every overlay is a function of two arguments: `final: prev: { ... }`.
 
-```nix
-{
-  description = "overlay-lab — Project 4";
+- `prev` is the package set **before** this overlay runs. Use `prev` when referencing the original package you are overriding (for example `prev.ripgrep.overrideAttrs ...`) so you do not refer to your own new definition.
+- `final` is the **fully composed** package set after all overlays have been applied. Use `final` for build dependencies (such as `final.openssl` or `final.callPackage`) so that any other overlay's changes propagate into your package.
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }:
-    let
-      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
-      forAll = nixpkgs.lib.genAttrs systems;
-
-      pkgsFor = system:
-        import nixpkgs {
-          inherit system;
-          overlays = [ (import ./overlay.nix) ];
-        };
-    in {
-      packages = forAll (system: {
-        default = (pkgsFor system).hello;
-        hello = (pkgsFor system).hello;
-      });
-
-      devShells = forAll (system:
-        let pkgs = pkgsFor system;
-        in {
-          default = pkgs.mkShell {
-            packages = [ pkgs.hello pkgs.jq ];
-          };
-        });
-
-      # Optional: prove NixOS would see the same pkgs if you import similarly
-      # nixosConfigurations.lab = ... nixpkgs.overlays = [ (import ./overlay.nix) ];
-    };
-}
-```
-
-> [!TIP]
-> `legacyPackages` does **not** automatically apply your overlay. Construct `pkgs` with `import nixpkgs { overlays = ...; }` (or `nixpkgs.legacyPackages` + `extend`) deliberately and **reuse** that `pkgs` everywhere.
-
+> [!CAUTION]
+> Referencing `final.foo` inside the definition of `foo` (`foo = final.foo.overrideAttrs ...`) causes **infinite recursion** during Nix evaluation. Always derive `foo` from `prev.foo`.
 
 ---
 
-## Step 2 — Lab A: message patch on `hello`
+## Pattern 1: Patching an upstream package with `overrideAttrs`
 
-### A1. Discover the string to patch
+`overrideAttrs` modifies the attribute set passed to `stdenv.mkDerivation` (or language helpers like `buildGoModule`). It accepts a function `old: { ... }` so you can append to `patches` or `postPatch` without clobbering existing patches.
 
-```bash
-nix build nixpkgs/nixos-26.05#hello -o /tmp/hello-stock
-/tmp/hello-stock/bin/hello
-# note the exact greeting line on your pin
-```
+### Applying a local `.patch` or upstream commit
 
-You need a patch against the **source** of that package version. Approaches:
-
-1. **Proper patch file** against upstream `hello` sources (best practice).
-2. **Lab-only** `postPatch` sed (acceptable for learning; document as lab-only).
-
-### A2. Lab-fast path: `postPatch` (allowed for green)
-
-`overlay.nix`:
+Create a `patches/` directory alongside your flake and apply a unified diff to `hello` (or any target package):
 
 ```nix
+# overlays/patch-hello.nix
 final: prev: {
   hello = prev.hello.overrideAttrs (old: {
-    pname = old.pname;
+    patches = (old.patches or [ ]) ++ [
+      ../patches/0001-custom-greeting.patch
+    ];
+
+    # Surgical inline fix when maintaining a patch file is overkill
     postPatch = (old.postPatch or "") + ''
-      # Lab-only: force a recognizable greeting if source layout matches GNU hello.
-      # If this fails, switch to a real patches = [ ./patches/hello-msg.patch ];
-      if [ -f src/hello.c ]; then
-        substituteInPlace src/hello.c \
-          --replace-fail "Hello, world!" "Hello, overlay-lab!"
-      fi
+      substituteInPlace src/hello.c \
+        --replace-fail "Hello, world!" "Hello from patched NixOS!"
     '';
   });
 }
 ```
 
-> [!NOTE]
-> `substituteInPlace` / `--replace-fail` behavior depends on stdenv helpers on your pin. If flags differ, use `sed -i` carefully or a unified diff patch. The acceptance bar is **observable changed output**, not a perfect GNU patch hobby.
+> [!TIP]
+> Prefer `--replace-fail` over `--replace` in `substituteInPlace`. With `--replace-fail`, an upstream refactor that renames the target string immediately fails the build instead of silently producing an unpatched binary.
 
+### Updating a package version and `vendorHash`
 
-### A3. Proper patch path (preferred write-up)
-
-1. Unpack hello sources (from the derivation or upstream tarball matching the pin).
-2. Edit the greeting.
-3. `diff -u` → `patches/hello-msg.patch`.
-4. Overlay:
+When bumping a package to a newer upstream tag before it lands in `nixos-26.05`, override `version`, `src`, and—for Go/Rust packages—`vendorHash` or `cargoHash`:
 
 ```nix
+# overlays/bump-tool.nix
 final: prev: {
-  hello = prev.hello.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./patches/hello-msg.patch ];
+  jq = prev.jq.overrideAttrs (old: rec {
+    version = "1.7.1";
+    src = final.fetchFromGitHub {
+      owner = "jqlang";
+      repo = "jq";
+      rev = "jq-${version}";
+      hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    };
   });
 }
 ```
 
-### A4. Prove it
+---
 
-```bash
-nix build -L
-./result/bin/hello
-# must show your modified greeting
+## Pattern 2: Changing build inputs or feature flags with `.override`
 
-nix develop -c hello
-# same binary lineage from overlayed pkgs
+While `overrideAttrs` edits the underlying derivation attributes, `.override` alters the **function arguments** passed to `callPackage` when the package was instantiated (for example `enableX11`, `withPerl`, or `python3`).
 
-nix path-info -Sh ./result
+```nix
+# overlays/feature-flags.nix
+final: prev: {
+  # Build a headless variant of vim without GUI/X11 dependencies
+  vim-headless = prev.vim-configurable.override {
+    guiSupport = "no";
+    x11Support = false;
+  };
+
+  # Override a dependency inside a callPackage recipe
+  my-python-tool = prev.my-python-tool.override {
+    python3 = final.python312;
+  };
+}
 ```
 
-If output is unchanged, the overlay was not applied or `postPatch` did not match sources—fix, do not proceed to Lab B until this is green.
+Using a distinct attribute name (`vim-headless` instead of overwriting `vim`) avoids triggering mass rebuilds of unrelated packages that depend on `final.vim`.
 
 ---
 
-## Step 3 — Lab B: pin via **extra input** (document, implement lightly)
+## Pattern 3: Pinning one package from a second `nixpkgs` input
 
-Sometimes you need an older/newer **package graph**, not a one-line patch.
-
-`flake.nix` sketch (second input):
+Sometimes you need an exact version of a single package (for example `terraform`, `postgresql_16`, or a regression-free `kernel`) from an older or unstable `nixpkgs` revision without pinning your entire system to that revision.
 
 ```nix
+# flake.nix
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-  # Example only — replace <rev> with a real commit after you pick one:
-  # inputs.nixpkgs-tool.url = "github:NixOS/nixpkgs/<rev>";
-  # inputs.nixpkgs-tool.inputs = {}; # not always needed
+  description = "Overlay demonstrating patching and selective pinning";
 
-  outputs = { self, nixpkgs /*, nixpkgs-tool */ }:
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+  };
+
+  outputs = { self, nixpkgs, nixpkgs-unstable }:
     let
       system = "x86_64-linux";
+
+      pinFromUnstable = final: prev:
+        let
+          unstablePkgs = import nixpkgs-unstable {
+            inherit (prev.stdenv.hostPlatform) system;
+            inherit (prev) config;
+          };
+        in
+        {
+          # Pin only this leaf package from unstable
+          nil = unstablePkgs.nil;
+        };
+
+      patchOverlay = final: prev: {
+        hello-custom = prev.hello.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            substituteInPlace src/hello.c \
+              --replace-fail "Hello, world!" "Hello from overlay!"
+          '';
+        });
+      };
+
       pkgs = import nixpkgs {
         inherit system;
-        overlays = [ (import ./overlay.nix) ];
+        overlays = [
+          self.overlays.default
+        ];
       };
-      # pkgsTool = import nixpkgs-tool { inherit system; };
-    in {
+    in
+    {
+      overlays.default = nixpkgs.lib.composeManyExtensions [
+        pinFromUnstable
+        patchOverlay
+      ];
+
       packages.${system} = {
-        default = pkgs.hello;           # patched on 26.05
-        # toolFromPin = pkgsTool.curl;  # whole package from another rev
+        inherit (pkgs) nil hello-custom;
+      };
+
+      # Wire the same overlay into a NixOS host
+      nixosConfigurations.lab-node = nixpkgs.lib.nixosSystem {
+        inherit system;
+        modules = [
+          {
+            nixpkgs.overlays = [ self.overlays.default ];
+            environment.systemPackages = [ pkgs.hello-custom pkgs.nil ];
+          }
+        ];
       };
     };
 }
 ```
 
-In `NOTES.md`, answer:
-
-1. When is a **second input** cleaner than an overlay?
-2. What skew risk appears when `pkgs` and `pkgsTool` both provide libraries?
-3. Which approach would you choose for (a) one-line crash fix (b) need cmake 3.x from a different commit?
-
-You do **not** must ship a second input for green if Lab A works—but the written comparison is required.
+> [!IMPORTANT]
+> Importing a second `nixpkgs` input creates a second closure of `glibc` and core libraries for that pinned package. Keep pinned packages to **leaf binaries** (CLI tools, editors, language servers) rather than shared libraries or systemd services that must ABI-match the host.
 
 ---
 
-## Step 4 — Optional NixOS consumer + upgrade drill
+## Failure modes and diagnostics
 
-On a VM: set `nixpkgs.overlays = [ (import ./overlay.nix) ];` and `environment.systemPackages = [ pkgs.hello ];`, rebuild, confirm the patched string.
-
-In `NOTES.md`, write recovery if 26.05 → next stable breaks the patch: refresh patch, drop overlay if fixed upstream, switch to input pin, add `passthru.tests`.
-
----
-
-## Gotchas
-
-| Issue | Notes |
-|-------|--------|
-| Overlay not applied | `legacyPackages` without `extend` / separate `import` |
-| Infinite recursion | `final.pkg` self-ref; use `prev` |
-| Patch fails on bump | Comment + CI build of the package |
-| Two nixpkgs copies | Missing `follows`; closure duplication |
-| `nix shell nixpkgs#hello` unpatched | Different package set—expected |
-
----
-
-## Acceptance criteria
-
-- [ ] Overlay changes **observable** behavior.
-- [ ] Visible via flake `packages` **and** `devShell`.
-- [ ] `NOTES.md`: overlay vs extra input (≥2 scenarios) + drop-after-upstream plan.
-- [ ] Patch file **or** labeled lab-only `postPatch`.
-- [ ] `flake.lock` committed; no infinite recursion.
+1. **Infinite recursion in overlay evaluation**
+   - *Symptom*: `error: infinite recursion encountered` during `nix build` or `nixos-rebuild`.
+   - *Cause*: Writing `foo = final.foo.overrideAttrs ...` or accessing `final.config` inside `overlays`.
+   - *Fix*: Always use `prev.<pkg>` on the right-hand side when modifying `<pkg>`.
+2. **Accidental mass rebuild from overwriting a core library**
+   - *Symptom*: `nixos-rebuild` starts compiling `gcc`, `python3`, `systemd`, or `firefox` locally instead of fetching from `cache.nixos.org`.
+   - *Cause*: Overwriting a foundational package (`openssl`, `curl`, `zlib`, `glib`) in an overlay invalidates the hash of every downstream derivation.
+   - *Fix*: Name your modified package uniquely (`curl-custom`) and pass it only to the specific consumer via `.override`, or restrict overrides to leaf packages.
+3. **Patch hunk failure on upstream update**
+   - *Symptom*: `1 out of 1 hunk FAILED -- saving rejects to file ...` in `patchPhase`.
+   - *Fix*: Check whether upstream already merged the fix, or regenerate the patch against the new `src` inside `nix develop .#pkg` (`unpackPhase && patchPhase`).
+4. **Overlay not applied in `nixosSystem`**
+   - *Symptom*: `pkgs.hello-custom` exists in `nix build .#hello-custom` but is missing inside a NixOS module.
+   - *Fix*: Ensure `nixpkgs.overlays = [ self.overlays.default ];` is set inside the NixOS module list, not only in the flake's top-level `pkgs` binding.
 
 ---
 
-## Stretch goals
+## Verification
 
-1. `passthru.tests` asserting the new string.
-2. Second package depending on patched `hello` via `final`.
-3. Wire overlay into a tiny `nixosConfigurations.demo`.
-4. `lib.composeManyExtensions` with two overlays.
+Inspect the evaluated derivation attributes and verify both the patched binary and the dependency closure:
 
----
+```bash
+# Verify the overlay attribute evaluates cleanly
+nix eval .#packages.x86_64-linux.hello-custom.name
 
-## Self-check
+# Build and run the patched package
+nix build .#hello-custom
+./result/bin/hello
+# Expected: Hello from overlay!
 
-1. `override` vs `overrideAttrs`?
-2. When is `final` required?
-3. When is a second input *better* than an overlay?
-4. Prove an overlay is active in 30 seconds.
+# Confirm the pinned package comes from the unstable store path, not the base nixpkgs
+nix path-info -r .#nil | head -n 5
 
-Next: [Project 5 — Distro identity and branding](05-distro-identity-branding.md).
+# Check why a package depends on another in your closure
+nix why-depends .#hello-custom /nix/store/*glibc*
+```

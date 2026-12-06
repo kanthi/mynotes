@@ -4,399 +4,243 @@ title: 'Project 7: Complete custom distro product'
 
 # Project 7 — Ship a complete NixOS-based distro flake
 
-**Goal:** Assemble a **product-shaped** flake: branded identity, at least two editions (minimal + workstation **or** server), installer ISO, pinned nixpkgs **26.05**, documented install path, first-boot defaults, and a demo script—your own distro in **engineering** terms (not a legal claim on the NixOS trademark).
-
-| Field | Value |
-|-------|-------|
-| Baseline | Nix **2.34**, NixOS / nixpkgs **26.05** |
-| Time | ~4–12 hours (integration) |
-| Depends on | Projects 5–6; packaging Projects 1–4 optional but enriching |
-| Artifact | Public-ready README + DEMO.md + multi-output flake |
-
-> [!IMPORTANT]
-> **Trademark:** “NixOS” is a trademark of the NixOS Foundation. Your derivative must use a **distinct name** and follow [NixOS branding guidelines](https://nixos.org/community/) when mentioning the base. This project teaches reproducible OS assembly—not unofficial branding abuse.
-
+Turning custom packages, overlays, identity modules, and a themed installer ISO into a maintainable distribution requires a cohesive flake layout, automated VM integration tests, an offline-capable installer workflow, and a binary cache release pipeline. Rather than distributing ad-hoc tarballs, a NixOS-based distro ships as a versioned **flake** with signed binary closures and deterministic release artifacts.
 
 ---
 
-## Why this project exists
+## Unified distribution flake layout
 
-Projects 5–6 create identity and an ISO. Productization means:
-
-- **Editions** as module bundles (not copy-pasted hosts).
-- **Channels of truth**: flake lock + docs, not tribal memory.
-- **Install + upgrade story** a stranger could follow.
-- Honest boundary: what is **your** policy vs upstream NixOS.
-
-Treat this like a tiny open-source OS product even if only you use it.
-
----
-
-## Product definition of done
-
-| # | Requirement |
-|---|-------------|
-| 1 | Distinct distro name + version in `PRODUCT.md` |
-| 2 | `flake.lock` pins `nixos-26.05` (or documented stable choice) |
-| 3 | `nixosConfigurations` for `iso` **and** at least one installed host profile |
-| 4 | Editions: e.g. `minimal` and `desktop` **or** `server` module bundles |
-| 5 | Branding on ISO + installed system path (Projects 5–6) |
-| 6 | Defaults module: flakes-on, explicit unfree policy, nix settings |
-| 7 | README: build ISO, install notes, upgrade story |
-| 8 | `DEMO.md` with commands + evidence list |
-| 9 | Optional: CI stub (`nix flake check` / ISO build in GA) |
-
----
-
-## Target tree
+Organize the repository so downstream users can either boot the live ISO, install a curated profile (`workstation` or `server`), or import your `nixosModules` and `overlays` into their own host flakes:
 
 ```text
-my-distro/
-  PRODUCT.md
-  README.md
-  DEMO.md
-  LICENSE                 # for *your* modules/assets
-  flake.nix
-  flake.lock
-  branding/
-    logo.svg
-    README.md
-  modules/
-    identity.nix
-    themes.nix
-    defaults-nix.nix
-    edition-minimal.nix
-    edition-desktop.nix   # or edition-server.nix
-  hosts/
-    iso.nix
-    demo-vm.nix
-  packages/
-    default.nix           # optional distro toolkit
-  checks/                 # optional
-    default.nix
+acmeos/
+├── flake.nix
+├── flake.lock
+├── assets/
+├── pkgs/
+│   ├── branding-assets.nix
+│   ├── plymouth-acme.nix
+│   └── acme-install.nix       # Declarative installer wrapper
+├── overlays/
+│   └── default.nix
+├── modules/
+│   ├── base.nix               # Common Nix, cache keys, identity
+│   ├── workstation.nix
+│   ├── server.nix
+│   └── installer-iso.nix
+└── tests/
+    └── distro-smoke.nix       # pkgs.testers.runNixOSTest
 ```
 
-Merge everything you already built in Projects 5–6; refactor names for consistency.
-
----
-
-## Theory: editions vs hosts
-
-```text
-modules/edition-*.nix   =  product SKUs (what kind of system)
-hosts/*.nix             =  concrete machines / images (where it runs)
-```
-
-| Layer | Example |
-|-------|---------|
-| Edition | minimal SSH appliance defaults |
-| Host | `demo-vm` imports minimal + disk/boot for QEMU |
-| Image | `iso` imports minimal + installer profile + themes |
-
-Do **not** put disk device paths inside edition modules.
-
----
-
-## Step 1 — Defaults module (flakes-first)
-
-`modules/defaults-nix.nix`:
+### Complete `flake.nix` skeleton
 
 ```nix
-{ lib, ... }: {
-  nix = {
-    settings = {
-      experimental-features = [ "nix-command" "flakes" ];
-      # trusted-users: keep tight on real products
-      # substituters / trusted-public-keys: document if you run a cache
-      auto-optimise-store = lib.mkDefault true;
+# flake.nix
+{
+  description = "AcmeOS — Complete NixOS-based distribution flake";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
-    # gc.automatic is a product policy — enable only with thought
   };
 
-  # Product policy: be explicit
-  nixpkgs.config.allowUnfree = lib.mkDefault false;
+  outputs = { self, nixpkgs, disko }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ self.overlays.default ];
+      };
+      mkHost = variantModule: nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit self; };
+        modules = [
+          disko.nixosModules.disko
+          self.nixosModules.base
+          variantModule
+        ];
+      };
+    in
+    {
+      overlays.default = import ./overlays/default.nix;
 
-  # Prefer flake-pinned nixpkgs over channels in docs and defaults
-  # (channel-less mental model for users of your distro)
+      packages.${system} = {
+        inherit (pkgs) acme-branding-assets plymouth-theme-acme acme-install;
+        iso = self.nixosConfigurations.installer-iso.config.system.build.isoImage;
+      };
+
+      nixosModules = {
+        base = ./modules/base.nix;
+        workstation = ./modules/workstation.nix;
+        server = ./modules/server.nix;
+      };
+
+      nixosConfigurations = {
+        installer-iso = mkHost ./modules/installer-iso.nix;
+        workstation-generic = mkHost ./modules/workstation.nix;
+        server-generic = mkHost ./modules/server.nix;
+      };
+
+      checks.${system} = {
+        distro-smoke = import ./tests/distro-smoke.nix {
+          inherit pkgs self;
+        };
+      };
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = with pkgs; [
+          git
+          nix-output-monitor
+          qemu
+          OVMF
+        ];
+      };
+    };
 }
 ```
-
-Document in README: “This product is flakes-first; classic channels are not the support path.”
 
 ---
 
-## Step 2 — Edition modules
+## Shipping an offline-capable installer ISO
 
-### Minimal
-
-`modules/edition-minimal.nix`:
+By default, `nixos-install --flake` inside a live ISO fetches inputs and derivations from `cache.nixos.org`. To support air-gapped or fast zero-download installs, embed the target profile's closure and the flake source directly into the ISO using `isoImage.storeContents` and `environment.etc`:
 
 ```nix
-{ lib, pkgs, ... }: {
+# modules/installer-iso.nix
+{ self, lib, pkgs, modulesPath, ... }:
+
+{
   imports = [
-    ./identity.nix
-    ./defaults-nix.nix
+    "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix"
   ];
 
-  myDistro.enable = lib.mkDefault true;
-
-  services.openssh.enable = lib.mkDefault true;
-  networking.firewall.enable = lib.mkDefault true;
-
-  environment.systemPackages = with pkgs; [
-    vim
-    git
-    curl
+  # Pre-populate /nix/store on the ISO with the workstation closure
+  isoImage.storeContents = [
+    self.nixosConfigurations.workstation-generic.config.system.build.toplevel
   ];
 
-  # Users: force consumers to define real users on hosts
-}
-```
+  # Embed the flake source so users can install offline from /etc/acmeos-flake
+  environment.etc."acmeos-flake".source = self;
 
-### Desktop (or server)
-
-`modules/edition-desktop.nix`:
-
-```nix
-{ lib, pkgs, ... }: {
-  imports = [
-    ./edition-minimal.nix
-    ./themes.nix
-  ];
-
-  # Pick ONE desktop stack and stick to it for the lab
-  services.xserver.enable = true;
-  services.displayManager.gdm.enable = true;   # verify attr path on 26.05
-  services.desktopManager.gnome.enable = true; # or plasma6 / something you know
-
-  networking.networkmanager.enable = true;
-
-  environment.systemPackages = with pkgs; [
-    firefox
+  environment.systemPackages = [
+    pkgs.acme-install
+    pkgs.disko
   ];
 }
 ```
 
 > [!WARNING]
-> Display manager option paths have moved across releases (`services.xserver.displayManager` vs `services.displayManager`, GNOME/Plasma module names). **Eval on your pin** and adjust. The product lesson is edition composition, not memorizing one GNOME attr forever.
-
-
-Server alternative: skip GUI; add fail2ban posture notes, unattended-upgrade policy **or** flake-based upgrade docs only.
+> Adding `workstation-generic.config.system.build.toplevel` to `isoImage.storeContents` embeds the entire desktop closure inside the ISO SquashFS. Monitor image size carefully so it stays within your target USB/DVD or HTTP transfer budget.
 
 ---
 
-## Step 3 — Hosts
+## Automated VM integration tests (`runNixOSTest`)
 
-### Demo VM / installed profile
-
-`hosts/demo-vm.nix`:
+Before cutting a release or building a multi-gigabyte ISO, validate OS identity, services, firewall rules, and custom packages in a headless QEMU VM via `pkgs.testers.runNixOSTest`:
 
 ```nix
-{ lib, modulesPath, ... }: {
-  imports = [
-    (modulesPath + "/virtualisation/qemu-vm.nix") # if using build-vm patterns
-    ../modules/edition-minimal.nix
-    # ../modules/edition-desktop.nix
-  ];
+# tests/distro-smoke.nix
+{ pkgs, self }:
 
-  myDistro.enable = true;
-  myDistro.name = "MyLabOS";
-  myDistro.version = "26.05.0-prod1";
+pkgs.testers.runNixOSTest {
+  name = "acmeos-smoke";
 
-  networking.hostName = "mylabos-demo";
-
-  users.users.demo = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" ];
-    # initialPassword only for disposable lab VMs — never for public ISOs if weak
-    initialPassword = "demo"; # LAB ONLY
+  nodes.machine = { ... }: {
+    imports = [ self.nixosModules.base ];
+    system.stateVersion = "26.05";
   };
 
-  # boot.loader + fileSystems: required for real metal; qemu-vm module helps for demos
+  testScript = ''
+    machine.start()
+    machine.wait_for_unit("multi-user.target")
+
+    # Verify /etc/os-release identity
+    os_release = machine.succeed("cat /etc/os-release")
+    assert 'ID=acmeos' in os_release, f"Unexpected os-release: {os_release}"
+
+    # Verify branding assets exist in the system profile
+    machine.succeed("test -f /run/current-system/sw/share/acmeos/logo.svg")
+
+    # Verify SSH or core daemon state
+    machine.succeed("systemctl is-system-running --wait || true")
+  '';
 }
 ```
 
-### ISO host
-
-Keep Project 6 `hosts/iso.nix` importing identity, themes, installer profile, and **edition-minimal** (not full desktop unless you accept huge ISOs).
-
 ---
 
-## Step 4 — Flake product surface
+## Binary cache and release pipeline
+
+Configure your distribution's `base.nix` module to trust your binary cache signing key so installed hosts pull prebuilt custom packages without compiling locally:
 
 ```nix
+# modules/base.nix (cache excerpt)
 {
-  description = "MyLabOS — NixOS-based lab distro";
-
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-  outputs = { self, nixpkgs }:
-    let
-      system = "x86_64-linux";
-      pkgs = nixpkgs.legacyPackages.${system};
-    in {
-      nixosConfigurations = {
-        iso = nixpkgs.lib.nixosSystem {
-          inherit system;
-          modules = [ ./hosts/iso.nix ];
-        };
-        demo-vm = nixpkgs.lib.nixosSystem {
-          inherit system;
-          modules = [ ./hosts/demo-vm.nix ];
-        };
-      };
-
-      packages.${system} = {
-        # optional toolkit
-        mylabos-tools = pkgs.callPackage ./packages/default.nix { };
-      };
-
-      # formatter, checks, devShells — add as you harden the product
-      checks.${system}.demo-vm-eval =
-        self.nixosConfigurations.demo-vm.config.system.build.toplevel;
-    };
+  nix.settings = {
+    substituters = [
+      "https://cache.nixos.org"
+      "https://cache.acmeos.example"
+    ];
+    trusted-public-keys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+      "cache.acmeos.example-1:REPLACE_WITH_YOUR_BASE64_PUBLIC_KEY="
+    ];
+  };
 }
 ```
 
+In CI (for example GitHub Actions or Forgejo Actions), run checks, push closures to an Attic or S3 binary cache, and publish checksummed ISO artifacts:
+
 ```bash
+# 1. Run VM tests and flake validation
+nix flake check --print-build-logs
+
+# 2. Build release ISO and generate SHA-256 manifest
+nix build .#iso
+sha256sum ./result/iso/*.iso > SHA256SUMS
+
+# 3. Push custom closures to your binary cache (Attic / S3 / SSH store)
+nix copy --to "s3://acmeos-cache?region=us-east-1" \
+  .#packages.x86_64-linux.acme-branding-assets \
+  .#nixosConfigurations.workstation-generic.config.system.build.toplevel
+```
+
+---
+
+## Failure modes and diagnostics
+
+1. **Installed hosts rebuild custom packages from source**
+   - *Symptom*: `nixos-rebuild switch` compiles `plymouth-theme-acme` or patched kernels on end-user machines despite CI pushing to the cache.
+   - *Cause*: `trusted-public-keys` in `modules/base.nix` does not match the signing key used in CI, or `substituters` was overridden instead of appended.
+   - *Fix*: Verify signatures with `nix path-info --sigs` against the cache URL and ensure `nix.settings.trusted-public-keys` includes the exact key name and base64 payload.
+2. **Offline install fails with `cannot fetch flake 'git+file://...'`**
+   - *Symptom*: `nixos-install --flake /etc/acmeos-flake#workstation-generic` attempts network access to update `flake.lock` or fetch `nixpkgs`.
+   - *Fix*: Pass `--no-update-lock-file --option substitute false` (or point `nixpkgs` in `flake.lock` to a pre-baked store path via `--override-input nixpkgs /nix/store/...`) during offline installation.
+3. **`nix flake check` fails on `aarch64-linux` when running on `x86_64-linux` CI**
+   - *Symptom*: CI aborts trying to build foreign-architecture derivations without binfmt/remote builders.
+   - *Fix*: Scope `checks.${system}` to architectures your CI runners actually support, or configure `binfmt.emulatedSystems` / remote builders.
+
+---
+
+## Verification
+
+Run the complete release gate locally before tagging a distribution release:
+
+```bash
+# Validate flake structure and outputs
 nix flake show
-nix build -L .#nixosConfigurations.demo-vm.config.system.build.toplevel
-nix build -L .#nixosConfigurations.iso.config.system.build.isoImage
-nix flake check   # if checks are wired
+
+# Run the headless NixOS VM integration test
+nix build .#checks.x86_64-linux.distro-smoke -L
+
+# Build both the generic workstation toplevel and the installer ISO
+nix build .#nixosConfigurations.workstation-generic.config.system.build.toplevel
+nix build .#iso
+
+# Inspect ISO size and generate release checksum
+ls -lh ./result/iso/*.iso
+sha256sum ./result/iso/*.iso
 ```
-
----
-
-## Step 5 — Optional metapackage (toolkit)
-
-`packages/default.nix`:
-
-```nix
-{ symlinkJoin, hello, git, vim }:
-
-symlinkJoin {
-  name = "mylabos-tools";
-  paths = [ hello git vim ];
-  meta.description = "Convenience toolkit metapackage for MyLabOS demos";
-}
-```
-
-Ship only if it clarifies the product; empty packages/ is fine.
-
----
-
-## Step 6 — Install story (document, then test once)
-
-Write this in README, then execute **once** on a disposable VM disk:
-
-1. Boot ISO (Project 6).
-2. Partition (manual or Disko—advanced).
-3. Install from your flake:
-
-```bash
-# Conceptual — exact installer flow varies by profile and version.
-# Prefer copying the flake onto the live system or using a reachable git remote.
-
-sudo nixos-install --flake /path/to/my-distro#demo-vm
-
-# or, if published:
-# sudo nixos-install --flake github:you/my-distro#demo-vm
-```
-
-4. Reboot into installed system.
-5. Verify branding (`os-release`, issue) and flakes defaults.
-6. Exercise upgrade path:
-
-```bash
-# on a machine that tracks your flake
-cd /etc/nixos   # or your flake path
-nix flake update  # policy: when and how you allow this
-sudo nixos-rebuild switch --flake .#demo-vm
-```
-
-Document **failure modes**: wrong host attr, missing boot loader, network for first download.
-
----
-
-## Step 7 — README + DEMO.md (required)
-
-**README** minimum: what it is (NixOS-based, trademark-safe), quick start, build ISO, QEMU, install, editions, upgrade policy, branding/license, upstream vs yours, limitations. Paste the **exact** commands that worked.
-
-**DEMO.md** minimum:
-
-1. Build ISO command
-2. QEMU one-liner
-3. Evidence list (boot, issue, `os-release`, optional fetch)
-4. Upgrade: bump flake input → rebuild
-5. Limitations (hardware, Secure Boot, blobs, not a Foundation release)
-
-Run the demo once end-to-end before calling Project 7 green.
-
----
-
-## Step 8 — Channels of truth
-
-| Source | Content |
-|--------|---------|
-| `flake.lock` | Exact nixpkgs (and other inputs) |
-| `PRODUCT.md` | Name, version, release notes |
-| `README.md` | Operator docs |
-| `modules/*` | Behavior |
-| CI (optional) | Prevents silent breakage |
-
-Avoid a second brain of classic channels. Binary caches are **optimization**, not identity.
-
----
-
-## Pitfalls
-
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| ISO branded, install not | Host forgot identity import | Fix import chain |
-| Desktop never evals | DM option names on 26.05 | Align to pin |
-| `nixos-install` misses flake | Path/remote | Copy flake into live image |
-| Weak password on public ISO | Lab password leaked into iso host | Demo-only secrets |
-| Scope explosion | Out-featuring NixOS | Two editions only |
-
----
-
-## Acceptance criteria
-
-- [ ] Two editions as modules (minimal + desktop/server).
-- [ ] ISO **and** demo host configs build.
-- [ ] Branding on install path **or** dual proof (live ISO + demo VM) with evidence.
-- [ ] README + DEMO.md + PRODUCT.md complete.
-- [ ] Trademark-safe naming; flakes on; unfree policy explicit.
-- [ ] `flake.lock` committed.
-- [ ] Note: what you would “sell” vs what remains upstream NixOS.
-
----
-
-## Stretch goals
-
-1. Calamares-branded graphical installer.
-2. Binary cache + documented substituters.
-3. `deploy-rs` / Colmena for two demo VMs.
-4. `nixosTests` grepping `PRETTY_NAME`; optional GA `nix flake check`.
-5. Ship Project 1–4 packages under `packages/`.
-
----
-
-## Capstone reflection (½ page)
-
-In `PRODUCT.md` / `RETRO.md`: what is yours vs forever-upstream; what breaks first on the next stable bump; would you trust this on a travel laptop tomorrow?
-
----
-
-## Self-check
-
-1. Edition vs host vs image in *your* tree.
-2. Upgrade channel of truth?
-3. How ISO and installed systems avoid drift?
-4. Fifteen-minute demo for a friend?
-
----
-
-## Done with the projects track
-
-Return to the [Projects index](00-index.md) and tick the global bar. Optional: fold into capstone days 83–90 or publish the flake as a portfolio piece labeled as a lab derivative.

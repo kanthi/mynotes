@@ -4,251 +4,211 @@ title: 'Lab P1: Declarative GitHub Runners, S3 Cache, and Canary Fleet Rollout'
 
 # Lab P1: Declarative GitHub Runners, S3 Cache, and Canary Fleet Rollout
 
-Ephemeral cloud runners that download a 4 GB `/nix/store` on every commit are slow, and pushing a merge straight to all production web nodes simultaneously turns a bad config into a full outage. The boring default for production NixOS CI/CD is: **run declarative self-hosted GitHub Actions runners (`services.github-runners`) with a hot local `/nix/store`, gate merges with a `nixosTest` VM suite, push closures to an S3-backed binary cache, and deploy through Colmena in two stages (`@canary` → HTTP health gate → `@prod`)**.
+Self-hosted NixOS GitHub Actions runners eliminate the cold-cache penalty of ephemeral cloud VMs: `/nix/store` persists across jobs, `nix-daemon` is already running, and builds stream directly into an S3-compatible binary cache before triggering a canary fleet rollout.
 
-## Mental model
+## Declarative Ephemeral GitHub Runners on NixOS
+
+NixOS ships `services.github-runners` as a first-class module. Running runners in **ephemeral mode** (`ephemeral = true`) guarantees that each runner executes exactly one job, deregisters itself from GitHub, wipes its working directory, and restarts cleanly—preventing cross-job state contamination while preserving the shared `/nix/store`.
+
+```nix
+# hosts/ci-runner-01/default.nix
+{ config, pkgs, ... }:
+
+{
+  # Provision runner registration token or GitHub App key via sops-nix/agenix
+  sops.secrets.github-runner-token = {
+    sopsFile = ../../secrets/ci.yaml;
+    owner = "root";
+    mode = "0400";
+  };
+
+  sops.secrets.s3-cache-env = {
+    sopsFile = ../../secrets/ci.yaml;
+    owner = "root";
+    mode = "0400";
+  };
+
+  services.github-runners.prod-nix-01 = {
+    enable = true;
+    url = "https://github.com/example-org/nixos-fleet";
+    tokenFile = config.sops.secrets.github-runner-token.path;
+    ephemeral = true;
+    replace = true;
+    extraLabels = [ "nixos" "x86_64-linux" "prod-deployer" ];
+
+    extraPackages = with pkgs; [
+      git
+      jq
+      nix-eval-jobs
+      deploy-rs
+      awscli2
+    ];
+
+    # Give the runner access to nix-daemon while keeping systemd isolation tight
+    serviceOverrides = {
+      EnvironmentFile = [ config.sops.secrets.s3-cache-env.path ];
+      MemoryMax = "24G";
+      TasksMax = 4096;
+    };
+  };
+
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    trusted-users = [ "root" "github-runner-prod-nix-01" ];
+    min-free = 30 * 1024 * 1024 * 1024; # 30 GiB
+    max-free = 80 * 1024 * 1024 * 1024; # 80 GiB
+  };
+
+  nix.gc = {
+    automatic = true;
+    dates = "03:00";
+    options = "--delete-older-than 7d";
+  };
+}
+```
+
+> [!CAUTION]
+> Never attach a runner with `trusted-users` or production S3 write credentials to public repositories or untrusted fork pull requests. Restrict `prod-deployer` runners to private repositories or protected `main`-branch workflows using GitHub Runner Groups.
+
+## Configuring an S3-Compatible Binary Cache
+
+Nix natively supports S3 and S3-compatible object stores (AWS S3, Cloudflare R2, MinIO, or Garage) as both a push destination (`nix copy --to`) and a substituter.
+
+### Bucket Permissions and Signing
+
+Separate read and write credentials strictly:
+
+- **CI Runner IAM Role / Policy**: `s3:PutObject`, `s3:GetObject`, `s3:ListBucket` on `s3://fleet-nix-cache/*`, plus the private Ed25519 cache signing key (`secret-key=/var/lib/nix-cache/priv-key.pem`).
+- **Fleet Nodes**: Read-only `https://cache.example.internal` (backed by CloudFront/Caddy or public/presigned S3 read) plus `trusted-public-keys` in `/etc/nix/nix.conf`.
+
+Push built closures with Zstd compression directly from CI:
+
+```bash
+# Push a host closure to S3 and sign NARs on upload
+nix copy \
+  --to "s3://fleet-nix-cache?region=us-east-1&compression=zstd&parallel-compression=true&secret-key=/var/lib/nix-cache/priv-key.pem" \
+  .#nixosConfigurations.edge-canary-01.config.system.build.toplevel
+```
+
+On every managed host in the fleet, add the S3/CDN endpoint as a substituter:
+
+```nix
+# modules/s3-substituter.nix
+{ ... }:
+
+{
+  nix.settings = {
+    substituters = [
+      "https://fleet-nix-cache.s3.us-east-1.amazonaws.com"
+      "https://cache.nixos.org"
+    ];
+    trusted-public-keys = [
+      "fleet-nix-cache-1:3mK8qL9x...=="
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    ];
+  };
+}
+```
+
+## Canary Fleet Rollout Pipeline
+
+Combining the self-hosted runner, S3 cache, and `deploy-rs` produces an automated canary rollout pipeline on every merge to `main`:
 
 ```text
-                  +-----------------------------------+
-                  |   GitHub Actions CI / Runner Pool |
-                  |   (Declarative NixOS Runners)     |
-                  +-----------------+-----------------+
-                                    | 1. nix flake check (nixosTest)
-                                    v 2. nix copy --to s3://desk-nix-cache
-                     +------------------------------+
-                     |  S3-Backed Binary Cache      |
-                     |  (Attic / AWS S3 Store)      |
-                     +--------------+---------------+
-                                    |
-                                    v 3. colmena apply --on @canary
-                  +-----------------------------------+
-                  |    Colmena Deployment Controller  |
-                  +-----------------+-----------------+
-                                    |
-        +---------------------------+---------------------------+
-        | (Stage 1: @canary)        | (Stage 2: @prod)          | (Stage 2: @prod)
-        v                           v                           v
-+---------------+           +---------------+           +---------------+
-| Canary Node   |  HTTP 200 | Prod Node 01  |           | Prod Node 02  |
-| (app-canary)  | ────────► | (app-prod-01) |           | (app-prod-02) |
-+---------------+  Gate OK  +---------------+           +---------------+
+Push to main
+   │
+   ▼
+[Job 1: build-and-cache]
+   ├─ nix-eval-jobs + nix build all group closures
+   └─ nix copy --to s3://fleet-nix-cache
+   │
+   ▼
+[Job 2: deploy-canary]
+   ├─ deploy-rs .#edge-canary-01 (Magic Rollback enabled)
+   └─ Post-deploy health & SLO probe (HTTP / Prometheus)
+   │
+   ▼
+[Job 3: deploy-production] (runs only if Job 2 passes)
+   └─ Rolling deploy-rs across prod-stateless, then prod-stateful
 ```
-
-| Component | NixOS Mechanism | Why It Matters |
-|---|---|---|
-| Runner pool | `services.github-runners.<name>` | Ephemeral job directory, persistent `/nix/store`, SOPS-managed registration token |
-| Integration test | `pkgs.testers.runNixOSTest` in `checks` | Boots full VM in KVM during PR check to prove the app responds `200 OK` before merge |
-| Binary cache | `s3://desk-nix-cache` (`?secret-key=...`) | Native S3 store URI in Nix requires zero database servers if S3/MinIO already exists |
-| Canary rollout | Colmena `deployment.tags = [ "canary" ]` | Halts rollout automatically if `app-canary` fails post-activation HTTP checks |
-
-## Worked examples
-
-### Case 1: Declarative GitHub Actions runner pool on NixOS
-
-Configure `runner-01` using `services.github-runners` with `ephemeral = true` so the working tree is wiped after every job while `/nix/store` stays warm across builds.
-
-Save as `hosts/runner-01.nix`:
-
-```nix
-# hosts/runner-01.nix
-{ config, pkgs, ... }:
-{
-  networking.hostName = "runner-01";
-  system.stateVersion = "26.05";
-
-  sops.secrets."gha-runner-token" = { mode = "0400"; };
-  sops.secrets."s3-cache-signing-key" = { mode = "0400"; };
-
-  # Allow the runner service user to use KVM for nixosTest and talk to nix-daemon
-  nix.settings.trusted-users = [ "root" "github-runner" ];
-
-  services.github-runners = {
-    desk-ci-1 = {
-      enable = true;
-      url = "https://github.com/desk-org/fleet";
-      tokenFile = config.sops.secrets."gha-runner-token".path;
-      ephemeral = true;
-      replace = true;
-      extraLabels = [ "nixos-26.05" "kvm" ];
-      extraPackages = with pkgs; [
-        git
-        colmena
-        curl
-        jq
-        awscli2
-      ];
-      serviceOverrides = {
-        User = "github-runner";
-        SupplementaryGroups = [ "kvm" ];
-      };
-    };
-  };
-
-  users.users.github-runner = {
-    isSystemUser = true;
-    group = "github-runner";
-  };
-  users.groups.github-runner = { };
-}
-```
-
-### Case 2: Embedded `nixosTest` VM suite and pre-switch health check
-
-Before any code reaches `@canary`, `nix flake check` boots a VM running the exact `desk-web` module and verifies `/healthz` returns `200 OK`. Furthermore, inside the `desk-web` module itself, add a `systemd` health verification unit so `colmena apply` fails immediately if the daemon crashes on activation.
-
-Save as `modules/desk-web.nix`:
-
-```nix
-# modules/desk-web.nix
-{ config, lib, pkgs, ... }:
-let
-  appPkg = pkgs.writers.writePython3Bin "desk-web" { } ''
-    from http.server import BaseHTTPRequestHandler, HTTPServer
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b'{"status":"ok","version":"26.05"}\n')
-
-    HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
-  '';
-in
-{
-  systemd.services.desk-web = {
-    description = "Desk Web Service";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network.target" ];
-    serviceConfig = {
-      ExecStart = "${appPkg}/bin/desk-web";
-      DynamicUser = true;
-      Restart = "always";
-      # Post-start health gate: systemd marks unit failed if /healthz does not answer 200
-      ExecStartPost = "${pkgs.runtimeShell} -c 'for i in 1 2 3 4 5; do ${pkgs.curl}/bin/curl -fsS http://127.0.0.1:8080/healthz && exit 0; sleep 1; done; exit 1'";
-    };
-  };
-
-  networking.firewall.allowedTCPPorts = [ 8080 ];
-}
-```
-
-Add the `nixosTest` to `flake.nix`:
-
-```nix
-# checks.x86_64-linux.web-vm-test in flake.nix
-checks.x86_64-linux.web-vm-test = pkgs.testers.runNixOSTest {
-  name = "desk-web-health";
-  nodes.web = { ... }: {
-    imports = [ ./modules/desk-web.nix ];
-  };
-  testScript = ''
-    web.wait_for_unit("desk-web.service")
-    web.wait_for_open_port(8080)
-    output = web.succeed("curl -fsS http://127.0.0.1:8080/healthz")
-    assert '"status":"ok"' in output
-  '';
-};
-```
-
-### Case 3: Colmena hive with `@canary` and `@prod` tags
-
-Declare the 3-node web cluster in `flake.nix` under `colmena`:
-
-```nix
-# colmena output in flake.nix
-colmena = {
-  meta = {
-    nixpkgs = import nixpkgs { system = "x86_64-linux"; };
-  };
-
-  defaults = { ... }: {
-    imports = [ ./modules/desk-web.nix ];
-    system.stateVersion = "26.05";
-    nix.settings = {
-      substituters = [
-        "https://desk-nix-cache.s3.eu-central-1.amazonaws.com"
-        "https://cache.nixos.org"
-      ];
-      trusted-public-keys = [
-        "desk-s3-cache-1:9aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdef="
-        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      ];
-    };
-  };
-
-  app-canary = {
-    deployment.targetHost = "10.100.70.11";
-    deployment.tags = [ "canary" ];
-  };
-
-  app-prod-01 = {
-    deployment.targetHost = "10.100.70.12";
-    deployment.tags = [ "prod" ];
-  };
-
-  app-prod-02 = {
-    deployment.targetHost = "10.100.70.13";
-    deployment.tags = [ "prod" ];
-  };
-};
-```
-
-### Case 4: GitHub Actions workflow — test, push S3 cache, canary gate, rolling prod
-
-Save as `.github/workflows/deploy.yml`:
 
 ```yaml
-# .github/workflows/deploy.yml
-name: fleet-rollout
+# .github/workflows/fleet-rollout.yml
+name: Fleet Rollout
 on:
   push:
     branches: [main]
 
+concurrency:
+  group: fleet-rollout
+  cancel-in-progress: false # Never interrupt an active deployment mid-switch
+
 jobs:
-  verify-and-rollout:
-    runs-on: [self-hosted, nixos-26.05, kvm]
+  build-and-cache:
+    runs-on: [self-hosted, nixos, x86_64-linux]
+    outputs:
+      git_sha: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run flake evaluation & nixosTest VM suite
-        run: nix flake check -L
-
-      - name: Build and push system closures to S3 binary cache
+      - name: Build canary and production closures
         run: |
-          nix build .#nixosConfigurations.app-canary.config.system.build.toplevel -o result-canary
-          nix copy --to "s3://desk-nix-cache?region=eu-central-1&secret-key=/run/secrets/s3-cache-signing-key" ./result-canary
+          nix build --no-link .#group-canary .#group-prod-stateless .#group-prod-stateful
 
-      - name: Stage 1 — Deploy to @canary
-        run: colmena apply --on @canary
-
-      - name: Verify @canary external HTTP health & metrics
+      - name: Push closures to S3 binary cache
         run: |
-          for i in $(seq 1 10); do
-            curl -fsS http://10.100.70.11:8080/healthz | jq -e '.status == "ok"'
-            sleep 1
+          nix copy \
+            --to "s3://fleet-nix-cache?region=us-east-1&compression=zstd&secret-key=/var/lib/nix-cache/priv-key.pem" \
+            .#group-canary .#group-prod-stateless .#group-prod-stateful
+
+  deploy-canary:
+    needs: build-and-cache
+    runs-on: [self-hosted, nixos, prod-deployer]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to canary host
+        run: |
+          deploy --skip-checks .#edge-canary-01
+
+      - name: Verify canary build identity and health
+        run: |
+          sleep 15
+          REMOTE_SHA=$(curl -fsSL https://canary.example.internal/build-identity.json | jq -r '.revision')
+          if [ "$REMOTE_SHA" != "${{ needs.build-and-cache.outputs.git_sha }}" ]; then
+            echo "Canary SHA mismatch: expected ${{ needs.build-and-cache.outputs.git_sha }}, got $REMOTE_SHA"
+            exit 1
+          fi
+
+  deploy-production:
+    needs: [build-and-cache, deploy-canary]
+    runs-on: [self-hosted, nixos, prod-deployer]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy production stateless nodes
+        run: |
+          for host in $(nix eval --json .#ciHostGroups.prod-stateless | jq -r '.[]'); do
+            deploy --skip-checks ".#${host}"
           done
 
-      - name: Stage 2 — Rolling deploy to @prod (1 node at a time)
-        run: colmena apply --on @prod --parallel 1
+      - name: Deploy production stateful nodes
+        run: |
+          for host in $(nix eval --json .#ciHostGroups.prod-stateful | jq -r '.[]'); do
+            deploy --skip-checks ".#${host}"
+          done
 ```
 
-Notice `--parallel 1` on Stage 2: Colmena updates `app-prod-01`, waits for `ExecStartPost` (`curl -fsS http://127.0.0.1:8080/healthz`) to succeed, and only then moves to `app-prod-02`. While a synthetic probe (`while true; do curl -fsS http://lb.desk.internal/healthz; sleep 0.2; done`) runs against the load balancer, zero requests are dropped.
+> [!NOTE]
+> Setting `concurrency.cancel-in-progress: false` ensures that two rapid merges to `main` serialize cleanly rather than killing `deploy-rs` mid-activation and triggering unnecessary Magic Rollbacks.
 
-## The trap
+## Failure Modes and Mitigations
 
-The trap is **running `colmena apply --on @prod` with default parallelism (`--parallel 10`) on a two-node production pool**. When both `app-prod-01` and `app-prod-02` restart `desk-web.service` at the exact same millisecond, the load balancer sees zero healthy backends and returns `502 Bad Gateway`. Always pass `--parallel 1` (or configure systemd socket activation) for rolling production updates.
-
-The second trap is **giving the self-hosted GitHub Actions runner unrestricted access to production SSH keys on Pull Requests**. Run `nix flake check` on PRs, but restrict the S3 signing key and Colmena SSH deploy key to a protected `main`-branch job or dedicated deployment runner.
-
-## The boring rule
-
-- Put `SupplementaryGroups = [ "kvm" ]` on `services.github-runners` so `nixosTest` runs at native KVM speed in CI.
-- Gate `desk-web.service` activation with `ExecStartPost` checking `/healthz` so a broken binary fails `nixos-rebuild switch` immediately.
-- Push closures to S3 (`nix copy --to s3://...`) once from the runner so `@canary` and `@prod` only substitute signed NARs.
-- Always roll out `@canary` first, verify external HTTP health, then roll `@prod` with `--parallel 1`.
-
-## Try this
-
-1. Run `nix flake check -L` locally and time the KVM `web-vm-test` execution.
-2. Break the JSON returned by `desk-web` (change `"ok"` to `"broken"`), run the canary step against a lab VM, and confirm the pipeline halts at the `@canary` jq assertion while `app-prod-01` and `app-prod-02` remain untouched on the healthy generation.
-3. Inspect `nix store ping --store s3://...` against a local MinIO bucket using `?endpoint=http://127.0.0.1:9000&scheme=http`.
+| Failure Mode | Root Cause | Mitigation |
+| :--- | :--- | :--- |
+| **Fork PRs poison S3 cache** | Untrusted PR workflows run on a runner that holds S3 `PutObject` credentials and the signing key. | Isolate PR checks to unprivileged runners without S3 write access or signing keys; push to prod S3 only on `main`. |
+| **Runner disk fills with old build artifacts** | Ephemeral runners recycle the workspace, not `/nix/store`, causing unbounded store growth. | Combine `nix.gc.automatic = true` with `min-free` / `max-free` triggers in `nix.settings`. |
+| **S3 bucket grows indefinitely** | `nix copy` uploads new `.nar` objects on every commit, but `nix-collect-garbage` on runners does not prune S3. | Configure S3 lifecycle rules or run `attic` / `nix-cache-gc` periodically using `realpath`/last-accessed metadata. |
+| **Runner stalls waiting for token refresh** | Static PAT registration tokens expire after 1 hour; if the service restarts later, registration fails. | Use a GitHub App installation token helper or a long-lived fine-grained runner registration token rotated via `sops-nix`. |
+| **Canary passes health check, prod fails** | Health probe checks only HTTP 200 immediately after switch, missing delayed memory leaks or traffic-dependent errors. | Add a bake delay and query Prometheus error-rate / p99 latency SLOs before advancing to `deploy-production`. |
