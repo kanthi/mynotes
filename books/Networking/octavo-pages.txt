@@ -11,6 +11,7 @@ content/01-lab-platform/03c-containerlab-persistent-state.html	Persistent State 
 content/01-lab-platform/03e-containerlab-inspect-graph-ssh.html	Containerlab Inspect, Graph, SSH and Inventory
 content/01-lab-platform/03f-netlab-modules-provision-validate.html	netlab Modules, Provisioning and Validation
 content/01-lab-platform/03g-clabernetes-c9s-runtime.html	Clabernetes (c9s): Running Containerlab Topologies on Kubernetes
+content/01-lab-platform/03h-raspberry-pi-multivendor-nso-lab.html	A Multi-Vendor Network Lab on Raspberry Pi 5
 content/01-lab-platform/04-free-image-matrix.html	Free Image Matrix & Resources
 content/01-lab-platform/05-linux-networking-for-labs.html	Linux Networking for Lab Hosts
 content/01-lab-platform/06-lab-hygiene.html	Lab Hygiene
@@ -231,6 +232,7 @@ content/08-bgp-security/30-05-bgp-no-export-community.html	BGP no_export and Wel
 content/08-bgp-security/30-06-rpki-roa-maxlength.html	RPKI ROAs and the maxLength Trap
 content/08-bgp-security/31-rpki-rov-containerlab-lab.html	Hands-On Lab: RPKI Route Origin Validation with Containerlab
 content/08-bgp-security/index.html	Intro
+content/08-http-proxies/07-l4-load-balancing-health-checks.html	07-l4-load-balancing-health-checks
 content/08-http-proxies/08-quic-load-balancing-with-nftables.html	QUIC Load Balancing with nftables: Routing on Connection IDs
 content/08-http-proxies/09-http3-stream-cancellation.html	HTTP/3 Stream Cancellation: STOP_SENDING, RESET_STREAM, and 499
 content/08-http-proxies/09b-hpack-qpack-header-compression.html	Header Compression in HTTP/2 and HTTP/3: HPACK and QPACK from the Wire Up
