@@ -143,3 +143,11 @@ If a service writes state to `/var/lib/myservice` and disappears on reboot, add 
 | `tmpfs` root hits 100% and crashes services | Service writing large temporary artifacts or logs to `/` | Keep `/var/log` on disk, set `size=2G` (or appropriate cap) on `tmpfs`, and route `/tmp` or build dirs to disk if needed. |
 | Service fails with `Permission denied` on `/persist/...` | Bind mount target created as `root:root` before service starts | Use the attrset form `{ directory = "..."; user = "..."; group = "..."; mode = "0700"; }` in `environment.persistence`. |
 | `sudo` lecture prompt appears on every login | `/var/db/sudo/lectured` wiped on every boot | Set `security.sudo.extraConfig = "Defaults lecture = never";`. |
+
+## Combine encryption with opt-in persistence
+
+An encrypted root protects data at rest when the machine is powered off; an impermanent root limits which mutable state survives reboot. They are complementary controls. A layout using LUKS, LVM, and Btrfs can place the encrypted filesystem under a declarative partition definition, but persistence policy must separately account for host keys, user data, and application state. Passwordless reboot through TPM or network-assisted unlock changes the threat model and should be paired with recovery credentials and tested failure handling. Reference: [encrypted NixOS home server operations](https://log.pfad.fr/2025/fde-nixos-colmena-passwordless-reboot/).
+
+## Btrfs rollback roots with explicit state
+
+An opt-in persistence layout can place the root filesystem on Btrfs subvolumes and restore a known empty root snapshot at boot, while selected state directories live on a persistent subvolume. LUKS protects the underlying disk and LVM can provide a flexible block layer, but neither defines which files survive the rollback. List every persistent path by service and owner, include `/nix` and machine identity where required, and test that a reboot preserves only intended data. Take care not to treat a root rollback snapshot as a backup of persistent user or service data. A concrete LUKS/LVM/Btrfs example is [encrypted NixOS with opt-in state](https://gist.github.com/hadilq/a491ca53076f38201a8aa48a0c6afef5).

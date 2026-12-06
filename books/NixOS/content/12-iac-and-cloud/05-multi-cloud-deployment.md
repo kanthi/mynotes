@@ -138,3 +138,16 @@ To control cost and latency:
 | Split-brain DNS during cloud failover | Long TTLs on cloud DNS records (`300s+`) | Keep failover DNS TTLs at `30s`, driven by active health checks |
 | Asymmetric routing drops mesh traffic | Cloud security groups block UDP 51820 or stateful NAT expires | Enable `persistentKeepalive = 25` and open UDP 51820 symmetrically |
 | `nix-build` OOM on small multi-cloud instances | Evaluating/building large closures on 1 GB RAM edge VMs | Build on CI/dedicated builders; deploy closures via `colmena` (`--build-on-target` disabled) |
+
+## Tailscale enrollment as part of host provisioning
+
+A fleet workflow can provision a VM, install a NixOS generation, and enroll the host into a private tailnet. Treat the enrollment credential as a secret with a narrow scope and short lifetime; do not embed it in a public flake, image, or Terraform state. Make machine identity and tag policy explicit so a replacement VM does not silently inherit an overly broad access role. Verify the node's routes and access controls after enrollment, and provide a revocation path for decommissioned hosts. Example: [Terraform-driven NixOS tailnet enrollment](https://xeiaso.net/blog/nix-flakes-terraform/).
+
+### Private PaaS architecture as a composition of NixOS services
+
+A private platform can be assembled from small NixOS nodes rather than treated as one opaque control plane. One example project combines declarative host configuration with a lightweight cluster control plane, etcd-backed state, an encrypted WireGuard overlay, HAProxy routing, and Podman for OCI applications. It separates machine provisioning from application modules, which makes the service layer easier to test and move between Hetzner Cloud and self-hosted servers.
+
+The durable design lessons are to make provider choice explicit, keep node and application configuration separate, and operate a private package cache and container registry close to the cluster. Record operational gaps as part of the threat model: project documentation identified encryption at rest and secret rotation as unfinished work, and the implementation's maturity and compatibility are project-specific. Review the current code and maintenance status before adopting any particular platform implementation.
+
+Example implementation: [nix-infra](https://github.com/jhsware/nix-infra).
+

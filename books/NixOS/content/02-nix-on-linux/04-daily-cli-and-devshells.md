@@ -153,3 +153,5 @@ import nixpkgs {
 ### Dynamic libraries missing for precompiled binaries (`pip`, `npm`, `cargo`)
 
 `mkShell` configures `PKG_CONFIG_PATH` and compiler wrappers for **compiling** C/Rust/Go code against Nix libraries. Precompiled third-party binaries downloaded by `pip` or `npm` (not built by Nix) still expect libraries in `/lib64` or `LD_LIBRARY_PATH` and may fail with `libstdc++.so.6: cannot open shared object file`. Prefer Nix-packaged dependencies (`python3.withPackages`), or export `LD_LIBRARY_PATH = lib.makeLibraryPath [ stdenv.cc.cc.lib zlib ]` only when running unpatched external binaries.
+
+Additional references: [Some notes on using Nix](https://jvns.ca/blog/2023/02/28/some-notes-on-using-nix/).

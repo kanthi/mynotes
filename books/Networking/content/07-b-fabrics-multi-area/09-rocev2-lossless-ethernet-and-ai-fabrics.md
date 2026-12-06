@@ -97,3 +97,7 @@ show priority-flow-control status       ! Confirm PFC enabled only on priority 3
 - [Optical DWDM, Coherent Optics, and Ultra Ethernet Transport (UET)](10-optical-dwdm-coherent-and-uet.md)
 - [ECN and L4S: Explicit Congestion Notification](../06-policy-qos-hardening/06b-ecn-and-l4s.md)
 - [Clos Leaf-Spine](01-clos-leaf-spine.md)
+
+## Give accelerator workloads a dedicated data path
+
+SR-IOV can expose virtual functions from a physical NIC to workloads, reducing software switching overhead. RDMA can further reduce latency and CPU use for supported applications, but requires compatible NICs, drivers, firmware, and a loss-managed network. In OpenShift, a network operator can coordinate device discovery and attachment; schedule only onto nodes with the required capabilities and keep a conventional management path for recovery. Validate throughput, loss, and isolation under contention before calling the path production ready. See the [OpenShift SR-IOV and RDMA overview](https://medium.com/lucaberton/openshift-networking-with-sr-iov-and-rdma-nvidia-network-operator-d617062a05cf).

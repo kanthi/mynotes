@@ -174,3 +174,7 @@ The manual recommends `ProtectSystem=` and `ProtectHome=` for all long-running s
 - [systemd.exec(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html): `ProtectSystem=`, `ProtectHome=`, `PrivateTmp=`, `NoNewPrivileges=`, `ReadWritePaths=`
 - [systemd-analyze(1)](https://www.freedesktop.org/software/systemd/man/latest/systemd-analyze.html): `security`
 - [Control Group v2](https://docs.kernel.org/admin-guide/cgroup-v2.html), Linux kernel documentation
+
+## Add service sandboxing incrementally
+
+systemd service properties can restrict filesystem writes, capabilities, device access, and address families. Start with the service's actual file and network needs, add one restriction at a time, and test startup, upgrade, and recovery paths. `systemd-analyze security` is a review aid rather than a proof of safety; a high score does not establish that the application is secure, and a stricter profile can break legitimate behavior. Keep changes in a drop-in and include the expected writable paths and capabilities in the service's documentation. See the [systemd service sandboxing example](https://freedium-mirror.cfd/medium.com/@bornaly/why-i-always-isolate-critical-services-with-systemd-sandboxing-cde49b33ab59).

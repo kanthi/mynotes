@@ -232,3 +232,7 @@ The second trap is **shipping A/B `systemd-sysupdate` updates without configurin
 1. Inspect the cross-compiler triple used by the system closure with `nix eval .#nixosConfigurations.edge-arm-01.pkgs.stdenv.cc.targetPrefix`.
 2. Decompress the built SD image (`zstd -d result/sd-image/*.img.zst -o /tmp/edge.img`) and inspect its partitions with `fdisk -l /tmp/edge.img`.
 3. Run `/lib/systemd/systemd-sysupdate --verify=no list` inside a test VM to see how `sysupdate.d/*.transfer` matches active vs. standby partition slots.
+
+## Image-based updates for long-lived edge systems
+
+For an embedded or edge device, a system image and update mechanism must be planned together. `systemd-repart` can define or grow partitions at deployment time, while `systemd-sysupdate` can deliver versioned images; an A/B layout can retain a previous bootable system if the new one fails. Define signing and integrity verification, power-loss behavior, rollback criteria, and the mutable-data partition before shipping. Long service lifetimes also require preserving toolchain inputs, source revisions, and release artifacts so a future rebuild remains possible. NixOS's declarative image generation can provide the system payload; the update mechanism still needs an explicit trust and recovery design. References: [NixOS for long-lived embedded systems](https://cyberus-technology.de/en/articles/building-embedded-systems-that-last-decades-with-nixos) and [systemd-repart and sysupdate with NixOS](https://x86.lol/generic/2024/08/28/systemd-sysupdate.html).

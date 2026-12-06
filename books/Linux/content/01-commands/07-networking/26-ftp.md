@@ -102,3 +102,7 @@ Active FTP fails behind NATs; **passive mode** is the norm. Still painful vs SSH
 ## Additional Resources
 
 - `man ftp`, `man sftp`
+
+## Server-side FTP and passive mode
+
+A legacy FTP service has two separate channels: a control connection (usually TCP 21) and a data connection. Active mode asks the server to connect back to the client, which commonly fails across NAT. Passive mode keeps both connections client-initiated, but the server must advertise a reachable address and expose a bounded passive port range in its firewall. If a deployment must support FTP, restrict accounts to dedicated directories, disable anonymous access unless explicitly needed, require TLS with FTPS where supported, and test the data channel from outside the server's network. For new deployments, SFTP uses SSH and avoids FTP's separate data-channel complexity. Reference: [FTP service configuration and passive-mode pitfalls](https://medium.com/write-a-catalyst/ftp-server-setup-configuration-on-linux-complete-guide-e24328db41db).

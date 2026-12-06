@@ -563,3 +563,7 @@ handle_choice() {
 ```
 
 Functions are powerful tools that make your Bash scripts more organized, maintainable, and reusable. They're essential for writing professional-quality shell scripts that are easy to understand and modify.
+
+## Keep shell helpers predictable
+
+A useful shell function should have a narrow job, documented arguments, quoted expansions, and a meaningful exit status. Validate paths and options before acting, use `--` where a command accepts it so a filename beginning with `-` stays a filename, and avoid helpers that hide destructive commands behind friendly names. A wrapper around `rm` should require an explicit path and should never silently recurse through an environment variable. The [practical Bash functions collection](https://freedium-mirror.cfd/medium.com/@u.mair/15-practical-bash-functions-you-will-end-up-writing-anyway-b0b0fbd12275) is a source of convenience ideas to adapt with these safety checks.

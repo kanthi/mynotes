@@ -46,3 +46,7 @@ tar -xzf /tmp/backup-lab/archive/backup.tar.gz -C /tmp/backup-lab/restore
 diff -ru /tmp/backup-lab/src /tmp/backup-lab/restore && echo "Restore drill verified byte-for-byte!"
 rm -rf /tmp/backup-lab
 ```
+
+## Automate backup jobs around restore tests
+
+Choose backup scope from recovery objectives, keep at least one copy outside the source host's failure domain, and record completion and verification results. `rsync` is useful for file-level copies; disk imaging tools require explicit device confirmation because a source/destination reversal can overwrite the wrong disk. Schedule jobs with clear locking, error reporting, and retention, then restore a sample regularly to a separate target. A successful backup exit code is not proof that the data can be recovered. See the [Linux server backup strategy guide](https://medium.com/@harristarstech/linux-server-backup-strategies-every-administrator-should-know-49b41b692a39).

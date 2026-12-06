@@ -196,3 +196,11 @@ With mouse on, scroll and select often work directly.
 
 - `man tmux`
 - `tmux list-keys` / `tmux list-commands`
+
+## Keep long-running work attached to a named session
+
+A tmux session lets a shell and its processes continue when the terminal client disconnects. Name sessions after the task, detach when leaving, and reattach to the intended session later; windows and panes organize independent commands inside that session. This is useful for remote maintenance and long builds, while systemd is a better owner for a service that should start at boot and recover automatically. Avoid killing every tmux session as a cleanup shortcut because another session may own active work. The [tmux operations guide](https://freedium-mirror.cfd/medium.com/@bektiaw/tmux-manage-multiple-terminals-like-a-pro-957e4974f860) and [workflow case study](https://freedium-mirror.cfd/medium.com/@ArkProtocol1/the-linux-command-i-ignored-for-10-years-just-saved-me-3-hours-a-day-3a40b2781230) show how named sessions reduce terminal churn.
+
+## When a terminal interface is the right tool
+
+A TUI stays open and supports browsing or repeated interaction, while a CLI command usually performs one operation and exits. TUIs are useful over SSH and on low-resource hosts, but they are less suitable for unattended automation than composable CLI commands. Examples include `btop` for live resource views, `lazygit` for repository navigation, `k9s` for Kubernetes, `ncdu` for disk exploration, and `fzf` for interactive filtering. Add them when their workflow earns a place; keep the underlying command-line operation available for scripts and reproducible runbooks. Background: [modern terminal interfaces and their use cases](https://liu-111.medium.com/the-best-tuis-in-2026-why-developers-are-quietly-abandoning-their-desktop-apps-5acf3ddaec97).

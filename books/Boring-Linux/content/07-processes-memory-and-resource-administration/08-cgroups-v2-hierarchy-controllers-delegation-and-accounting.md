@@ -233,3 +233,7 @@ Checking `memory.stat` reveals:
 
 - [cgroup v2 Kernel Documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html)
 - [cgroups(7) Linux Programmer's Manual](https://man7.org/linux/man-pages/man7/cgroups.7.html)
+
+## Diagnose resource limits at the cgroup boundary
+
+In cgroup v2, the unified hierarchy exposes controller files for CPU, memory, I/O, and process count. A workload can be OOM-killed at its `memory.max` even while the host still reports available memory; inspect the unit or container's cgroup counters and events before changing host-wide policy. CPU quotas can create latency under load, and I/O limits can make a storage workload appear blocked. PSI shows time stalled under CPU, memory, or I/O pressure and helps distinguish contention from high utilization alone. systemd and container runtimes usually create and manage these groups, so change limits through the owning manager. The [cgroups resource management guide](https://freedium-mirror.cfd/medium.com/@bektiaw/mastering-cgroups-your-path-to-better-linux-resource-management-3e0e4d443695) provides diagnostic examples.

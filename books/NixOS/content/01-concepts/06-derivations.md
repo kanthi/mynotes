@@ -123,3 +123,11 @@ nix build nixpkgs#hello --check --rebuild
 - [Store and closures](02-store-and-closures.md)
 - [Laziness, imports, and lib](05-laziness-imports-lib.md)
 - [Modern Nix CLI](07-modern-cli.md)
+
+## How a derivation becomes a store output
+
+A derivation is a declared build action with inputs, environment, builder, and expected outputs. Nix evaluates expressions to derivations, realizes those derivations locally or on a remote builder, and records the resulting store paths. The dependency graph is the useful unit of reasoning: a changed input can invalidate dependent outputs, while unchanged derivations can be reused from a local or binary cache. Build scripts run in a controlled environment, but sandboxing and reproducibility still depend on declared inputs and build behavior. A bottom-up explanation is available in [how Nix builds work](https://jvns.ca/blog/2023/03/03/how-do-nix-builds-work-/) and [Nix from the bottom up](http://www.chriswarbo.net/projects/nixos/bottom_up.html).
+
+## Inspecting derivations below the package helper layer
+
+Most users should write packages through `stdenv.mkDerivation` or language-specific builders, but inspecting the low-level derivation clarifies what Nix will actually execute: builder path, arguments, environment, input derivations, and outputs. The newer `nix derivation` interface can expose or accept structured derivation data, while the store still records derivations in its internal representation. Use low-level construction as a learning or debugging tool, not as a shortcut around established builders. Reference: [writing a derivation by hand](https://fzakaria.com/2025/03/23/nix-derivations-by-hand).

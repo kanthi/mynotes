@@ -197,3 +197,17 @@ sudo microvm -c ingress-proxy
 | TAP interface fails to enslave to `vmbr0` | Interface ID exceeds Linux's 15-character `IFNAMSIZ` limit | `systemd-networkd` or VMM fails creating TAP device | Keep `microvm.interfaces.*.id` under 15 characters (e.g., `vm-api01`) |
 | `cloud-hypervisor` refuses to start | Host `/dev/kvm` missing or host user lacks `kvm` group access | `KVM_CREATE_VM` permission denied in unit logs | Enable nested virtualization (`kvm_intel`/`kvm_amd`) and verify `/dev/kvm` permissions |
 | Guest hangs during shutdown | Guest lacks ACPI poweroff handler or systemd-shutdown stalls on network mount | `systemctl stop microvm@<name>` waits until `TimeoutStopSec` and sends `SIGKILL` | Ensure `microvm.nix` guest module is imported (configures `acpid`/poweroff) and avoid hung NFS mounts |
+
+## Declarative libvirt domains and host lifecycle
+
+A libvirt domain can be represented as Nix data and applied alongside the host configuration, which brings VM definitions, networks, and storage pools into version control. The declarative model helps detect drift, but the hypervisor still owns mutable disk state; back up guest disks and test changes that replace or resize devices. Keep the host's `libvirtd` privilege boundary and bridge configuration explicit, and avoid committing credentials or private keys into domain XML or the Nix store. NixVirt is one implementation of this model: [NixVirt domain management](https://github.com/AshleyYakeley/NixVirt).
+
+## Choosing a virtualization control plane
+
+Proxmox offers an integrated appliance experience for cluster management, storage, and VM lifecycle; NixOS with Incus or libvirt offers a configuration-as-code workflow with more direct ownership of the host. A migration changes operational responsibilities as well as syntax: inventory guest storage, network bridges, backup jobs, device passthrough, and recovery before moving workloads. Incus is a useful option for managing system containers and VMs, but it is not a drop-in replacement for every Proxmox cluster feature. For development and service isolation, microvm.nix can keep guest definitions in a flake and run them under a selected local VMM. References: [a Proxmox-to-Incus migration](https://www.nijho.lt/post/proxmox-to-nixos/) and [microvm.nix overview](https://cyberus-technology.de/en/articles/microvm-nix).
+
+## Appliance guests and bridged networking
+
+A headless appliance such as Home Assistant OS can run as a VM managed from a NixOS host. A bridged interface gives the guest its own LAN identity, which may be necessary for local discovery protocols; a NAT-only guest can make those protocols harder to use. USB device passthrough also couples the guest to a particular host device and needs stable device selection after reboot. Keep the VM disk and snapshots in the backup plan, and verify console access before relying on the appliance for home automation. Reference: [a headless Home Assistant VM on NixOS](https://myme.no/posts/2021-11-25-nixos-home-assistant.html).
+
+Additional references: [microvm.nix documentation](https://astro.github.io/microvm.nix/).

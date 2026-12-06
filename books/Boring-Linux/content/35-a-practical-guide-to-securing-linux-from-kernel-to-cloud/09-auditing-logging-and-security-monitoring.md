@@ -216,3 +216,32 @@ Centralizing logs into a SIEM (Elasticsearch, OpenSearch, Splunk, or cloud-nativ
 - **Audit Key Alerts**: Any event matching `-k audit_tools` or `-k identity` triggers an urgent P1 notification.
 - **Root Login Alerts**: Any SSH or console session initiated as UID 0 generates an instant security notice.
 - **Rapid Auth Failures**: More than 10 failed logins within 60 seconds from a single IP triggers automated IP blocking via `fail2ban` or `nftables` dynamic sets.
+
+## Audit paths that can cross privilege boundaries
+
+A defensive privilege review should inventory more than users and groups. Check the ownership and write permissions of service files and parent directories, review `sudo` rules, find setuid/setgid programs and file capabilities, inspect scheduled jobs and systemd units, and verify that privileged services do not inherit unsafe `PATH` or writable configuration. Confirm that containers and namespaces do not grant broader host access than intended, and compare kernel and package versions against the supported security baseline. Prioritize findings by whether an untrusted account can influence code or configuration that a privileged process consumes. The [Linux privilege review notes](https://medium.com/@0xSilent/linux-privilege-escalation-notes-techniques-full-operator-guide-e03faf0a30a9) provide a checklist of common audit areas; use them to harden systems you administer.
+
+## Build a repeatable host audit from evidence
+
+A useful host review records listening sockets, running services, recent authentication events, privileged file metadata, scheduled work, firewall state, package updates, and backup status. Compare those observations with an expected baseline and investigate changes rather than treating a single command as proof that a host is compromised. `auditd` can record selected security-relevant system calls and file changes; keep the rule set focused, protect the logs from the host being audited, and test retention before relying on it during an incident. Review successful as well as failed logins, because an unusual valid session can matter more than a high count of blocked attempts.
+
+Sources for these operational checks include the [Linux auditd walkthrough](https://medium.com/@bektiaw/auditd-more-than-just-logs-know-who-did-what-on-linux-b0e255fc51e9), [server audit checklist](https://medium.com/@bektiaw/auditing-a-linux-server-what-i-check-before-i-trust-it-649d2ecf1ebd), [SSH log review](https://medium.com/@bornaly/what-my-ssh-logs-look-like-after-30-days-on-a-public-linux-server-5fcdf5188973), and [monitoring secure authentication logs](https://medium.com/@bornaly/why-i-monitor-var-log-secure-and-why-most-admins-dont-3a362b1ad415).
+
+
+A security review can also check for unexpected login history and listening services. Commands such as `last`, `lastb` when supported, `ss -lntup`, and the distribution's journal or authentication log are useful for gathering evidence, but establish normal activity first. The [SSH hardening walkthrough](https://freedium-mirror.cfd/ashishnoob.medium.com/9-ssh-hardening-tricks-that-stopped-50-000-attack-attempts-on-my-server-6499b7b756bf) and [server security checklist](https://freedium-mirror.cfd/medium.com/@bornaly/linux-security-habit-3-the-one-command-that-exposes-a-hacker-before-they-use-your-server-c833691ec54b) provide examples of these checks.
+
+## Establish and protect a file-integrity baseline
+
+AIDE compares selected files with a stored database of attributes and checksums. Initialize the database only after the host is in a known-good state, store a protected copy outside the machine, and review changes before accepting an updated baseline. Exclude volatile paths deliberately and monitor critical binaries, libraries, configuration, and service files. An integrity alert is evidence to investigate; legitimate package updates also change the baseline, and a database writable by an attacker on the same host can be replaced. The [AIDE system integrity guide](https://freedium-mirror.cfd/medium.com/@bektiaw/secure-linux-server-monitoring-system-integrity-with-aide-34ba289611b5) shows the initialization and check cycle.
+
+## Authentication log review
+
+Authentication events may be in `/var/log/secure` on RHEL-family systems, `/var/log/auth.log` on Debian-family systems, or only in the systemd journal. Check the distribution's logging configuration before assuming a path. A targeted first pass can count failed SSH logins and inspect recent privileged sessions:
+
+```bash
+sudo journalctl -u ssh --since today
+sudo grep -h "Failed password" /var/log/secure /var/log/auth.log 2>/dev/null | tail -n 50
+sudo last -F | head
+```
+
+Correlate source addresses and timestamps with inventory and expected automation; repeated failures can be benign scanners, stale credentials, or a compromised internal host. Forward security events to protected centralized storage, alert on meaningful patterns, and let the system's logrotate or journal retention policy manage files instead of applying ad-hoc ownership changes. Source context: [reviewing `/var/log/secure`](https://medium.com/@bornaly/why-i-monitor-var-log-secure-and-why-most-admins-dont-3a362b1ad415).

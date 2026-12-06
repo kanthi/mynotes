@@ -93,3 +93,19 @@ journalctl -u home-manager-alice.service -n 50 --no-pager
 | `home-manager` CLI command not found | Standalone CLI not installed when using NixOS module mode | Either omit the CLI (rebuild via `nixos-rebuild`) or set `programs.home-manager.enable = true` |
 
 To structure dotfiles, XDG directories, and generated configuration formats inside `homes/`, continue to [Home files and XDG](04-hm-files-xdg.md).
+
+## Home Manager ergonomics and boundaries
+
+Home Manager can declaratively manage user packages, shell configuration, editor settings, and selected application files. It works either as a module integrated with a NixOS system or as a standalone user configuration. Desktop integrations and proprietary applications can need extra handling: GUI launchers may require desktop entries, Electron apps can have sandbox constraints, and credential tools should use their supported authentication path rather than putting secrets in Nix store files. Keep host-level services and privileged system policy in NixOS modules; user preferences belong in Home Manager. See [Home Manager integration notes](https://medium.com/level-up-coding/nix-home-manager-discoveries-and-learnings-ed42bfa1cd33).
+
+## Migrating dotfiles without giving Home Manager ownership of everything
+
+Home Manager can gradually take over a user's environment: start with packages and a small set of stable configuration files, then move shell, editor, and application settings when their module is mature enough. Back up existing files before activation because managed paths may be replaced by symlinks. Avoid managing the same file through both Home Manager and another dotfile tool. For systems that differ, split shared defaults from host-specific modules instead of using a long list of machine-name conditionals. A multi-machine example is [tidying a shared home directory with Nix](https://juliu.is/tidying-your-home-with-nix/); [dotfile management with Home Manager](https://gvolpe.com/blog/home-manager-dotfiles-management/) discusses module organization.
+
+## Desktop and editor settings
+
+Home Manager modules can declaratively manage supported desktop and editor settings alongside packages and dotfiles. GNOME settings may be expressed through dconf, but some state is still application-owned and should be verified after login rather than assumed from a successful system build. VS Code settings and extensions can also be managed; on macOS, application registration and unfree-license policy are additional platform concerns. Separate portable preferences from operating-system-specific integration and test changes in a user account before applying them to every host. References: [declarative GNOME configuration](https://hoverbear.org/blog/declarative-gnome-configuration-in-nixos/) and [VS Code configuration with Nix on macOS](https://davi.sh/blog/2024/11/nix-vscode/).
+
+## Integrate Home Manager or run it separately
+
+When the user environment should update with the operating system, import Home Manager as a NixOS module and pin it to the same nixpkgs revision. This gives a single rebuild and activation boundary, but couples user changes to host changes. Standalone Home Manager can suit non-NixOS hosts or independent user release cadence, at the cost of separate evaluation and activation. Choose one owner for each package and managed file so the system profile and Home Manager do not fight over the same configuration. Migration example: [adding Home Manager to NixOS](https://drakerossman.com/blog/how-to-add-home-manager-to-nixos).

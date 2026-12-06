@@ -166,3 +166,9 @@ podman unshare cat /proc/self/uid_map
 4. **Disk exhaustion from orphaned OCI layers**: Pulling updated image digests leaves old layers in `/var/lib/containers/storage`. Enable `virtualisation.podman.autoPrune.enable = true` (or `virtualisation.docker.autoPrune.enable = true`) to reclaim space on a schedule.
 
 For running full NixOS systemd environments instead of OCI images, see [NixOS containers](08-nixos-containers.md). For fronting OCI services with TLS, see [TLS and reverse-proxy front door](06-tls-front-door.md), and for provisioning `environmentFiles` securely, see [sops-nix](02-sops-nix.md) and [firewall discipline](05-firewall-discipline.md).
+
+## Declarative container services and data ownership
+
+Treat each long-running container as a service with explicit image version, ports, environment, persistence, and restart behavior. NixOS can generate systemd units for OCI workloads, which makes service ordering and logs visible through the host manager. Persist application state outside the replaceable container layer, back it up with an application-aware method, and keep secrets out of the Nix store because evaluated configuration and store paths are world-readable. For a small host, compare the container approach with a native NixOS service module: native modules avoid image and container-runtime overhead, while OCI images can simplify applications whose upstream packaging is container-first. Example: [containerized services with NixOS](https://bkiran.com/blog/deploying-containers-nixos).
+
+Additional references: [Rootless Podman with Home Manager](https://discourse.nixos.org/t/rootless-podman-setup-with-home-manager/57905).

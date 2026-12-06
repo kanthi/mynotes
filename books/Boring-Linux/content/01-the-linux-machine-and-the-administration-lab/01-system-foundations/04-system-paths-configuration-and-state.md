@@ -200,3 +200,7 @@ Success means you can explain the answers in terms of lifecycle, mount attachmen
 - Persistent across reboot does not mean protected from replacement, corruption or loss.
 - A configuration change is complete only after validation, activation and a behavior check.
 - Identify who generates a file before treating it as the authoritative input.
+
+## Separate runtime state from persistent state
+
+`/run` is a temporary filesystem for state needed by running services, such as sockets, PID files, and lock files. It is recreated at boot, so it is the wrong place for data that must survive a restart. ` /var/run` is commonly a compatibility symlink to `/run`. A systemd service can request a private runtime directory with `RuntimeDirectory=` and let the manager set ownership and clean it up with the unit lifecycle. The [/run directory guide](https://freedium-mirror.cfd/medium.com/@bektiaw/run-how-linux-tracks-everything-in-real-time-1fb80343a862) explains the common runtime files and their purpose.

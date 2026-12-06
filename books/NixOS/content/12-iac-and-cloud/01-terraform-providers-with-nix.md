@@ -182,3 +182,7 @@ Scripts invoked via `local-exec` often hardcode `/bin/bash` or `curl` and fail i
 
 - [OpenTofu Integration](02-opentofu-integration.md) for MPL-2.0 licensing, client-side state encryption, and `tofu test` workflows.
 - [Cloud Provider Configuration](04-cloud-provider-config.md) for provisioning NixOS images across AWS, GCP, and Hetzner.
+
+## Keep infrastructure provisioning and machine configuration separate
+
+Terraform can create provider resources while Nix builds the operating-system image or configuration; a deployment tool then activates that configuration. Make the boundary explicit: Terraform owns cloud resources and their state, while the Nix flake owns the packages, services, and host settings. Pass only the minimum machine identity and bootstrap data across the boundary. Avoid having Terraform and a Nix deployment tool both mutate the same resource, and ensure sensitive outputs are not written into ordinary plan artifacts. This end-to-end split is illustrated by [Terraform with Nix](https://jonascarpay.com/posts/2022-09-19-declarative-deployment.html) and [Terraform, NixOS, and Colmena](https://guillaumebogard.dev/posts/declarative-server-management-with-nix/).

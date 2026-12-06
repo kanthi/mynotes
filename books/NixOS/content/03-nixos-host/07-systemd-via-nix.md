@@ -146,3 +146,28 @@ If an upstream module sets a `serviceConfig` key you need to replace rather than
 - **`status=226/NAMESPACE` on startup**: `ProtectSystem = "strict"` or `ReadWritePaths` conflicts with a path that does not exist yet. Ensure the parent directory exists via `StateDirectory=` or `systemd.tmpfiles.rules`.
 - **`MemoryDenyWriteExecute = true` segfaults JIT runtimes**: V8/Node.js, JVM, LuaJIT, and some Python C extensions allocate W^X memory pages. Remove `MemoryDenyWriteExecute = true` for those runtimes.
 - **Unit does not start on boot despite `enable = true`**: Missing `wantedBy = [ "multi-user.target" ];` (for services) or `wantedBy = [ "timers.target" ];` (for timers). Verify with `systemctl is-enabled <unit>`.
+
+### Scheduled system jobs with an explicit runtime
+
+For a recurring task, model the command, runtime environment, and schedule as NixOS data. `path` makes selected packages available to a shell script; `environment` provides ordinary configuration values; and `serviceConfig.User` gives the job a deliberate identity. Keep scripts in the repository and include them in the derivation so a host rebuild updates the executable and its dependencies together.
+
+```nix
+{ config, pkgs, ... }: {
+  systemd.services.refresh-image-index = {
+    description = "Refresh the image index";
+    path = [ pkgs.rclone pkgs.sqlite ];
+    environment.DARKTABLE_PATH = "${pkgs.darktable}";
+    script = builtins.readFile ./scripts/refresh-image-index.sh;
+    serviceConfig = {
+      Type = "oneshot";
+      User = config.users.users.imageIndexer.name;
+    };
+    startAt = "daily";
+  };
+}
+```
+
+For an hourly job, set `startAt = "hourly"`; use an explicit timer unit when you need timer-specific behavior such as randomized delay or catching up missed runs. Inspect logs with `journalctl -u refresh-image-index.service` and upcoming schedules with `systemctl list-timers --all`. System units use system `systemctl` and `journalctl` commands; add `--user` only for units declared in the user's systemd manager.
+
+Source note: [systemd services and timers in NixOS](https://paperless.blog/systemd-services-and-timers-in-nixos).
+

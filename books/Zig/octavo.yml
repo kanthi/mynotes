@@ -1,0 +1,33 @@
+book:
+  title: "Zig: explicit systems programming"
+  author: Kanthi
+  date: "2026-12-06"
+  description: "A topic-oriented guide to Zig types, memory, compile-time programming, build tooling, and systems projects."
+  chapters:
+  - index.md
+  - part: "Language foundations"
+    contents:
+    - content/01-language-foundations/00-index.md
+    - content/01-language-foundations/01-values-control-flow-and-types.md
+    - content/01-language-foundations/02-functions-pointers-and-slices.md
+    - content/01-language-foundations/03-errors-and-optionals.md
+    - content/01-language-foundations/04-structs-enums-and-packed-data.md
+  - part: "Memory and compile-time programming"
+    contents:
+    - content/02-memory-and-comptime/00-index.md
+    - content/02-memory-and-comptime/01-allocators-and-ownership.md
+    - content/02-memory-and-comptime/02-comptime-and-metaprogramming.md
+  - part: "Projects and tooling"
+    contents:
+    - content/03-projects-and-tooling/00-index.md
+    - content/03-projects-and-tooling/01-build-system-and-tests.md
+    - content/03-projects-and-tooling/02-ffi-and-systems-projects.md
+
+format:
+  html:
+    theme: auto
+    font: literata
+    css: custom.css
+  epub: {}
+  pdf:
+    paper: A4

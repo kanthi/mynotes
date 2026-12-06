@@ -226,3 +226,7 @@ For production fleets, an even cleaner pattern is skipping `cloud-init` user-dat
 - **Root filesystem fails to grow after volume expansion**: Cloud providers expand the block device, not the partition table or filesystem. Ensure `boot.growPartition = true` is set; NixOS runs `growpart` and `resize2fs`/`xfs_growfs` in Stage 1/early boot before mounting `/`.
 - **Serial console blind spots**: When an instance fails Stage 1 boot (missing NVMe/VirtIO module or bad `fileSystems` UUID), SSH never starts. Always include `console=ttyS0,115200n8` (or `ttyAMA0` on ARM64) in `boot.kernelParams` so provider serial consoles capture kernel panics and `systemd` logs.
 - **Hardcoded `ens3` / `eth0` interface names**: Kernel upgrades or hypervisor changes (e.g., switching from `ixgbevf` to `ena` or `virtio_net` to `gvnic`) rename network interfaces. Match interfaces in `systemd.network` by MAC address or driver (`Match.Type = "ether"`) rather than fragile interface names.
+
+## Provider images and OpenStack metadata
+
+NixOS can be built into an image for an OpenStack environment, but the image must include the provider's expected boot mode, cloud-init or metadata agent, network configuration, and disk layout. Keep the image generation reproducible and separate provider-specific settings from shared host modules. Validate launch, console access, metadata delivery, and resizing in the target cloud before treating the artifact as portable across OpenStack deployments. Example: [NixOS images for OpenStack](https://www.cloudnull.io/2024/04/nixos-openstack/).

@@ -193,3 +193,11 @@ When `src` has a top-level package directory (for example `example_py/`) rather 
 - Rust and Go two-stage FOD patterns: [Language ecosystems (part A)](03-language-ecosystems-a.md)
 - Overriding Python and Node.js attributes: [Patching and overrides](05-patching-overrides.md)
 - Debugging failing checks and wrappers: [Debugging builds](07-debug-builds.md)
+
+## Private JavaScript dependencies in reproducible builds
+
+A normal Nix build cannot fetch private npm packages from the network during its sandboxed build phase. Fetch credentials must not be embedded in the derivation or resulting store path. A safer design obtains private dependencies in an authenticated, controlled prefetch or CI stage, records content hashes, and supplies the resulting source as a fixed input to the offline build. Scope tokens to read-only package access, avoid printing them in logs, and test that a clean build succeeds without ambient credentials. Reference: [building JS/TS projects with private dependencies](https://blog.tymscar.com/posts/nixprivatenpmrepos/).
+
+## Package a desktop application with several upstream components
+
+A desktop product may ship a daemon, command-line tools, and a GUI built with a separate framework. Package the components independently when their build systems or update cadence differ, then combine their outputs with a wrapper or `symlinkJoin` so users receive one coherent application. Keep the GUI's runtime libraries and desktop metadata in the final closure, and make the update process refresh source hashes, language lockfiles, and dependency hashes together. Example: [packaging Multipass's Flutter GUI](https://jnsgr.uk/2025/01/packaging-multipass-flutter-app-for-nix/).

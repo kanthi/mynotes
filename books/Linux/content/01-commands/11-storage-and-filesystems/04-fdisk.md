@@ -154,3 +154,7 @@ OS boot disks deserve extra caution — prefer installer tooling unless you know
 - `man fdisk`
 - `man sfdisk`
 - `man parted`
+
+## Plan the partition table before writing it
+
+For new disks, GPT is the usual choice and supports large disks and many partitions; MBR remains relevant for older boot environments and legacy systems. Before creating or deleting a partition, confirm the device with `lsblk`, record existing data and mountpoints, and ensure the target is the intended disk. After writing a table, ask the kernel to reread it and verify the resulting layout before formatting. Prefer filesystem references by UUID or label in `/etc/fstab`, and test persistent mounts with `findmnt --verify` or a controlled mount before rebooting. The [partitioning overview](https://freedium-mirror.cfd/medium.com/codex/disk-partitioning-basics-in-linux-2dea6f3bc70a) and [RHEL fdisk walkthrough](https://freedium-mirror.cfd/blog.stackademic.com/fdisk-partitioning-in-linux-rhel-6-7-8-rhel-9-complete-step-by-step-practical-guide-4a051d8e1f80) show the workflow; older MBR examples should not be assumed to fit current GPT systems.

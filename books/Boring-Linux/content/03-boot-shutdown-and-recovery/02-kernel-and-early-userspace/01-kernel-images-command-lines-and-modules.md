@@ -141,3 +141,7 @@ If you have no second installed kernel, use the fictional A/B scenario above as 
 - `/proc/cmdline` is current-boot input, while loader configuration describes choices.
 - A module on disk, a loaded module and a driver bound to a device are different states.
 - Preserve a known working boot path while investigating a failed update.
+
+## Follow a module from `.ko` to a callable driver
+
+A loadable kernel module is an ELF object with kernel-specific metadata, including version information and possibly a signature. The loader checks policy and ABI compatibility, allocates and relocates the sections, resolves exported symbols, applies final protections, and calls the module's initialization function. `modprobe` adds dependency resolution and configuration on top of the lower-level insertion operation; unloading calls the module's exit function only when the module is no longer in use. This is why an apparently valid `.ko` can fail because of a mismatched kernel, missing symbol, signature policy, or active dependency. The [Linux module loading walkthrough](https://internals-for-interns.com/posts/linux-kernel-module-system/) traces those steps in the kernel.

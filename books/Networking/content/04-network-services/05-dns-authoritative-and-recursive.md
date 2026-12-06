@@ -353,3 +353,7 @@ Compare with a non-validating query path if you temporarily disable validationâ€
 - Split CoreDNS (auth) and Unbound (recur) in Containerlab until the roles are muscle memory
 
 Next edge labs can reuse this DNS path whenever VIP names and dual-home failovers need human-readable verification.
+
+## Reverse DNS is a separately delegated namespace
+
+Reverse lookups use PTR records beneath `in-addr.arpa` for IPv4 and `ip6.arpa` for IPv6. The network operator that controls an address block must delegate the corresponding reverse zone to the authoritative DNS service; adding a PTR record in a forward zone does not create reverse mapping. Verify both the PTR response and forward-confirmed name when a service or mail system depends on address identity. The [reverse DNS explainer](https://medium.com/codex/reverse-dns-explained-the-one-concept-most-beginners-ignore-but-shouldnt-7482c99898d4) is a brief introduction.

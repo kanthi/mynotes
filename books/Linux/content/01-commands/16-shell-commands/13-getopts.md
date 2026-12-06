@@ -84,3 +84,7 @@ Making `OPTIND` local and setting it to `1` prevents state from leaking across m
 ## Additional Resources
 
 - `help getopts` (in Bash)
+
+## Validate each option at the command boundary
+
+Use `getopts` to parse short flags, read an option's value from `OPTARG`, and keep `OPTIND` at the point where positional arguments begin. Handle missing values and unknown flags with a usage message, reject incompatible combinations early, and validate paths before the script changes files. Parsing is not validation: a supplied filename or numeric limit still needs checking. This keeps the CLI predictable without adding an external dependency.

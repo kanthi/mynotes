@@ -82,3 +82,13 @@ go doc go/types
 Write a 10-line program that uses `go/parser` + `ast.Inspect` to count `*ast.CallExpr` nodes in a file.
 
 **Try next:** Feed the type checker a file with a deliberate interface mismatch; print `types.Config.Check` errors.
+
+### Prototype a value-producing `if` in a compiler fork
+
+Go still uses `if` as a statement: it selects which statements run but does not itself produce a value. A useful compiler-learning exercise is to prototype a value-producing form such as `if condition { yes } else { no }` in a private toolchain fork. The exercise is about tracing a language change through the compiler, not adding a production feature to Go.
+
+The branch expressions need a well-defined common type, the condition must be boolean, and only the selected branch may execute. A straightforward lowering introduces a temporary, evaluates the condition once, and assigns the selected branch to the temporary. The surrounding compiler can then process the result like an ordinary expression. This preserves lazy branch evaluation, including when the unused branch would fail or have side effects.
+
+Even a syntax form that reuses the existing `if`, `{`, and `else` tokens affects more than parsing. The parser and syntax tree must represent the new expression; type checking must reject mismatched branches; lowering must preserve control flow and evaluation order; and compiler tests must cover constants, nested expressions, side effects, and errors. The standard library's `go/parser` and `go/types`, formatters, editors, and other tooling may also need corresponding support. A fork that compiles one example is not a compatible Go implementation.
+
+For normal code, keep the language's existing `if` statement or extract a named helper when it makes the intent clearer. Go 1.27.4 still has no conditional operator, so code that depends on this prototype requires a custom compiler and cannot be presented as portable Go.

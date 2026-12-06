@@ -1,0 +1,41 @@
+book:
+  title: "DevOps: automation and reliable delivery"
+  author: Kanthi
+  date: "2026-12-06"
+  description: "A practical reference for automation, Ansible, containers, CI/CD, GitOps, observability, and secure operations."
+  chapters:
+  - index.md
+  - part: "Principles and automation"
+    contents:
+    - content/01-principles-and-automation/00-index.md
+    - content/01-principles-and-automation/01-automation-and-delivery-loop.md
+    - content/01-principles-and-automation/02-shell-and-yaml.md
+  - part: "Ansible"
+    contents:
+    - content/02-ansible/00-index.md
+    - content/02-ansible/01-inventory-and-playbooks.md
+    - content/02-ansible/02-roles-and-collections.md
+    - content/02-ansible/03-vault-and-secrets.md
+    - content/02-ansible/04-testing-and-ci.md
+    - content/02-ansible/05-provisioning-hosts-and-vms.md
+  - part: "Containers"
+    contents:
+    - content/03-containers/00-index.md
+    - content/03-containers/01-image-layers-and-builds.md
+    - content/03-containers/02-networking-compose-and-security.md
+  - part: "Delivery and operations"
+    contents:
+    - content/04-delivery-and-operations/00-index.md
+    - content/04-delivery-and-operations/01-cicd-and-builds.md
+    - content/04-delivery-and-operations/02-gitops-and-platforms.md
+    - content/04-delivery-and-operations/03-observability-and-slos.md
+    - content/04-delivery-and-operations/04-secrets-and-devsecops.md
+
+format:
+  html:
+    theme: auto
+    font: literata
+    css: custom.css
+  epub: {}
+  pdf:
+    paper: A4

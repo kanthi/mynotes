@@ -50,6 +50,7 @@ content/03-nixos-host/16-systemd-stage-1.html	systemd in Stage 1: the 26.05 Init
 content/03-nixos-host/17-locales-and-locale-archive.html	Locales: the Locale Archive, i18n.extraLocales, and the Missing-Locale Crash
 content/03-nixos-host/18-state-version.html	system.stateVersion: What It Changes, and How to Bump It Without Losing Data
 content/03-nixos-host/19-boot-partition-full.html	/boot Is Full: How systemd-boot Fills the ESP, and How to Empty It
+content/03-nixos-host/20-declarative-wayland-and-gpu-workstations.html	Declarative Wayland and GPU workstations
 content/04-home-and-flake-layout/00-index.html	Home Manager and flake layout
 content/04-home-and-flake-layout/01-flake-layout.html	Flake repository layout
 content/04-home-and-flake-layout/02-lock-discipline.html	Lock file discipline
@@ -82,7 +83,8 @@ content/05-services-and-security/09-podman-docker.html	Podman and Docker pattern
 content/05-services-and-security/10-observability.html	Observability patterns
 content/05-services-and-security/11-k3s-optional.html	k3s (optional awareness)
 content/05-services-and-security/12-nixos-vex.html	nixos-vex: configuration-aware VEX for vulnerability triage
-content/05-services-and-security/12-vuln-inventory-across-profiles.html	Vulnerability Inventory across Profiles and Images
+content/05-services-and-security/12-vuln-inventory-across-profiles.html	-> content/05-services-and-security/13-vuln-inventory-across-profiles.html
+content/05-services-and-security/13-vuln-inventory-across-profiles.html	Vulnerability Inventory across Profiles and Images
 content/06-packaging/00-index.html	Packaging craft
 content/06-packaging/01-stdenv-phases.html	stdenv and build phases
 content/06-packaging/02-fetchers-fod.html	Fetchers and fixed-output derivations
@@ -109,6 +111,7 @@ content/07-ops-and-fleet/02-impermanence.html	Impermanence (idea and patterns)
 content/07-ops-and-fleet/03-deploy-rs.html	deploy-rs
 content/07-ops-and-fleet/03b-deploy-rs-2026-and-app-profiles.html	deploy-rs 1.0 in 2026: Tagged Pins, Groups, and Multi-Profile App Deploys
 content/07-ops-and-fleet/04-colmena.html	Colmena
+content/07-ops-and-fleet/04b-nixos-anywhere-comin-and-deploy-landscape.html	nixos-anywhere, comin, and the NixOS Deployment Landscape
 content/07-ops-and-fleet/05-shared-modules.html	Shared modules across hosts
 content/07-ops-and-fleet/06-images-generators.html	Images with nixos-generators
 content/07-ops-and-fleet/07-terraform-boundary.html	Terraform boundary
@@ -123,6 +126,7 @@ content/07-ops-and-fleet/15-read-an-update-before-switching.html	Read an Update 
 content/07-ops-and-fleet/15b-deployment-lifeline-tmux-et-btop.html	Deployment Lifeline and Rapid Patching: Spare Tunnels, Eternal Terminal, tmux, and btop
 content/07-ops-and-fleet/15c-nix-diff-between-revisions.html	Diffing NixOS configurations between revisions
 content/07-ops-and-fleet/16-is-my-flake-lock-stale.html	Is My flake.lock Stale? Lock Age, Branch Distance and End-of-Life Branches
+content/07-ops-and-fleet/17-clan-and-nix-darwin-hybrid-fleets.html	Hybrid fleets with Clan and nix-darwin
 content/08-internals/00-index.html	Internals and currency
 content/08-internals/01-evaluator.html	The evaluator
 content/08-internals/01b-nix-implementations-conformance.html	One language, several evaluators
@@ -141,6 +145,7 @@ content/08-internals/10-upgrade-planning.html	Upgrade planning
 content/08-internals/11-troubleshooting.html	Troubleshooting drills
 content/08-internals/12-architecture-review.html	Architecture review
 content/08-internals/13-metadata-normalization.html	How Nix Normalizes Metadata for Reproducibility
+content/08-internals/14-alternative-evaluators-lix-tvix-snix.html	Alternative Nix implementations: Lix, Tvix/Snix, and Determinate Nix
 content/09-capstone/00-index.html	Capstone and recovery
 content/09-capstone/01-scope-and-plan.html	Capstone: scope and plan
 content/09-capstone/02-implement.html	Capstone: implement
@@ -231,6 +236,10 @@ content/99-projects/04-overlay-pin-patch.html	Project 4: Overlay pin and patch
 content/99-projects/05-distro-identity-branding.html	Project 5: Distro identity and branding
 content/99-projects/06-distro-iso-themes.html	Project 6: Distro ISO and themes
 content/99-projects/07-distro-complete-product.html	Project 7: Complete custom distro product
+content/99-projects/08-declarative-baremetal-fleet-provisioner.html	08. Project: Declarative Bare-Metal Fleet Provisioner
+content/99-projects/09-nixos-linuxboot-tpm-attestation-provisioner.html	09. Project: NixOS Server Provisioner with LinuxBoot & TPM Attestation
+content/99-projects/10-nixos-monorepo-build-farm-binary-cache.html	10. Project: NixOS Monorepo Build Farm & Attic/Harmonia Binary Cache
+content/99-projects/branding/01-plymouth-theme-notes.html	Plymouth / greeter theme notes (lab)
 content/99-projects/branding/README.html	Sample distro branding assets (lab only)
-content/99-projects/branding/plymouth-theme-notes.html	Plymouth / greeter theme notes (lab)
+content/99-projects/branding/plymouth-theme-notes.html	-> content/99-projects/branding/01-plymouth-theme-notes.html
 index.html	Notes on Nix & NixOS

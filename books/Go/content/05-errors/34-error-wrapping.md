@@ -66,6 +66,27 @@ if errors.As(err, &valErr) {
 }
 ```
 
+## Keep internal errors inside the service boundary
+
+Wrapping with `%w` makes the wrapped error part of the caller-visible contract: callers can inspect it with `errors.Is` or `errors.As`. That is useful inside a package and across service layers when the classification is intentional. At an HTTP, RPC, or command-line boundary, translate internal failures into stable public outcomes instead of returning database messages, filesystem paths, SQL text, or credentials to the client.
+
+Log the detailed error once with request or operation context, then return a deliberately small response. Do not turn an error into a string and compare it later; classify it with `errors.Is` or `errors.As` before constructing the public status or error code.
+
+```go
+func publicProblem(err error) (int, string) {
+	var validation *ValidationError
+	if errors.As(err, &validation) {
+		return http.StatusBadRequest, "invalid_request"
+	}
+	if errors.Is(err, ErrNotFound) {
+		return http.StatusNotFound, "not_found"
+	}
+	return http.StatusInternalServerError, "internal_error"
+}
+```
+
+The mapping should be explicit and testable. Preserve diagnostic detail in logs and traces, but avoid exposing it in responses that cross a trust boundary.
+
 ## Custom Wrappers
 
 ```go

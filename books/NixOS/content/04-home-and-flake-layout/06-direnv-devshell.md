@@ -146,3 +146,11 @@ Editors launched from an activated terminal inherit the `devShell` `PATH` automa
 | `devShell` re-evaluates slowly on every `cd` | `nix-direnv` is not enabled, or `keep-outputs` is false and GC ran | Enable `programs.direnv.nix-direnv.enable = true` and `nix.settings.keep-outputs = true` |
 | Stale `.direnv` cache after editing an imported `.nix` file | `nix-direnv` only watches `flake.nix` and `flake.lock` by default | Add `watch_file path/to/file.nix` to `.envrc` or run `direnv reload` |
 | `direnv` reports `use flake` is unknown | `nix-direnv` script is not sourced in `direnvrc` | Verify Home Manager generated `~/.config/direnv/direnvrc` (`cat ~/.config/direnv/direnvrc`) |
+
+## Use a dev shell without adopting NixOS
+
+A project `devShell` can provide pinned compilers and tools on macOS or another Linux distribution without managing the host operating system. This is a low-friction entry point for teams: define dependencies in the repository, run `nix develop`, and keep service dependencies separate from the host. For integration services, decide whether a local container runtime is simpler than running those services from Nix; the shell and service lifecycle can be composed, but that does not make Docker or Kubernetes APIs available automatically. Reference: [per-project development environments with Nix](https://mtlynch.io/notes/nix-dev-environment/).
+
+## Bring auxiliary services into a development workflow
+
+A development environment can include short-lived databases or message brokers alongside the compiler and application tooling. Replacing Compose entirely with Nix can reduce setup friction and fit teams already using Nix, but it also means the service lifecycle and networking need to be maintained in project code. Keep a conventional container-based path where contributors or CI lack Nix support, and ensure test data is disposable. Example tradeoffs: [replacing Docker Compose for development](https://nixos.asia/en/blog/replacing-docker-compose) and [Colima, Nix, and Kubernetes on macOS](https://dev.to/doriancodes/colima-k8s-nix-setup-mpn).

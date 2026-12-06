@@ -191,3 +191,11 @@ Aim for an exposure score below `2.0` (`SAFE`) on any network-facing daemon.
 | `PrivateDevices = true` | Hardware exporters, GPU workers, or FUSE mounts fail with `ENOENT` on `/dev/*` | Disable `PrivateDevices` or use `DeviceAllow` with specific device nodes |
 | `SystemCallFilter = [ "@system-service" "~@privileged" ]` | Process killed with `SIGSYS` (exit status `31/SYS`) | Inspect `coredumpctl` or `journalctl -k` for the blocked syscall and add it explicitly (e.g., `@chown`) |
 | `users.mutableUsers = false` | Running `passwd` or `useradd` fails or reverts on next `nixos-rebuild` | Manage all accounts and `hashedPasswordFile` declaratively via Nix and `sops-nix`/`agenix` |
+
+## Apply hardening as a measured profile
+
+A hardening module can reduce attack surface through safer kernel settings, restricted services, and tighter permissions, but an all-at-once profile can break hardware or user workflows. Start with a threat model, review each option's effect, and roll changes out in small generations with console access and a tested rollback path. Separate workstation and server needs, and avoid copying large lists of sysctls without understanding the target kernel and services. Community modules such as nix-mineral are useful review inputs, not a substitute for testing their defaults against the system. References: [NixOS security model and controls](https://nixos.wiki/wiki/Security), [NixOS hardening guide](https://saylesss88.github.io/nix/hardening_NixOS.html), and [nix-mineral scope and caveats](https://github.com/cynicsketch/nix-mineral).
+
+## Restrict access paths and service identities
+
+Defense in depth can start with a default-deny firewall and a private management VPN, then give each network-facing service its own unprivileged account and systemd unit boundary. This limits the damage if one service is compromised and makes its filesystem access easier to reason about. Do not mark a VPN interface as trusted without understanding which ports that choice exposes; explicitly allow the required service ports and validate access from both trusted and untrusted networks. The detailed [paranoid NixOS configuration](https://xeiaso.net/blog/paranoid-nixos-2021-07-18/) is a useful worked example of stacking these controls.

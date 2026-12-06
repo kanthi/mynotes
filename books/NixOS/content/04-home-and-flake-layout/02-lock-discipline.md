@@ -141,3 +141,11 @@ nix store diff-closures /run/current-system ./result
 | Unreproducible local builds | `--override-input` committed accidentally or dirty git tree | Inspect `git diff flake.lock` before committing; run `nix flake check` |
 
 Next, wire per-user environments into this locked flake using [Home Manager on NixOS](03-home-manager.md).
+
+## Flakes: a pinned interface, not a complete reproducibility guarantee
+
+A flake exposes named outputs such as `packages`, `devShells`, `nixosConfigurations`, and `checks`; its lock file records the revisions of declared inputs. This makes dependencies and configuration entry points easier to review and share, provided the flake files are tracked by Git (Nix ignores untracked files in a Git-backed flake source). A lock file pins inputs, but builds can still depend on platform, impure evaluation, network access in non-fixed-output steps, or undeclared environmental assumptions. Review input changes deliberately and check the outputs you actually consume. Further reading: [flake concepts](https://ebzzry.com/en/flakes/), [practical flake structure](https://serokell.io/blog/practical-nix-flakes), and [a practitioner's notes on flakes](https://jvns.ca/blog/2023/11/11/notes-on-nix-flakes/).
+
+## Use `follows` only when shared revisions are compatible
+
+An input's `follows` entry reuses another input's revision, which can shrink a large flake graph and reduce duplicate evaluation or builds. It also overrides the revision that a dependency declared for itself. Use it when the dependency is known to work with the root flake's version; otherwise preserve the dependency's own pin. Treat every `follows` as a compatibility decision and validate the combined graph after updates, rather than adding it mechanically to silence duplicate-input warnings. Reference: [automatic flake input follows](https://fzakaria.com/2024/07/31/automatic-nix-flake-follows.html).

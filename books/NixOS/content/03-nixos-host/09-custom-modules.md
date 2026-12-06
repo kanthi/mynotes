@@ -205,3 +205,11 @@ Run it directly via `nix build .#checks.x86_64-linux.acme-webhook-test`.
 - **Side effects when `enable = false`**: Defining `users.users`, `systemd.services`, or `environment.systemPackages` outside `lib.mkIf cfg.enable` activates those resources on every host that imports the module.
 - **Infinite recursion from `config` in `options`**: Never reference `config` inside an `options` declaration's `default` or `type` unless using `lib.mkDefault` inside `config` instead. Option declarations must be evaluable before `config` is resolved.
 - **Leaking store paths for secrets**: Never accept plaintext secrets in `types.str` options that get interpolated into `ExecStart` or `pkgs.writeText`. Always accept `types.path` (or `types.nullOr types.path`) pointing to runtime files under `/run/secrets/` managed by `sops-nix` or `agenix`.
+
+## Wrap an upstream service with a stable module interface
+
+A custom module can turn a service's configuration files into typed NixOS options, so hosts declare intent rather than hand-writing generated files. Before extending an upstream package, sketch the desired option interface and identify existing users that need a migration path. Keep old behavior when new options are absent, emit a deprecation warning when appropriate, and only remove the old interface in a planned breaking change. Avoid generating two competing sources of truth for the same config file. A homelab dashboard module provides a case study in wrapping an upstream application's settings while evolving its interface: [Homepage on NixOS](https://jnsgr.uk/2024/03/a-homelab-dashboard-for-nixos/).
+
+## Module interfaces are operational contracts
+
+A service module hides implementation detail behind convenient options, but that convenience depends on predictable defaults and clear dependencies. Document which services, users, ports, and filesystem paths an option changes; expose typed settings for meaningful variation; and test the combinations the module claims to support. Avoid relying on undocumented interactions among modules, especially when a service depends on firewall, DNS, or storage behavior. This interface-design concern recurs in the [Nix community's discussion of module contracts](https://lwn.net/SubscriberLink/965631/f3db6d3dde3f83cb/).

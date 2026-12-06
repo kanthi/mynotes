@@ -119,3 +119,7 @@ nix copy --to ssh://builder@10.0.0.15 ./result
 - [Flakes and project devShells](08-flakes-devshell.md)
 - [Classic CLI literacy](09-classic-cli-literacy.md)
 - [Derivations as an idea](06-derivations.md)
+
+## Inspecting store usage and builds
+
+Nix-specific inspection tools can answer different questions: `nix-tree` explores a closure's dependency graph, `nix-du` helps identify store paths consuming disk, and `nix-top` shows build activity and resource use. These complement the built-in `nix path-info`, `nix why-depends`, and garbage-collection tools. Prefer the built-in command when it already answers the question; use a visual explorer when the dependency graph or storage attribution is hard to understand. Reference: [Nix store inspection tools](https://flox.dev/blog/level-up-your-nix-experience-with-this-trio-of-tasty-tools/).

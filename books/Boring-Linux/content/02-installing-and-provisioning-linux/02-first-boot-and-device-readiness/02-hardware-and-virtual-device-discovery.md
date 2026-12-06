@@ -156,3 +156,11 @@ Save the host definition evidence and guest observations outside the VM, redacti
 - `/sys`, udev, bus listings and the journal show different evidence about the same device.
 - A firmware request must be tied to an actual device and failure before choosing a remedy.
 - Use a MAC address and before/after observations to identify the experimental NIC and verify cleanup.
+
+## Treat device naming as a discovered property
+
+The kernel enumerates hardware and exposes device state through sysfs; udev consumes device events and applies userspace rules that create stable names and permissions. `/dev` nodes are interfaces to devices, not the hardware inventory itself. Inspect attributes with `udevadm info` and monitor events with `udevadm monitor` before writing a rule. Match stable device properties rather than discovery order, and test a rule against the intended device so it cannot rename or grant access to a different device. The [Linux device management guide](https://medium.com/@bektiaw/linux-device-management-13cf01d58a0c) walks through block and character devices, major/minor numbers, and udev rules.
+
+## Read sysfs through the kernel object model
+
+`/sys` exposes relationships among devices, drivers, buses, and kernel subsystems. It is useful for tracing a device from a class entry to its underlying hardware and reading supported attributes; some attributes are writable controls and can change live behavior. Use the relevant kernel or device documentation before writing values, and prefer `udevadm`, `ip`, or subsystem tools when they provide a supported interface. The [/sys overview](https://medium.com/@bektiaw/sys-the-window-into-the-linux-kernel-6f7531177ab9) describes common paths and their relationship to udev.

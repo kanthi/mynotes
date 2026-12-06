@@ -308,3 +308,7 @@ sudo systemctl restart haproxy
 - Nginx and Apache2 provide robust, TLS-encrypted web delivery and reverse proxying.
 - Samba 4.23 connects heterogenous Windows, macOS, and Linux storage clients securely over SMB3.
 - Squid 7.2 and HAProxy 3.2 provide caching and resilient multi-node traffic balancing.
+
+## Send administrative mail through a controlled relay
+
+System alerts and scheduled-job reports can use a lightweight SMTP client such as `msmtp` to relay through an authenticated provider, or a local MTA where queueing and local delivery are needed. Do not expose a server as an open relay. Require TLS and authentication for outbound submission, protect credentials with restrictive permissions or a secret manager, and monitor delivery failures rather than assuming a cron job's email arrived. A full mail service adds DNS, certificate, spam, queue, and abuse-handling work; use it only when the host actually needs to receive mail. See the [Linux server mail guide](https://freedium-mirror.cfd/medium.com/@bektiaw/configuring-mail-on-linux-servers-important-for-alerts-backups-and-automation-dddcd3d30fcc) and the [Sendmail configuration overview](https://freedium-mirror.cfd/blog.devops.dev/mastering-sendmail-in-linux-5cbeea7e3870); verify commands against the supported version before using legacy Sendmail recipes.

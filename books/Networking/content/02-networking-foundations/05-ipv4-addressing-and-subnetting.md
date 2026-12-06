@@ -183,3 +183,7 @@ Design addresses for: two LANs (/24 each), one router-router link (/31), two rou
 3. Two hosts are in the same VLAN, but one has `192.0.2.10/24` and the other `192.0.2.130/25`. Why can their on-link decisions differ?
 
 **Answers:** (1) Four `/26` networks: `.0`, `.64`, `.128`, `.192`. (2) `.200` matches the more-specific `/25` via R2; `.20` uses the `/24` via R1. (3) The first host considers the entire `/24` on-link. The second considers only `.128`–`.255` on-link and sends traffic to `.10` through a gateway if it has a suitable route. Shared Ethernet membership does not make their subnet masks agree.
+
+## Design subnets around routing and failure boundaries
+
+Subnet design starts with the routes and systems that must communicate, then assigns CIDRs with room for growth. Keep public and private reachability explicit in route tables and firewall policy; a subnet's name does not make it private. For cloud networks, reserve space for provider-managed addresses, VPN or peering links, and future service ranges before carving small application segments. Document both the address plan and the routes that connect it, then test reachability from each intended boundary. The [practical subnetting guide](https://medium.com/@bektiaw/ip-addressing-and-subnetting-the-networking-basics-you-actually-need-9a1b5f3614cd) and [AWS subnet design overview](https://medium.com/devsecops-community/subnet-design-101-save-yourself-the-headache-6619708016e9) reinforce these planning steps.

@@ -144,3 +144,7 @@ sudo sysctl -w vm.swappiness=100
 - `swappiness = 0`: The kernel will never initiate swap until available memory falls below the absolute emergency zone watermarks.
 - `swappiness = 100`: The kernel treats anonymous memory and file page cache with equal eviction weight.
 - `swappiness = 200`: The kernel aggressively swaps out idle anonymous memory to preserve maximum file cache capacity.
+
+## Interpret swap activity with memory pressure
+
+Swap gives the kernel a place to move less-active anonymous pages and can absorb temporary pressure, but sustained swap-in and swap-out usually point to a working set larger than available memory. Check `vmstat` and PSI alongside `MemAvailable`, reclaim activity, and workload limits; swap allocation by itself does not show that the host is thrashing. zram keeps compressed swap in RAM and can help systems with slow or limited storage, while still consuming CPU and memory. Tune `vm.swappiness` only after measuring the workload, and preserve enough memory for the kernel and critical services. The [Linux swap overview](https://medium.com/codex/linux-swap-memory-explained-69af98d44821) compares swap types and operational checks.

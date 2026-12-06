@@ -4,6 +4,12 @@ title: Cross-Platform CLI Notes
 
 # Cross-Platform CLI Notes
 
+## Build and test Go tools on FreeBSD
+
+FreeBSD is a first-class Go target on supported architectures, but a portable command still needs platform-aware testing. Check the available Go package or toolchain for the target release, compile with the intended `GOOS` and `GOARCH`, and run tests on FreeBSD when the program depends on filesystem behavior, process control, sockets, or cgo. A successful cross-compile confirms compilation only; it does not exercise runtime assumptions or native dependencies.
+
+Keep platform-specific code behind build constraints and small interfaces. For release artifacts, record the Go version, target tuple, and whether cgo was enabled, then test the binary on the actual FreeBSD release. The [FreeBSD Go build guide](https://www.siberoloji.com/how-to-compile-go-programs-on-freebsd/) is the source reference for installing the compiler and building a small program on the platform.
+
 ## Overview
 
 Go builds everywhere; OS details still leak into CLIs. Isolate differences.

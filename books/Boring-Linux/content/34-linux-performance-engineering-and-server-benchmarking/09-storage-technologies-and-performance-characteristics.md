@@ -89,3 +89,7 @@ Cloud virtual disks (AWS EBS, GCP Persistent Disk, Azure Managed Disks, Ceph/SAN
 | **Time-Series / Append Logs (Kafka)** | Striped NVMe or SAS SSDs (RAID 10 / filesystem extents) | High sequential write throughput; maximize Page Cache dirty writeback bandwidth. |
 | **Warm Data & Object Stores** | High-density SATA enterprise HDDs in RAID 6 or erasure-coded ZFS | Prioritize lowest $/TB cost; sequential reads dominate; random reads buffered by NVMe cache tiers. |
 | **Stateless Cloud Applications** | Provisioned Cloud SSDs with predictable IOPS | Ensure VM network bandwidth does not throttle disk queue depth; monitor EBS burst exhaustion. |
+
+## Read ZFS as a storage stack
+
+OpenZFS combines a pool allocator, transactional object model, datasets, and filesystem behavior. A pool is assembled from vdevs; datasets expose a hierarchical namespace, and block pointers lead through the data management unit to stored records. The ARC caches reads in memory, while the ZIL records synchronous intent before the main transaction group commits. Snapshots retain a point-in-time dataset view through copy-on-write block references, making them efficient for local rollback but still dependent on the same pool. Replicate important snapshots elsewhere and test recovery rather than treating a snapshot as a backup. The ZFS internal notes in the vault trace these structures from pool discovery through reads and writes.

@@ -76,3 +76,7 @@ Record PID 1, current root, system state, failed units and one target's `Wants`,
 - Units represent managed objects; jobs are operations on them.
 - Requirement and ordering answer different questions.
 - A reached target and an empty job queue are not complete health checks.
+
+## Build a minimal Linux boot as a learning lab
+
+A tiny Linux system can be assembled from a kernel image, an initramfs, BusyBox utilities, and a small PID 1 program. Booting it in QEMU makes the early userspace contract visible: the kernel mounts the initial filesystem, starts `/init`, and depends on that process to mount or discover the next root and launch services. This is a useful systems exercise, but a minimal image still needs an update strategy, trusted inputs, and a recovery path before it can serve as an appliance. See [Building a tiny Linux from scratch](https://blinry.org/tiny-linux/).

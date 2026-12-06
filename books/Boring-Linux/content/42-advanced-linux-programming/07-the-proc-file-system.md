@@ -87,3 +87,7 @@ int main(void) {
 ### Handling TOCTOU Races When Scanning `/proc`
 
 Processes start and exit constantly while you iterate over `/proc` with `opendir("/proc")`. If `fopen("/proc/<pid>/stat")` returns `ENOENT` or `ESRCH`, treat it as a normal race (the process exited mid-scan) rather than a fatal error.
+
+## Use procfs as a live diagnostic interface
+
+`/proc` is a virtual filesystem that exposes process state and selected kernel counters; it does not hold ordinary persistent files. A process directory such as `/proc/<pid>` can reveal status, command-line arguments, open file descriptors, mappings, and limits. System-wide files such as `meminfo`, `loadavg`, and `interrupts` provide a view into current kernel state. Read these values as interfaces with documented meaning, not as a stable place to store application data. The [procfs field guide](https://freedium-mirror.cfd/medium.com/@bektiaw/proc-the-linux-kernel-interface-every-engineer-should-know-e8673fe8ff69) surveys common paths and their use in troubleshooting.

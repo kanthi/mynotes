@@ -259,3 +259,8 @@ WireGuard's configuration is small because AllowedIPs does two jobs: it chooses 
 - `wg(8)` manual page (`genpsk`, `set ... preshared-key`, `show ... latest-handshakes`): <https://git.zx2c4.com/wireguard-tools/about/src/man/wg.8>.
 - `systemd.netdev(5)`, `[WireGuardPeer]` `PresharedKeyFile=`: <https://www.freedesktop.org/software/systemd/man/latest/systemd.netdev.html>.
 - Rosenpass (post-quantum key exchange that supplies WireGuard's PSK): <https://rosenpass.eu/>.
+
+## Plan WireGuard beyond the handshake
+
+A functioning WireGuard peer needs a route plan as well as keys. `AllowedIPs` controls both which destinations a peer may send through the tunnel and which peer is selected for a destination; overlapping prefixes therefore affect routing, not just access control. Decide where NAT belongs, whether IPv6 is routed end to end, and how the client behaves when the tunnel is down. If a site has multiple uplinks, consider MTU and endpoint roaming, and keep firewall rules aligned with the prefixes in each peer configuration. The [WireGuard advanced configuration notes](https://sloonz.github.io/posts/wireguard-beyond-basic-configuration/) discuss NAT, IPv6, and dynamic endpoints.
+

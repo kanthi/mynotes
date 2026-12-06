@@ -139,3 +139,7 @@ Default opens a pager. Each line includes timestamp, hostname, syslog identifier
 - `man journalctl`
 - `man journald.conf`
 - `man systemd.journal-fields`
+
+## Send short script output to the journal
+
+On a system using systemd, `systemd-cat` can send a script's standard output and error to journald without maintaining a separate log file. Add a stable identifier, preserve meaningful exit status, and query the records with `journalctl -t <identifier>` or filter by the owning service. This is convenient for small jobs, but it does not replace retention limits, central log shipping, or alerting. The [systemd-cat example](https://freedium-mirror.cfd/medium.com/@u.mair/skip-log-files-send-script-output-straight-to-journald-eda31122cb52) shows the basic workflow.

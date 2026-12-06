@@ -352,3 +352,7 @@ Containerlab management networks still need isolation discipline on corporate la
 - Hand-building once makes Containerlab YAML readable and debuggable
 
 Next: **Containerlab fundamentals**—topology YAML, kinds, links, lifecycle—on top of these primitives.
+
+Open vSwitch can connect VM interfaces and Linux network namespaces in one virtual switching fabric. When attaching a Podman container, create or select its network namespace, connect a veth pair to the OVS bridge, and verify both directions from the container through the bridge to the VM. Persist the bridge and attachment through the host's service manager so a container restart does not leave a stale veth or lose connectivity. The [Podman and OVS lab](https://medium.com/@u.mair/a-practical-way-to-integrate-podman-containers-into-an-open-vswitch-network-2e64b90a0f24) uses Quadlet for repeatable setup.
+
+A KVM lab for Arista vEOS can combine libvirt-managed virtual routers with Open vSwitch for VLAN-aware interconnection. Before reproducing a lab guide, check whether its bridge forwarding behavior depends on a custom kernel setting, and keep the host's production network separate from the virtual switching domain. Validate VM interface attachment, VLAN tagging, and OpenFlow behavior independently so a connectivity failure can be localized to the guest, virtual switch, or host bridge. The [Arista community KVM lab](https://github.com/arista-netdevops-community/kvm-lab-for-network-engineers) provides a concrete build and verification example.

@@ -220,3 +220,7 @@ The other trap is **one `device = "/dev/nvme0n1"` for the fleet**. Disk names mo
 2. `nix eval` the LUKS mapper name and confirm it is `crypted` (or the name you chose everywhere).
 3. `ls -l /dev/disk/by-id` on a lab box; write the id you would put in `hosts/app-01/disk.nix`. Do not format that disk.
 4. Run `nix run github:nix-community/disko -- --mode mount ./modules/disk-layout.nix` only in a test VM. `mount | grep tmpfs`.
+
+## Impermanent roots and explicit persistence
+
+An impermanent design can recreate the root filesystem from a temporary filesystem at boot and persist only selected paths on durable storage. The security and operational value comes from making state locations visible: users, machine identity, service data, SSH host keys, and application databases must either be explicitly persisted or be intentionally regenerated. A tmpfs root also needs a reliable boot-time mount sequence, a separate persistent filesystem, and a recovery plan for a broken configuration. Pair this design with encrypted storage where appropriate, and test reboot behavior in a VM before applying it to the only copy of important data. References: [impermanent NixOS with tmpfs and LUKS](https://willbush.dev/blog/impermanent-nixos/) and [tmpfs-root design notes](https://elis.nu/blog/2020/05/nixos-tmpfs-as-root/).

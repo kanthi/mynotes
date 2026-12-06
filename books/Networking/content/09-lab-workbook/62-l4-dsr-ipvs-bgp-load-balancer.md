@@ -287,3 +287,7 @@ sudo containerlab destroy -t clab.yml --cleanup
 - **Consistent hashing (`-s sh` / Maglev)** is essential on multi-LB DSR tiers so an ECMP rehash after an LB failure maps existing TCP flows to the same backend.
 
 Related reading: [L4/L7 Load Balancing, DSR, and Proxies](../07-d-dataplanes-and-traffic-delivery/02-l4-l7-load-balancing-dsr-and-proxies.md), [Maglev Consistent Hashing](../08-http-proxies/16-load-balancer-hashing-maglev.md), [ARP Flux and Neighbour Tables](../02-networking-foundations/07b-neighbour-tables-timers-limits-arp-flux.md), and [Linux ECMP Nexthop Groups](../04-ip-routing-services/08-linux-ecmp-nexthop-groups.md).
+
+## Generate access-network traffic with BNG Blaster
+
+BNG Blaster is an open-source test tool for access and routing scenarios around a broadband network gateway. It can model subscriber sessions and traffic so operators can exercise DHCP, PPPoE/IPoE, routing, and forwarding behavior with repeatable inputs. Treat it as a traffic generator with a defined test profile: record the subscriber count, protocol mix, timers, and expected results, then compare counters and packet traces at both sides of the BNG. The [BNG Blaster 0.9 documentation](https://rtbrick.github.io/bngblaster/) is the authoritative reference for supported features and configuration syntax.

@@ -260,3 +260,7 @@ sleep_pid=2221073
 * [Linux credentials man page](https://man7.org/linux/man-pages/man7/credentials.7.html)
 * [Linux proc_pid_status man page](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html)
 * [systemd documentation](https://systemd.io/)
+
+## Diagnose a process by state and ownership
+
+A process snapshot is only a moment in its lifecycle. Use the parent-child tree, command line, user, state, open files, and cgroup membership to understand who started it and which service owns it. RSS is resident memory, not total virtual address space; compare it with the cgroup limit and memory pressure before treating a large process as a leak. Observe growth over time and correlate it with logs or workload activity. The [process management walkthrough](https://medium.com/@bektiaw/linux-process-management-monitor-control-and-debug-processes-780ef5895e04) collects common inspection and troubleshooting steps.

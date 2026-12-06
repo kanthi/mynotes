@@ -312,3 +312,9 @@ pkgs.testers.runNixOSTest {
 3. **Reload vs. restart mismatch**: When `services.bird.config` is set to `lib.mkForce ""` so a custom `ExecStart` can use `/run/bird/bird.conf`, `nixos-rebuild switch` only triggers `bird.service` reload if the unit file itself changed. Include the hash of `rawBirdTemplate` in the `ExecStartPre` script (which already happens because `${rawBirdTemplate}` embeds the store path!) so systemd detects unit changes on every routing policy edit.
 
 For the underlying BGP, BFD, and RPKI protocol mechanics, see [Internet-scale routing with BIRD and BGP](05b-internet-routing-bird-bgp.md). For general module authoring patterns, see [custom modules](../03-nixos-host/09-custom-modules.md), and for secret provisioning, see [sops-nix](02-sops-nix.md) and [flake checks](../04-home-and-flake-layout/08-flake-checks.md).
+
+## Home router design with NixOS
+
+A NixOS router can combine WAN connectivity, VLAN interfaces, DHCP/DNS, Wi-Fi access points, and firewall policy in one versioned configuration. Start by documenting the ISP requirements (for example PPPoE, tagged WAN VLAN, and MTU), mapping physical NICs, and separating trusted, guest, and infrastructure networks. Configure the firewall before exposing routing, and preserve console or out-of-band access when applying changes that can interrupt SSH. Keep wireless hardware support and access-point management in view: routing configuration alone does not turn a host into a complete Wi-Fi router. A detailed build diary is available at [DIY home router with NixOS](https://www.jjpdev.com/posts/home-router-nixos/) and [NixOS as a home router](https://francis.begyn.be/blog/nixos-home-router).
+
+Additional references: [chayleaf/nixos-router module framework](https://github.com/chayleaf/nixos-router).

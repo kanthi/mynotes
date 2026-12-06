@@ -166,3 +166,7 @@ Source `env-vars` inside that preserved directory to inspect exact compiler flag
 | `wrapProgram: command not found` | Missing wrapper hook | Add `makeWrapper` to `nativeBuildInputs` |
 
 Related chapters: [Fetchers and fixed-output derivations](02-fetchers-fod.md) covers `src` fetching and SRI hashes, and [Debugging complex build systems](19-debugging-complex-build-systems.md) covers `NIX_DEBUG` and linker diagnostics.
+
+## Packaging a local font
+
+A font package can use the standard fetcher and hash workflow, then install font files under an output path such as `$out/share/fonts/truetype/<family>`. Expose that package through `fonts.packages` in NixOS so the system's font configuration sees it; do not copy the files imperatively into `/usr/share/fonts`. Check the upstream font's license and include its license metadata before distributing it. Reference: [packaging an unsupported font](https://www.adaltas.com/en/2022/03/29/nix-package-creation-install-font/).

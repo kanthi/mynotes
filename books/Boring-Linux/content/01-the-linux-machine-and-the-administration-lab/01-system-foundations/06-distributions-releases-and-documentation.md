@@ -189,3 +189,7 @@ Success means another reader could identify your environment and find the same c
 - Installed and candidate versions are different observations; cached metadata has an age.
 - Backported fixes require package-specific advisory checks, not version-prefix guesses.
 - Match documentation to the installed component, then verify local behavior.
+
+## Debian's archive is an operations system
+
+Debian's package ecosystem is more than a set of `.deb` files: suites, component areas, architecture ports, maintainers, build infrastructure, and archive policy work together to deliver a distribution. Stable favors predictable updates, while testing and unstable serve different integration and development roles. Package tooling and archive transitions make it possible to build and validate for multiple architectures, including architectures with less common hardware behavior. When choosing a base image or package source, identify the suite and component explicitly and use supported repositories rather than mixing releases. See [Debian's “secret” sauce](https://lwn.net/Articles/990177/) for an account of the project's package and archive machinery.

@@ -145,3 +145,9 @@ Use **Colmena** when managing homogeneous or tagged NixOS fleets (`10-200+` host
 | SSH connections drop under `--parallel 20` | OpenSSH `MaxStartups` or `ControlMaster` socket limits on bastion/targets | Keep `--parallel` between `4` and `8`, or tune `MaxStartups` in `sshd_config`. |
 | Service fails on reboot after `deployment.keys` deploy | `/run/keys` is ephemeral `tmpfs` and keys are only pushed during `colmena apply` | Use `sops-nix` / `agenix` for services that must start unattended after a power cycle. |
 | `sudo` hangs waiting for password | `targetUser` lacks `NOPASSWD` sudo for `switch-to-configuration` | Grant `NOPASSWD` to `deploy` or pass `--sudo-password` interactively during manual runs. |
+
+## Bootstrap before fleet management
+
+Fleet tools such as Colmena manage declared configurations across already reachable hosts; they do not remove the bootstrap problem. Establish a working NixOS host, SSH access, host identity, and an initial recovery route before moving it into the deployment inventory. Then keep node definitions and deployment keys separate from application secrets, target a canary first, and confirm a generation remains available for rollback. For new cloud machines, pair fleet management with a provisioning step that creates the VM and installs the first system generation. Field examples: [Colmena on a NixOS home server](https://log.pfad.fr/2025/fde-nixos-colmena-passwordless-reboot/) and [NixOS server hosting with Garnix](https://garnix.io/blog/hosting-nixos).
+
+Additional references: [Colmena project and documentation](https://github.com/zhaofengli/colmena), [Colmena unstable manual](https://colmena.cli.rs/unstable/).

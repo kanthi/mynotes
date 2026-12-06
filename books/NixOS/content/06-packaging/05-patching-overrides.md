@@ -192,3 +192,7 @@ Use `.overridePythonAttrs` (not `.overrideAttrs`) for Python packages built with
 - Deeper overlay composition patterns: [Fixing packages with overlays](14-overlays-fix-everything.md)
 - Rust, Go, Python, and Node.js builders: [Language ecosystems (part A)](03-language-ecosystems-a.md), [Language ecosystems (part B)](04-language-ecosystems-b.md)
 - Inspecting resulting derivation attributes: [Debugging builds](07-debug-builds.md)
+
+## Choose the narrowest package customization
+
+Nixpkgs lets a consumer override a package's version, build arguments, dependencies, or patches. Keep a one-host change close to that host's configuration; share a package overlay only when multiple outputs need the same modification. Prefer `overrideAttrs` or the package's documented `override` interface over copying an entire derivation, and pin patch inputs so an update is reviewable. A system-wide security patch should be traceable to its upstream issue and removed when the fix reaches the selected nixpkgs revision. This avoids carrying a local fork longer than needed. Reference: [package customization patterns](https://bobvanderlinden.me/customizing-packages-in-nix/).

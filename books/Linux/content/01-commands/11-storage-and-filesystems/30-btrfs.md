@@ -88,3 +88,7 @@ Compacts data block groups that are less than 50% full without rewriting the ent
 
 - `man btrfs`
 - `man btrfs-subvolume`
+
+## Expand encrypted Btrfs storage in layer order
+
+For a LUKS-backed Btrfs volume, capacity exists at several layers: partition, encrypted mapping, and filesystem. Back up first, confirm the partition and mapped device by UUID and `lsblk`, expand the partition, refresh the kernel's partition view, resize the LUKS mapping, and only then grow the Btrfs filesystem. Verify the available size after each step; a failure or wrong device at an earlier layer can leave later commands ineffective or dangerous. The [encrypted Btrfs expansion walkthrough](https://freedium-mirror.cfd/byteshiva.medium.com/expanding-an-encrypted-btrfs-partition-on-linux-a-technical-deep-dive-2eb0f2cd1be6) illustrates the sequence.

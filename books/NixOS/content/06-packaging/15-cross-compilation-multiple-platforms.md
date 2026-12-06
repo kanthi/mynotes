@@ -205,3 +205,18 @@ Pure Go packages cross-compile cleanly with `CGO_ENABLED = 0` because `buildGoMo
 
 1. **`dlopen` plugins break in static musl binaries**: Applications that load shared objects at runtime (PAM modules, GStreamer plugins, NSS `libnss_dns`) cannot `dlopen` dynamically linked `.so` files from a fully static binary.
 2. **Thread stack size**: `musl` defaults to a smaller thread stack (128 KiB) than `glibc` (8 MiB). Deeply recursive C/C++ parsers may segfault under `pkgsStatic` unless patched with `pthread_attr_setstacksize` or `-Wl,-z,stack-size=2097152`.
+
+## Remote Linux builds from macOS
+
+A macOS workstation can evaluate a flake and delegate Linux derivations to a remote Linux builder, then copy the resulting closures to a deployment target. This avoids treating cross-compilation as the only option when the output needs a native Linux toolchain. Keep builder SSH access restricted, configure the supported system features and architectures correctly, and distinguish a remote builder from a deployment target: the former executes builds; the latter runs the resulting system. Verify the generated image or closure on the target architecture before rollout. Reference: [building Linux systems from macOS with Nix](https://nixcademy.com/posts/macos-linux-builder/).
+
+### Raspberry Pi images and macOS test hosts
+
+Small ARM boards add platform and boot-support constraints on top of ordinary cross-compilation. For a Raspberry Pi 4, first confirm that the selected board module and kernel actually support the device; a generic ARM image may not include the required firmware, kernel, or modules. Building under QEMU user emulation can make a complete image possible from an x86 host, but it can be very slow, especially when image compression and optional filesystems add more work. Disable expensive image steps only when the resulting artifact and its deployment process do not need them. Test the image on the actual board before treating it as deployable.
+
+A Mac can still act as the control and evaluation host for Linux work. With nix-darwin, the optional Linux Builder service supplies a local Linux VM for Linux derivations and NixOS VM integration tests. This is useful when the test target is Linux but the workstation runs macOS; it does not make Darwin itself a Linux build platform. A second build of an unchanged test derivation may return immediately from the store, which is expected caching behavior. Use `--rebuild` only when deliberately checking whether a cached result can be reproduced.
+
+For a fleet of ARM devices, compare emulation with a native remote ARM builder: emulation reduces hardware needs but is slow and can expose emulator-specific failures, while native builders give more representative test runs.
+
+Sources: [NixOS on Raspberry Pi](https://fzakaria.com/2024/08/13/nixos-raspberry-pi-me.html) and [NixOS tests from a Mac](https://paretosecurity.com/blog/being-a-happy-nixer-on-a-mac/).
+

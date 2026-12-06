@@ -410,3 +410,7 @@ Run `lsns` as root to see every process; unprivileged, it shows only what `/proc
 - [namespaces(7)](https://man7.org/linux/man-pages/man7/namespaces.7.html), [user_namespaces(7)](https://man7.org/linux/man-pages/man7/user_namespaces.7.html), [pid_namespaces(7)](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html), [time_namespaces(7)](https://man7.org/linux/man-pages/man7/time_namespaces.7.html)
 - [ip-netns(8)](https://man7.org/linux/man-pages/man8/ip-netns.8.html) — iproute2
 - [AppArmor wiki — unprivileged user namespace restrictions](https://gitlab.com/apparmor/apparmor/-/wikis/unprivileged_userns_restriction) (Ubuntu 23.10/24.04 behaviour)
+
+## Connect namespaces to container isolation
+
+Linux namespaces give a process a view of selected system resources: PID trees, mount tables, network interfaces, host and domain names, IPC objects, users, cgroups, and time. Container runtimes combine namespace boundaries with cgroup limits, filesystem controls, capabilities, and policy; a namespace alone is not a complete security boundary. `lsns` and `/proc/<pid>/ns` help inspect membership, while `nsenter` can enter selected namespaces for diagnosis. The [Linux namespaces guide](https://freedium-mirror.cfd/medium.com/@bektiaw/linux-namespaces-the-isolation-feature-powering-docker-and-kubernetes-04449ab5fcca) reviews the principal types and how containers combine them.

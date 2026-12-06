@@ -126,3 +126,7 @@ Using `time.sleep(5)` in `testScript` introduces race conditions under load: the
 Nix builds—including `runNixOSTest`—execute inside a network-isolated sandbox. Any `testScript` or service that attempts to reach `1.1.1.1`, `github.com`, or an external package registry fails deterministically.
 
 **Mitigation**: Mock external dependencies as additional nodes in `nodes` (for example, a local `nginx` or `bind` node) or pass pre-fetched fixed-output derivations into the VM configuration.
+
+## Test both module modes and observable behavior
+
+A module test should verify more than that a service starts. Exercise both managed configuration and compatibility with an existing user-supplied configuration, then assert the externally observable result from a test VM. This catches regressions in option selection, generated files, systemd behavior, and service reachability. If the service logs to both stdout and a private file, decide which source is authoritative so logs are not duplicated or lost during collection.

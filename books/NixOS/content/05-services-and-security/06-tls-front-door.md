@@ -167,3 +167,7 @@ journalctl -u caddy.service -n 50 --no-pager
 4. **Bypassing the front door via `0.0.0.0` backend bindings**: If a backend listens on `0.0.0.0:3000` and a firewall rule is overly permissive, clients can hit port 3000 directly over plaintext HTTP, bypassing TLS and mTLS checks. Always bind backends to `127.0.0.1` or a Unix socket.
 
 For host firewall rules and nftables integration, see [firewall discipline](05-firewall-discipline.md). For isolating the proxy and backend services with systemd sandboxing, see [hardening](04-hardening.md), and for provisioning DNS-01 API tokens safely, see [sops-nix](02-sops-nix.md).
+
+## Nginx configuration under NixOS
+
+The NixOS Nginx module assembles configuration from typed options and generated snippets; it is not simply a pointer to an arbitrary `nginx.conf`. Model virtual hosts, upstreams, TLS, and locations through module options where possible, and use carefully scoped extra configuration for directives the module does not expose. Validate the generated configuration before activation, bind application backends to loopback or a Unix socket, and let the reverse proxy own the public TLS boundary. This keeps the host declaration reviewable while still allowing standard Nginx behavior. Reference: [a production Nginx setup on NixOS](https://bkiran.com/blog/using-nginx-in-nixos).

@@ -1,0 +1,44 @@
+book:
+  title: "Kubernetes: operations and architecture"
+  author: Kanthi
+  date: "2026-12-06"
+  description: "A practical guide to Kubernetes architecture, cluster operations, networking, storage, delivery, security, and observability."
+  chapters:
+  - index.md
+  - part: "Fundamentals"
+    contents:
+    - content/01-fundamentals/00-index.md
+    - content/01-fundamentals/01-architecture-and-objects.md
+    - content/01-fundamentals/02-workloads-and-rollouts.md
+  - part: "Cluster operations"
+    contents:
+    - content/02-cluster-operations/00-index.md
+    - content/02-cluster-operations/01-cluster-bootstrap.md
+    - content/02-cluster-operations/02-kubectl-debugging.md
+  - part: "Networking and storage"
+    contents:
+    - content/03-networking-and-storage/00-index.md
+    - content/03-networking-and-storage/01-services-dns-and-cni.md
+    - content/03-networking-and-storage/02-ingress-and-gateway.md
+    - content/03-networking-and-storage/03-storage-and-kubevirt.md
+  - part: "Delivery and security"
+    contents:
+    - content/04-delivery-and-security/00-index.md
+    - content/04-delivery-and-security/01-helm-and-packaging.md
+    - content/04-delivery-and-security/02-gitops-and-argocd.md
+    - content/04-delivery-and-security/03-rbac-and-secrets.md
+    - content/04-delivery-and-security/04-operators-and-controllers.md
+  - part: "Observability and scale"
+    contents:
+    - content/05-observability-and-scale/00-index.md
+    - content/05-observability-and-scale/01-metrics-logs-and-traces.md
+    - content/05-observability-and-scale/02-scaling-and-platform-choices.md
+
+format:
+  html:
+    theme: auto
+    font: literata
+    css: custom.css
+  epub: {}
+  pdf:
+    paper: A4

@@ -130,7 +130,7 @@ content/16-async-await/01-the-future-trait-and-async-basics.html	The Future Trai
 content/16-async-await/02-running-async-code-with-tokio.html	Running Async Code with Tokio
 content/16-async-await/03-pinning-and-self-referential-types.html	Pinning and Self-Referential Types
 content/16-async-await/04-async-streams-and-error-handling.html	Async Streams and Error Handling
-content/16-async-await/05-production-async-applications.html	Building Production Async Applications
+content/16-async-await/05-production-async-applications.html	Production Async Applications
 content/16-async-await/05b-tokio-and-rayon-separate-lanes.html	Tokio and Rayon: Separate Lanes for I/O and CPU Work
 content/16-async-await/05c-sans-io-protocol-design.html	Sans-IO Protocol Design: State Machines Without Sockets
 content/16-async-await/05d-cancel-safety.html	Cancel Safety: Dropping a Future Is Cancelling It
@@ -139,9 +139,9 @@ content/16-async-await/05f-async-fn-in-traits-vs-dyn.html	async fn in Traits vs 
 content/16-async-await/06-summary.html	Summary
 content/17-macros-and-unsafe/01-declarative-macros-with-macro-rules.html	Declarative Macros with macro_rules!
 content/17-macros-and-unsafe/02-procedural-macros-and-derive.html	Procedural Macros and Derive
-content/17-macros-and-unsafe/03-understanding-unsafe-rust.html	Understanding unsafe Rust
+content/17-macros-and-unsafe/03-understanding-unsafe-rust.html	Understanding Unsafe Rust
 content/17-macros-and-unsafe/04-memory-layout-and-representation.html	Memory Layout and Representation
-content/17-macros-and-unsafe/05-foreign-function-interfaces.html	Foreign Function Interfaces
+content/17-macros-and-unsafe/05-foreign-function-interfaces.html	Foreign Function Interfaces (FFI)
 content/17-macros-and-unsafe/05b-c-variadic-functions-and-valist.html	C-Variadic Functions and VaList
 content/17-macros-and-unsafe/05c-ffi-bool-miscompile-x86-64.html	FFI bool miscompile on x86_64 (Rust 1.99.0 → 1.99.1)
 content/17-macros-and-unsafe/05d-safe-uaf-covariant-field.html	Safe Rust UAF via covariant field assignment (rust#164250)
@@ -190,6 +190,7 @@ content/21-webassembly/05-interacting-with-the-dom.html	Interacting with the DOM
 content/21-webassembly/06-handling-events-and-async.html	Handling Events and Async
 content/21-webassembly/07-wasm-performance.html	Performance Considerations
 content/21-webassembly/08-server-side-webassembly.html	Server-Side WebAssembly
+content/21-webassembly/08b-project-wasm-scheduler-tokio-cgroups.html	Project: Rust Wasm Scheduler with Wasmtime, Tokio Proxy & Cgroups
 content/21-webassembly/09-publishing-and-distribution.html	Publishing and Distribution
 content/21-webassembly/10-summary.html	Summary
 content/22-embedded-rust/01-understanding-no-std.html	Understanding no_std and Bare-Metal Rust
@@ -253,6 +254,7 @@ content/27-backend-web-axum/03-websockets-sse-and-graceful-shutdown.html	WebSock
 content/28-databases-and-storage/01-sqlx-postgres-and-connection-pooling.html	PostgreSQL, SQLx, and Connection Pooling
 content/28-databases-and-storage/02-redis-caching-and-embedded-storage.html	Redis Caching, Stampede Prevention, and Embedded Storage
 content/28-databases-and-storage/03-building-a-log-structured-kv-store.html	Building a Log-Structured Key-Value Store (Mini-Bitcask)
+content/28-databases-and-storage/04-project-lsm-mvcc-storage-engine.html	Project: Multi-Crate Rust LSM-Tree + MVCC Engine with Fuzzing
 content/29-grpc-and-event-driven/01-tonic-grpc-and-protobuf.html	gRPC and Protobuf Services with Tonic
 content/29-grpc-and-event-driven/02-event-driven-kafka-nats-and-outbox.html	Event-Driven Systems: Kafka, NATS, and the Transactional Outbox
 content/30-observability-and-sre/01-structured-tracing-metrics-and-otel.html	Structured Tracing, Metrics, and OpenTelemetry
@@ -260,4 +262,24 @@ content/30-observability-and-sre/02-profiling-zero-copy-and-deployment.html	Prof
 content/31-distributed-security-systems/01-distributed-resilience-and-consensus.html	Distributed Resilience, Consistent Hashing, and Consensus
 content/31-distributed-security-systems/02-security-hardening-and-linux-systems.html	Security Hardening, Cryptography, and Linux Systems Programming
 content/32-ai-in-rust/01-tensors-inference-and-ai-agents.html	AI and Machine Learning Engineering in Rust
+content/33-tcp-ip-stack-in-rust/01-why-write-a-tcp-ip-stack.html	1. Why Write a TCP/IP Stack
+content/33-tcp-ip-stack-in-rust/02-the-lab.html	2. The Lab
+content/33-tcp-ip-stack-in-rust/03-ethernet-and-arp.html	3. Ethernet and ARP
+content/33-tcp-ip-stack-in-rust/04-ipv4-and-icmp.html	4. IPv4 and ICMP
+content/33-tcp-ip-stack-in-rust/05-udp-and-a-socket-api.html	5. UDP and a Socket API
+content/33-tcp-ip-stack-in-rust/06-opening-a-connection.html	6. Opening a Connection
+content/33-tcp-ip-stack-in-rust/07-sequence-numbers.html	7. Sequence Numbers
+content/33-tcp-ip-stack-in-rust/08-reliable-delivery.html	8. Reliable Delivery
+content/33-tcp-ip-stack-in-rust/09-flow-control.html	9. Flow Control
+content/33-tcp-ip-stack-in-rust/10-closing.html	10. Closing
+content/33-tcp-ip-stack-in-rust/11-congestion-control.html	11. Congestion Control
+content/33-tcp-ip-stack-in-rust/12-sack-and-timestamps.html	12. SACK and Timestamps
+content/33-tcp-ip-stack-in-rust/13-an-executor-and-real-applications.html	13. An Executor and Real Applications
+content/33-tcp-ip-stack-in-rust/14-af-xdp.html	14. AF_XDP
+content/33-tcp-ip-stack-in-rust/15-many-cores.html	15. Many Cores
+content/33-tcp-ip-stack-in-rust/16-rginx.html	16. rginx
+content/33-tcp-ip-stack-in-rust/17-defence.html	17. Defence
+content/33-tcp-ip-stack-in-rust/18-testing-a-network-stack.html	18. Testing a Network Stack
+content/33-tcp-ip-stack-in-rust/19-what-it-cost-and-what-it-is-good-for.html	19. What It Cost and What It Is Good For
+content/33-tcp-ip-stack-in-rust/index.html	Intro
 index.html	Rust

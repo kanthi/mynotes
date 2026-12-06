@@ -141,3 +141,12 @@ findmnt --real
 | Precompiled binary exits `No such file or directory` | Missing `/lib64/ld-linux-x86-64.so.2` | Enable `programs.nix-ld.enable = true;` in `configuration.nix` |
 
 Next: start building and operating your first declarative machine in [NixOS host — install, configure, modules](../03-nixos-host/00-index.md) and [Installing NixOS](../03-nixos-host/01-install.md).
+
+## Using NixOS as a WSL development host
+
+NixOS under WSL can provide a Linux development environment while Windows remains the desktop host. Treat it as a development target with its own lifecycle: open the project through VS Code's **Reopen Folder in WSL** flow so terminals, language servers, and extensions run against the Linux filesystem and toolchain. Rebuilds can update the WSL distribution itself, so a first rebuild may restart or refresh services and show transient D-Bus errors; check the resulting system state before assuming the setup failed.
+
+Keep editor integration and system configuration distinct. If an extension is available as a NixOS package or can be configured declaratively, prefer that for reproducibility; otherwise document the editor-side installation and verify it survives a WSL restart. The setup can also be used as a path toward cloud deployment, but choose an explicit deployment mechanism and keep secrets out of the repository.
+
+Source note: [NixOS with WSL2 and VS Code](https://github.com/erwinkramer/xnos).
+

@@ -241,6 +241,14 @@ $ go build ./cmd/worker
 - `common` → Be specific about what's common
 - `misc` → Break into focused packages
 
+### Names that communicate Go APIs
+
+Go names are part of the package's interface. Keep package names short, lowercase, and useful at the call site: `http.Client`, `json.Decoder`, and `sql.DB` read naturally because the import supplies the context. Avoid repeating the package name in exported identifiers (`http.HTTPServer` is usually worse than `http.Server`) and avoid generic package buckets such as `helpers` when a domain name is clearer.
+
+Use the initialisms Go developers recognize in their conventional casing: `HTTPServer`, `URL`, `ID`, and `JSON`, including in mixed names such as `userID` and `parseURL`. Export only identifiers that another package needs. Exported declarations should have doc comments that begin with the identifier name.
+
+Keep local names brief when their scope is small (`r` for an `io.Reader`, `ctx` for a context), but spell out names that cross function boundaries or represent domain concepts. The goal is to make the API readable without comments that merely repeat the name.
+
 ## Circular Import Prevention
 
 Go prohibits circular imports. If you have:

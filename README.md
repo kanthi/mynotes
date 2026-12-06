@@ -10,7 +10,10 @@ My notes and training material, written as books with [Octavo](https://github.co
 | BYOL | `books/BYOL` |
 | C | `books/C` |
 | DevOps with Pulumi | `books/DevOps-Pulumi` |
+| DevOps | `books/DevOps` |
+| FreeBSD | `books/FreeBSD` |
 | Go | `books/Go` |
+| Kubernetes | `books/Kubernetes` |
 | Linux | `books/Linux` |
 | Maths | `books/Maths` |
 | Mojo | `books/Mojo` |
@@ -20,6 +23,7 @@ My notes and training material, written as books with [Octavo](https://github.co
 | Python | `books/Python` |
 | Rust | `books/Rust` |
 | VCS | `books/VCS` |
+| Zig | `books/Zig` |
 | Writing Kernel with AI | `books/Writing-Kernel-with-AI` |
 
 ## Build

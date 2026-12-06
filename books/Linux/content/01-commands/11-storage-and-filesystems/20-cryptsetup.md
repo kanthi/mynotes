@@ -93,3 +93,5 @@ Use UUIDs from `blkid` on the **LUKS** device for crypttab.
 
 - `man cryptsetup`
 - `crypttab(5)`
+
+A LUKS container does not automatically resize when its underlying partition grows. After checking the exact mapped device and taking a recoverable backup, resize the encrypted mapping, then resize the filesystem inside it. Keep this order visible in the runbook and verify each layer's size before moving to the next.

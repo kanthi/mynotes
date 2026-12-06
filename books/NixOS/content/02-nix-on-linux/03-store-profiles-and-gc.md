@@ -161,3 +161,10 @@ If `/nix` shares `/` with `/var/log` and `/home`, consider placing `/nix` on a d
 ### `error: profile '...' is incompatible with 'nix profile'`
 
 Users migrating from classic `nix-env -i` to `nix profile install` encounter a manifest format mismatch (`manifest.nix` vs `manifest.json`). Either migrate the existing profile with `nix profile list` (modern Nix converts or reports the legacy manifest) or remove legacy `nix-env` entries with `nix-env -e '.*'` before using `nix profile install`.
+
+## Removing a Nix installation
+
+Uninstalling Nix is a platform-specific administrative change, not just deleting `/nix`. A multi-user install may also have daemon services, build users, shell initialization, launchd configuration, and—on macOS—an APFS store volume. Follow the uninstall procedure for the exact installation method and operating-system version, and review each system-level change before applying it. Removing the store deletes every package and development environment in it; preserve any files or configuration that are not reproducible before proceeding. On modern macOS, an empty `/nix` mount point after removing the store can be expected because the operating system manages root-level mount points.
+
+Reference: [Nix manual: uninstalling Nix](https://nix.dev/manual/nix/2.25/installation/uninstall.html).
+

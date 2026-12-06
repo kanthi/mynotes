@@ -16,6 +16,19 @@ Go is a strong choice for cross-platform desktop tools: one language for busines
 
 This chapter compares the stacks, shows idiomatic wiring, and covers packaging and pitfalls.
 
+## Other UI approaches and their costs
+
+Go also has bindings to native widget toolkits and Chromium-based browser engines. They solve different problems from a system-WebView wrapper, so compare them by the user experience and the distribution work they require:
+
+| Approach | What it embeds | Main trade-off |
+| --- | --- | --- |
+| Native widget bindings such as LCL | Platform GUI controls through language bindings | Can feel native, but bindings, widget behavior, and build support vary by platform |
+| Chromium Embedded Framework (CEF) | A Chromium browser packaged with the application | More control and consistent browser behavior, with a larger distribution and a recurring browser security-update burden |
+| System WebView | The operating system's browser component | Smaller application package, but the host must have a supported WebView runtime and versions can differ |
+| Wails | Go backend plus a system WebView frontend | Convenient web UI integration; it inherits the system-WebView constraints above |
+
+Do not choose a stack from a demo alone. Build a small packaging prototype for each target OS and verify signing, installer size, accessibility, auto-update behavior, native dependencies, and maintenance of the Go bindings. A framework that builds on the developer's laptop may still need platform SDKs or separately installed runtimes to produce a release.
+
 ## Choosing a Stack
 
 ```text

@@ -208,3 +208,15 @@ Passing `hostConfig` or `pkgs-unstable` through `specialArgs` creates hidden dep
 ### Implicitly Assuming `networking.nftables` vs. `iptables`
 
 Shared firewall modules that append raw `iptables` rules in `networking.firewall.extraCommands` silently break when a host enables `networking.nftables.enable = true`. Either standardize the entire fleet on `nftables` in `profiles/base.nix` and assert it, or use backend-agnostic options like `networking.firewall.allowedTCPPorts` and `networking.firewall.interfaces.<name>.allowedTCPPorts`.
+
+## Reuse server profiles carefully
+
+Community server-profile collections can provide a tested starting point for common settings such as SSH, firewall policy, and service defaults. Treat a profile as another module dependency: pin its revision, confirm which nixpkgs versions it supports, read its option priorities, and check whether its defaults fit the host's threat model. Avoid importing a broad profile without reviewing the resulting system configuration. Example: [SrvOS server profiles](https://github.com/nix-community/srvos).
+
+## Reusing tested server defaults
+
+A shared server profile can encode defaults that otherwise drift between hosts: firewall enablement, hardened SSH, serial-console support, immutable user management, and provider-specific hardware settings. Keep the profile composable so a host can import the generic server policy plus only the hardware mixins it needs. Pin its nixpkgs relationship and test upgrades against representative hosts; shared policy makes fixes easier to distribute, but also makes a bad default affect every consumer.
+
+Projects such as [SrvOS](https://github.com/numtide/srvos) are useful examples of this pattern. Treat such a module collection as a reviewed dependency: inspect the options it sets, check how it composes with your own modules, and keep provider assumptions separate from common server policy.
+
+Additional references: [SrvOS user guide](https://nix-community.github.io/srvos/).

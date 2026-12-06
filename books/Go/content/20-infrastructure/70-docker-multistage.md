@@ -132,6 +132,37 @@ func main() {
 }
 ```
 
+## Remote Docker control from a Go tool
+
+A Go program that manages containers on another machine does not need to expose the Engine API on an unauthenticated TCP port. One option is to create an SSH local forwarding socket to the remote host's Docker socket, then configure the Docker client SDK to use that local Unix socket. Keep the SSH connection alive for the lifetime of the API client and close both cleanly during shutdown.
+
+```bash
+ssh -N -L /tmp/remote-docker.sock:/var/run/docker.sock \
+  deploy@docker-host.example
+```
+
+The Go client can use the forwarded path as its host:
+
+```go
+func connectDocker() (*client.Client, error) {
+	return client.NewClientWithOpts(
+		client.WithHost("unix:///tmp/remote-docker.sock"),
+		client.WithAPIVersionNegotiation(),
+	)
+}
+
+func run() error {
+	cli, err := connectDocker()
+	if err != nil {
+		return err
+	}
+	defer cli.Close()
+	return nil
+}
+```
+
+This pattern depends on SSH key authentication and host-key verification being configured correctly. Access to a Docker socket is effectively privileged host administration, so restrict the SSH account and who can reach the local forwarded socket. A bind mount in a container request refers to a path on the remote Docker host, not a path on the Go program's machine. For ad hoc administration, a Docker CLI context over SSH may be simpler than embedding this access in an application.
+
 ## Non-Root, Health, and Signals
 
 Distroless `:nonroot` images run as UID 65532. Match that in compose/k8s security contexts.

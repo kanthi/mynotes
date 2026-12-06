@@ -163,3 +163,7 @@ Output is tabular with a timestamp column in historical mode. Field meanings ali
 - `man sar`
 - `man sadc`
 - `/usr/share/doc/sysstat/` on package install
+
+## Correlate sysstat signals instead of chasing one number
+
+Use `mpstat -P ALL` to find CPU imbalance, `pidstat -dru` to attribute process CPU, memory, and disk activity, and `iostat -xz` to examine device latency and queueing. `sar` adds history, which helps show whether a spike is new, periodic, or tied to a job. Enable the distribution's sysstat collection service and choose an interval that captures short events without generating excessive data. Compare the same time window across CPU, memory, disk, and network instead of treating a single threshold as the diagnosis. The [sysstat command guide](https://www.tecmint.com/sysstat-commands-linux-mpstat-pidstat-iostat-sar/) provides examples for these tools.

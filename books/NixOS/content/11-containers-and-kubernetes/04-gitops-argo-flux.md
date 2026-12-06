@@ -270,3 +270,14 @@ Repeated `nix build` invocations inside an `emptyDir` or PVC mounted at `/nix/st
 - [Container Images Built with Nix](01-container-images-with-nix.md) for deterministic image tags consumed by GitOps manifests.
 - [Helm Charts Generated from Nix](03-helm-charts-from-nix.md) for rendering upstream Helm charts inside GitOps pipelines.
 - [Service Mesh and Observability](05-service-mesh-observability.md) for validating Gateway API, Cilium, and telemetry manifests before GitOps sync.
+
+### Bootstrapping a single-node K3s host with GitOps
+
+A compact self-hosted cluster can combine a NixOS host flake with K3s and Flux: NixOS establishes the machine, networking, storage, and K3s service, while Flux reconciles Kubernetes manifests from Git. Keep the host modules and Kubernetes configuration as separate concerns so host upgrades and application changes have clear ownership. A separate shared module repository can help when systems have different release schedules.
+
+If the Git server itself runs inside the cluster, plan for the bootstrap loop: after a host failure, the cluster cannot fetch the repository it needs to restore itself. Keep a recoverable copy of the infrastructure repository outside the cluster or provide a host-level Git service until the in-cluster service is healthy. Protect the recovery branch against force-pushes and document the order for restoring the host, Git service, and Flux state.
+
+Treat the first deployment command as destructive when it runs Disko against the system disk. Identify system and data disks explicitly, preserve data disks in the layout, and rehearse recovery before automating a wipe-and-reinstall path.
+
+Source note: [a declarative single-node NixOS and K3s cluster](https://github.com/niki-on-github/nixos-k3s).
+

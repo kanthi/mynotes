@@ -23,6 +23,7 @@ Start with your host OS guide (`01` or `02`), run through Containerlab fundament
 | [Containerlab Inspect, Graph, SSH and Inventory](03e-containerlab-inspect-graph-ssh.md) | `03e-containerlab-inspect-graph-ssh.md` |
 | [netlab Modules, Provisioning and Validation](03f-netlab-modules-provision-validate.md) | `03f-netlab-modules-provision-validate.md` |
 | [Clabernetes (c9s): Running Containerlab Topologies on Kubernetes](03g-clabernetes-c9s-runtime.md) | `03g-clabernetes-c9s-runtime.md` |
+| [A Multi-Vendor Network Lab on Raspberry Pi 5](03h-raspberry-pi-multivendor-nso-lab.md) | `03h-raspberry-pi-multivendor-nso-lab.md` |
 | [Free Image Matrix & Resources](04-free-image-matrix.md) | `04-free-image-matrix.md` |
 | [Linux Networking for Lab Hosts](05-linux-networking-for-labs.md) | `05-linux-networking-for-labs.md` |
 | [Lab Hygiene](06-lab-hygiene.md) | `06-lab-hygiene.md` |

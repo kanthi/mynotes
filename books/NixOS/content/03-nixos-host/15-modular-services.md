@@ -146,3 +146,9 @@ When `DynamicUser = true` is combined with `StateDirectory`, systemd automatical
 - **Host path assumptions in `devShell` runs:** Any `systemd.service.*` settings (such as `LoadCredential` or `StateDirectory`) are ignored by non-systemd process runners. Guard wrapper scripts so they fall back cleanly when `$CREDENTIALS_DIRECTORY` or `$STATE_DIRECTORY` is unset, or pass those variables explicitly in the dev runner.
 
 For low-level systemd unit hardening and module authoring fundamentals, see [Systemd via Nix](07-systemd-via-nix.md) and [Custom Modules](09-custom-modules.md).
+
+## Running a small application as a NixOS service
+
+For a simple Go web service, a NixOS module can build or install the binary, create a dedicated system user, set a working directory, and manage the process with systemd. Keep runtime data under a declared persistent directory, pass secrets through a mechanism designed for secrets rather than the Nix store, and bind the service to loopback when a reverse proxy is the public entry point. Add meaningful restart limits and readiness checks, then inspect the generated unit and logs after activation. The module approach reduces hand-maintained service files and makes the application configuration part of the same reviewable system generation. Example: [a small Go service on NixOS](https://mtlynch.io/notes/simple-go-web-service-nixos/).
+
+Additional references: [Some notes on NixOS](https://jvns.ca/blog/2024/01/01/some-notes-on-nixos/).

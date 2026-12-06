@@ -108,3 +108,5 @@ When engineering production dashboards (e.g. Prometheus + Grafana):
    - Alert on symptoms affecting SLOs (e.g. p99 latency > target for 3 minutes).
    - Alert on leading indicators of failure (e.g. Memory PSI `some > 20%` for 2 minutes, indicating imminent swapping and OOM-killer invocation).
    - Avoid alerting on raw CPU utilization alone; a system at 95% CPU with 0% CPU PSI pressure and stable p99 latency is simply running efficiently.
+
+Monitoring and logging answer different questions: metrics show how a system is behaving over time, while logs preserve discrete events and context. Keep clocks synchronized, retain enough history to compare incidents, and avoid collecting high-cardinality or sensitive data without a reason. For local investigation, use the system journal and service logs; for fleet operations, ship selected logs to a protected central store and alert on symptoms tied to a runbook. The [Linux monitoring and logging overview](https://freedium-mirror.cfd/blog.devops.dev/linux-monitoring-and-logging-essentials) surveys the common tools and retention practices.

@@ -116,3 +116,7 @@ Unlike TCP, UDP has no flow control, acknowledgments, or window retransmissions:
 - **Packet Drops**: If the receiving application reads from the UDP socket more slowly than incoming packets arrive, the socket receive buffer (`SO_RCVBUF`) overflows, and incoming packets are silently discarded by the kernel (`RcvbufErrors` in `/proc/net/snmp`).
 - **Syscall Overhead**: Sending or receiving millions of UDP packets using traditional single-packet `recv()` / `send()` syscalls burns massive CPU cycles.
 - **Batching Syscalls**: Modern applications use `recvmmsg()` and `sendmmsg()` to transmit or receive hundreds of packets in a single system call, reducing boundary crossing overhead by up to 80%.
+
+## Trace a packet through the Linux networking stack
+
+On receive, the NIC and driver hand packet data to the kernel, which builds or updates an `sk_buff`, applies receive aggregation where available, and routes the packet through IP and transport processing before waking the socket consumer. On transmit, the socket queues data, TCP segments and schedules it, routing selects an interface, and the driver submits descriptors to the NIC. GRO and related offloads can reduce per-packet CPU work while changing what packet captures observe. The [Linux network subsystem walkthrough](https://internals-for-interns.com/posts/linux-kernel-network-subsystem/) follows the path through the kernel structures and callbacks.

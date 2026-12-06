@@ -250,3 +250,5 @@ Export checklist to NOS-specific show commands in an appendix note. Same gates: 
 - Operability (break-glass) is part of security
 
 Next part: **overlays and tunnels**—why we encapsulate, and how free stacks practice VXLAN/EVPN-class ideas.
+
+A virtual firewall on a VPS depends on the provider's routing model. With a single NIC and a routed `/32`, confirm the expected gateway and source-address behavior before enabling a default-drop policy; preserve console access and test outbound, inbound, and return traffic separately. OPNsense can provide routing, filtering, VPN, and monitoring, but the VPS network must support the topology it is configured to enforce. The [OPNsense VPS deployment example](https://blog.radwebhosting.com/deploy-opnsense-on-a-rad-web-hosting-vps/) is provider-specific; validate current interface and address requirements with the host before applying it.

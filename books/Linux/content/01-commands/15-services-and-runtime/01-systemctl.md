@@ -164,3 +164,7 @@ systemctl get-default
 - `man systemctl`
 - `man systemd.service`
 - `man systemd.timer`
+
+## Translate runlevel instructions to systemd targets
+
+Traditional runlevels map approximately to systemd targets: halt and reboot correspond to `poweroff.target` and `reboot.target`; single-user maintenance maps to `rescue.target`; multi-user text mode to `multi-user.target`; and a graphical desktop to `graphical.target`. Use `systemctl get-default` to inspect the configured default and `systemctl isolate` only when you intend to switch the current system state. Legacy runlevel numbers vary across SysV implementations, so follow the distribution's systemd documentation rather than assuming every number has the same meaning. The [runlevels guide](https://freedium-mirror.cfd/blog.devops.dev/linux-runlevels-explained-2ec6b522c200) compares the older model with systemd targets.

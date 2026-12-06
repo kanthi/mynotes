@@ -138,6 +138,11 @@ content/03-long-term-engineering/01-inspect-and-reflection.html	inspect and Refl
 content/03-long-term-engineering/02-ctypes-and-ffi.html	ctypes and FFI
 content/03-long-term-engineering/03-performance-tuning.html	Performance Tuning
 content/03-long-term-engineering/04-designing-for-the-long-term.html	Designing for the Long Term
+content/03-long-term-engineering/05-project-enterprise-rag-llm-eval-harness.html	05. Project: Enterprise RAG/Agent Eval & Closed-to-Open LLM Migration Harness
+content/03-long-term-engineering/06-project-multi-connector-webhook-adapter-kit.html	06. Project: Multi-Connector Enterprise Webhook & Legacy API Adapter Kit
+content/03-long-term-engineering/07-project-unified-otel-cardinality-slo-stack.html	07. Project: Unified OpenTelemetry Stack, Cardinality Guardrails & SLO Burn Alerts
+content/03-long-term-engineering/08-project-self-healing-cnpg-sre-platform.html	08. Project: Self-Healing CloudNativePG SRE & SLO Burn-Rate Platform
+content/03-long-term-engineering/09-project-agentic-rag-model-gateway-langfuse.html	09. Project: Agentic RAG Service, Model Gateway & Langfuse/OTel Eval Harness
 content/99-appendices/01-glossary.html	Glossary
 content/99-appendices/02-command-cheat-sheet.html	Command Cheat Sheet
 index.html	Python

@@ -99,3 +99,7 @@ Despite the theoretical appeal of early cutoff and trustless binary caches, prod
 | `error: experimental Nix feature 'ca-derivations' is disabled` | Client or remote builder `nix-daemon` lacks `ca-derivations` in `experimental-features` | Ensure both local `nix.conf` and every remote builder's `nix.settings.experimental-features` enable `ca-derivations` |
 | Binary cache fails to substitute CA output | Substituter does not serve `/realisations/<drv-output>.doi` metadata | Verify cache server version supports CA realisations before relying on it in CI |
 | Broken binary after placeholder rewrite | Tool compressed or encoded `$out` path (e.g., inside a ZIP/gzip or binary without fixed-length string) | Ensure build outputs do not compress or obfuscate `$out` references; placeholder rewriting only replaces plain-text occurrences |
+
+## Content-addressed derivations in context
+
+Content-addressed (CA) derivations aim to identify outputs by their realized content rather than only by an input-derived path. This can improve substitution and sharing when distinct derivations produce identical outputs, but it changes assumptions in path computation, dependency references, and trust. Treat CA support as an evolving Nix feature: check the implementation and experimental status of the Nix version in use, and do not assume every ecosystem tool or cache handles it identically. Background: [demystifying Nix's intensional model](https://fzakaria.com/2025/03/08/demystifying-nix-s-intensional-model).

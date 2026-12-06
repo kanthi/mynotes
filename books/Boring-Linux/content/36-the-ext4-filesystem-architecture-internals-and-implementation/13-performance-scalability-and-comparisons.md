@@ -100,3 +100,5 @@ When interacting with external drives, dual-boot partitions, or consumer media:
 - **FAT32**: Obsolete; $4\text{ GiB}$ maximum file size limit, no file permissions, no journaling.
 - **exFAT**: Lightweight for SD cards and flash media, supports large files, but lacks POSIX file permissions, extended attributes, and journaling resilience.
 - **NTFS**: Complex B-tree architecture with MFT metadata records. While performant on Windows, the Linux kernel NTFS3 driver lacks the deep VFS optimization and decades of operational stabilization inherent in ext4.
+
+Older filesystem tutorials can still teach partition, format, and mount fundamentals, but their defaults may reflect an earlier distribution release. For example, an ext2/ext3 walkthrough should not override the supported filesystem choice or tools for a current RHEL installation, where XFS is commonly the default. Check the release documentation before formatting and use the correct recovery utilities for the filesystem already present. See the [filesystem management guide](https://freedium-mirror.cfd/blog.devops.dev/linux-file-system-management-guide-2026-d7b9c245f9fb) as a historical workflow reference.

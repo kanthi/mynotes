@@ -401,7 +401,7 @@ content/03-scripting/01-bash/10-signals-and-traps/01-unix-signals.html	Understan
 content/03-scripting/01-bash/10-signals-and-traps/02-trap-command.html	The trap Command
 content/03-scripting/01-bash/10-signals-and-traps/03-handling-signals.html	Handling Common Signals in Scripts
 content/03-scripting/01-bash/10-signals-and-traps/04-exit-cleanup.html	Ensuring Cleanup Runs on Exit
-content/03-scripting/01-bash/10-signals-and-traps/05-pipeline-subshell-signals.html	Signal Handling in Pipelines and Subshells
+content/03-scripting/01-bash/10-signals-and-traps/05-pipeline-subshell-signals.html	Pipeline Subshells, Traps, and Signal Propagation
 content/03-scripting/01-bash/11-error-handling/01-exit-codes.html	Exit Codes and Their Meaning
 content/03-scripting/01-bash/11-error-handling/02-strict-mode-set.html	The set Command: -e, -u, -o pipefail
 content/03-scripting/01-bash/11-error-handling/03-input-validation.html	Validating Input and Preconditions
@@ -417,7 +417,7 @@ content/03-scripting/01-bash/13-text-processing/02-sed-in-scripts.html	sed for S
 content/03-scripting/01-bash/13-text-processing/03-awk-in-scripts.html	awk for Field-Based Processing
 content/03-scripting/01-bash/13-text-processing/04-find-and-xargs.html	Safe File Discovery with find and xargs
 content/03-scripting/01-bash/13-text-processing/05-pipelines-and-tool-choice.html	Combining Tools in Complex Pipelines
-content/03-scripting/01-bash/14-posix-and-portability/01-posix-standard.html	The POSIX Shell Standard
+content/03-scripting/01-bash/14-posix-and-portability/01-posix-standard.html	The POSIX Shell Standard and Script Portability
 content/03-scripting/01-bash/14-posix-and-portability/02-bashisms-vs-posix.html	Bashisms vs POSIX Shell Features
 content/03-scripting/01-bash/14-posix-and-portability/03-detecting-shell.html	Detecting the Running Shell
 content/03-scripting/01-bash/14-posix-and-portability/04-writing-portable-scripts.html	Writing Portable Scripts with Strict Options
@@ -426,13 +426,13 @@ content/03-scripting/01-bash/15-distribution-differences/01-shell-versions.html	
 content/03-scripting/01-bash/15-distribution-differences/02-path-and-tools.html	Path and Tooling Variations
 content/03-scripting/01-bash/15-distribution-differences/03-init-system-scripting.html	Systemd vs SysVinit vs OpenRC in Scripts
 content/03-scripting/01-bash/15-distribution-differences/04-package-manager-scripting.html	Package Managers in Scripts
-content/03-scripting/01-bash/15-distribution-differences/05-alpine-busybox.html	Alpine Linux and BusyBox Considerations
+content/03-scripting/01-bash/15-distribution-differences/05-alpine-busybox.html	Alpine Linux, BusyBox, and musl Differences
 content/03-scripting/01-bash/16-security/01-command-injection.html	Command Injection Vulnerabilities
 content/03-scripting/01-bash/16-security/02-path-and-env-attacks.html	PATH Manipulation and Environment Attacks
 content/03-scripting/01-bash/16-security/03-safe-input-handling.html	Handling User Input Safely
 content/03-scripting/01-bash/16-security/04-secrets-and-credentials.html	Secrets and Credentials in Scripts
 content/03-scripting/01-bash/16-security/05-permissions-and-temp-files.html	File Permissions, SUID, and Safe Temp Files
-content/03-scripting/01-bash/17-performance-and-concurrency/01-fork-costs.html	The Cost of Forking External Commands
+content/03-scripting/01-bash/17-performance-and-concurrency/01-fork-costs.html	Fork Costs and Eliminating Subshells in Hot Loops
 content/03-scripting/01-bash/17-performance-and-concurrency/02-builtins-vs-externals.html	Using Builtins Over External Tools
 content/03-scripting/01-bash/17-performance-and-concurrency/03-subshell-minimization.html	Minimizing Subshells and Efficient I/O
 content/03-scripting/01-bash/17-performance-and-concurrency/04-parallel-jobs-limits.html	Parallel Execution with Background Jobs and Limits
@@ -442,9 +442,9 @@ content/03-scripting/01-bash/18-automation-and-devops/02-iac-and-shell.html	Infr
 content/03-scripting/01-bash/18-automation-and-devops/03-container-entrypoints.html	Container Build Scripts and Entrypoints
 content/03-scripting/01-bash/18-automation-and-devops/04-config-management.html	Configuration Management Integration
 content/03-scripting/01-bash/18-automation-and-devops/05-monitoring-scripts.html	Monitoring and Alerting Scripts
-content/03-scripting/01-bash/19-sysadmin-patterns/01-user-group-management.html	User and Group Management Scripts
+content/03-scripting/01-bash/19-sysadmin-patterns/01-user-group-management.html	User, Group, and Least-Privilege Service Account Management
 content/03-scripting/01-bash/19-sysadmin-patterns/02-log-processing-rotation.html	Log Processing and Rotation
-content/03-scripting/01-bash/19-sysadmin-patterns/03-backup-and-restore.html	Backup and Restore Procedures
+content/03-scripting/01-bash/19-sysadmin-patterns/03-backup-and-restore.html	Backup, Deduplication, and Restore Verification Patterns
 content/03-scripting/01-bash/19-sysadmin-patterns/04-service-health-checks.html	Service Health Checks with Retries
 content/03-scripting/01-bash/19-sysadmin-patterns/05-disk-space-and-resources.html	Disk Space and Resource Management
 content/03-scripting/01-bash/20-workbook/01-basic-examples.html	Basic Bash Examples

@@ -151,3 +151,22 @@ docker buildx imagetools create -t registry.internal/app:v1.4.0 \
 | `buildImage` fails in CI | `Could not access KVM kernel module` during build | Derivation uses `runAsRoot`, which requires QEMU/KVM | Replace `runAsRoot` with `extraCommands` and `buildLayeredImage` / `streamLayeredImage` |
 | Layer limit exceeded | `buildLayeredImage` fails or merges everything into one layer | Closure has more unique paths than `maxLayers` (default 100, OCI max 125) | Increase `maxLayers` up to `125` or bundle static assets into fewer derivations |
 | Read-only filesystem crash | App fails writing temp files or PIDs at runtime | `/tmp` or `/var/run` missing or owned by `root` when running as non-root `User` | Create `tmp` with `chmod 1777 tmp` in `extraCommands` and mount `emptyDir` in Kubernetes |
+
+## Build and push images without a Docker build daemon
+
+`dockerTools` creates Docker-compatible image layers as Nix derivations; it does not require a running Docker daemon to construct the image. `nix2container` takes a different approach that can avoid writing a full image tarball into the store and can skip pushing layers already present in a registry. Choose based on the workflow: `dockerTools` is built into nixpkgs and fits straightforward reproducible images, while nix2container can help large or frequently rebuilt images where layer transfer is the bottleneck. Test image loading and runtime behavior with the production runtime, and keep registry credentials outside derivation inputs. References: [Nix as a Docker image builder](https://xeiaso.net/talks/2024/nix-docker-build/) and [nix2container](https://github.com/nlewo/nix2container).
+
+## Keep a Dockerfile while building its dependencies with Nix
+
+Nix and Docker do not have to be competing image builders. A Dockerfile can copy a Nix-built application closure into a small runtime stage, preserving familiar container workflows while making the application build inputs reproducible. This is useful when the platform expects Docker-compatible images but the team wants consistent local, CI, and production toolchains. Keep the Nix build stage and runtime stage separate, avoid copying the full Nix store into production unless required, and measure the resulting image before adopting a more complex layer strategy. Reference: [using Nix with Dockerfiles](https://mitchellh.com/writing/nix-with-dockerfiles).
+
+## Nix-enabled CI runner images
+
+A self-hosted Actions-compatible runner may need both Nix and the ordinary tools expected by reusable workflows. A useful base image can provide the Nix CLI with flakes enabled, Git, a shell, certificates, and any runtime required by the action ecosystem, while each project still declares its actual build dependencies in its flake. This keeps the CI environment compatible with local development without baking every project toolchain into the runner.
+
+When constructing such an image, distinguish the tools needed to execute actions from the Nix store database and daemon behavior required to evaluate and build flakes inside the container. Test the image with the same runner and workflow implementation that will consume it; an image that works in an interactive shell may still lack expected paths, writable temporary storage, or compatible user permissions under the runner. Avoid automatically accepting arbitrary flake configuration from untrusted repositories: CI trust policy should be explicit.
+
+For a Gitea or Forgejo Actions runner, use a small smoke workflow to validate the image itself before adding project pipelines: check `nix --version`, evaluate a pinned flake, build a trivial package, and confirm action runtime dependencies. Keep the runner image reproducible and update its pinned Nix and tool inputs deliberately.
+
+Source note: [a Nix flakes base image for Gitea/Forgejo Actions](https://blog.cyplo.dev/posts/2023/09/act-runner-image/).
+

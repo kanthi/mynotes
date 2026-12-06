@@ -89,3 +89,5 @@ Expect HTTP 200 for the directory listing. If it fails, inspect the unit status,
 ## Practice and recall
 
 Record the manager, unit file, main PID, active and enabled states, listener and client response. Explain why starting a process and obtaining a successful HTTP response answer different questions. Compare `systemctl list-units` with `systemctl list-unit-files` and describe why their counts differ.
+
+The service manager is also an interface to the dependency graph, cgroup resource controls, and the journal. When a daemon fails, inspect its unit definition and manager state before changing the process itself; the unit may be waiting on another resource, restarting under a policy, or running with a different environment than an interactive shell. The [Linux daemon and process overview](https://freedium-mirror.cfd/medium.com/write-a-catalyst/linux-daemons-and-process-management-explained-d1179db8d9ea) reviews those relationships.

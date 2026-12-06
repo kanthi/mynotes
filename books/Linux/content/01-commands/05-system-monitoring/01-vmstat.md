@@ -135,3 +135,7 @@ Units: without `-S`, memory fields are often KiB pages-related scaling depending
 
 - `man vmstat`
 - `man free`
+
+## Diagnose memory pressure from counters and process growth
+
+Start with `MemAvailable`, swap activity, and the `si`/`so` columns from `vmstat`; Linux uses free memory for cache, so a low `free` value alone does not mean the host is out of memory. If pressure is real, identify the process by RSS and observe it over time, inspect `/proc/<pid>/smaps` when mappings need explanation, and check kernel logs for OOM events. For suspected leaks, collect a time series before attaching a heap profiler; profiling changes runtime overhead and may require production approval. The [Linux memory troubleshooting walkthrough](https://medium.com/@bektiaw/how-to-debug-linux-memory-issues-like-a-pro-ec9b9a569801) illustrates this evidence-first sequence.

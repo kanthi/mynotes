@@ -156,3 +156,11 @@ pg_restore --list /var/backup/postgresql/appdb.custom | head -n 20
 4. **Unverified backup rot**: A misconfigured `pg_dump` permission or full `/var/backup` disk can leave empty files while the timer exits or goes unnoticed. Monitor `systemctl status postgresqlBackup-*.service` and periodically run `pg_restore` into an ephemeral test instance.
 
 For filesystem mount options and `stateVersion` interactions, see [filesystems](../03-nixos-host/11-filesystems.md) and [state version](../03-nixos-host/18-state-version.md). For exporting PostgreSQL metrics to Prometheus, see [observability](10-observability.md).
+
+## Small Git hosting on NixOS
+
+A single-user Git host does not always need a full forge. A restricted SSH account with Git's built-in `git-shell` can serve bare repositories, while cgit can provide a read-only web view. Keep repository storage owned by the service account, publish only the intended SSH and HTTPS endpoints, and make backup and restore of bare repositories part of the service declaration. Choose Gitea or GitLab when you need accounts, issues, pull requests, or a richer web workflow; the minimal SSH-plus-cgit design is intentionally narrower. Example: [a small Git server on NixOS](https://terinstock.com/post/2021/01/Setting-up-a-git-server-on-NixOS/).
+
+## Media services and remote storage
+
+A media service such as Plex combines a long-running daemon with mutable metadata, media files, and possibly remote object storage mounted through a filesystem layer. Keep the application database on reliable local storage, treat remote mounts as a dependency that can disappear, and make service startup ordering reflect mount readiness. If a reverse proxy exposes the UI, terminate TLS at the proxy and restrict direct access to the backend. Back up service metadata separately from replaceable media; a media library can often be re-indexed, while watch state and configuration may not be recoverable. Example deployment: [Plex on NixOS with remote storage and Nginx](https://arne.me/blog/plex-on-nixos).

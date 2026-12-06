@@ -161,3 +161,5 @@ See [Flake checks](08-flake-checks.md) for configuring CI gates and [Overlays (l
 | `error: The option 'nixosConfigurations' does not exist` | Placed `nixosConfigurations` at module top level instead of under `flake.` | Nest system-agnostic outputs under `flake.nixosConfigurations` |
 | `inputs'.foo.packages.default` fails | Used `inputs'` outside `perSystem` (in `flake.*`) | Use `inputs'` only inside `perSystem`; use `inputs.foo.packages.${system}` at top level |
 | `error: file '.../nix/shells.nix' does not exist` | New module file not staged in Git | Run `git add nix/` before evaluating the flake |
+
+Additional references: [flake-parts documentation](https://flake.parts/).

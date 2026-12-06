@@ -35,6 +35,10 @@ func TestHandler(t *testing.T) {
 }
 ```
 
+For browser-level tests, a Go Playwright client can drive a real browser against the application. Keep those end-to-end checks few and focused on user-visible journeys; use handler tests and `httptest` for the much larger set of route and service cases. Browser tests add browser binaries, process startup, and cleanup to the test environment, so pin the browser setup in CI and close pages, contexts, and browsers through test cleanup even when an assertion fails.
+
+The same browser automation can power a small, configuration-driven operator tool, but keep its action vocabulary constrained: named pages, locators, form values, and explicit waits are easier to review than arbitrary scripts from a config file. Prefer accessible roles or stable test attributes over brittle CSS paths, apply per-action timeouts, and avoid putting passwords or session tokens in checked-in automation files.
+
 ## Test Server
 
 ```go

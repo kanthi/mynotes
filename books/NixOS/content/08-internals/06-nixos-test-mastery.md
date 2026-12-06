@@ -160,3 +160,11 @@ nodes.target = { ... }: {
 | `Read-only file system` when modifying `/nix/store` in guest | Guest `/nix/store` is a read-only virtiofs/9p mount | Set `virtualisation.writableStore = true` on that node |
 | Test passes locally, times out in CI | CI runner lacks `/dev/kvm` and fell back to TCG | Ensure KVM is exposed to the Nix build sandbox or require `kvm` system feature |
 | Evaluation OOMs on multi-node test | Every node re-evaluates `nixpkgs` independently | Set `node.pkgs = pkgs;` at the top level of `runNixOSTest` |
+
+## Debugging the NixOS test driver
+
+A NixOS integration test is a derivation that starts one or more VMs and runs a Python test script through the driver. When a test fails, inspect the generated test logs and VM serial output, then reproduce the relevant node behavior in an interactive VM if needed. Avoid asserting only that a unit is active: wait for the service's actual port or application response, and test the negative path that should be rejected. The NixOS wiki and [integration-test driver walkthrough](https://nixcademy.com/posts/nixos-integration-tests/) provide setup and debugging context.
+
+## Test a package across operating-system images
+
+The NixOS VM driver is a strong fit for testing NixOS configuration, but a package may also need to work on other Linux distributions. Frameworks such as `nix-vm-test` use virtual machines to exercise installation and runtime behavior across several OS images, and can expose an interactive driver for debugging. Check whether the project and its current version support the target distributions and networking model before adopting it; this is a different test boundary from a NixOS module test. Reference: [nix-vm-test](https://numtide.com/blog/nix-vm-test-reproducible-integration-tests/).

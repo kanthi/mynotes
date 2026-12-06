@@ -212,3 +212,7 @@ To inspect decryption logs directly on a running host:
 journalctl -u sops-nix.service -b --no-pager
 ls -la /run/secrets /run/secrets-rendered
 ```
+
+## Keep plaintext out of evaluation and the store
+
+Nix configuration, referenced files, and derivation inputs can become store paths, which are readable by local users and may be copied to a binary cache. Do not put credentials directly in Nix expressions, generated unit environment files, or ordinary derivation inputs. With sops-nix, keep encrypted values in the repository and decrypt them on the target using a host identity that is provisioned separately; set the runtime owner, group, and mode narrowly. Test key rotation and recovery, and inspect service logs for accidental disclosure. A practical setup walkthrough is [sops-nix for a host configuration](https://michael.stapelberg.ch/posts/2025-08-24-secret-management-with-sops-nix/); an earlier [Nix secrets overview](https://bmcgee.ie/posts/2022/11/getting-nixos-to-keep-a-secret/) explains the store exposure problem.

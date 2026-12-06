@@ -196,3 +196,7 @@ Setting `subPackages = [ "cmd/server" ];` speeds up builds and avoids building i
 - How FODs hash directories and files: [Fetchers and fixed-output derivations](02-fetchers-fod.md)
 - Python and Node.js builders: [Language ecosystems (part B)](04-language-ecosystems-b.md)
 - Overriding `cargoHash` and `vendorHash` safely: [Patching and overrides](05-patching-overrides.md)
+
+## Packaging a Python application
+
+For an application with a conventional Python build backend, prefer the corresponding nixpkgs Python packaging helpers over invoking `pip install` against the global interpreter. Separate runtime dependencies from build tools, use a fixed source revision and hash, and ensure the package's entry points are installed where users can execute them. A project that bundles reusable modules and command-line scripts should expose those scripts through its package metadata rather than relying on a checkout-specific working directory. Test the built output in a clean environment; imports that happen to work from the source tree may fail after installation. Reference: [packaging a Python project with Nix](https://bkiran.com/blog/packaging-a-python-project-nixos).

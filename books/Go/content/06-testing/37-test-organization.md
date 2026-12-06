@@ -29,6 +29,41 @@ package mypackage
 package mypackage_test
 ```
 
+## Parallel tests: measure first and isolate shared state
+
+`t.Parallel` can shorten a slow suite when tests are independent, but it does not make a test suite automatically faster. A package has a test-level concurrency limit (`-parallel`, defaulting to `GOMAXPROCS`), and separate packages have their own build/test parallelism controlled by `-p`. A serial setup step, a shared database, CPU contention, or a global lock can erase the gains.
+
+Mark a test parallel only after moving its inputs and cleanup to test-local resources. Use `t.TempDir`, per-test database schemas or transactions, unique ports, and `t.Cleanup`; avoid shared mutable fixtures and process-wide settings. `t.Setenv` cannot be used from a parallel test because environment variables are process-global.
+
+```go
+import (
+	"strconv"
+	"testing"
+)
+
+func TestParseCases(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want int
+	}{
+		{name: "one", in: "1", want: 1},
+		{name: "two", in: "2", want: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := strconv.Atoi(tt.in)
+			if err != nil || got != tt.want {
+				t.Fatalf("Parse(%q) = %d, %v; want %d", tt.in, got, err, tt.want)
+			}
+		})
+	}
+}
+```
+
+Use `go test -json ./...` when timings or CI scheduling are unclear, and inspect package and subtest durations before raising parallelism. A useful optimization shortens the critical path without making tests flaky or overloading shared services.
+
 ## Testdata Directory
 
 ```go

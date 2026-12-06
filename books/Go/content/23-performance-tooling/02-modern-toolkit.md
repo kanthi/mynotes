@@ -67,7 +67,15 @@ requires Go 1.26 or newer to build. Review formatting changes separately from
 behavior changes to make both easier to review.
 
 ### `gopsutil`
-If you are building system tools (agents, monitors), `github.com/shirou/gopsutil` is the standard for reading CPU/Memory/Disk stats cross-platform.
+For host-level CPU, memory, disk, process, and network statistics, `github.com/shirou/gopsutil/v4` provides a cross-platform API. Install only the subpackages the program needs, for example `go get github.com/shirou/gopsutil/v4/cpu` and `go get github.com/shirou/gopsutil/v4/mem`.
+
+Treat the results as host metrics, not automatically as metrics for the Go process. For the current process, start with `runtime/metrics`, `runtime.MemStats`, and `net/http/pprof`; use gopsutil when the tool must report the surrounding machine or inspect other processes. Platform coverage and permissions vary, so handle unsupported fields and read errors rather than assuming every operating system exposes identical counters.
+
+CPU percentage is computed over an interval. A zero interval can request a non-blocking sample whose first result may not represent a meaningful elapsed period; for a live monitor, retain the previous sample or use a deliberate sampling interval, and make collection cancellation-aware. Label whether memory values are bytes, percentages, virtual memory, or process resident set so operators do not confuse different measurements.
+
+### Watch-and-restart tools for local development
+
+Tools such as Air and gow shorten the edit-run loop by watching source files and restarting a command after changes. Air is aimed at rebuilding and restarting Go applications; gow can watch and rerun a selected Go command. Keep these tools in the development workflow, configure them to ignore generated output and temporary directories, and use the same explicit test and build commands in CI so a local watcher cannot hide a reproducibility problem.
 
 ### `go fix` Modernizers (1.26–1.27)
 Go 1.26 rebuilt `go fix` around modernizers and `//go:fix inline`. Go 1.27 adds `atomictypes`, `embedlit`, `slicesbackward`, and `unsafefuncs`; the old `waitgroup` analyzer is now `waitgroupgo`; `fmtappendf` was removed.

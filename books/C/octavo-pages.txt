@@ -63,6 +63,7 @@ content/09-modern-c/11-gcc-16-c-changes.html	GCC 16: What Changed for C
 content/09-modern-c/12-xor-swap-trap-and-safe-swap.html	The XOR-Swap Trap and a Type-Safe C23 SWAP Macro
 content/09-modern-c/13-c23-typeof.html	C23 typeof and typeof_unqual: type of an expression
 content/09-modern-c/14-c23-bitint.html	C23 _BitInt: bit-precise integers beyond fixed widths
+content/09-modern-c/15-cmake-meson-and-abi-versioning.html	CMake, Meson, pkg-config, and Shared Library ABI Versioning
 content/09-modern-c/README.html	Module 9: Advanced C Features and Modern Standards
 content/10-data-structures/01-linear-structures.html	Linear Data Structures
 content/10-data-structures/02-tree-structures.html	Tree Structures
@@ -79,6 +80,7 @@ content/11-network/02-socket-programming.html	Socket Programming
 content/11-network/03-advanced-networking.html	Advanced Networking
 content/11-network/04-network-protocols.html	Network Protocols
 content/11-network/05-network-security.html	Network Security
+content/11-network/06-async-io-epoll-and-io-uring.html	High-Concurrency Networking: epoll, io_uring, and Zero-Copy I/O
 content/11-network/README.html	Module 11: Network Programming
 content/12-embedded/01-embedded-basics.html	Embedded Basics
 content/12-embedded/02-low-level-programming.html	Low-Level Programming
@@ -96,6 +98,7 @@ content/13-performance/06b-double-ended-stack-allocator.html	Double-Ended Stack 
 content/13-performance/06c-zmalloc-accounting-and-fragmentation.html	How Redis wraps malloc: zmalloc accounting, used_memory vs RSS, and fragmentation
 content/13-performance/07-restrict-and-aliasing.html	restrict and Pointer Aliasing
 content/13-performance/08-rdtsc-rdtscp-timing.html	Timing Code with RDTSC and RDTSCP: Fences, Overhead, and Converting Ticks
+content/13-performance/09-simd-intrinsics-sse-avx-neon.html	Portable SIMD Intrinsics: SSE, AVX2, and ARM NEON
 content/13-performance/README.html	Module 13: Performance Optimization
 content/14-testing/01-testing-methodologies.html	Testing Methodologies
 content/14-testing/02-debugging-techniques.html	Debugging Techniques
@@ -106,6 +109,7 @@ content/14-testing/06-memory-safe-c.html	Memory-Safe C in Practice: Fil-C, count
 content/14-testing/07-gcc-diagnostics-json-sarif.html	GCC Diagnostics: JSON and SARIF for CI
 content/14-testing/08-failure-injection-error-paths.html	Testing the Error Paths: Deterministic Failure Injection
 content/14-testing/09-setjmp-longjmp-error-unwinding.html	setjmp/longjmp for Error Unwinding: The Rules That Bite
+content/14-testing/10-fuzzing-and-static-analysis.html	Fuzzing and Static Analysis: libFuzzer, AFL++, clang-tidy, and -fanalyzer
 content/14-testing/README.html	Module 14: Testing
 content/15-advanced/01-multithreading.html	Module 15.1: Multithreading in C
 content/15-advanced/02-system-programming.html	Module 15.2: System Programming in C
@@ -126,7 +130,8 @@ content/15-advanced/12b-spsc-ring-buffer.html	A Lock-Free SPSC Ring Buffer in C1
 content/15-advanced/13-flexible-array-members.html	Flexible Array Members Done Right
 content/15-advanced/14-ld-preload-interposition.html	Function Interposition with LD_PRELOAD
 content/15-advanced/15-gcc-attribute-cleanup.html	GCC __attribute__((cleanup)): scope-based free without C23 defer
-content/15-advanced/15-memfd-create-and-seals.html	memfd_create and file seals: anonymous files peers cannot rewrite
+content/15-advanced/15-memfd-create-and-seals.html	-> content/15-advanced/16-memfd-create-and-seals.html
+content/15-advanced/16-memfd-create-and-seals.html	memfd_create and file seals: anonymous files peers cannot rewrite
 content/99-workbook/exercises/01-foundations/module1-exercises.html	Module 1: Foundations Exercises
 content/99-workbook/exercises/02-data-types/module2-exercises.html	Module 2: Data Types and Variables Exercises
 content/99-workbook/exercises/03-control-flow/module3-exercises.html	Module 3: Control Flow Exercises

@@ -51,6 +51,21 @@ func OpenPool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 > [!TIP]
 > Export `pool.Stat()` (`AcquiredConns()`, `IdleConns()`, `MaxConns()`, `EmptyAcquireCount()`) as Prometheus gauges/counters so connection-pool saturation shows up before requests time out.
 
+## Generate repeatable backend practice projects
+
+A small kata generator can turn a schema specification into a focused backend exercise: choose a bounded set of related tables, write Goose migrations, describe queries, run `sqlc`, and implement a few HTTP operations. Keep the generated specification as the contract for the exercise; generation should not silently write application code that the learner is meant to design.
+
+Represent table dependencies explicitly and generate them in topological order so referenced tables exist before foreign keys are created. Give the generator a seed (or accept a fixed schema file) so a failing exercise can be reproduced. Include constraints such as unique keys and foreign keys in the migration, then test their behavior through the repository and API rather than checking only that `sqlc generate` succeeds.
+
+An effective kata checks the complete loop:
+
+1. Apply migrations to an empty PostgreSQL database and verify rollback or rebuild behavior.
+2. Generate typed query code and fail CI if regeneration changes checked-in files.
+3. Test successful reads and writes, missing records, uniqueness violations, and invalid references.
+4. Exercise the HTTP boundary and confirm that database errors map to stable client responses.
+
+This makes schema generation a way to create varied practice problems, not a substitute for migration review or integration tests. See [database migrations and SQL queues](02-migrations-and-sql-queues.md) for lifecycle and production migration practices.
+
 ## Type-Safe Queries with `sqlc`
 
 Configure `sqlc.yaml` to target `pgx/v5` directly so generated code avoids the `database/sql` wrapper layer and exposes `DBTX` interfaces compatible with both `*pgxpool.Pool` and `pgx.Tx`:

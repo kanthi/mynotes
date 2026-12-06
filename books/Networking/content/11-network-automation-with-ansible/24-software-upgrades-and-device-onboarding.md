@@ -59,3 +59,7 @@ Zero-Touch Provisioning (ZTP) handles **Day-0** bootstrap (DHCP Option 66/67/150
 1. Upgrades OS to the golden image if factory firmware is older.
 2. Applies the full intended configuration rendered from NetBox.
 3. Runs end-to-end validation checks and flips NetBox status from `staged` to `active`.
+
+## Test zero-touch provisioning across vendors
+
+The day-zero pattern is to offer a device a controlled bootstrap through DHCP and its vendor's provisioning mechanism, then hand it to automation once it has a management address and trust identity. Cisco, Juniper, and Arista use different onboarding flows and may fetch different image or configuration artifacts, so keep vendor-specific bootstrap logic explicit while sharing inventory, naming, and validation. Test reset-to-ready behavior in an isolated GNS3 or container lab before onboarding physical equipment. The [multi-vendor ZTP walkthrough](https://blog.devops.dev/multi-vendor-ztp-cisco-juniper-and-arista-for-gns3-b855a4c07eb0) compares those paths.

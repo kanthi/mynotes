@@ -214,3 +214,5 @@ nix eval --impure --expr '
 | `cannot coerce an int to a string` | Using `${port}` without `toString` | Write `${toString port}` |
 | `list` contains a function instead of its result | Unparenthesized function call inside `[ ... ]` | Wrap calls: `[ (f x) ]` |
 | `infinite recursion encountered` in `rec` | Binding references itself directly or via a cycle (`a = b; b = a;`) | Break the cycle with `let` or `lib.fix` |
+
+Additional references: [Nix language overview](https://nixos.wiki/wiki/Overview_of_the_Nix_Language).

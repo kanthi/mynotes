@@ -76,3 +76,7 @@ sudo fail2ban-client reload
 
 - `man fail2ban-client`
 - `man jail.conf`
+
+## Use bans as a layer, not the whole SSH defense
+
+Fail2ban watches logs and applies temporary firewall bans after repeated matches. It can reduce noisy credential guessing, but an attacker can rotate source addresses and a badly written filter can ban legitimate clients. Keep SSH key-based access and network restrictions as the primary controls, test jail filters against real log lines, and verify that the configured firewall backend is actually enforcing the ban. Monitor ban and unban events and set thresholds that do not turn a few mistyped logins into an availability incident. See the [Fail2ban operations guide](https://blog.devops.dev/fail2ban-guide-protecting-your-server-from-brute-force-attacks-0f67b257aae8).

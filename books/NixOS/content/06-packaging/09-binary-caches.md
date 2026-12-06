@@ -152,3 +152,7 @@ sudo nix-store --verify --check-contents --repair
 ```
 
 Related remote execution patterns are covered in [10-remote-builders.md](10-remote-builders.md).
+
+## Compare independent build results
+
+A signed binary cache proves that an output was authorized by a key trusted by the client; it does not by itself prove that the output matches an independent rebuild of the same inputs. Distributed reproducibility systems such as Trustix aim to compare build results from multiple providers and identify disagreement. This is a stronger and more demanding trust model than a conventional cache, and requires independent builders, compatible build conditions, and a policy for handling mismatches. Treat it as an architectural concept and check the project's current maturity before deploying it: [Trustix](https://github.com/nix-community/trustix).

@@ -96,3 +96,9 @@ sysctl net.core.somaxconn net.ipv4.tcp_tw_reuse 2>/dev/null
 
 - `man sysctl`, `man sysctl.d`
 - Kernel `Documentation/admin-guide/sysctl/`
+
+## Change kernel tunables from a measured baseline
+
+Read the current value and its kernel documentation before changing a `sysctl`. Apply one setting at runtime, measure the workload, and place a validated value in a managed configuration file only after the behavior is understood. Some network parameters are namespaced or constrained by kernel versions; broad buffer, backlog, or timeout increases can consume memory or hide a capacity problem. Keep separate records for performance tuning and security policy, and remove experiments that do not produce a measurable benefit.
+
+The [kernel tunables overview](https://freedium-mirror.cfd/medium.com/@bektiaw/linux-kernel-tunables-to-boost-performance-and-stability-6267028fd0ca) covers virtual memory and networking settings, while the [sysctl tuning guide](https://freedium-mirror.cfd/medium.com/@emilyharbord2/linux-sysctl-tuning-new-kernel-tweaks-every-server-admin-should-know-d1603afc42c1) calls out version-specific settings and changes that should be left at their defaults.

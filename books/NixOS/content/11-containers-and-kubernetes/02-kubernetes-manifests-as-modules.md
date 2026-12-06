@@ -4,6 +4,12 @@ title: Kubernetes Manifests as Nix Modules
 
 # Kubernetes Manifests as Nix Modules
 
+## Keep a small vanilla cluster declarative
+
+An experimental Kubernetes cluster on NixOS can keep node configuration and host services in Nix while leaving Kubernetes objects in their own declarative layer. Start with a minimal control plane, a supported CNI, and a reproducible worker configuration; record how certificates, node addresses, and upgrades are managed. This is a useful learning setup, but it still needs datastore backup and recovery testing before it can host important workloads.
+
+The [small vanilla Kubernetes-on-NixOS example](https://stephank.nl/p/2025-11-17-a-small-vanilla-kubernetes-install-on-nixos.html) is a starting point for comparing host-level and cluster-level configuration.
+
 YAML templating engines such as Helm and Kustomize treat Kubernetes manifests as untyped text or loosely patched trees. Whitespace errors, mismatched `matchLabels` selectors between a `Deployment` and its `Service`, and stale `containerPort` numbers frequently surface only after `kubectl apply` rejects the payload—or worse, silently route traffic to zero pods. Evaluating Kubernetes manifests through the NixOS module system (`lib.evalModules`) replaces string interpolation with typed options, static cross-resource references, and compile-time schema validation.
 
 ## Modeling Resources with `lib.evalModules`

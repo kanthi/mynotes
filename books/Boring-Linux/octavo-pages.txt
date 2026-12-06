@@ -2,6 +2,42 @@
 # links to moved chapters keep working. Commit this file with the book.
 # Each line: the page, a tab, then its chapter title, or "-> " and the page
 # its old address now forwards to.
+content/00-linux-fundamentals/01-introduction-and-installation/01-linux-history.html	Chapter 1: Linux History
+content/00-linux-fundamentals/01-introduction-and-installation/02-distributions.html	Chapter 2: Distributions
+content/00-linux-fundamentals/01-introduction-and-installation/03-licensing.html	Chapter 3: Licensing
+content/00-linux-fundamentals/01-introduction-and-installation/04-installing-debian.html	Chapter 4: Installing Debian
+content/00-linux-fundamentals/01-introduction-and-installation/05-installing-centos.html	Chapter 5: Installing CentOS
+content/00-linux-fundamentals/01-introduction-and-installation/06-getting-linux-at-home.html	Chapter 6: Getting Linux at Home
+content/00-linux-fundamentals/02-command-line-and-filesystem-basics/07-man-pages.html	Chapter 7: Man Pages
+content/00-linux-fundamentals/02-command-line-and-filesystem-basics/08-working-with-directories.html	Chapter 8: Working with Directories
+content/00-linux-fundamentals/02-command-line-and-filesystem-basics/09-working-with-files.html	Chapter 9: Working with Files
+content/00-linux-fundamentals/02-command-line-and-filesystem-basics/10-working-with-file-contents.html	Chapter 10: Working with File Contents
+content/00-linux-fundamentals/02-command-line-and-filesystem-basics/11-the-linux-file-tree.html	Chapter 11: The Linux File Tree
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/12-commands-and-arguments.html	Chapter 12: Commands and Arguments
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/13-control-operators.html	Chapter 13: Control Operators
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/14-shell-variables.html	Chapter 14: Shell Variables
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/15-shell-embedding-and-options.html	Chapter 15: Shell Embedding and Options
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/16-shell-history.html	Chapter 16: Shell History
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/17-file-globbing.html	Chapter 17: File Globbing
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/18-io-redirection.html	Chapter 18: I/O Redirection
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/19-filters.html	Chapter 19: Filters
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/20-basic-unix-tools.html	Chapter 20: Basic Unix Tools
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/21-regular-expressions.html	Chapter 21: Regular Expressions
+content/00-linux-fundamentals/03-shell-mechanics-and-text-processing/22-introduction-to-vi.html	Chapter 22: Introduction to vi
+content/00-linux-fundamentals/04-bash-shell-scripting/23-scripting-introduction.html	Chapter 23: Scripting Introduction
+content/00-linux-fundamentals/04-bash-shell-scripting/24-scripting-loops.html	Chapter 24: Scripting Loops
+content/00-linux-fundamentals/04-bash-shell-scripting/25-scripting-parameters.html	Chapter 25: Scripting Parameters
+content/00-linux-fundamentals/04-bash-shell-scripting/26-more-scripting.html	Chapter 26: More Scripting
+content/00-linux-fundamentals/05-users-groups-and-permissions/27-introduction-to-users.html	Chapter 27: Introduction to Users
+content/00-linux-fundamentals/05-users-groups-and-permissions/28-user-management.html	Chapter 28: User Management
+content/00-linux-fundamentals/05-users-groups-and-permissions/29-user-passwords.html	Chapter 29: User Passwords
+content/00-linux-fundamentals/05-users-groups-and-permissions/30-user-profiles.html	Chapter 30: User Profiles
+content/00-linux-fundamentals/05-users-groups-and-permissions/31-groups.html	Chapter 31: Groups
+content/00-linux-fundamentals/05-users-groups-and-permissions/32-standard-file-permissions.html	Chapter 32: Standard File Permissions
+content/00-linux-fundamentals/05-users-groups-and-permissions/33-advanced-file-permissions.html	Chapter 33: Advanced File Permissions
+content/00-linux-fundamentals/05-users-groups-and-permissions/34-access-control-lists.html	Chapter 34: Access Control Lists
+content/00-linux-fundamentals/05-users-groups-and-permissions/35-file-links.html	Chapter 35: File Links
+content/00-linux-fundamentals/index.html	Linux Fundamentals
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists-of.html	What Linux Consists Of
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/02-hardware-firmware-and-virtual-machines.html	Hardware, Firmware and Virtual Machines
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/03-cpu-memory-storage-and-network-resources.html	CPU, Memory, Storage and Network Resources
@@ -217,4 +253,53 @@ content/39-networking-in-linux/14-virtual-networking-overlays-containers-and-tc-
 content/39-networking-in-linux/15-network-troubleshooting-packet-forensics-and-observability.html	Chapter 15: Network Troubleshooting, Packet Forensics, and Observability
 content/39-networking-in-linux/16-capstone-hands-on-enterprise-linux-network-lab.html	Chapter 16: Capstone Lab: Enterprise Linux Network Fabric
 content/39-networking-in-linux/index.html	Part 39 — Networking in Linux
+content/40-production-linux-projects/01-linux-pam-privileged-auditing-module.html	01. Project: Custom Linux PAM Module & Privileged Command Auditing Daemon
+content/40-production-linux-projects/02-disa-stig-cis-packer-ansible-pipeline.html	02. Project: CIS-Hardened RHEL 9 / Rocky Golden Image Pipeline
+content/40-production-linux-projects/03-proxmox-ceph-ansible-cluster.html	03. Project: Automated 3-Node Proxmox VE + Ceph + Ansible Cluster
+content/40-production-linux-projects/04-nvme-tcp-storage-qos-and-ebpf-diagnostics.html	04. Project: NVMe/TCP Storage QoS & Kernel eBPF/ftrace Diagnostics Toolkit
+content/40-production-linux-projects/05-gpu-vdi-slurm-cluster-lab.html	05. Project: GPU VDI & SLURM Cluster Lab on Rocky Linux
+content/40-production-linux-projects/06-ebpf-lsm-runtime-guard-agent-pods.html	06. Project: eBPF + LSM Runtime Guard for AI Agent Pods
+content/41-elf-a-complete-technical-reference-for-systems-programmers/00-introduction.html	ELF: A Complete Technical Reference for Systems Programmers
+content/41-elf-a-complete-technical-reference-for-systems-programmers/01-origins-and-design.html	Chapter 1: Origins and Design
+content/41-elf-a-complete-technical-reference-for-systems-programmers/02-elf-at-a-glance.html	Chapter 2: ELF at a Glance
+content/41-elf-a-complete-technical-reference-for-systems-programmers/03-the-elf-header.html	Chapter 3: The ELF Header
+content/41-elf-a-complete-technical-reference-for-systems-programmers/04-sections-and-section-header-table.html	Chapter 4: Sections and the Section Header Table
+content/41-elf-a-complete-technical-reference-for-systems-programmers/05-segments-and-program-header-table.html	Chapter 5: Segments and the Program Header Table
+content/41-elf-a-complete-technical-reference-for-systems-programmers/06-symbol-tables.html	Chapter 6: Symbol Tables
+content/41-elf-a-complete-technical-reference-for-systems-programmers/07-relocations.html	Chapter 7: Relocations
+content/41-elf-a-complete-technical-reference-for-systems-programmers/08-string-tables-and-names.html	Chapter 8: String Tables and Names
+content/41-elf-a-complete-technical-reference-for-systems-programmers/09-dynamic-section-and-dynamic-linking.html	Chapter 9: The Dynamic Section and Dynamic Linking
+content/41-elf-a-complete-technical-reference-for-systems-programmers/10-hash-tables-and-symbol-lookup.html	Chapter 10: Hash Tables and Symbol Lookup
+content/41-elf-a-complete-technical-reference-for-systems-programmers/11-plt-got-and-lazy-binding.html	Chapter 11: PLT, GOT and Lazy Binding
+content/41-elf-a-complete-technical-reference-for-systems-programmers/12-position-independent-code-and-pie.html	Chapter 12: Position-Independent Code and PIE
+content/41-elf-a-complete-technical-reference-for-systems-programmers/13-thread-local-storage.html	Chapter 13: Thread-Local Storage
+content/41-elf-a-complete-technical-reference-for-systems-programmers/14-constructors-destructors-and-initialization.html	Chapter 14: Constructors, Destructors and Initialization
+content/41-elf-a-complete-technical-reference-for-systems-programmers/15-linker-scripts-and-custom-sections.html	Chapter 15: Linker Scripts and Custom Sections
+content/41-elf-a-complete-technical-reference-for-systems-programmers/16-from-source-to-binary-lifecycle.html	Chapter 16: From Source to Binary: The Complete Lifecycle
+content/41-elf-a-complete-technical-reference-for-systems-programmers/17-the-dynamic-linker-and-loader.html	Chapter 17: The Dynamic Linker and Loader
+content/41-elf-a-complete-technical-reference-for-systems-programmers/18-executing-an-elf-binary.html	Chapter 18: Executing an ELF Binary
+content/41-elf-a-complete-technical-reference-for-systems-programmers/19-notes-and-metadata.html	Chapter 19: Notes and Metadata
+content/41-elf-a-complete-technical-reference-for-systems-programmers/20-gnu-and-linux-extensions.html	Chapter 20: GNU and Linux Extensions
+content/41-elf-a-complete-technical-reference-for-systems-programmers/21-architecture-specific-x86-64.html	Chapter 21: Architecture-Specific Details: x86-64
+content/41-elf-a-complete-technical-reference-for-systems-programmers/22-architecture-specific-aarch64.html	Chapter 22: Architecture-Specific Details: AArch64
+content/41-elf-a-complete-technical-reference-for-systems-programmers/23-tools-and-practical-analysis.html	Chapter 23: Tools and Practical Analysis
+content/41-elf-a-complete-technical-reference-for-systems-programmers/24-an-elf-parser-and-inspector.html	Chapter 24: An ELF Parser and Inspector
+content/41-elf-a-complete-technical-reference-for-systems-programmers/25-elf-security.html	Chapter 25: ELF Security
+content/41-elf-a-complete-technical-reference-for-systems-programmers/26-advanced-topics.html	Chapter 26: Advanced Topics
+content/42-advanced-linux-programming/01-getting-started.html	Chapter 1: Getting Started
+content/42-advanced-linux-programming/02-writing-good-gnu-linux-software.html	Chapter 2: Writing Good GNU/Linux Software
+content/42-advanced-linux-programming/03-processes.html	Chapter 3: Processes
+content/42-advanced-linux-programming/04-threads.html	Chapter 4: Threads
+content/42-advanced-linux-programming/05-interprocess-communication.html	Chapter 5: Interprocess Communication (IPC)
+content/42-advanced-linux-programming/06-devices.html	Chapter 6: Devices
+content/42-advanced-linux-programming/07-the-proc-file-system.html	Chapter 7: The /proc File System
+content/42-advanced-linux-programming/08-linux-system-calls.html	Chapter 8: Linux System Calls
+content/42-advanced-linux-programming/09-inline-assembly-code.html	Chapter 9: Inline Assembly Code
+content/42-advanced-linux-programming/10-security.html	Chapter 10: Security
+content/42-advanced-linux-programming/11-sample-gnu-linux-application.html	Chapter 11: A Sample GNU/Linux Application
+content/42-advanced-linux-programming/appendix-a-other-development-tools.html	Appendix A: Other Development Tools
+content/42-advanced-linux-programming/appendix-b-low-level-io.html	Appendix B: Low-Level I/O
+content/42-advanced-linux-programming/appendix-c-table-of-signals.html	Appendix C: Table of Signals
+content/42-advanced-linux-programming/appendix-d-online-resources.html	Appendix D: Online Resources
+content/42-advanced-linux-programming/index.html	Advanced Linux Programming
 index.html	Introduction

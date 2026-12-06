@@ -223,3 +223,7 @@ vm-integration:
 | Cross-arch eval mismatch | `nix flake check` fails evaluating `aarch64-linux` on `x86_64-linux` | `checks` contains derivations for systems the runner cannot build | Pass `--system x86_64-linux` or target `.#checks.x86_64-linux` explicitly |
 
 For environments where `/dev/kvm` is permanently unavailable, see [systemd-nspawn Test Backend](08-systemd-nspawn-test-backend.md) for container-based system testing, and [Build Caching Strategies](04-build-caching-strategies.md) for avoiding redundant rebuilds across pipeline stages.
+
+## Trace the NixOS build and release chain
+
+A NixOS release depends on more than a single CI job: source changes are evaluated and built, artifacts are signed or otherwise authenticated, and images are distributed through storage and mirrors. For an organization consuming those outputs, verify trusted substituters and signing keys, pin the nixpkgs revision, and distinguish upstream release artifacts from locally produced images. This model helps explain why a green package build and a trustworthy deployed system are related but separate claims. For a useful overview of the project infrastructure, see [how NixOS is built](https://blog.erethon.com/blog/2025/07/31/how-nixos-is-built/).

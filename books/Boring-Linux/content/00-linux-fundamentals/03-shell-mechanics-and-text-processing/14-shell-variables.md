@@ -40,3 +40,7 @@ export PATH="$HOME/.local/bin:$PATH"
 # Customize prompt to show user@host:dir$
 export PS1='\u@\h:\w\$ '
 ```
+
+## Environment variables as process context
+
+Environment variables are inherited configuration passed from a parent process to a child. `PATH`, `HOME`, `SHELL`, `LANG`, `TMPDIR`, and `EDITOR` affect common command behavior; variables such as `LD_PRELOAD` and shell startup settings can also alter execution and deserve extra scrutiny during incident response. Inspect only the relevant names (`printf '%s\n' "$PATH"`, `env | sort`) because dumping an entire environment can expose credentials. Set variables narrowly for a command or service, and avoid treating user-controlled environment values as trusted input in privileged programs. Further reading: [Linux environment variables and security context](https://dhanushnehru.medium.com/25-linux-environment-variables-every-hacker-knows-and-most-developers-ignore-2ea08b9459c8).

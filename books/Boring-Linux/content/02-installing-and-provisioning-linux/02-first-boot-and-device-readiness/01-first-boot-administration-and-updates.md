@@ -218,3 +218,7 @@ As a bounded exercise, disconnect the setup NIC in the VM manager while retainin
 - Review update errors and lock ownership before attempting repair.
 - Running, enabled, listening and remotely reachable are different claims.
 - Accept the baseline only after a normal reboot and repeated checks.
+
+## Establish a baseline before opening a server to the network
+
+Set a meaningful hostname and confirm the intended network path, install security updates, create a named administrator, and verify key-based SSH access from a second session before disabling root or password login. Apply an inbound firewall policy, enable time synchronization, and record the services that should be listening. Then establish monitoring and a backup path before the machine carries important data. This order leaves a recovery path while reducing the window in which the host is reachable with its initial configuration. The [first-hour homelab baseline](https://freedium-mirror.cfd/blog.stackademic.com/the-first-hour-my-10-step-linux-baseline-for-every-homelab-machine-ef47829b0f2d) and [secure Linux server checklist](https://freedium-mirror.cfd/systemweakness.com/how-to-build-a-secure-linux-server-509021596097) offer practical starting points to adapt to the host's role.

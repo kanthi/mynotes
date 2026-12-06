@@ -1,0 +1,6 @@
+
+## Compare NGINX stream balancing with HAProxy
+
+For TCP services, NGINX's stream module can distribute connections without terminating the application protocol. Choose a balancing method that matches the service: round robin spreads new connections simply, least connections responds to uneven session lengths, and a stable hash can keep a client near the same backend. Configure health checks or a clear failure-detection strategy and test what happens when every backend is unavailable. A load balancer still needs redundancy, monitoring, and a plan for preserving client identity. The [NGINX Layer 4 walkthrough](https://medium.com/@u.mair/creating-a-layer-4-load-balancer-with-nginx-93607f5d623d) demonstrates stream proxy configuration.
+
+HAProxy offers another route for TCP or HTTP balancing and can combine backend checks with TLS termination. On a VPS with a single routed address, understand whether the provider expects a routed `/32`, a private bridge, or an additional interface before applying a generic Ubuntu guide. The [HAProxy Ubuntu example](https://medium.com/@fitservers/how-to-install-and-configure-haproxy-as-a-load-balancer-on-ubuntu-24-04-6ef6055bcdd2) is an installation reference; the network topology determines whether that configuration will work in a particular host.

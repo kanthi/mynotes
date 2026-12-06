@@ -163,3 +163,5 @@ ls -la /nix/var/nix/profiles/system/specialisation/
 ```
 
 For bootloader entry layout and generation management, see [Rebuild and Generations](03-rebuild-and-generations.md) and [Boot and Hardware](10-boot-and-hardware.md).
+
+Additional references: [NixOS Wiki: Specialisation](https://wiki.nixos.org/wiki/Specialisation).

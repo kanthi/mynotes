@@ -222,3 +222,23 @@ systemctl --failed
 | `/boot` fills up after several rebuilds | ESP sized at 100–512 MiB without `configurationLimit` | Size ESP to `>= 1 GiB` and set `boot.loader.systemd-boot.configurationLimit = 10;` |
 
 Next: organize your host configuration as a maintainable Git-tracked flake in [Flake-defined hosts](02-flake-host.md).
+
+## Make disk layout declarative with disko
+
+Disko expresses partition tables, filesystems, encryption layers, and mount points as a Nix module. This is valuable when the same layout must be rebuilt on several machines or used by an unattended installer. It also makes a typo especially dangerous: evaluation can be valid while the selected device is still the wrong disk. Inspect the target device identifiers, understand the generated partition plan, and ensure backups and recovery media are available before running a destructive format operation. Disko handles storage layout; it does not replace boot, networking, user, or host configuration. A walkthrough is available at [installing NixOS with disko](https://nixos.asia/en/nixos-install-disko).
+
+## Install into a tracked flake from the live environment
+
+A flake-based install lets the first booted generation come from the same version-controlled host configuration used for later rebuilds. Prepare the repository and host definition before installation, pass the intended configuration to the installer, and retain the live environment as a recovery path until the new system has booted successfully. A flake lock makes the selected inputs reviewable; it does not eliminate the need to verify hardware-specific kernel, boot, and filesystem settings. See [the flake-based installation sequence](https://nixos.asia/en/nixos-install-flake).
+
+## Build install media for unsupported hardware
+
+When the published installer lacks a driver or kernel feature required by a new machine, build a custom ISO with the needed kernel package and firmware, then boot that media to install the same configuration. This can help with newer Wi-Fi or storage hardware, but the kernel selection must remain compatible with the nixpkgs revision used for the host. Keep a known-good recovery ISO available until the installed system boots and can reach the network. Reference: [installing with a newer kernel](https://silky.github.io/posts/nixos-latest-kernel.html).
+
+## Plan ZFS before the first boot
+
+A NixOS host using ZFS must coordinate disk layout, pool import, initrd support, and the kernel package with the filesystem module. ZFS kernel modules are tied to the running kernel, so an unsupported kernel update can prevent pool access or break boot. Decide the pool topology and boot redundancy before installation, record device identifiers, and test recovery from a degraded disk. Reference: [NixOS with ZFS on a desktop](https://ipetkov.dev/blog/installing-nixos-and-zfs-on-my-desktop/).
+
+Additional references: [Queensland Functional Programming Lab NixOS installation walkthrough](https://qfpl.io/posts/installing-nixos/), [Trying out NixOS](https://mrkaran.dev/posts/trying-nixos/).
+
+Additional references: [Getting started with NixOS](https://codemonkeymike.medium.com/getting-started-with-nixos-75985388a15c), [Minimal-ISO NixOS installation walkthrough](https://zstg.is-a.dev/linux/nixos/).

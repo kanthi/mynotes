@@ -113,3 +113,7 @@ podman run --rm quay.io/podman/hello
 
 - `man podman`
 - docs.podman.io (verify current)
+
+## Choose a container log driver deliberately
+
+Podman can send container output to journald or keep it in a file-based driver. Journald makes it easy to query service and container records with host logs, while file drivers may fit tools that expect a particular file format. Check the selected driver, retention policy, and log size limit before debugging a container that appears to have lost output; then inspect logs with `podman logs` and the relevant `journalctl` filters. Avoid logging secrets to either destination. The [Podman logging overview](https://freedium-mirror.cfd/medium.com/@u.mair/how-podman-logging-works-drivers-journald-and-log-management-520c5e68dee8) compares the common choices.

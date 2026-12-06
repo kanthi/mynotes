@@ -211,3 +211,5 @@ sudo ufw enable
 - Always verify SHA256 hashes and OpenPGP signatures before writing ISO images to storage media.
 - Subiquity provides a unified installer supporting interactive desktop setups, TPM 2.0 hardware encryption, and headless declarative YAML autoinstallations.
 - Cloud platforms offer optimized images pre-tuned for hyperscale virtualization drivers and sub-second initialization.
+
+For a remote Ubuntu server, plan SSH keys and disk encryption during installation, then verify automatic security updates, time sync, and firewall policy during the first boot. Netplan defines host networking; validate the rendered configuration and preserve console access before replacing cloud-init's network ownership. Cloud-init user data and autoinstall can make repeat installs reproducible, but test them in a disposable VM and protect any embedded secrets. See the [Ubuntu Server installation walkthrough](https://sameralqaisi.me/linux/distros-and-installation/installing-ubuntu-server/) for installer, Netplan, cloud-init, and autoinstall examples.

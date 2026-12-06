@@ -172,3 +172,9 @@ If the system's `networking.hostName` matches the attribute name under `nixosCon
 - **Channel fallback or `NIX_PATH` mismatch**: If `nixos-rebuild` runs without `--flake` and `/etc/nixos/flake.nix` does not exist, it falls back to legacy channels (`nix-channel`). Guard against this by deleting `/etc/nixos/configuration.nix` and setting `nix.channel.enable = false;` in the host config.
 - **Input divergence (`follows` mismatch)**: Pinning a third-party flake's `nixpkgs` to an older release branch via `.follows` can break modules that rely on newer `lib` functions. If `nix flake check` fails inside a third-party module after adding `.follows`, check that module's supported NixOS release branch.
 - **Unfree package evaluation failure**: Evaluating with `nixpkgs.config.allowUnfree = true;` inside a host module does not affect separate `import nixpkgs-unstable` calls in `flake.nix`. Configure `allowUnfree` (or `allowUnfreePredicate`) explicitly in both places if needed.
+
+## Organize a growing host configuration
+
+Split a host configuration along stable responsibilities such as hardware, users, networking, secrets, and services. Keep each machine's entry point small and import reusable modules rather than copying a large monolithic file. Home Manager can share user-level settings, while NixOS modules define privileged host services. Put secrets in a separate encrypted workflow and make the flake's host inventory easy to audit. This structure keeps a workstation and a server consistent where they should be while allowing their roles to differ. Reference: [organizing system configurations](https://johns.codes/blog/organizing-system-configs-with-nixos).
+
+Additional references: [Anatomy of a NixOS configuration](https://unmovedcentre.com/technology/2024/02/24/anatomy-of-a-nixos-config.html), [Converting an existing NixOS install to flakes](https://drakerossman.com/blog/how-to-convert-default-nixos-to-nixos-with-flakes).

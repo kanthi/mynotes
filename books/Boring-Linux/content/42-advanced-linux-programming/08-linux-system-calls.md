@@ -105,3 +105,7 @@ int main(void) {
     return 0;
 }
 ```
+
+## Interpret `read()` by its return value
+
+`read(fd, buffer, count)` requests up to `count` bytes; a successful call may return fewer bytes, and zero means end of file. Pipes, terminals, sockets, and non-blocking descriptors have different readiness and partial-read behavior, so callers should loop until they have the data required by their protocol or have reached EOF. Treat `EINTR`, `EAGAIN`, and invalid descriptors as distinct conditions rather than assuming one call fills the buffer. `strace` can show the actual requested and returned counts when an application appears to hang or truncate data. The [read system call walkthrough](https://freedium-mirror.cfd/blogs.learningdevops.com/deep-dive-understanding-the-read-system-call-from-file-descriptors-to-data-flow-ed090d42c613) demonstrates the common cases.

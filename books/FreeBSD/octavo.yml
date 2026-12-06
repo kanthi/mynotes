@@ -1,0 +1,44 @@
+book:
+  title: "FreeBSD: a practical systems guide"
+  author: Kanthi
+  date: "2026-12-06"
+  description: "A practical reference for FreeBSD administration, jails, ZFS, bhyve, networking, and automation."
+  chapters:
+  - index.md
+  - part: "System and operations"
+    contents:
+    - content/01-system-and-operations/00-index.md
+    - content/01-system-and-operations/01-base-system-and-packages.md
+    - content/01-system-and-operations/02-services-periodic-and-checks.md
+  - part: "Jails and containers"
+    contents:
+    - content/02-jails-and-containers/00-index.md
+    - content/02-jails-and-containers/01-jail-model-and-lifecycle.md
+    - content/02-jails-and-containers/02-jail-networking-vnet.md
+    - content/02-jails-and-containers/03-jail-security-and-limits.md
+    - content/02-jails-and-containers/04-jail-orchestration-and-oci.md
+  - part: "ZFS and data"
+    contents:
+    - content/03-zfs-and-data/00-index.md
+    - content/03-zfs-and-data/01-pools-datasets-and-snapshots.md
+    - content/03-zfs-and-data/02-replication-and-recovery.md
+  - part: "bhyve virtualization"
+    contents:
+    - content/04-bhyve-virtualization/00-index.md
+    - content/04-bhyve-virtualization/01-bhyve-and-vm-lifecycle.md
+    - content/04-bhyve-virtualization/02-images-and-cloud-init.md
+  - part: "Networking and automation"
+    contents:
+    - content/05-networking-and-automation/00-index.md
+    - content/05-networking-and-automation/01-pf-wireguard-and-addressing.md
+    - content/05-networking-and-automation/02-cloud-init-and-ansible.md
+    - content/05-networking-and-automation/03-home-services-and-monitoring.md
+
+format:
+  html:
+    theme: auto
+    font: literata
+    css: custom.css
+  epub: {}
+  pdf:
+    paper: A4

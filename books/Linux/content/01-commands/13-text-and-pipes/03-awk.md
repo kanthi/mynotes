@@ -159,3 +159,7 @@ When separators are messy, prefer `gawk` or preprocess with `tr`/`sed`.
 
 - `man awk`
 - [GNU Awk User’s Guide](https://www.gnu.org/software/gawk/manual/)
+
+## Use associative arrays for compact reports
+
+`awk` can aggregate records in a single pass: use a field or normalized key as an associative-array index, increment a count or sum, and format the results in `END`. When processing multiple files, `FNR` resets for each file while `NR` continues across all inputs; this distinction helps write per-file headers or compare records. Set `FS` and `OFS` explicitly when the input is not whitespace-delimited, and test against empty fields and quoted data before treating the result as a general CSV parser. The [AWK data-processing guide](https://freedium-mirror.cfd/https://meetcyber.net/awk-the-linux-one-liner-that-turns-chaos-into-data-dd7689de87c7) and [AWK command examples](https://freedium-mirror.cfd/https://medium.com/@nirbhaysingh281/awk-command-in-linux-with-examples-bcb4cc62c80a) cover filtering, aggregation, and formatted output.

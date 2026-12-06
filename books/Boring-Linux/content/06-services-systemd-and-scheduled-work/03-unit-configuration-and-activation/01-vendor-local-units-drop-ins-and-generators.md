@@ -202,3 +202,9 @@ When a changed setting has no visible effect, check in this order:
 | See the merged values | `systemctl show unit -p ...` |
 | See all local changes | `systemd-delta` |
 | Change a generated unit | edit the generator's input, then `daemon-reload` |
+
+## Put a long-running script under systemd supervision
+
+A script that must survive logout and restart after a reboot is usually better modeled as a service unit than as a detached shell job. Give it a dedicated user, absolute executable and working-directory paths, a deliberate restart policy, and only the environment it needs. `systemctl enable --now` activates an installable service; `systemctl status` and `journalctl -u` show its state and output. Validate the unit and test failure behavior before relying on it, and use a drop-in for local overrides rather than editing a package-owned unit. The [background script service walkthrough](https://freedium-mirror.cfd/medium.com/my-lifes-mirrow/how-to-make-your-own-script-run-as-a-background-service-on-linux-that-survives-reboots-39aed593a164) shows the basic pattern.
+
+Unit files form a dependency graph: `After=` orders startup, while `Wants=` and `Requires=` express different dependency strength. A unit can be enabled without being currently active, and a running unit may have been started by a dependency rather than enabled directly. The [visual systemd guide](https://freedium-mirror.cfd/https://medium.com/@sebastiancarlos/systemds-nuts-and-bolts-0ae7995e45d3) and [systemd command reference](https://freedium-mirror.cfd/medium.com/the-tech-notes/systemd-journalctl-cheat-sheet-527c4f185198) are helpful when reading those relationships.

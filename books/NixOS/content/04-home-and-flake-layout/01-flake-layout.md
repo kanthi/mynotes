@@ -133,3 +133,9 @@ nixos-rebuild build --flake .#edge-02
 | Forgetting `git add -N` on new `.nix` files | Evaluation fails with missing store path despite file existing on disk | Stage new files with `git add -N` before running `nix` or `nixos-rebuild` |
 
 Once the directory layout is in place, lock input versions consistently as covered in [Lock file discipline](02-lock-discipline.md), or scale `flake.nix` with [flake-parts](07-flake-parts.md) when adding custom packages and `devShells`.
+
+## Migrating an existing project to flakes
+
+Move incrementally: declare the package source as an input, replace implicit `<nixpkgs>` lookups with an explicit `nixpkgs` argument, export the package or development shell under a named output, and commit the generated lock file. Keep compatibility wrappers only when an existing consumer still needs them. A flake boundary makes dependencies visible and pins revisions, but it can require `git add` before new source files participate in evaluation; use the Git index as part of the local development loop. The migration is easier to review when each output is checked before old entry points are removed. Reference: [converting an existing project to flakes](https://garnix.io/blog/converting-to-flakes).
+
+For a detailed inventory of standard and ecosystem-specific flake outputs—including `packages`, `apps`, `checks`, `devShells`, `nixosConfigurations`, and module outputs—see this [guided flake anatomy](https://vtimofeenko.com/posts/practical-nix-flake-anatomy-a-guided-tour-of-flake.nix/). Use output names expected by their consumers instead of inventing parallel conventions.

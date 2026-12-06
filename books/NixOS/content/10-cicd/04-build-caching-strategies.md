@@ -159,3 +159,7 @@ Using `nix-diff` (available in `nixpkgs#nix-diff`) provides a colorized, recursi
 | **Bloat in `/nix/store` cache** | Build-time inputs (`-dev` headers, compilers) leaked into runtime closure | Check `nix why-depends` and move build tools to `nativeBuildInputs` |
 
 Next, integrate automated `nixosTest` suites and lints into your CI stages in [Testing in CI Pipelines](05-testing-in-ci-pipelines.md).
+
+## Persist cache state in CI
+
+Nix CI jobs benefit from both a persistent local store and a trusted remote binary cache. A GitHub Actions cache can restore prior store paths, while a substituter such as Cachix or a hosted cache can share outputs across runners and developers. Configure signing keys and trusted substituters deliberately; a cache is part of the software supply chain, so consumers should accept only caches they intend to trust. Monitor hit rates and avoid uploading every transient output when storage and egress costs outweigh rebuild time. The [Magic Nix Cache action](https://determinate.systems/posts/magic-nix-cache/) is one example of integrating cache behavior into GitHub Actions; [Cachix runners](https://www.cachix.org/github-runners-for-nix-nixos) describe persistent-store runners.

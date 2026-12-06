@@ -236,3 +236,12 @@ If maintaining Proxmox templates adds unwanted CI overhead, OpenTofu can boot VM
 - **Cloud-init race with `systemd-networkd`**: When both `networking.dhcp` and `services.cloud-init.network.enable = true` are active, `systemd-networkd` may race with cloud-init's generated `/etc/systemd/network/` units. Disable `networking.useDHCP` when cloud-init manages the primary interface, or use static DHCP reservations keyed on MAC address and disable `cloud-init.network.enable`.
 - **Bloated thin pools / Ceph RBD images**: Without `discard = "on"` on the Proxmox `disk` block and `services.fstrim.enable = true` inside NixOS, deleted Nix store paths (`nix-collect-garbage`) are never reclaimed on the underlying Proxmox storage. Enable both in every VM template.
 - **Proxmox API token privilege creep**: Do not grant the OpenTofu API token `Administrator` on `/`. Create a dedicated `opentofu@pve` role with `VM.Allocate`, `VM.Clone`, `VM.Config.*`, `VM.PowerMgmt`, `Datastore.AllocateSpace`, and `SDN.Use` scoped to the target pool.
+
+## Running Proxmox VE itself on NixOS
+
+There are community projects that package the Proxmox VE hypervisor as NixOS modules. This reverses the more common arrangement where NixOS provisions guests on a separate Proxmox host. The approach can make the hypervisor configuration declarative, but the project described in this source was experimental, limited to `x86_64-linux`, and not ready for production clusters or high availability. Pin the exact supported nixpkgs release and account for the project's binary cache before evaluating it.
+
+Network configuration has two distinct layers: a Proxmox option may make a bridge visible in the web interface, while NixOS must still create and configure that bridge at the operating-system level. Persistent hosts also need Proxmox state directories included in the impermanence policy. Validate VM boot, management access, storage, and recovery on disposable hardware before relying on this design; do not infer cluster support from a working single host.
+
+Source project: [Proxmox VE packaged for NixOS](https://github.com/SaumonNet/proxmox-nixos).
+

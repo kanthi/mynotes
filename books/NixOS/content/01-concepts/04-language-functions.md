@@ -166,3 +166,7 @@ final: prev: {
 | `infinite recursion encountered` in an overlay | Referenced `final.pkg` inside the definition of `pkg` itself | Replace `final.pkg` with `prev.pkg` |
 | `value is a function while a set was expected` | Forgot an argument to a curried function (e.g., `import ./file.nix` returned a lambda) | Pass the required argument, or use `pkgs.callPackage ./file.nix {}` |
 | `callPackage` misses `args@{ ... }:` parameters | `builtins.functionArgs` only inspects explicit `{ a, b }:` keys, not keys accessed via `args.c` | List all dependencies explicitly in the `{ a, b, c }:` pattern |
+
+## Function contracts and module types
+
+The NixOS module system validates option values against declared types, but a function-valued option is generally checked as “is a function?” rather than proving the function's full input and output contract. When a library accepts callbacks, document the expected argument shape and result, and add evaluation or unit checks that exercise representative calls. Do not confuse module option types with a static type system for arbitrary Nix functions. See [function types in Nix](https://garnix.io/blog/typed-function-types).

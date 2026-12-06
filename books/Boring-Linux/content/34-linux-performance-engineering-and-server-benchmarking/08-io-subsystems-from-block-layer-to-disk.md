@@ -104,3 +104,11 @@ When the storage controller completes an I/O operation:
 ### Hybrid Polling Mode for Extreme Latency
 
 On modern ultra-low-latency NVMe and Optane devices, the overhead of interrupt handling (~2–5$\mu$s) is larger than the media access latency. Linux supports **polling mode** (`io_uring` with `IORING_SETUP_IOPOLL` or `/sys/block/<dev>/queue/io_poll`), where the application thread directly polls the NVMe completion queue, achieving sub-10$\mu$s deterministic latency.
+
+## Attribute I/O latency to a device and a process
+
+Begin with `iostat -xz` to compare throughput, request size, queue depth, and latency across devices, then use `pidstat -d` or `iotop` to identify which process is issuing I/O. High utilization by itself does not prove a device is saturated; interpret it with latency, queue depth, and the workload's access pattern. Correlate measurements with backup, logging, or database jobs before changing schedulers or increasing queue limits. The [Linux disk I/O troubleshooting workflow](https://medium.com/@bektiaw/how-to-investigate-disk-i-o-bottlenecks-e6810b2511e3) walks through triage and process attribution.
+
+## Prototype a block backend in userspace with ublk
+
+The ublk interface lets a userspace process back a kernel-visible block device. The kernel sends I/O requests through the ublk control and queue interface; worker threads in the backend can respond with data from a custom store, filter, or remote service. This makes it possible to experiment with storage behavior without placing all device logic in a kernel module, but the backend still participates in the system's critical I/O path. Measure queueing and tail latency, handle worker failure and device recovery, and test filesystem consistency before using such a device for important data. The [ublk virtual block device walkthrough](https://jpospisil.com/posts/2026-01-13-creating-virtual-block-devices-with-ublk) demonstrates setup, worker threads, shutdown, and recovery.

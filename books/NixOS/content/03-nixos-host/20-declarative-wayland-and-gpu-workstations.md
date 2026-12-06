@@ -241,3 +241,5 @@ busctl --user list | grep -E 'portal|PipeWire'
 | 32-bit games fail to launch with Vulkan error | Missing 32-bit Mesa/NVIDIA ICDs | Set `hardware.graphics.enable32Bit = true` and `services.pipewire.alsa.support32Bit = true` |
 
 For kernel parameter tuning and initrd module ordering, see [Boot and hardware](10-boot-and-hardware.md). For system-wide package wrappers and program modules, see [Packages and programs](06-packages-and-programs.md).
+
+Additional references: [Flatpak on NixOS](https://medium.com/thelinux/how-to-set-up-flatpak-in-nixos-easily-41dcf6c81d0b).

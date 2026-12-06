@@ -118,3 +118,7 @@ Given a failure description, name the **layer** you will inspect first and **one
 ## Next
 
 - [Packets, Frames, Encapsulation](03-packets-frames-encapsulation.md)
+
+## Follow a backend request across the network
+
+A browser request crosses several independent systems: the client resolves a name through DNS, opens a transport connection, negotiates TLS when used, sends an HTTP request, and interprets the response. Debug one layer at a time: verify the DNS answer, confirm the TCP handshake and route, inspect TLS identity and negotiation, then check HTTP status and application behavior. This model also explains why an application framework cannot repair a missing route or a bad DNS delegation. The [backend fundamentals walkthrough](https://eblog.fly.dev/backendbasics.html) develops TCP, DNS, and HTTP from this end-to-end perspective; the [networking guide for DevOps](https://medium.com/write-a-catalyst/networking-for-devops-the-complete-beginner-to-advanced-guide-for-modern-engineers-2cc5be694140) surveys the same operational layers.

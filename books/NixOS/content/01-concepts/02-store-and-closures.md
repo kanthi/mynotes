@@ -133,3 +133,7 @@ On production NixOS hosts, enable automatic deduplication and scheduled GC in `c
 | **Corrupted store path after power loss** | Files in `/nix/store` fail NAR hash verification | Run `sudo nix store repair <path>` (or `--all`) to re-fetch from substituters |
 | **`./result` deleted from project dir, path still retained** | Symlink in `/nix/var/nix/gcroots/auto/` still points to moved/orphaned symlink or another profile | Check `nix-store --gc --print-roots` to locate unexpected GC roots |
 | **Binary cache miss on custom flake** | Modifying an input or overlay changes the input hash, forcing local source builds | Push CI outputs to a private cache (Attic, Harmonia, or S3) and sign with `nix store sign` |
+
+## Store path hashes and references
+
+A store path is not simply a hash of the final file contents. For common input-addressed derivations, its identity depends on the derivation and its declared inputs; content-addressed derivations use a different identity model and have their own constraints. The references recorded by Nix also determine which other store paths a closure needs at runtime. When investigating an unexpected rebuild or a large closure, inspect the derivation inputs and store references instead of assuming that matching output bytes imply matching paths. References: [what a Nix store path encodes](https://fzakaria.com/2025/03/28/what-s-in-a-nix-store-path) and [the intensional store model](https://fzakaria.com/2025/03/08/demystifying-nix-s-intensional-model).

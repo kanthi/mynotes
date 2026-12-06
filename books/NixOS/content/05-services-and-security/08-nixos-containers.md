@@ -125,3 +125,7 @@ Because `containers.<name>.config` is evaluated by Nix, any literal secret strin
 4. **Data loss with `ephemeral = true`**: Enabling `ephemeral = true` on a container running PostgreSQL or SQLite without bind-mounting `/var/lib/postgresql` wipes the database on every `systemctl restart container@<name>`.
 
 For running standard OCI images instead of full NixOS OS containers, see [Podman and Docker patterns](09-podman-docker.md). For host firewall and NAT rules, see [firewall discipline](05-firewall-discipline.md), and for secret decryption on the host, see [sops-nix](02-sops-nix.md).
+
+## LXD and virtual machines
+
+LXD on NixOS can provide a managed layer for system containers and virtual machines, while libvirt or a dedicated microVM tool may fit other requirements better. Select the isolation boundary first: containers share the host kernel; a VM gives the guest its own kernel. Declaratively enable the service and network/storage prerequisites, then verify host permissions and bridge connectivity instead of assuming that the guest can reach the network. The older flake-based LXD example is useful as a pattern, but verify current module names and LXD behavior before copying it: [NixOS with LXD](https://www.adaltas.com/en/2022/05/13/nixos-flakes-lxd-vm/).

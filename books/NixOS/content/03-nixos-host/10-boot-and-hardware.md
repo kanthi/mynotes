@@ -126,3 +126,11 @@ A minimal bare-metal hardware profile enables redistributable firmware and CPU m
 - **`efibootmgr` failures during `nixos-rebuild switch`**: Occurs in VMs without NVRAM persistence, chroot installs without `/sys/firmware/efi/efivars` mounted, or buggy UEFI firmware. Set `boot.loader.efi.canTouchEfiVariables = false;` and install GRUB with `--removable` (or `systemd-boot` to the fallback `\EFI\BOOT\BOOTX64.EFI` path) when NVRAM writes are blocked.
 - **Unbootable generation after kernel upgrade with out-of-tree modules**: Select the previous generation in the `systemd-boot` or GRUB menu, boot into it, and run `nixos-rebuild switch --rollback` or pin `boot.kernelPackages` to a compatible LTS branch.
 - **Missing firmware blobs**: Wi-Fi adapters, GPUs, and NVMe/NIC cards may fail to initialize silently if `hardware.enableRedistributableFirmware = true;` is omitted. Check `dmesg | grep -i firmware` after boot.
+
+## Build disposable VMs while developing a host configuration
+
+A NixOS VM built from a configuration can provide a fast feedback loop for module and service changes before touching a physical machine. It is especially useful for checking systemd units, network services, and boot behavior; it does not reproduce every hardware, firmware, or device-passthrough condition. Keep test VMs disposable and use a NixOS VM integration test when the behavior must be asserted automatically. Reference: [quick NixOS VMs for development](https://galowicz.de/2023/03/13/quick-vms-with-nixos/).
+
+## Look for narrowly scoped hardware and boot options
+
+NixOS includes focused options that can simplify common host tasks: an `iwd` backend for NetworkManager, zram swap, scheduled SSD discard, binary-format emulation for selected foreign architectures, and systemd-backed initrd behavior for more complex early-boot needs. These can remove local scripts, but the right choice depends on hardware, power-loss behavior, and kernel support. Check the option documentation in the exact nixpkgs revision pinned by the host before enabling it. A curated exploration is [NixOS configuration options worth discovering](https://kokada.capivaras.dev/blog/an-unordered-list-of-hidden-gems-inside-nixos/).

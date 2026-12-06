@@ -143,3 +143,7 @@ Record the selected firmware path, loader evidence, configuration owner, generat
 - systemd-boot discovers entries from its supported boot partitions and formats.
 - A valid menu file and an existing menu entry do not prove a successful boot.
 - Test persistent configuration changes on a recoverable clone and verify rollback.
+
+## Understand the bootloader to kernel handoff
+
+The bootloader selects a kernel and initramfs, provides the kernel command line and boot parameters, and transfers control to an architecture-specific entry point. Early kernel code establishes a usable execution environment, handles decompression where needed, and passes control into the main kernel initialization path. This boundary explains why a bad command line or an incompatible initramfs can fail before normal system logs exist. The [Linux bootloader-to-kernel walkthrough](https://0xax.gitbooks.io/linux-insides/content/Booting/linux-bootstrap-1.html) follows the handoff and early setup code.

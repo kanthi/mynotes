@@ -197,3 +197,7 @@ Signals are the control plane for running processes. Process groups and sessions
 - [waitpid(2)](https://man7.org/linux/man-pages/man2/waitpid.2.html)
 - [setsid(2)](https://man7.org/linux/man-pages/man2/setsid.2.html)
 - [kill(1)](https://man7.org/linux/man-pages/man1/kill.1.html)
+
+## Use signals in a deliberate shutdown sequence
+
+`SIGTERM` asks a program to stop and gives it a chance to flush state and release resources; wait for the service to exit before escalating. `SIGKILL` cannot be caught and should be a last resort when graceful shutdown fails. `SIGHUP` is often used to request a reload, but its meaning is application-specific. When a service manager owns a process, stop the unit rather than signaling an arbitrary PID; process IDs can be reused and children may outlive the target. See the [Linux signals overview](https://freedium-mirror.cfd/blog.stackademic.com/linux-signals-explained-what-actually-happens-when-you-kill-a-process-bc4a9c651c28).

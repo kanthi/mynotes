@@ -108,3 +108,19 @@ ssh-copy-id -i ~/.ssh/id_ed25519.pub alice@server
 
 ## Additional Resources
 - `man ssh`, `man ssh_config`
+
+## Treat SSH as a secure transport toolkit
+
+SSH can carry more than an interactive shell: `scp` and `sftp` transfer files, local and remote forwards carry TCP connections, `-D` exposes a SOCKS proxy, and connection multiplexing lets several commands reuse one authenticated session. Use forwarding only for a specific, permitted path and bind the local listener narrowly when it should not be available to other users. Bastion policies can constrain forwarding destinations, and `ControlMaster` sockets should have protected paths and sensible lifetimes. See the [visual forwarding guide](https://ittavern.com/visual-guide-to-ssh-tunneling-and-port-forwarding/), [developer tunnel patterns](https://medium.com/@bektiaw/ssh-tunneling-the-underrated-superpower-every-developer-should-know-e1399bf7e9ea), and [SSH toolbox overview](https://medium.com/githubdaily/ssh-is-more-than-remote-login-its-an-encrypted-communication-toolbox-758386a3274a).
+
+## Use SSH certificates for managed fleets
+
+An SSH certificate authority signs user or host public keys, allowing clients and servers to trust a small set of CA keys instead of maintaining every key in every `authorized_keys` or `known_hosts` file. Limit certificates by principal, validity period, and extensions; keep signing keys offline or protected; and plan revocation with key revocation lists. Host certificates can prevent the first-connection trust prompt from becoming a habit of accepting unknown keys. The [SSH certificates guide](https://jpmens.net/2026/04/03/ssh-certificates-the-better-ssh-experience/) walks through host and user CA configuration.
+
+For user keys, Ed25519 is a compact modern default where all clients support it. RSA remains useful for older interoperability requirements; choose a supported key size and modern signature algorithm rather than assuming file size reflects security. The [Ed25519 versus RSA comparison](https://medium.com/@u.mair/ed25519-vs-rsa-why-modern-ssh-uses-smaller-keys-e954b5ccddb6) explains the practical tradeoffs.
+
+## Keep remote access observable and recoverable
+
+For an internet-facing SSH service, remove unused authentication paths, restrict administrative access where possible, keep OpenSSH patched, and review authentication logs for unexpected users, source networks, and repeated failures. Passwordless key login improves both security and automation, but key enrollment and revocation need an owner and a documented process. Do not forward an agent through an untrusted host: a compromised remote machine may use the forwarded agent to request signatures during that session. Keep a second administrative path available before tightening `sshd` settings.
+
+A login alert is useful as a signal only if it reports the account, source, and time and reaches a monitored destination. Alerts complement journal or auth-log review; they do not replace it. Sources with operational examples include [SSH key authentication](https://freedium-mirror.cfd/https://blog.devops.dev/passwordless-ssh-login-using-ssh-key-authentication-11c8d0f0cb63), [SSH and tmux operations](https://freedium-mirror.cfd/piedpay.medium.com/ssh-tmux-the-ultimate-guide-to-linux-operations-65d16ad732d6), [why agent forwarding is risky](https://freedium-mirror.cfd/https://medium.com/@bornaly/why-i-always-disable-ssh-agent-forwarding-on-linux-and-how-attackers-steal-their-keys-through-it-52c52573fa2f), and [emailing an administrator about a new SSH login](https://freedium-mirror.cfd/lovethepenguin.com/stop-intruders-in-their-tracks-get-an-email-every-time-someone-logs-in-via-ssh-603a97d1a7e2).

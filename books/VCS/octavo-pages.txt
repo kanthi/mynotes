@@ -149,7 +149,7 @@ content/02-everyday-workflows/10-branching-workflows/06-forking-workflow.html	Th
 content/02-everyday-workflows/10-branching-workflows/07-stacked-changes.html	Stacked Changes: Stacked Pull Requests on GitHub
 content/02-everyday-workflows/10-branching-workflows/08-release-tags-and-changelogs.html	Release Tags and Changelogs
 content/03-power-skills/01-internals/00-theory.html	Theory
-content/03-power-skills/01-internals/01-object-store.html	The Object Store
+content/03-power-skills/01-internals/01-object-store.html	The Object Store and Packfiles
 content/03-power-skills/01-internals/02-content-addressing.html	Content Addressing — SHA-1, SHA-256, and the Git 3.0 Switch
 content/03-power-skills/01-internals/03-packfiles-and-log.html	Packfiles and git log
 content/03-power-skills/01-internals/04-internals-for-servers.html	Internals That Affect Servers
@@ -157,18 +157,18 @@ content/03-power-skills/01-internals/05-hands-on-cat-file.html	Hands-On: git cat
 content/03-power-skills/01-internals/06-reftable-ref-backend.html	The reftable ref backend: measuring it against files, and migrating before Git 3.0
 content/03-power-skills/01-internals/07-git-replace-and-grafts.html	git replace: Swapping Objects and Grafting History Without Rewriting
 content/03-power-skills/02-reflog/00-theory.html	Theory
-content/03-power-skills/02-reflog/01-how-reflog-works.html	How the reflog works: HEAD movement as a safety net
+content/03-power-skills/02-reflog/01-how-reflog-works.html	How the Reflog Works
 content/03-power-skills/02-reflog/02-recover-deleted-branches.html	Recover Deleted Branches
 content/03-power-skills/02-reflog/03-thirty-day-window.html	The 30-Day Safety Window
 content/03-power-skills/02-reflog/04-recovery-scenarios.html	Recovery Scenarios
 content/03-power-skills/03-bisect/00-theory.html	Theory
-content/03-power-skills/03-bisect/01-binary-search-bugs.html	git bisect: binary search for the commit that broke you
+content/03-power-skills/03-bisect/01-binary-search-bugs.html	Binary Searching Bugs with Git Bisect
 content/03-power-skills/03-bisect/02-automate-with-tests.html	Automate Bisect with Tests
 content/03-power-skills/03-bisect/03-production-debugging.html	2 AM Production Debugging
 content/03-power-skills/03-bisect/04-hands-on-bisect.html	Hands-On: git bisect
 content/03-power-skills/04-performance-and-scale/00-theory.html	Theory
 content/03-power-skills/04-performance-and-scale/01-large-repositories.html	Large Repositories
-content/03-power-skills/04-performance-and-scale/02-shallow-sparse-partial.html	Shallow, sparse, and partial clones
+content/03-power-skills/04-performance-and-scale/02-shallow-sparse-partial.html	Shallow, Partial, and Sparse Clones
 content/03-power-skills/04-performance-and-scale/03-performance-tuning.html	Performance Tuning
 content/03-power-skills/04-performance-and-scale/04-git-maintenance.html	git maintenance
 content/03-power-skills/04-performance-and-scale/05-agent-scale-git-infrastructure.html	Git infrastructure for agent-scale development
@@ -192,7 +192,7 @@ content/04-platforms/01-github-monoculture/04-beyond-github.html	What Beyond Git
 content/04-platforms/01-github-monoculture/05-framework-for-this-part.html	A Framework for This Part
 content/04-platforms/02-platform-architecture/00-theory.html	Theory
 content/04-platforms/02-platform-architecture/01-git-alone-vs-hosting.html	Git Alone vs Git Hosting
-content/04-platforms/02-platform-architecture/02-core-components.html	Core Platform Components
+content/04-platforms/02-platform-architecture/02-core-components.html	Core Components of a Git Hosting Platform
 content/04-platforms/02-platform-architecture/03-protocol-stack.html	The Protocol Stack
 content/04-platforms/02-platform-architecture/04-storage-architectures.html	Storage Architectures
 content/04-platforms/02-platform-architecture/05-authn-authz-identity.html	Authn, Authz, and Identity
@@ -255,7 +255,7 @@ content/05-operating/02-governance/02-protecting-branches.html	Protecting Branch
 content/05-operating/02-governance/03-monorepo-vs-polyrepo.html	Monorepo vs Polyrepo (Operator)
 content/05-operating/02-governance/04-governance-automation.html	Governance Automation
 content/05-operating/03-cicd/00-theory.html	Theory
-content/05-operating/03-cicd/01-webhooks.html	Webhooks
+content/05-operating/03-cicd/01-webhooks.html	Webhooks and Event-Driven CI
 content/05-operating/03-cicd/02-native-ci.html	Native CI
 content/05-operating/03-cicd/03-external-ci.html	External CI
 content/05-operating/03-cicd/04-pipelines-and-runners.html	Pipelines and Runners
@@ -330,20 +330,26 @@ content/07-gitops/01-what-is-gitops/00-theory.html	Theory
 content/07-gitops/01-what-is-gitops/01-devops-pain-points.html	DevOps Pain Points
 content/07-gitops/01-what-is-gitops/02-four-pillars.html	The Four Pillars of GitOps
 content/07-gitops/01-what-is-gitops/03-benefits.html	Deploy Faster, Recover Faster
-content/07-gitops/01-what-is-gitops/04-push-vs-pull.html	Push vs Pull
+content/07-gitops/01-what-is-gitops/04-push-vs-pull.html	Push vs. Pull Deployment Models
 content/07-gitops/01-what-is-gitops/05-environment-repos.html	Environment Repositories
 content/07-gitops/01-what-is-gitops/06-trunk-vs-prs.html	Trunk vs Pull Requests
 content/07-gitops/01-what-is-gitops/07-gitops-vs-other-ops.html	GitOps vs Other Ops
 content/07-gitops/01-what-is-gitops/08-when-to-use-gitops.html	When to Use GitOps
 content/07-gitops/02-flux-quickstart/00-theory.html	Theory
-content/07-gitops/02-flux-quickstart/01-app-and-env-repos.html	Application and Environment Repos
+content/07-gitops/02-flux-quickstart/01-app-and-env-repos.html	Application and Environment Repositories in Flux
 content/07-gitops/02-flux-quickstart/02-cd-with-actions.html	CD Pipeline with Actions
 content/07-gitops/02-flux-quickstart/03-flux-operator.html	Flux Operator on Kubernetes
 content/07-gitops/02-flux-quickstart/04-future-of-gitops.html	The Future of GitOps
+content/07-gitops/03-multi-cluster-idp-argocd-crossplane.html	Project: Multi-Cluster GitOps IDP with Argo CD ApplicationSets & Crossplane
+content/07-gitops/04-gpu-inference-autoscaling-and-progressive-delivery.html	Project: GPU Inference Autoscaling & Argo Rollouts Progressive Delivery
+content/07-gitops/05-supply-chain-helm-library-and-detection-as-code.html	Project: Hardened Supply-Chain Pipeline, Helm Library Chart & Detection-as-Code
+content/07-gitops/06-airgapped-byoc-offline-installer-and-flux-monorepo.html	Project: Air-Gapped BYOC Offline Installer & Multi-Environment Flux CD Monorepo
+content/07-gitops/07-multi-cloud-gitops-idp-mcp-ops.html	Project: Multi-Cloud GitOps IDP with MCP Ops Agents
+content/07-gitops/08-multi-cluster-k8s-keda-falco-victoriametrics.html	Project: Multi-Cluster K8s Stack with KEDA, Falco & VictoriaMetrics
 content/08-argo-cd/01-concepts-and-architecture/00-theory.html	Theory
 content/08-argo-cd/01-concepts-and-architecture/01-where-argo-came-from.html	Where Argo CD Came From
 content/08-argo-cd/01-concepts-and-architecture/02-reconciliation-and-immutable.html	Reconciliation and Immutable Infrastructure
-content/08-argo-cd/01-concepts-and-architecture/03-reconciliation-loop.html	The Reconciliation Loop
+content/08-argo-cd/01-concepts-and-architecture/03-reconciliation-loop.html	The Argo CD Reconciliation Loop
 content/08-argo-cd/01-concepts-and-architecture/04-components.html	Argo CD Components
 content/08-argo-cd/01-concepts-and-architecture/05-applications-and-projects.html	Applications and Projects
 content/08-argo-cd/01-concepts-and-architecture/06-git-to-cluster.html	From Git to the Cluster
@@ -355,7 +361,7 @@ content/08-argo-cd/02-install-and-lab/03-install-methods.html	Install Methods
 content/08-argo-cd/02-install-and-lab/04-ui-cli-clusters.html	UI, CLI, and Clusters
 content/08-argo-cd/03-applications-and-sync/00-theory.html	Theory
 content/08-argo-cd/03-applications-and-sync/01-first-application.html	Your First Application
-content/08-argo-cd/03-applications-and-sync/02-sync-policy.html	Sync Policy
+content/08-argo-cd/03-applications-and-sync/02-sync-policy.html	Sync Policies, Pruning, and Self-Healing
 content/08-argo-cd/03-applications-and-sync/03-pruning.html	Pruning
 content/08-argo-cd/03-applications-and-sync/04-retries-and-sync-options.html	Retries and Sync Options
 content/08-argo-cd/03-applications-and-sync/05-namespace-labels-history.html	Namespace, Labels, History
@@ -393,7 +399,7 @@ content/08-argo-cd/10-argo-vs-alternatives/01-argo-vs-flux-and-friends.html	Argo
 content/08-argo-cd/10-argo-vs-alternatives/02-choosing-an-engine.html	Choosing a GitOps Engine
 content/09-argo-rollouts/01-introducing-rollouts/00-theory.html	Theory
 content/09-argo-rollouts/01-introducing-rollouts/01-beyond-rollingupdate.html	Beyond RollingUpdate
-content/09-argo-rollouts/01-introducing-rollouts/02-canary-and-blue-green.html	Canary and Blue-Green Fundamentals
+content/09-argo-rollouts/01-introducing-rollouts/02-canary-and-blue-green.html	Canary and Blue-Green Progressive Delivery
 content/09-argo-rollouts/01-introducing-rollouts/03-gradual-releases.html	Gradual Releases and Risk
 content/09-argo-rollouts/02-resources-and-lifecycle/00-theory.html	Theory
 content/09-argo-rollouts/02-resources-and-lifecycle/01-rollout-vs-deployment.html	Rollout vs Deployment

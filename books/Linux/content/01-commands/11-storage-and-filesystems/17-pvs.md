@@ -105,3 +105,7 @@ Default columns:
 
 - `man pvs`
 - `man lvm`
+
+## Extend LVM from a verified device to a mounted filesystem
+
+The LVM chain is physical volume → volume group → logical volume → filesystem → mountpoint. Verify the device and free extents at each layer before extending; then grow the filesystem using the tool appropriate to its type. Record the UUID and mount configuration after the change. LVM snapshots and thin provisioning are useful for specific workflows, but require capacity monitoring and do not replace independent backups. The [LVM setup guide](https://medium.com/@nirbhaysingh281/from-bare-metal-to-mount-point-creating-filesystems-with-lvm-on-linux-99e1610bb993) demonstrates the basic path from a new disk to a persistent mount.

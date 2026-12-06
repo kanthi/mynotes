@@ -153,3 +153,7 @@ Canonical **Landscape** delivers centralized management for heterogeneous fleets
 - `ubuntu-image` generates reproducible custom appliance images containing corporate configurations.
 - Ubuntu Core provides an immutable, transaction-safe operating system architecture for mission-critical edge devices.
 - Canonical Landscape coordinates centralized policy management across large-scale enterprise deployments.
+
+## Build a kiosk as a restricted session
+
+A public-facing kiosk should use a dedicated unprivileged account, start only the intended application or browser session, and avoid storing credentials or sensitive data in that profile. Configure automatic login only when the physical environment and account permissions are constrained; protect administration through a separate account and recovery path. Validate that the kiosk restarts cleanly after an application crash or power loss, and test access to virtual terminals, removable media, and network settings according to the threat model. The [AlmaLinux kiosk example](https://blog.while-true-do.io/almalinux-kiosk-mode/) demonstrates one desktop-session configuration that can be adapted to the supported environment.
