@@ -4,39 +4,60 @@ title: Origins and Philosophy
 
 # Origins and Philosophy
 
-After this page you can say what problem a single-binary forge is built to solve, and which project solved it first.
+The lineage of Gitea and Forgejo begins with a reaction against operational bloat. In the early 2010s, self-hosting Git required either bare `git-daemon`/SSH scripts with no web UI or multi-gigabyte Ruby and Java stacks. The Go ecosystem offered a different path: static compilation, first-class concurrency primitives, and cross-platform deployment via a single executable.
 
-## Two forks, one shape
+## From Gogs to Gitea (2014–2016)
 
-Gogs was a lightweight Git server in Go. Development sat behind one maintainer. In 2016 contributors forked it and called the result **Gitea**: the same idea, with a group that could review and release.
+In 2014, Jiahua Chen (Unknwon) created **Gogs** (Go Git Service) with an explicit goal: a painless, self-hosted Git service runnable on a Raspberry Pi. Gogs proved that a full GitHub-style web interface, issue tracker, and SSH/HTTP Git server could run comfortably in under 100 MB of RAM.
 
-The idea is small on purpose.
+By 2016, Gogs had attracted a broad contributor base, but its governance remained tied to a single maintainer who controlled repository write access and release cadence. Pull requests and security fixes accumulated without merges. In November 2016, a group of core contributors forked Gogs to create **Gitea**, establishing a community-maintained model with multi-maintainer review, faster security patching, and broader database and authentication support.
 
-```text
-one Go process
-  ├── Git repositories as bare repos on disk
-  ├── issues, pull requests, users  →  one database
-  └── HTTP on port 3000, and SSH for the Git remote
+## The "Painless Self-Hosted" Design Principles
+
+Both Gitea and Forgejo inherit a set of pragmatic engineering principles from that origin:
+
+1. **Zero mandatory external daemons**: A fresh instance must boot with only the binary and a writable directory. SQLite, an embedded SSH server, local disk storage, and an in-process queue handle small deployments out of the box.
+2. **Single-file configuration**: All runtime knobs live in `app.ini` (INI format), supplemented by environment variable overrides (`GITEA__SECTION__KEY` or `FORGEJO__SECTION__KEY`) for container orchestration.
+3. **UI familiarity without heavy frontend builds at runtime**: Server-rendered Go HTML templates combined with targeted frontend assets keep client-side complexity low and eliminate Node.js from the production runtime.
+4. **Native Git CLI fidelity**: Rather than reimplementing Git internals, the server shells out to `git` for pack negotiation, merges, and diffs, ensuring strict compatibility with standard Git clients.
+
+## Configuration and Deployment Mechanics
+
+In production, the transition from embedded defaults to hardened infrastructure happens inside `app.ini` without changing the binary or deployment topology. Environment variable injection follows a deterministic double-underscore convention:
+
+```bash
+# Containerized override pattern (works identically for Gitea and Forgejo)
+export FORGEJO__database__DB_TYPE="postgres"
+export FORGEJO__database__HOST="db.internal:5432"
+export FORGEJO__cache__ADAPTER="redis"
+export FORGEJO__cache__HOST="redis://cache.internal:6379/0?pool_size=100"
+export FORGEJO__storage__STORAGE_TYPE="minio"
+export FORGEJO__storage__MINIO_ENDPOINT="s3.internal:9000"
 ```
 
-Default database is **SQLite**, a file next to the repositories. Postgres and MySQL are configuration, not a requirement. There is no separate Rails app, no Gitaly, no search cluster. Chapter 23 named those boxes. This product leaves most of them empty until you opt in.
+When the binary starts, it reconciles environment overrides into `app.ini` (unless `INSTALL_LOCK = true` and read-only config is enforced, depending on entrypoint flags).
 
-## What you get on the first afternoon
+> [!WARNING]
+> Because the built-in entrypoint or installer can rewrite `app.ini` during initialization, mounting `app.ini` read-only in Kubernetes or Docker without disabling the install-lock/env-to-ini step can cause startup crashes. Test configuration mounts with `gitea doctor check` or `forgejo doctor check` in CI before rolling out.
 
-A Gitea or Forgejo instance gives a small team:
+## Architectural Trade-offs and Failure Modes
 
-- repositories, with SSH and HTTP remotes (chapter 11)
-- issues and pull requests
-- a web UI to browse files and diffs
-- organizations, teams, and repository permissions
-- webhooks, when you want an outside CI to notice a push (chapter 32)
+Minimalism carries real operational edges when teams push past single-node limits:
 
-Packages, Actions, and a container registry exist. They are extra processes and extra disks. The core stays the binary plus the data directory.
+- **ORM abstraction overhead (`xorm`)**: Supporting SQLite, PostgreSQL, MySQL, and MSSQL through a single ORM limits database-specific optimizations. Complex permission queries on instances with tens of thousands of repositories can generate suboptimal SQL plans compared to Postgres-only platforms.
+- **Unbounded `git` archive caching**: Generating `.zip` or `.tar.gz` source archives on the fly shells out to `git archive`. Without `[cron.archive_cleanup]` and rate-limiting at the reverse proxy, automated scrapers hitting archive URLs on large repositories can saturate disk I/O and CPU.
+- **Local hook coupling**: If the binary's `[server] LOCAL_ROOT_URL` or internal Unix socket path is misconfigured, `git push` succeeds at the transport layer while `pre-receive` or `post-receive` hooks fail with connection-refused errors, silently skipping branch protection or webhook dispatch.
 
-## What this shape refuses to be
+## Verifying Hook and Repository Integrity
 
-GitLab’s theory is one application for the whole lifecycle (chapter 24): Git, CI, registry, and security scanning in one product. Gitea’s theory is the opposite budget. A desk, a lab, or a small company can run it on a machine that would struggle to boot GitLab Omnibus.
+When troubleshooting a newly provisioned or restored instance, verify that the `git` hooks inside every repository on disk point to the active binary and `app.ini` path:
 
-That budget is the point. The moment the database, the Git files, and CI runners all need to scale independently, you have left the afternoon install and entered chapter 36. The binary does not stop you. It also does not hide the work.
+```bash
+# Regenerate Git hooks across all repositories after moving paths or binaries
+forgejo admin regenerate hooks --config /etc/forgejo/app.ini
 
-The next page is why Forgejo exists as a second project with this same shape.
+# Verify database, repository paths, and SSH key synchronization
+forgejo doctor check --config /etc/forgejo/app.ini --all
+```
+
+If `doctor check` reports missing hooks or stale `authorized_keys` entries (when using external OpenSSH), run `admin regenerate keys` alongside `admin regenerate hooks` before accepting traffic.

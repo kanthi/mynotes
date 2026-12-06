@@ -441,7 +441,7 @@ content/09-argo-rollouts/11-migrating-to-rollouts/02-direct-conversion.html	Dire
 content/09-argo-rollouts/11-migrating-to-rollouts/03-canary-migration.html	Canary Migration
 content/09-argo-rollouts/11-migrating-to-rollouts/04-statefulset-limits.html	StatefulSet Limitations
 content/09-argo-rollouts/12-capstone/00-theory.html	Theory
-content/09-argo-rollouts/12-capstone/01-mental-model-end-to-end.html	A Working Mental Model
+content/09-argo-rollouts/12-capstone/01-mental-model-end-to-end.html	End-to-End Architecture
 content/09-argo-rollouts/12-capstone/02-larger-environments.html	Larger Environments
 content/99-appendices/01-questions-and-answers.html	Understanding Questions and Answers
 content/99-appendices/02-competency-checklists.html	Git Competency Checklists

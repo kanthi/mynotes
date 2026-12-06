@@ -4,44 +4,72 @@ title: The Forgejo Fork
 
 # The Forgejo Fork
 
-After this page you can explain why Forgejo split from Gitea, and what that split changes for an operator.
+In October 2022, a governance dispute split the Gitea ecosystem. A newly formed for-profit company, Gitea Ltd., assumed control of the Gitea trademarks and domain without prior consensus from the broader contributor community. In response, contributors—backed by the German non-profit **Codeberg e.V.**—forked Gitea in December 2022 to establish **Forgejo** under democratic, non-profit stewardship.
 
-## Who holds the name
+## From Soft Fork to Independent Codebase
 
-Gitea’s code was community-run. In 2022 a for-profit company, Gitea Ltd, took the trademark and the project’s direction. An open letter from contributors went unanswered. In October 2022 Codeberg and other operators published **Forgejo** as a fork.
+Forgejo's technical trajectory unfolded in two distinct phases:
 
-Codeberg e.V., a non-profit in Berlin, holds the Forgejo domains. Forgejo has not registered a trademark. The public forge at `codeberg.org` runs Forgejo. Chapter 29 is that hosted instance. This chapter is the software you run yourself.
+1. **Soft Fork Phase (2022–2024)**: Forgejo maintained database and configuration compatibility with Gitea while rebasing security patches, accessibility fixes, and community features atop upstream releases. During this window, administrators could swap a Gitea binary for a Forgejo binary in place.
+2. **Hard Fork Phase (2024–2026, Forgejo 7.0+)**: In early 2024, Forgejo formally transitioned to an independent codebase, dropping upstream rebases. Subsequent major releases (Forgejo 8, 9, 10, 11, and beyond) diverged across database schemas, internal APIs, runner protocols, and licensing.
 
-```text
-Gogs (single maintainer)
-  └── Gitea, 2016          Gitea Ltd, MIT, company edition
-        └── Forgejo, Oct 2022
-              soft fork through 2023
-              hard fork, early 2024     Codeberg e.V., GPL-3.0-or-later since v9
+> [!IMPORTANT]
+> Cross-migrating between modern Gitea (1.22+) and modern Forgejo (9.0+) is no longer a drop-in binary swap. Schema migrations, `app.ini` sections, and Actions runner versions have diverged; moving between them requires an explicit migration path or repository export/import.
+
+## Technical and Licensing Divergence
+
+By 2025–2026, the two projects differ in concrete engineering areas beyond governance:
+
+| Dimension | Gitea | Forgejo |
+| :--- | :--- | :--- |
+| **Governance** | Gitea Ltd. (commercial entity) | Codeberg e.V. (non-profit, community steering) |
+| **License** | MIT (core) + commercial Enterprise tiers | MIT (inherited) + GPLv3-or-later for new Forgejo code (v9+) |
+| **Federation** | Minimal / experimental | Active ForgeFed / ActivityPub federation development |
+| **CI/CD Runner** | `act_runner` | `forgejo-runner` (diverged protocol & container isolation features) |
+| **Security Defaults** | Permissive migration/webhook defaults | Stricter SSRF blocking, `ALLOWED_HOST_LIST`, hardened CSP |
+| **Enterprise Features** | Commercial add-ons (SSO/SCIM, audit) | All features open source; no proprietary enterprise tier |
+
+### Security Hardening in Forgejo
+
+Forgejo treats multi-tenant public hosting (such as Codeberg) as a primary design target. That drives stricter default boundaries around Server-Side Request Forgery (SSRF) during repository mirroring and webhook delivery:
+
+```ini
+[webhook]
+; Prevent webhooks from probing cloud metadata endpoints or RFC1918 subnets
+ALLOWED_HOST_LIST = external
+
+[migrations]
+; Block migrations from loopback and private network ranges
+ALLOW_LOCALNETWORKS = false
 ```
 
-## Soft fork, then hard fork
+### Federation and `forgejo-runner`
 
-Through 2023 Forgejo was a **soft fork**: it tracked Gitea and stayed a drop-in. Changing the download URL was enough to upgrade a Gitea server onto Forgejo.
+Forgejo invests heavily in **ForgeFed** (built on ActivityPub) to enable cross-instance issue tracking, stars, and pull requests without centralizing accounts on one server. Simultaneously, `forgejo-runner` evolved separately from Gitea's `act_runner`, adding tighter container resource controls, rootless execution improvements, and Forgejo-specific expression/context handling.
 
-On 15 February 2024 the project became a **hard fork**. Stable Forgejo stopped promising to contain all of Gitea. The codebases diverge on purpose, so each side can change without rebasing onto the other. A Gitea database from the 1.22 era is the last generation where people treated the switch as a binary swap. Later pairs need the Forgejo upgrade guide for those two versions. Do not point a new Forgejo binary at a production Gitea data directory and hope.
+## Failure Modes During Migration or Upgrades
 
-## What actually changed
+1. **Schema Divergence Trap**: Attempting to point a Forgejo 10+ binary at a Gitea 1.23+ database (or vice versa) fails during startup migrations or corrupts foreign-key expectations in `action_run` and `user` tables.
+2. **Runner Mismatch**: Pairing `act_runner` with a newer Forgejo server (or `forgejo-runner` with Gitea) causes silent job-polling failures or `404`/`400` gRPC registration errors as the runner API contracts diverge.
+3. **Strict SSRF Blocking Internal Webhooks**: Upgrading or migrating an internal enterprise instance to Forgejo with default `ALLOWED_HOST_LIST = external` silently breaks webhooks targeting internal Jenkins, Argo CD, or Mattermost hosts on `10.0.0.0/8` or `192.168.0.0/16`.
 
-The Git protocol did not change. Clients, remotes, and hooks from Parts I–III work against either UI.
+## Preflight Verification Before Upgrading or Switching
 
-What changed is governance and the license:
+Before any major upgrade—or before migrating an older Gitea instance onto Forgejo's supported upgrade path—capture a consistent snapshot of database, configuration, and repository state:
 
-| | Gitea | Forgejo |
-|--|--|--|
-| Steward | Gitea Ltd | Codeberg e.V. |
-| License | MIT | MIT through v8; **GPL-3.0-or-later from v9** |
-| Contributor terms | copyright assignment to the company | no copyright assignment |
-| Paid edition | Enterprise | none |
-| Developed on | GitHub | Forgejo |
+```bash
+# 1. Dump PostgreSQL state before touching binaries
+pg_dump --format=custom --file=/var/backups/forge_pre_upgrade.dump forgejo
 
-GPL-3.0-or-later means a modified Forgejo you ship to others comes with source under the same terms. MIT does not require that. Gitea can legally ship a closed Enterprise build on the same code. Forgejo’s license is how the project refuses that path.
+# 2. Archive app.ini, custom templates, and LFS/attachment data
+tar -czf /var/backups/forge_data_pre_upgrade.tar.gz \
+  /etc/forgejo/app.ini \
+  /var/lib/forgejo/custom \
+  /var/lib/forgejo/data/lfs
 
-Day to day, issues, pull requests, and the settings screens still feel like the same product. Actions exist on both (Forgejo Actions and Gitea Actions), with a runner you install separately. Federation between Forgejo instances is a Forgejo project and is not something to design a company on until you have tried it on the version you run.
+# 3. Inspect current schema version and installed binary version
+forgejo --version
+psql -U forgejo -d forgejo -c "SELECT version FROM version;"
+```
 
-The next page puts Forgejo, Gitea, and GitLab in one table. The lab pins **Forgejo 15** LTS, not whatever tag your registry calls latest.
+If internal services rely on webhooks, explicitly whitelist their CIDR ranges or hostnames in `[webhook] ALLOWED_HOST_LIST` before restarting the service.

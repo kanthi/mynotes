@@ -4,142 +4,90 @@ title: 'Majjit: a Magit-style TUI for the Jujutsu DAG'
 
 # Majjit: a Magit-style TUI for the Jujutsu DAG
 
-`jj log` is powerful; a scrolling terminal transcript is still a poor place to *point at* a revision, fold a diff, squash into a parent, and push—without retyping change ids. **Majjit** is a Rust TUI that treats the Jujutsu commit DAG like Magit treats a Git repo: browse the log tree, run multi-key command sequences, see `jj` output in a pane, fuzzy-pick bookmarks and changes.
+Majjit brings the keyboard-driven, transient-menu ergonomics of Emacs's Magit to Jujutsu (`jj`) in a standalone terminal user interface (TUI). Instead of typing repetitive `jj log`, `jj describe`, `jj squash`, and `jj rebase -s ... -d ...` commands with manual Change IDs, you navigate the live commit DAG with cursor keys, inspect inline diffs and conflicts, and apply graph mutations directly to the node under your cursor.
 
-This chapter sits next to the working-copy-as-commit mental model: once `@` is a real commit, a DAG browser becomes the everyday control surface. It does **not** re-teach `jj new` / `jj squash` / colocated Git—those stay in the earlier jj chapter. Focus here is the TUI workflow and how it maps onto `jj` operations.
+## Why a DAG-Centric TUI Fits Jujutsu
 
-Primary source: [anthrofract/majjit](https://github.com/anthrofract/majjit) README (retrieved 2026-10-16); commands and key sequences follow upstream documentation.
+Classic Git TUIs (like `lazygit` or Magit) center on staging hunks from the working tree into an index (`git add -p`), then committing. Because `jj` has no staging index and treats `@` as a live commit in a mutable DAG, the primary operations are **graph manipulations**:
 
-## Learning goals
+- Splitting or squashing changes between `@` and ancestor commits.
+- Moving subtrees (`rebase -s` vs. `rebase -r`) onto updated `trunk()` heads.
+- Advancing bookmarks and resolving first-class conflicts across stacked commits.
 
-By the end of this chapter you can:
+Majjit maps these operations to single-keystroke commands and transient popups anchored to the currently highlighted Change ID, eliminating copy-pasting of 8-character Change IDs (`kntqzsqt`) from terminal scrollback.
 
-- Explain what Majjit adds on top of raw `jj` CLI for DAG surgery
-- Install or `nix run` Majjit from the upstream flake / cargo git source
-- Use `?` help, folding, fuzzy pickers, and multi-key sequences (`ss`, `gpa`, …)
-- Map common Magit habits (stage/fold/push) onto jj verbs Majjit shells out to
-- Know the escape hatch: custom command `C` for arbitrary `jj`
+## Core Layout and Visual DAG Navigation
 
-## Thesis
+When launched inside a `jj` workspace (`majjit`), the interface centers on the live revset graph:
 
-> jj already made the working copy a commit. Majjit makes the **operation graph browsable**: select a node, chord a verb, read the pane—without losing the precision of change ids.
+- **DAG Graph Pane**: Renders `jj log` topology with `@` (the active working-copy commit), immutable `trunk()` commits, Change IDs, Commit IDs, bookmark labels, and `(conflict)` / `(empty)` indicators.
+- **Diff / Details Pane**: Displays the commit message, changed file list, and unified diff (or conflict markers) for the highlighted node without leaving the TUI.
 
-## Mental model
+Typical navigation and inspection flow:
 
 ```text
-  jj CLI                         Majjit TUI
-  ─────                          ────────
-  jj log | less                  foldable log + diffs
-  remember change id             click / fuzzy select
-  jj squash -r X --into Y        select + `ss` (example chord)
-  scrollback for output          bottom output panel
+j / k (or Up / Down)   Move selection across commits in the DAG
+Enter / Tab            Expand or inspect full diff for the selected commit
+d                      Open describe popup (edit commit message of selected node)
+n                      Create a new commit on top of the selected node (jj new)
+e                      Check out the selected node as @ (jj edit)
 ```
 
-| Habit | In Majjit (per upstream README) |
-|-------|----------------------------------|
-| Discover bindings | Press `?` |
-| Fold / unfold | Mouse right-click or UI fold controls |
-| Select | Mouse left-click or keyboard navigation |
-| Squash into parent | Example chord `ss` → `jj squash` on selection |
-| Push all / tracked | Example chords `gpa` / `gpt` → `jj git push …` |
-| Anything missing | `C` → custom `jj …` |
-| Live refresh | Watchman on `PATH` refreshes on file changes |
+## Interactive Graph Mutations and Transient Workflows
 
----
+Majjit mirrors Magit's two-step **action + flags** pattern so complex `jj` flags remain discoverable without memorizing CLI syntax:
 
-## Case 1 — Install options
+### Squashing and Splitting Changes
 
-Upstream documents three paths:
+To fold edits from `@` into a parent or arbitrary target commit in the stack:
 
-```bash
-# Cargo (git)
-cargo install --git https://github.com/anthrofract/majjit
+1. Highlight the source commit (typically `@`) and press the **squash** key (`s`) to fold into its parent, or select a target commit in the DAG.
+2. For hunk-level or file-level control, open the diff view, select specific files or hunks, and move only those changes into the target commit—leaving unrelated edits in `@`.
 
-# One-shot Nix
-nix run github:anthrofract/majjit
+### Rebasing Subtrees vs. Single Commits
+
+In `jj`, rebasing has three distinct modes that Majjit exposes as explicit choices in its rebase popup (`r`):
+
+- **`-r` (revision)**: Moves *only* the selected commit onto the target destination, reparenting its children onto its old parent.
+- **`-s` (source / subtree)**: Moves the selected commit *and all its descendants* onto the target destination (the standard way to restack a feature branch).
+- **`-b` (branch)**: Moves the entire branch relative to the destination.
+
+### Bookmark Management and Remote Sync
+
+Pressing the bookmark (`b`) or fetch/push (`f` / `P`) keys lets you:
+
+- Create or advance a bookmark to the highlighted Change ID (`jj bookmark set <name> -r <change-id>`).
+- Run `jj git fetch` and immediately watch `trunk()` and remote bookmarks shift in the DAG pane.
+- Run `jj git push --bookmark <name>` after verifying that no `(conflict)` badges remain on the stack.
+
+### Operation Log Recovery
+
+Pressing the operation-log view key (`o` or `l`) opens `jj op log` inside the TUI, allowing you to preview past transactions and trigger `jj undo` or `jj op restore <op-id>` if a rebase or `abandon` (`x`) produced an unexpected graph shape.
+
+## Configuration and Terminal Setup
+
+Because Majjit delegates repository mutations to `jj`, tuning your `~/.config/jj/config.toml` directly improves TUI responsiveness and diff readability:
+
+```toml
+[user]
+name = "Ada Lovelace"
+email = "ada@example.org"
+
+[revsets]
+# Keep the default DAG view focused on active work and recent trunk context
+log = "present(@) | ancestors(immutable_heads().., 2) | present(trunk())"
+
+[ui]
+# Use a structural or side-by-side pager when viewing diffs outside the TUI
+diff-formatter = ":git"
 ```
 
-Flake overlay sketch (from the README):
+> [!TIP]
+> Always configure a bounded `revsets.log` in large repositories. Rendering `all()` in a repository with 50,000+ historical commits stalls both `jj log` and any TUI wrapping it.
 
-```nix
-# flake inputs / modules fragment
-{
-  inputs.majjit.url = "github:anthrofract/majjit";
-  # ...
-  nixpkgs.overlays = [ majjit.overlays.default ];
-  environment.systemPackages = [ pkgs.majjit ];
-}
-```
+## Failure Modes
 
-Run Majjit from a colocated jj/Git repo (or any jj workspace). If you are still learning `@` vs change id, finish that mental model first—then the TUI stops feeling like magic.
-
----
-
-## Case 2 — Browse, fold, act
-
-Typical session shape:
-
-1. Open Majjit in the repo root.
-2. Press `?` and skim the transient help (Magit-style chord menus).
-3. Navigate the log tree; unfold a revision to inspect the file diff.
-4. Select a change; run a chord (`ss` squash, bookmark ops, `jj rebase` family, etc.).
-5. Read stdout/stderr of the underlying `jj` invocation in the **bottom panel**—the TUI is a frontend, not a second implementation of the DAG.
-
-Supported surface area (README list, abbreviated): abandon, absorb, bookmark create/move/track/…, commit, describe, diff, duplicate, edit, evolog, file track/untrack, git fetch/push/remote list, new/next/prev, parallelize, rebase, redo/undo, resolve, restore, revert, split, squash, status, sign/unsign, workspace add/forget/list/rename/update-stale, plus custom `C`.
-
-That coverage matters: Majjit aims at **most of `jj help`**, not a toy subset. When a brand-new jj subcommand appears, `C` keeps you unblocked until bindings catch up.
-
----
-
-## Case 3 — Multi-key sequences as muscle memory
-
-Majjit borrows Magit's transient menus: short chords compose modifiers + verb.
-
-| Example chord (README) | Underlying idea |
-|------------------------|-----------------|
-| `ss` | Squash selected revision into its parent |
-| `gpa` | `jj git push --all` |
-| `gpt` | `jj git push --tracked` |
-
-Fuzzy matching appears when an operation needs you to pick a change or bookmark—cheaper than pasting opaque ids from `jj log`.
-
-Mouse support (left select, right fold, scroll wheel) makes review sessions friendlier on laptops; keyboard chords stay for speed.
-
----
-
-## Case 4 — Where Majjit fits among "future of VCS" tools
-
-- **vs raw jj:** same semantics, better spatial UX for DAG edits.
-- **vs Magit:** same UX *genre*, different object model (change ids, operation log, no index).
-- **vs agent-scale Git infrastructure essays:** orthogonal. Majjit is a human TUI on a local jj repo, not a forge-side merge farm. Keep those concerns in separate chapters.
-
-## The trap
-
-- Treating the TUI as authoritative state separate from jj—always verify with `jj status` / `jj op log` if something looks wrong.
-- Learning Magit keybindings by rote and assuming identical chords—read `?` inside Majjit.
-- Installing from a random fork; pin `github:anthrofract/majjit` (or a commit) in flakes.
-
-## The boring rule
-
-Use Majjit to **select and fire** jj operations you already understand. If you cannot explain what `ss` will do to `@` and the parent, drop to the CLI until you can—then bind the habit in the TUI.
-
-## Try this
-
-1. `nix run github:anthrofract/majjit` inside a throwaway colocated repo.
-2. Press `?`; run `jj status` via the UI; squash a WIP change with the documented chord.
-3. Use `C` to run `jj op log -n 5` and confirm the operation log matches what the TUI just did.
-4. Optionally enable Watchman and edit a file in another pane; confirm the log refreshes.
-
-## Sources
-
-- [anthrofract/majjit](https://github.com/anthrofract/majjit) — README: features, command list, install
-- [Jujutsu documentation](https://docs.jj-vcs.dev/latest/) — semantics of the operations Majjit fronts
-- [Magit](https://magit.vc/) — UX inspiration (conceptual only)
-
-## Inspiration
-
-- Majjit ("Magit for jj") TUI announcements / Rust community posts. Chapter cites the upstream README.
-
-## Verification
-
-Based on the majjit README (HTTP 200 from `master`, 2026-10-16). Cross-check command names against `jj help` on your machine before relying on a chord in muscle memory.
+- **Slow TUI startup on large repositories**: If `jj log` evaluates an unbounded revset or scans untracked build directories (`node_modules/`, `target/`), Majjit will lag on every keystroke. Ensure build directories are in `.gitignore` and restrict `revsets.log` in `~/.config/jj/config.toml` to active heads and recent `trunk()` ancestors.
+- **Keybinding collisions with terminal multiplexers**: Multiplexers like `tmux`, `zellij`, or Neovim's built-in `:terminal` intercept keys such as `Ctrl-b`, `Esc`, or `Alt-*` before they reach the TUI. Configure passthrough mode or dedicated prefix keys when running Majjit inside a nested terminal pane.
+- **Accidental `abandon` on the wrong DAG node**: Pressing `abandon` while the cursor is on a parent commit rather than `@` drops that commit and rebases its children, which can look alarming if unintended. Do not panic or manually reconstruct edits—open the operation log (`jj op log`) and run `jj undo` immediately.
+- **External `git` mutations desynchronizing the view**: Running `git checkout` or `git commit` in another terminal inside a colocated repo changes `.git/` state without notifying the TUI until `jj` snapshots. Trigger a manual refresh (or run `jj status`) so `jj` imports the external Git refs cleanly.

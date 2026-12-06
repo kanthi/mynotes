@@ -4,50 +4,111 @@ title: Push vs. Pull Deployment Models
 
 # Push vs. Pull Deployment Models
 
-Both traditional CI/CD pipelines and GitOps systems deploy code from Git into Kubernetes clusters, but they invert the direction of control and the location of cluster credentials. Choosing between push and pull shapes your security boundary, drift resilience, and multi-cluster operational model.
+How changes travel from version control to a running cluster determines your security perimeter, network topology, and drift resilience. Push-based pipelines execute deployment commands from an external CI runner into the target environment, whereas pull-based GitOps places an autonomous reconciliation agent inside the environment to fetch and apply desired state continuously.
 
 ![Comparison of push-based CI deployment versus pull-based GitOps reconciliation](../../../images/diagram-vcs-gitops-push-vs-pull.svg)
 
-## Architectural Trade-Offs
+## The Push Deployment Model
 
-| Dimension | Push Model (External CI) | Pull Model (GitOps Controller) |
-| :--- | :--- | :--- |
-| **Credential boundary** | CI runner holds cluster kubeconfig or cloud deploy token | Cluster credentials stay inside the cluster; controller only needs read-only Git access |
-| **Drift detection** | None after the CI job exits; manual `kubectl edit` persists silently | Continuous reconciliation loop detects and reverts manual drift within minutes |
-| **Firewall & NAT** | CI must reach every Kubernetes API server over the network | Works cleanly inside private VPCs and air-gapped networks via outbound pull |
-| **Rollback mechanism** | Re-run an older CI job (which may fail if dependencies changed) | `git revert` on the environment repo; controller converges automatically |
-| **Multi-cluster fan-out** | CI loop iterates over cluster list sequentially or in matrix | Each cluster reconciles independently in parallel from the same Git repository |
+In a push pipeline, the CI server (GitHub Actions, GitLab CI, Jenkins) builds artifacts and then directly invokes `kubectl apply`, `helm upgrade`, or `terraform apply` against the target cluster API.
 
-## When Push Still Makes Sense
+```yaml
+# Example push-based GitHub Actions deployment job
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticate to cluster
+        uses: azure/k8s-set-context@v4
+        with:
+          kubeconfig: ${{ secrets.PROD_KUBECONFIG }}
+      - name: Push manifests to cluster
+        run: kubectl apply -k overlays/prod
+```
 
-Push-based CI remains the right tool for **building, testing, scanning, and publishing immutable artifacts** (container images, Helm charts, SBOMs, signatures). In a mature GitOps architecture, CI pushes the verified container digest to a registry and opens (or merges) a commit updating the manifest repository—then the pull-based GitOps controller (Flux or Argo CD) takes over to converge the cluster.
+### Architectural Characteristics of Push
+
+- **External credential exposure**: The CI system must hold cluster-admin or broad namespace-scoped credentials (long-lived kubeconfigs, service account tokens, or OIDC trust policies) for every environment it deploys to.
+- **Inbound network access**: Production Kubernetes API servers or private VPCs must be reachable from external CI runners, either via public endpoints, VPN tunnels, or self-hosted runners inside the perimeter.
+- **Event-driven execution**: Reconciliation happens only when a pipeline runs. If someone modifies a resource manually in the cluster or a deployment partially fails after the CI job exits, the cluster remains in a drifted state until the next pipeline trigger.
+
+## The Pull Reconciliation Model
+
+In a pull-based GitOps architecture, an in-cluster controller—such as Flux (`source-controller` + `kustomize-controller`) or Argo CD—polls or receives webhook notifications from the Git repository or OCI registry, pulls the manifests over outbound HTTPS/SSH, and reconciles them against the local Kubernetes API.
+
+```yaml
+# Flux GitRepository + Kustomization pulling state from inside the cluster
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: platform-env
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/acme/platform-env
+  ref:
+    branch: main
+  secretRef:
+    name: git-read-only-token
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prod-apps
+  namespace: flux-system
+spec:
+  interval: 5m
+  path: ./clusters/prod/apps
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: platform-env
+```
+
+### Architectural Characteristics of Pull
+
+- **Zero cluster credentials in CI**: CI runners only need permission to push container images to an OCI registry and open a commit or PR on the environment repository. They never touch Kubernetes API credentials.
+- **Outbound-only cluster networking**: The cluster initiates outbound connections to Git and OCI registries. Private clusters inside air-gapped or restricted VPCs do not need to expose their Kubernetes API server to external CI SaaS providers.
+- **Continuous self-healing**: Because the controller runs on a loop (for example, every 1–5 minutes), any manual drift or deleted resource is automatically detected and reconciled back to the declared Git state.
 
 > [!IMPORTANT]
-> Never mix ad-hoc `kubectl apply` pushes with an active GitOps controller managing the same namespace. Either the controller will immediately overwrite your manual patch (`selfHeal: true`), or your cluster will sit in a permanent `OutOfSync` state that hides real deployment failures.
+> Pull-based GitOps does not eliminate credentials—it inverts their direction. Instead of CI holding write access to production clusters, the cluster holds read-only access (deploy keys, GitHub App installation tokens, or OCI pull credentials) to the environment repository and artifact registry. Compromising a read-only Git token does not grant write access to the cluster.
 
-## Hands-On Lab: Simulate Drift Detection Locally
+## Side-by-Side Comparison
 
-You can observe the core invariant of pull-based reconciliation—comparing desired Git state against live state—using a simple diff loop in bash:
+| Dimension | Push Model (CI-Driven) | Pull Model (GitOps Controller) |
+| :--- | :--- | :--- |
+| **Credential Location** | Stored in external CI/CD platform | Cluster-internal; CI has zero cluster access |
+| **Cluster API Exposure** | Must be reachable by CI runners | Can remain completely private / outbound-only |
+| **Drift Detection** | None between pipeline runs | Continuous on every reconciliation interval |
+| **Secret Blast Radius** | Compromised CI leaks cluster-admin access | Compromised CI can only open PRs or push unpromoted images |
+| **Multi-Cluster Scaling** | CI pipelines loop over N kubeconfigs | Each cluster pulls its own directory or OCI artifact independently |
+| **Feedback Loop** | Immediate exit code in CI job logs | Asynchronous; requires controller status events or notifications |
 
-```bash
-mkdir -p /tmp/vcs-gitops-lab/{desired,live}
-cat > /tmp/vcs-gitops-lab/desired/replicas.yaml <<'YAML'
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: desk-api
-spec:
-  replicas: 3
-YAML
-cp /tmp/vcs-gitops-lab/desired/replicas.yaml /tmp/vcs-gitops-lab/live/replicas.yaml
+## Hybrid Patterns in 2025–2026 Production
 
-# 1. Simulate manual out-of-band drift in the live cluster
-sed -i.bak 's/replicas: 3/replicas: 1/' /tmp/vcs-gitops-lab/live/replicas.yaml
+Modern platforms rarely operate as pure push or pure pull without a bridge between them:
 
-# 2. Reconciliation check: detect drift and heal back to desired Git state
-if ! diff -u /tmp/vcs-gitops-lab/desired/replicas.yaml /tmp/vcs-gitops-lab/live/replicas.yaml; then
-  echo "Drift detected -> reconciling live state to desired Git manifest..."
-  cp /tmp/vcs-gitops-lab/desired/replicas.yaml /tmp/vcs-gitops-lab/live/replicas.yaml
-fi
-diff -u /tmp/vcs-gitops-lab/desired/replicas.yaml /tmp/vcs-gitops-lab/live/replicas.yaml && echo "InSync"
-```
+1. **Webhook-accelerated pull**: Rather than waiting for a 5-minute polling interval, the Git provider sends a signed webhook to a Flux `Receiver` or Argo CD webhook endpoint to trigger an immediate pull.
+2. **OCI artifact distribution**: CI pushes signed Kustomize or Helm artifacts to an OCI registry (such as GHCR or Harbor) using `flux push artifact`, and in-cluster controllers pull the verified OCI digest rather than cloning raw Git trees. This eliminates Git server load at scale and enables cryptographic signature verification (Cosign/Notation) before reconciliation.
+3. **Commit-status feedback**: The in-cluster controller posts reconciliation health back to the Git commit status or Slack/PagerDuty, closing the asynchronous feedback gap that push pipelines solve natively.
+
+## Failure Modes to Watch
+
+### Webhook Delivery Failures in Private Clusters
+
+If you rely exclusively on webhooks to trigger pulls and disable periodic polling, a dropped webhook during a network blip leaves the cluster stale indefinitely. Always keep a fallback polling `interval` (for example, `5m` to `10m`) alongside webhook receivers.
+
+### Over-Privileged GitOps Controllers
+
+A pull controller running with `cluster-admin` across all namespaces creates a single high-value target: anyone who can merge a commit to the environment repository can deploy privileged pods or read cluster secrets. Scope controllers with `serviceAccountName` impersonation per tenant namespace so team repositories can only reconcile resources within their authorized namespaces.
+
+> [!TIP]
+> When migrating from a push pipeline to pull-based GitOps, keep CI responsible for building, testing, security scanning, and pushing artifacts, and hand off only the final `kubectl apply` / `helm upgrade` step to the in-cluster reconciler.
+
+## Related Chapters
+
+- [Deploy Faster, Recover Faster](03-benefits.md)
+- [Environment Repositories](05-environment-repos.md)
+- [Theory: Flux is a Set of Controllers that Watch Git](../02-flux-quickstart/00-theory.md)

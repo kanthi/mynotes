@@ -4,59 +4,108 @@ title: Sync Policies, Pruning, and Self-Healing
 
 # Sync Policies, Pruning, and Self-Healing
 
-By default, an Argo CD `Application` only **observes**: it highlights drift as `OutOfSync` and waits for an operator to click Sync or run `argocd app sync`. Enabling an automated `syncPolicy` turns Argo CD into a closed-loop GitOps reconciler—and understanding the interaction between `prune`, `selfHeal`, and `syncOptions` prevents accidental production deletions.
+An Argo CD `Application` compares rendered manifests from Git against live objects in a Kubernetes cluster. By default, Argo CD only reports drift (`OutOfSync`); it does not mutate the cluster until an operator or automation triggers a sync. The `spec.syncPolicy` field controls whether reconciliation happens automatically, whether deleted manifests are removed from the cluster, and whether out-of-band cluster edits are reverted.
 
-## Controlling Sync Behavior
+## Manual vs. Automated Sync
 
-| Setting | Default | What It Does | Operational Caution |
-| :--- | :--- | :--- | :--- |
-| `automated: {}` | Disabled | Auto-syncs whenever Git changes | Does **not** delete removed resources or revert manual `kubectl` edits |
-| `automated.prune: true` | `false` | Deletes cluster objects removed from Git | Protect stateful PVCs/databases with `argocd.argoproj.io/sync-options: Prune=false` |
-| `automated.selfHeal: true` | `false` | Reverts out-of-band `kubectl` edits back to Git | Blocks emergency hot-patching via `kubectl` unless auto-sync is temporarily paused |
-| `ServerSideApply=true` | `false` | Uses Kubernetes Server-Side Apply instead of `last-applied-configuration` | Essential for large CRDs that exceed the 256 KiB annotation size limit |
-| `PruneLast=true` | `false` | Runs resource deletions only after all new resources become healthy | Prevents downtime when renaming a ConfigMap or Service |
+When `spec.syncPolicy.automated` is omitted, the application runs in **manual sync** mode. The `argocd-application-controller` still polls Git and watches cluster resources, updating `status.sync.status` to `Synced` or `OutOfSync`, but it never applies changes on its own.
 
-## Production `syncPolicy` Blueprint with Retries
+Adding an empty `automated: {}` block enables automatic application of new Git commits:
 
 ```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-api
+  namespace: argocd
 spec:
+  project: default
+  source:
+    repoURL: https://github.com/example/platform-manifests.git
+    targetRevision: main
+    path: apps/payments-api/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: payments
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
       allowEmpty: false
-    syncOptions:
-      - Validate=true
-      - CreateNamespace=true
-      - PrunePropagationPolicy=foreground
-      - PruneLast=true
-      - ServerSideApply=true
-    retry:
-      limit: 5
-      backoff:
-        duration: 10s
-        factor: 2
-        maxDuration: 3m
 ```
 
-Setting `allowEmpty: false` is an important guardrail: if a misconfigured Kustomize overlay or empty Git branch suddenly renders zero manifests, Argo CD refuses to prune the entire production namespace.
+You can also toggle automated sync from the CLI without editing the manifest directly (though declarative GitOps setups should commit the YAML change):
+
+```bash
+argocd app set payments-api --sync-policy automated --auto-prune --self-heal
+```
+
+> [!NOTE]
+> `automated: {}` only reacts to **Git revision changes** or **initial creation**. If someone runs `kubectl edit` on a live Deployment while `selfHeal` is `false`, Argo CD marks the app `OutOfSync` and leaves the live edit untouched until a new Git commit arrives or a manual sync is triggered.
+
+## The `prune` and `selfHeal` Interaction Matrix
+
+Understanding `automated.prune` and `automated.selfHeal` together prevents surprises during incidents:
+
+| `prune` | `selfHeal` | New resource in Git | Resource deleted from Git | Manual `kubectl` edit in cluster |
+| :--- | :--- | :--- | :--- | :--- |
+| `false` | `false` | Applied automatically | Kept in cluster (`OutOfSync`) | Kept in cluster (`OutOfSync`) |
+| `true` | `false` | Applied automatically | Deleted from cluster | Kept in cluster (`OutOfSync`) |
+| `false` | `true` | Applied automatically | Kept in cluster (`OutOfSync`) | Reverted to Git state |
+| `true` | `true` | Applied automatically | Deleted from cluster | Reverted to Git state |
+
+### Why `allowEmpty: false` Exists
+
+Setting `automated.allowEmpty: true` permits Argo CD to sync when the rendered manifest list is empty (0 resources). Combined with `prune: true`, a broken Helm template, an empty Kustomize overlay, or an accidentally wiped directory in Git would delete **every** managed resource in the target namespace. Keep `allowEmpty: false` (the default) in production so Argo CD aborts with a `ComparisonError` instead of wiping a workload.
+
+## How Self-Healing Works Under the Hood
+
+When `selfHeal: true` is active, the application controller watches Kubernetes informers for changes to managed resources. When a drift event is detected:
+
+1. The controller checks whether the last automated sync for the exact same `(revision, resource-state)` already failed or ran recently, applying a built-in cooldown (default 5 seconds, configurable via `--self-heal-timeout-seconds` on `argocd-application-controller`).
+2. If not throttled, the controller queues a sync operation targeting the current `targetRevision`.
+3. Only the drifted resources are reconciled if `ApplyOutOfSyncOnly=true` is set; otherwise all manifests are applied.
+
+Inspect the last sync trigger and result with:
+
+```bash
+kubectl -n argocd get application payments-api -o jsonpath='{.status.operationState}' | jq .
+```
 
 > [!WARNING]
-> Always annotate critical stateful resources (such as PostgreSQL `PersistentVolumeClaim` or `Cluster` objects) with `argocd.argoproj.io/sync-options: Prune=false` so an accidental manifest removal in Git cannot wipe production data.
+> If you need to apply an emergency `kubectl` hotfix (such as scaling replicas or changing a log level) while `selfHeal: true` is enabled, Argo CD will revert your change within seconds. Either commit the hotfix to Git, or temporarily disable automated sync (`argocd app set payments-api --sync-policy none`) and document the override.
 
-## Hands-On Lab: Verify `Prune=false` Protection in Dry-Run
+## Controlling When Automated Syncs Run: Sync Windows
 
-Annotate a sensitive ConfigMap or PVC manifest so Argo CD excludes it from automated pruning:
+In regulated or high-traffic environments, `automated` sync can be gated by **Sync Windows** defined on the parent `AppProject`:
 
 ```yaml
-apiVersion: v1
-kind: ConfigMap
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
 metadata:
-  name: critical-bootstrap-config
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-data:
-  mode: "protected"
+  name: production
+  namespace: argocd
+spec:
+  syncWindows:
+    - kind: allow
+      schedule: "0 9 * * 1-5"
+      duration: 8h
+      applications:
+        - "*-prod"
+      timeZone: "UTC"
+    - kind: deny
+      schedule: "0 17 * * 5"
+      duration: 60h
+      applications:
+        - "*"
+      manualSync: true
 ```
 
-After syncing the application, remove the file from Git and inspect `argocd app diff <app-name>`—the resource will appear as `OutOfSync (Prune=false)` and remain intact in the cluster even with `automated.prune: true` enabled.
+- `kind: allow` permits automated syncs only during the specified cron window; outside the window, automated syncs are blocked.
+- `kind: deny` blocks syncs during the window (for example, weekend freezes). Setting `manualSync: true` on a deny window still allows an operator to run `argocd app sync` manually during an incident.
+
+## Common Failure Modes
+
+- **Self-heal oscillation with controllers or webhooks:** If an HPA modifies `spec.replicas` or a mutating webhook injects fields that Git does not specify, `selfHeal: true` creates an infinite apply loop. Resolve this with `ignoreDifferences` (covered in [Theory: Diff Algorithms Decide What “Out of Sync” Means](../04-clusters-and-diff/00-theory.md)) and `RespectIgnoreDifferences=true`.
+- **Disabled self-heal masking config drift:** Leaving `selfHeal: false` in production lets ad-hoc `kubectl` changes accumulate silently until the next Git commit unexpectedly overwrites them weeks later.
+- **Unrestricted automated prune during repo refactors:** Moving manifests between `Application`s while `prune: true` is enabled deletes live workloads before the new `Application` adopts them. See [Pruning](03-pruning.md) for safe migration patterns.

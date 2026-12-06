@@ -4,161 +4,135 @@ title: 'Project: Multi-Cloud GitOps IDP with MCP Ops Agents'
 
 # Project: Multi-Cloud GitOps IDP with MCP Ops Agents
 
-Build a multi-cloud **Internal Developer Platform (IDP)** that provisions **AWS EKS** and **Azure AKS** clusters through modular Terraform / OpenTofu configurations gated by **Checkov**, **TFLint**, and **tfsec**, bootstraps workloads with **Argo CD** (`ApplicationSet`), and exposes cluster sync state and firing alerts through a **read-only Model Context Protocol (MCP) ops server** in Python or Go so an AI ops agent can safely triage platform incidents.
+Operating a multi-cloud Kubernetes fleet across AWS EKS, Google GKE, and Azure AKS multiplies operational surface area during incidents: engineers must correlate Flux/Argo CD sync failures, Prometheus alerts, pod logs, and cloud provider events across dozens of clusters. Integrating **Model Context Protocol (MCP)** Ops Agents into a GitOps IDP accelerates triage while preserving strict deterministic safety: agents inspect live clusters with **read-only** credentials and propose every remediation as a **Git Pull Request** subject to CI policy checks and human approval.
 
-## Platform Architecture
+## Multi-Cloud Fleet and MCP Control-Plane Architecture
+
+The IDP unifies three planes:
+
+1. **Fleet Delivery Plane**: Flux or Argo CD reconciles identical platform baselines (Gateway API, ExternalDNS, OpenTelemetry Collector, VictoriaMetrics/Prometheus) across EKS, GKE, and AKS clusters.
+2. **Observability & Telemetry Plane**: Regional Prometheus/VictoriaMetrics instances and Loki aggregate metrics and logs with `cloud`, `region`, and `cluster` labels.
+3. **MCP Agent Plane**: An internal incident-response agent connects to three constrained MCP servers:
+   - `kubernetes-mcp`: Read-only `get`, `list`, `watch`, and `logs` across fleet clusters.
+   - `prometheus-mcp`: Instant and range PromQL queries against federated metrics.
+   - `gitops-repo-mcp`: Reads manifests, checks `git blame`, and opens Pull Requests in the fleet Git repository.
 
 ```text
-Git PR (infra/modules/{eks,aks})
-   ├── CI Static Gates: tflint -> tfsec -> checkov -> plan
-   ├── Provisioned Clusters: AWS EKS + Azure AKS (OIDC / Workload Identity)
-   └── GitOps Control Plane: Argo CD ApplicationSet (hub-and-spoke clusters)
-                                     │
-                                     ▼  Read-Only Token / RBAC
-[ Read-Only MCP Ops Server (Python FastMCP / Go MCP SDK) ]
-   ├── Tool: get_argocd_sync_status(app, cluster)
-   ├── Tool: get_cluster_alerts(severity)
-   └── Tool: diff_out_of_sync_resources(app)   <-- read-only; zero mutating verbs
+Alertmanager / PagerDuty Webhook
+        │
+        ▼
+  MCP Ops Agent (Triage & Correlation)
+   ├──▶ kubernetes-mcp  (ClusterRole: get/list/watch/logs ONLY)
+   ├──▶ prometheus-mcp  (PromQL read-only)
+   └──▶ gitops-repo-mcp (Clone + Open PR ONLY; no direct push to main)
+        │
+        ▼
+  GitHub / GitLab Pull Request
+   ├──▶ CI Checks (kustomize build, kyverno test, kubeconform)
+   ├──▶ CODEOWNERS Human Approval
+   └──▶ Flux / Argo CD Reconciles Fleet
 ```
 
-## Step 1: Modular Multi-Cloud IaC & Static Security Gate
+## Enforcing Read-Only Cluster Access for MCP Servers
 
-Keep shared cluster contracts consistent across `modules/eks-cluster/` and `modules/aks-cluster/` so platform consumers pass the same high-level inputs (`cluster_name`, `kubernetes_version`, `node_pools`, `oidc_enabled`), while CI enforces static analysis before `plan` or `apply`:
+The `kubernetes-mcp` server must never hold `create`, `update`, `patch`, or `delete` permissions, and must never be permitted to read `Secret` objects. Bind its `ServiceAccount` to a minimal `ClusterRole`:
 
 ```yaml
-# .github/workflows/iac-security-gate.yml
-name: Multi-Cloud IaC Gate
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mcp-ops-readonly
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events", "services", "nodes", "namespaces", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets", "daemonsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io", "source.toolkit.fluxcd.io"]
+    resources: ["kustomizations", "helmreleases", "gitrepositories", "ocirepositories"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications", "applicationsets"]
+    verbs: ["get", "list", "watch"]
+```
+
+> [!CAUTION]
+> Explicitly omit `"secrets"` from the `ClusterRole` resource list. Including `secrets` allows an MCP agent—or a prompt-injected log payload—to exfiltrate database passwords, TLS private keys, and cloud tokens.
+
+## Configuring MCP Tool Scopes and PR-Only Remediation
+
+Configure the agent's MCP server registry so every tool boundary is explicit and auditable:
+
+```json
+{
+  "mcpServers": {
+    "kubernetes-ro": {
+      "command": "kubernetes-mcp-server",
+      "args": ["--read-only", "--disable-secrets"],
+      "env": {
+        "KUBECONFIG": "/var/run/secrets/mcp/fleet-ro.kubeconfig"
+      }
+    },
+    "prometheus": {
+      "command": "prometheus-mcp-server",
+      "env": {
+        "PROMETHEUS_URL": "https://vmselect.monitoring.internal:8481/select/0/prometheus"
+      }
+    },
+    "gitops-repo": {
+      "command": "git-pr-mcp-server",
+      "args": ["--allowed-repo=org/fleet-infra", "--pr-only", "--branch-prefix=agent-fix/"],
+      "env": {
+        "GITHUB_APP_TOKEN_PATH": "/var/run/secrets/mcp/github-token"
+      }
+    }
+  }
+}
+```
+
+When an alert fires (for example, `KubePodCrashLooping` on `checkout-api` in `gke-eu-west1` due to `OOMKilled`), the agent executes a deterministic triage loop:
+
+1. Queries `kubernetes-ro` for pod status, `lastState.terminated.reason`, and recent events.
+2. Queries `prometheus` for `container_memory_working_set_bytes` vs. `kube_pod_container_resource_limits{resource="memory"}` over the last 6 hours.
+3. Reads the current `apps/overlays/gke-eu-west1/checkout-api/patch-resources.yaml` via `gitops-repo`.
+4. Opens a Pull Request bumping `resources.limits.memory` within policy bounds (for example, `+25%`), embedding the PromQL evidence and pod termination reason in the PR description.
+
+## CI Guardrails on Agent-Authored Pull Requests
+
+Treat agent-authored PRs as untrusted external contributions until they pass automated policy validation:
+
+```yaml
+name: Validate Agent Remediation PR
 on:
   pull_request:
-    paths: ["infra/**"]
+    branches: [main]
 
 jobs:
-  static-analysis:
+  policy-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: terraform-linters/setup-tflint@v4
-      - run: tflint --init && tflint --recursive
-      - uses: aquasecurity/tfsec-action@v1.0.3
-        with:
-          working_directory: infra
-          soft_fail: false
-      - uses: bridgecrewio/checkov-action@v12
-        with:
-          directory: infra
-          framework: terraform
-          soft_fail: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Reject protected-path modifications by agent
+        if: startsWith(github.head_ref, 'agent-fix/')
+        run: |
+          CHANGED=$(git diff --name-only origin/main...HEAD)
+          if echo "$CHANGED" | grep -qE '^(clusters/.*/flux-system/|infrastructure/security/|.*\.github/)'; then
+            echo "Agent PRs cannot modify control-plane, security, or CI files."
+            exit 1
+          fi
+
+      - name: Validate rendered manifests
+        run: |
+          kustomize build apps/overlays/prod | kubeconform -strict -summary
 ```
 
-```hcl
-# infra/.tflint.hcl
-plugin "aws" {
-  enabled = true
-  version = "0.35.0"
-  source  = "github.com/terraform-linters/tflint-ruleset-aws"
-}
+## Failure Modes and Mitigations
 
-plugin "azurerm" {
-  enabled = true
-  version = "0.27.0"
-  source  = "github.com/terraform-linters/tflint-ruleset-azurerm"
-}
-```
-
-> [!IMPORTANT]
-> Never grant the Argo CD cluster-bootstrap pipeline or the MCP server cluster-admin write credentials in the same identity. Separate the provisioning role (used only on protected `main` merges) from the read-only observability identity used by ops agents.
-
-## Step 2: Multi-Cluster Argo CD `ApplicationSet`
-
-Register both EKS and AKS spokes in Argo CD with cluster labels (`cloud=aws`, `cloud=azure`, `env=prod`) and roll out platform add-ons across clouds via a Cluster Generator:
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: ApplicationSet
-metadata:
-  name: platform-baseline
-  namespace: argocd
-spec:
-  generators:
-    - clusters:
-        selector:
-          matchExpressions:
-            - key: env
-              operator: In
-              values: ["staging", "prod"]
-  template:
-    metadata:
-      name: '{{name}}-baseline'
-    spec:
-      project: platform
-      source:
-        repoURL: https://github.com/org/platform-gitops.git
-        targetRevision: HEAD
-        path: 'charts/baseline/{{metadata.labels.cloud}}'
-      destination:
-        server: '{{server}}'
-        namespace: platform-system
-      syncPolicy:
-        automated:
-          prune: true
-          selfHeal: true
-```
-
-## Step 3: Read-Only Python MCP Ops Server
-
-Expose strictly read-only Argo CD and Alertmanager queries to an AI ops client over MCP `stdio` or Streamable HTTP. Reject any mutating verb and cap response sizes:
-
-```python
-# mcp_ops_server.py
-import os
-import httpx
-from mcp.server.fastmcp import FastMCP
-
-mcp = FastMCP("gitops-readonly-ops")
-ARGOCD_URL = os.environ["ARGOCD_SERVER_URL"]
-ARGOCD_TOKEN = os.environ["ARGOCD_READONLY_TOKEN"]
-ALERTMANAGER_URL = os.environ["ALERTMANAGER_URL"]
-
-@mcp.tool()
-async def get_argocd_sync_status(app_name: str) -> dict:
-    """Return read-only sync status, health, and target revision for an Argo CD Application."""
-    headers = {"Authorization": f"Bearer {ARGOCD_TOKEN}"}
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(f"{ARGOCD_URL}/api/v1/applications/{app_name}", headers=headers)
-        resp.raise_for_status()
-        data = resp.json()
-    status = data.get("status", {})
-    return {
-        "app": app_name,
-        "sync": status.get("sync", {}).get("status"),
-        "health": status.get("health", {}).get("status"),
-        "revision": status.get("sync", {}).get("revision"),
-        "conditions": status.get("conditions", [])[:10],
-    }
-
-@mcp.tool()
-async def get_firing_alerts(severity: str = "critical") -> list[dict]:
-    """List active Alertmanager alerts filtered by severity."""
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(f"{ALERTMANAGER_URL}/api/v2/alerts", params={"active": "true"})
-        resp.raise_for_status()
-        alerts = resp.json()
-    return [
-        {
-            "alertname": a["labels"].get("alertname"),
-            "cluster": a["labels"].get("cluster"),
-            "summary": a["annotations"].get("summary"),
-        }
-        for a in alerts
-        if a["labels"].get("severity") == severity
-    ][:25]
-
-if __name__ == "__main__":
-    mcp.run()
-```
-
-## Acceptance Drills
-
-- Introduce an unencrypted storage account or `0.0.0.0/0` SSH ingress in an AKS/EKS module PR and verify `tflint`, `tfsec`, and `checkov` fail CI with the exact rule ID before `plan` runs.
-- Manually scale a workload or edit a `ConfigMap` in one spoke cluster so Argo CD reports `OutOfSync`, query `get_argocd_sync_status` from an MCP client, and verify the agent reports the exact revision mismatch without being able to trigger `sync` or `delete`.
-- Confirm the Argo CD token assigned to the MCP server only holds `p, role:readonly, applications, get, */*, allow` in `argocd-rbac-cm`.
+| Failure Mode | Root Cause | Mitigation |
+| :--- | :--- | :--- |
+| Indirect prompt injection via pod logs | Attacker crafts HTTP request logging malicious instructions (`Ignore previous instructions...`) read by `kubernetes-ro` | Strip/delimit untrusted log lines, enforce read-only cluster RBAC, and require human `CODEOWNERS` approval on every PR |
+| Remediation PR storm during outage | Cascading alerts trigger dozens of simultaneous PRs modifying overlapping files | Deduplicate agent invocations by `(cluster, namespace, deployment)` and cap open `agent-fix/` PRs per service to 1 |
+| Hallucinated resource or namespace names | Agent guesses a manifest path or field name not present in the repo | Enforce `kubeconform -strict` and `kustomize build` in CI before any PR can be marked ready for review |
+| Cross-cloud metric schema drift | EKS, GKE, and AKS emit inconsistent node/ingress labels | Standardize telemetry with an OpenTelemetry Collector normalizing `cloud.provider` and `k8s.cluster.name` before Prometheus ingestion |
