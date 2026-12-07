@@ -163,6 +163,7 @@ content/10-cicd/05-testing-in-ci-pipelines.html	Testing in CI Pipelines
 content/10-cicd/06-secrets-management-in-ci.html	Secrets Management in CI
 content/10-cicd/07-remote-builders.html	Remote Builders
 content/10-cicd/08-systemd-nspawn-test-backend.html	systemd-nspawn Test Backend
+content/10-cicd/09-multi-node-vm-integration-harness.html	Automated Multi-Node NixOS VM Integration Test Harness
 content/100-appendices/01-glossary.html	Glossary of Terms
 content/100-appendices/02-command-cheat-sheet.html	Command Cheat Sheet
 content/100-appendices/03-nix-version-reference.html	Nix and NixOS Version Reference
@@ -179,6 +180,7 @@ content/12-iac-and-cloud/04-cloud-provider-config.html	Cloud Provider Configurat
 content/12-iac-and-cloud/05-multi-cloud-deployment.html	Multi-Cloud Deployment Patterns
 content/12-iac-and-cloud/06-proxmox-ve-automation.html	Proxmox VE Templates and OpenTofu Rollout
 content/12-iac-and-cloud/07-ceph-storage-integration.html	Ceph Storage with Proxmox, NixOS, and Kubernetes
+content/12-iac-and-cloud/08-multi-tenant-terranix-opentofu-deployer.html	Single-File Multi-Tenant NixOS with Terranix and OpenTofu
 content/13-platform-engineering/01-internal-developer-platform.html	The Internal Developer Platform Pattern
 content/13-platform-engineering/02-monorepo-strategies.html	Monorepo Strategies with Nix
 content/13-platform-engineering/03-multi-platform-distribution.html	Multi-Platform Development and Distribution
@@ -239,6 +241,8 @@ content/99-projects/07-distro-complete-product.html	Project 7: Complete custom d
 content/99-projects/08-declarative-baremetal-fleet-provisioner.html	08. Project: Declarative Bare-Metal Fleet Provisioner
 content/99-projects/09-nixos-linuxboot-tpm-attestation-provisioner.html	09. Project: NixOS Server Provisioner with LinuxBoot & TPM Attestation
 content/99-projects/10-nixos-monorepo-build-farm-binary-cache.html	10. Project: NixOS Monorepo Build Farm & Attic/Harmonia Binary Cache
+content/99-projects/11-tamper-proof-edge-fleet-ota-updater.html	11. Project: Tamper-Proof Edge Fleet OTA Updater in Rust and NixOS
+content/99-projects/12-reproducible-hil-mission-log-replay-pipeline.html	12. Project: Reproducible Embedded and HIL Mission Log Replay Pipeline
 content/99-projects/branding/01-plymouth-theme-notes.html	Plymouth / greeter theme notes (lab)
 content/99-projects/branding/README.html	Sample distro branding assets (lab only)
 content/99-projects/branding/plymouth-theme-notes.html	-> content/99-projects/branding/01-plymouth-theme-notes.html

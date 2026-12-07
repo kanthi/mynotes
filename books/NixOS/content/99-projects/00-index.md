@@ -19,6 +19,11 @@ Hands-on engineering labs progressing from single-binary derivations to custom N
 | [Project 8 — Bare-metal provisioner](08-declarative-baremetal-fleet-provisioner.md) | Automated fleet rollouts | `disko`, `nixos-anywhere`, declarative network provisioning |
 | [Project 9 — LinuxBoot and TPM](09-nixos-linuxboot-tpm-attestation-provisioner.md) | Measured boot and attestation | `systemd-boot` / UKI, `tpm2-tss`, Secure Boot signing |
 | [Project 10 — Monorepo build farm](10-nixos-monorepo-build-farm-binary-cache.md) | Distributed builds and caching | Remote builders, `harmonia` / Attic, `nix-serve`, CI pipelines |
+| [Project 11 — Edge fleet OTA updater](11-tamper-proof-edge-fleet-ota-updater.md) | Tamper-proof Rust OTA agent | Ed25519 manifest, `nix copy`, `switch-to-configuration` rollback |
+| [Project 12 — HIL log replay pipeline](12-reproducible-hil-mission-log-replay-pipeline.md) | Deterministic telemetry replay | C++20 `hil-sim`, Protobuf, Parquet + DuckDB ETL, Rust replay CLI |
+
+> [!TIP]
+> For related multi-tenant cloud and CI infrastructure projects, see [Single-File Multi-Tenant NixOS with Terranix and OpenTofu](../12-iac-and-cloud/08-multi-tenant-terranix-opentofu-deployer.md) and [Automated Multi-Node NixOS VM Integration Test Harness](../10-cicd/09-multi-node-vm-integration-harness.md).
 
 ## Workspace conventions
 

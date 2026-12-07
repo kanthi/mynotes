@@ -182,6 +182,7 @@ Scripts invoked via `local-exec` often hardcode `/bin/bash` or `curl` and fail i
 
 - [OpenTofu Integration](02-opentofu-integration.md) for MPL-2.0 licensing, client-side state encryption, and `tofu test` workflows.
 - [Cloud Provider Configuration](04-cloud-provider-config.md) for provisioning NixOS images across AWS, GCP, and Hetzner.
+- [Single-File Multi-Tenant NixOS with Terranix and OpenTofu](08-multi-tenant-terranix-opentofu-deployer.md) for driving per-site GCP VMs, WireGuard meshes, BIND DNSSEC, and VictoriaMetrics/VictoriaLogs/Grafana from one Nix file per tenant.
 
 ## Keep infrastructure provisioning and machine configuration separate
 

@@ -222,7 +222,7 @@ vm-integration:
 | Flaky service startup | `client.succeed(...)` fails intermittently with connection refused | Test proceeds after `wait_for_unit` before the daemon binds its socket | Always pair `wait_for_unit` with `wait_for_open_port` or `wait_until_succeeds` |
 | Cross-arch eval mismatch | `nix flake check` fails evaluating `aarch64-linux` on `x86_64-linux` | `checks` contains derivations for systems the runner cannot build | Pass `--system x86_64-linux` or target `.#checks.x86_64-linux` explicitly |
 
-For environments where `/dev/kvm` is permanently unavailable, see [systemd-nspawn Test Backend](08-systemd-nspawn-test-backend.md) for container-based system testing, and [Build Caching Strategies](04-build-caching-strategies.md) for avoiding redundant rebuilds across pipeline stages.
+For a complete production example wiring an API node, NATS JetStream, PostgreSQL, WireGuard, TLS PKI, and crash-failover assertions into CI, see [Automated Multi-Node NixOS VM Integration Test Harness](09-multi-node-vm-integration-harness.md). For environments where `/dev/kvm` is permanently unavailable, see [systemd-nspawn Test Backend](08-systemd-nspawn-test-backend.md) for container-based system testing, and [Build Caching Strategies](04-build-caching-strategies.md) for avoiding redundant rebuilds across pipeline stages.
 
 ## Trace the NixOS build and release chain
 

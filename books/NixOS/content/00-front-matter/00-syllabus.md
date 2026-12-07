@@ -18,8 +18,9 @@ This curriculum progresses from deterministic build theory and Linux coexistence
 | Packaging | `stdenv`, fetchers, overlays, cross-builds | Custom derivations, binary caches, remote builders | [Packaging](../06-packaging/00-index.md) |
 | Ops & Fleet | `disko`, impermanence, `deploy-rs`, `colmena`, tests | Zero-touch provisioning, VM integration tests | [Ops and Fleet](../07-ops-and-fleet/00-index.md) |
 | Internals | Evaluator, module system, daemon, Lix/Tvix | Performance profiling, CA derivations | [Internals](../08-internals/00-index.md) |
-| CI/CD, Containers & IaC | GitHub Actions, OCI images, Kubernetes, OpenTofu | Nix-built containers, CI caches, infra boundaries | [Binary Caches in CI](../10-cicd/01-binary-caches.md) |
+| CI/CD, Containers & IaC | GitHub Actions, multi-node VM harnesses, OCI images, Kubernetes, Terranix & OpenTofu | Nix-built containers, CI VM harnesses, multi-tenant IaC | [Binary Caches in CI](../10-cicd/01-binary-caches.md) |
 | Platform & Production Labs | Monorepos, microVMs, remote builders, canarying | Production lab exercises & capstones | [Reading NixOS Infra](../14-production-labs/01-reading-nixos-infra.md) |
+| Projects | Custom packages, distros, bare-metal/TPM, Rust OTA, HIL replay | End-to-end flake engineering projects | [Projects Index](../99-projects/00-index.md) |
 
 ## Baseline tooling matrix (2025–2026)
 
