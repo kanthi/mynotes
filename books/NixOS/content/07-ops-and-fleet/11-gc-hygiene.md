@@ -67,6 +67,32 @@ Production NixOS hosts should run scheduled garbage collection and store dedupli
 
 Setting `configurationLimit` prevents `/boot` (typically a small 512 MiB–1 GiB FAT32 EFI System Partition) from filling up with old kernels and initrds even when `/` has plenty of space (see [Boot partition full](../03-nixos-host/19-boot-partition-full.md)).
 
+### Scheduled Cleanup with `programs.nh.clean`
+
+Raw `nix.gc.options = "--delete-older-than 14d"` has a subtle edge case on infrequently updated hosts: if you rebuild a machine after 15 days of uptime, every older generation exceeds the 14-day cutoff and gets deleted, leaving only the current generation. `nh` solves this by combining age-based retention (`--keep-since`) with a minimum count floor (`--keep`), while also sweeping ephemeral `./result` symlinks and `.direnv/` caches under `/nix/var/nix/gcroots/auto/`:
+
+```nix
+{
+  programs.nh = {
+    enable = true;
+    clean = {
+      enable = true;
+      dates = "weekly";
+      # Keep generations from the last 14 days AND at least the 5 newest ones
+      extraArgs = "--keep-since 14d --keep 5 --optimise";
+    };
+  };
+
+  # Do not set nix.gc.automatic = true alongside programs.nh.clean.enable
+  nix.gc.automatic = false;
+}
+```
+
+> [!WARNING]
+> NixOS checks whether both `programs.nh.clean.enable` and `nix.gc.automatic` are enabled and prints a module evaluation warning if they are. Choose one scheduler per host (`nh-clean.timer` or `nix-gc.timer`), not both.
+
+For the full `nh` CLI workflow (`nh os`, `nh home`, `nh search`), `gcroots` flags (`--no-gcroots`, `--no-direnv`, `--keep-one`), and layered base-vs-host retention patterns, see [nh: unified NixOS CLI and cleanup](18-nh-nix-helper.md).
+
 ## Surgical Store Inspection and Cleanup
 
 When disk usage spikes unexpectedly, inspect what is consuming space and which GC roots are pinning it before running a blind `nix-collect-garbage -d`.

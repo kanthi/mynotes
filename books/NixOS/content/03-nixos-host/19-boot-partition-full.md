@@ -104,9 +104,11 @@ Set `boot.loader.systemd-boot.configurationLimit` so `systemd-boot-builder.py` o
 
 On a 512 MiB ESP, `configurationLimit = 5` to `8` provides safe headroom when initrds are large (e.g., with NVIDIA drivers, ZFS, or `systemd` Stage 1). On a cramped 100 MiB dual-boot ESP, set `configurationLimit = 2` or `3`, or move `/boot` to a dedicated Linux partition (`XBOOTLDR` at `/boot` while keeping the ESP at `/efi`).
 
-### 2. Automate Garbage Collection
+### 2. Automate Garbage Collection (and Why It Is Off by Default)
 
-Schedule periodic deletion of old generations so neither `/boot` nor `/nix/store` grows unbounded:
+NixOS ships with both `nix.gc.automatic = false` and `boot.loader.systemd-boot.configurationLimit = null` (unlimited) out of the box. NixOS avoids deleting historical generations or unpinned `/nix/store` paths silently unless you opt in—otherwise an unattended timer could remove an older rollback target or an unpinned build output before you notice.
+
+The trade-off is that an unconfigured host accumulates generations indefinitely until a routine kernel update hits `No space left on device` on `/boot`. Enable scheduled garbage collection early on every new NixOS host:
 
 ```nix
 {
@@ -117,6 +119,11 @@ Schedule periodic deletion of old generations so neither `/boot` nor `/nix/store
   };
 }
 ```
+
+> [!NOTE]
+> `nix.gc` prunes old profile generations and unreachable `/nix/store` paths, which stops future unbounded growth—but it does **not** remove existing `.efi` kernels and initrds from `/boot` until the bootloader builder runs (`nixos-rebuild switch`/`boot` or `switch-to-configuration boot`). Pairing `nix.gc` with `configurationLimit` bounds `/boot` on every switch while `nix.gc` reclaims `/nix/store`.
+
+If you manage hosts with [`nh`](../07-ops-and-fleet/18-nh-nix-helper.md), you can replace `nix.gc` with `programs.nh.clean` instead (which supports keeping both a time window and a minimum generation count, such as `--keep-since 14d --keep 5`). Do not enable both `nix.gc.automatic` and `programs.nh.clean.enable` at the same time—NixOS emits a module warning because they compete over store locks and cleanup schedules. See [GC and store hygiene](../07-ops-and-fleet/11-gc-hygiene.md) for full details.
 
 ### 3. Trim Unnecessary Initrd Bloat
 

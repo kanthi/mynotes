@@ -136,7 +136,9 @@ Automate pruning declaratively rather than relying on manual cleanup:
 ```
 
 > [!CAUTION]
-> `nix-collect-garbage -d` deletes **every** generation except the current one. Never run `-d` immediately after a risky upgrade before verifying that networking, storage mounts, and critical services survive a reboot—otherwise you destroy your fallback boot entry. See [boot partition recovery](19-boot-partition-full.md) if `/boot` is already full.
+> `nix-collect-garbage -d` deletes **every** generation except the current one. Never run `-d` immediately after a risky upgrade before verifying that networking, storage mounts, and critical services survive a reboot—otherwise you destroy your fallback boot entry.
+
+Because `nix.gc.automatic` defaults to `false` and `configurationLimit` defaults to unlimited (`null`), leaving both unset lets old generations pile up until `/boot` runs out of space. See [boot partition recovery](19-boot-partition-full.md) if `/boot` is already full, [GC and store hygiene](../07-ops-and-fleet/11-gc-hygiene.md) for store-pruning trade-offs, and [`nh`](../07-ops-and-fleet/18-nh-nix-helper.md) if you prefer `nh os switch` and `programs.nh.clean` over `nixos-rebuild` and `nix.gc`.
 
 ## Failure modes and diagnostics
 

@@ -31,6 +31,7 @@ Operating NixOS in production shifts system administration from imperative host 
 | [Read an update before switching](15-read-an-update-before-switching.md) | Pre-flight inspection of kernel and unit changes | `nixos-rebuild dry-activate` |
 | [Is my flake.lock stale](16-is-my-flake-lock-stale.md) | Input age auditing and security patch tracking | `flake.lock`, `nix flake metadata` |
 | [Clan and nix-darwin Hybrid Fleets](17-clan-and-nix-darwin-hybrid-fleets.md) | Cross-platform NixOS and macOS fleet management | `clan`, `nix-darwin` |
+| [`nh`: Unified CLI and Layered Cleanup](18-nh-nix-helper.md) | Rust `nixos-rebuild` replacement, `dix`/`rom` diffs, and `programs.nh.clean` | `nh`, `rom`, `dix` |
 
 ## Choosing a deployment topology
 
