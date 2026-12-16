@@ -1,0 +1,23 @@
+# Every page address this book's website has had, kept by Octavo so that
+# links to moved chapters keep working. Commit this file with the book.
+# Each line: the page, a tab, then its chapter title, or "-> " and the page
+# its old address now forwards to.
+content/01-system-and-operations/00-index.html	System and operations
+content/01-system-and-operations/01-base-system-and-packages.html	The base system and package boundary
+content/01-system-and-operations/02-services-periodic-and-checks.html	Services, periodic work, and operational checks
+content/02-jails-and-containers/00-index.html	Jails and containers
+content/02-jails-and-containers/01-jail-model-and-lifecycle.html	Jail model and lifecycle
+content/02-jails-and-containers/02-jail-networking-vnet.html	Jail networking with VNET
+content/02-jails-and-containers/03-jail-security-and-limits.html	Jail security and resource limits
+content/02-jails-and-containers/04-jail-orchestration-and-oci.html	Orchestrating jails and OCI workloads
+content/03-zfs-and-data/00-index.html	ZFS and data
+content/03-zfs-and-data/01-pools-datasets-and-snapshots.html	Pools, datasets, and snapshots
+content/03-zfs-and-data/02-replication-and-recovery.html	Replication and recovery
+content/04-bhyve-virtualization/00-index.html	bhyve virtualization
+content/04-bhyve-virtualization/01-bhyve-and-vm-lifecycle.html	bhyve, vm-bhyve, and VM lifecycle
+content/04-bhyve-virtualization/02-images-and-cloud-init.html	Images and cloud-init
+content/05-networking-and-automation/00-index.html	Networking and automation
+content/05-networking-and-automation/01-pf-wireguard-and-addressing.html	PF, WireGuard, and address planning
+content/05-networking-and-automation/02-cloud-init-and-ansible.html	Provisioning with cloud-init and Ansible
+content/05-networking-and-automation/03-home-services-and-monitoring.html	A small FreeBSD home lab
+index.html	FreeBSD: a practical systems guide

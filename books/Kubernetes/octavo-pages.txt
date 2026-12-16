@@ -1,0 +1,23 @@
+# Every page address this book's website has had, kept by Octavo so that
+# links to moved chapters keep working. Commit this file with the book.
+# Each line: the page, a tab, then its chapter title, or "-> " and the page
+# its old address now forwards to.
+content/01-fundamentals/00-index.html	Fundamentals
+content/01-fundamentals/01-architecture-and-objects.html	Architecture and the object model
+content/01-fundamentals/02-workloads-and-rollouts.html	Workloads and rollout behavior
+content/02-cluster-operations/00-index.html	Cluster operations
+content/02-cluster-operations/01-cluster-bootstrap.html	Choosing and bootstrapping a cluster
+content/02-cluster-operations/02-kubectl-debugging.html	A kubectl troubleshooting workflow
+content/03-networking-and-storage/00-index.html	Networking and storage
+content/03-networking-and-storage/01-services-dns-and-cni.html	Services, DNS, and the CNI
+content/03-networking-and-storage/02-ingress-and-gateway.html	Ingress and Gateway API
+content/03-networking-and-storage/03-storage-and-kubevirt.html	Volumes, CSI, and KubeVirt
+content/04-delivery-and-security/00-index.html	Delivery and security
+content/04-delivery-and-security/01-helm-and-packaging.html	Helm and application packaging
+content/04-delivery-and-security/02-gitops-and-argocd.html	GitOps with Argo CD
+content/04-delivery-and-security/03-rbac-and-secrets.html	RBAC and secrets
+content/04-delivery-and-security/04-operators-and-controllers.html	Operators and custom resources
+content/05-observability-and-scale/00-index.html	Observability and scale
+content/05-observability-and-scale/01-metrics-logs-and-traces.html	Metrics, logs, and traces
+content/05-observability-and-scale/02-scaling-and-platform-choices.html	Scaling and platform choices
+index.html	Kubernetes: operations and architecture

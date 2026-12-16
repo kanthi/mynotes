@@ -1,0 +1,16 @@
+# Every page address this book's website has had, kept by Octavo so that
+# links to moved chapters keep working. Commit this file with the book.
+# Each line: the page, a tab, then its chapter title, or "-> " and the page
+# its old address now forwards to.
+content/01-language-foundations/00-index.html	Language foundations
+content/01-language-foundations/01-values-control-flow-and-types.html	Values, control flow, and types
+content/01-language-foundations/02-functions-pointers-and-slices.html	Functions, pointers, and slices
+content/01-language-foundations/03-errors-and-optionals.html	Errors and optional values
+content/01-language-foundations/04-structs-enums-and-packed-data.html	Structs, enums, and packed data
+content/02-memory-and-comptime/00-index.html	Memory and compile-time programming
+content/02-memory-and-comptime/01-allocators-and-ownership.html	Allocators and ownership
+content/02-memory-and-comptime/02-comptime-and-metaprogramming.html	Comptime and metaprogramming
+content/03-projects-and-tooling/00-index.html	Projects and tooling
+content/03-projects-and-tooling/01-build-system-and-tests.html	Build system and tests
+content/03-projects-and-tooling/02-ffi-and-systems-projects.html	C interoperability and systems projects
+index.html	Zig: explicit systems programming

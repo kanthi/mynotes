@@ -39,6 +39,7 @@ content/00-linux-fundamentals/05-users-groups-and-permissions/34-access-control-
 content/00-linux-fundamentals/05-users-groups-and-permissions/35-file-links.html	Chapter 35: File Links
 content/00-linux-fundamentals/index.html	Linux Fundamentals
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists-of.html	What Linux Consists Of
+content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists.html	01-what-linux-consists
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/02-hardware-firmware-and-virtual-machines.html	Hardware, Firmware and Virtual Machines
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/03-cpu-memory-storage-and-network-resources.html	CPU, Memory, Storage and Network Resources
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/04-system-paths-configuration-and-state.html	System Paths, Configuration and State
