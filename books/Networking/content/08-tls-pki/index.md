@@ -27,3 +27,4 @@ Begin with [Inside the TLS 1.3 Key Schedule](10-tls13-key-schedule.md) and [TLS 
 | [Who May Issue Your Certificate: CAA, ACME Challenges and Revocation After OCSP](20b-caa-acme-and-revocation.md) | `20b-caa-acme-and-revocation.md` |
 | [X.509 Path Building Traps: Intermediates, nameConstraints and pathlen](20c-x509-path-building-name-constraints.md) | `20c-x509-path-building-name-constraints.md` |
 | [Auditing DNS Against NIST SP 800-81r3](23-dns-nist-sp-800-81r3-audit.md) | `23-dns-nist-sp-800-81r3-audit.md` |
+| [The P-256 CA Deadline: Distrust Dates, P-384 as an Interim, and Checking Your Chain](24-p256-ca-distrust-deadlines.md) | `24-p256-ca-distrust-deadlines.md` |
