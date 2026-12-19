@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" role="img" aria-label="Three-layer continuous compliance as code on NixOS: Layer 1 evaluation-time assertions, Layer 2 CI runNixOSTest and SBOM/VEX checks, Layer 3 runtime posture metrics, immutable logs, and restore drills" color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="860" height="320" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="848" height="308" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="430.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">Three-Layer Continuous Compliance on NixOS</text>
+  <text x="430.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Turning SOC 2 Type 2, HIPAA, and GDPR controls into automated invariants</text>
+  <g class="pulse">
+    <rect x="32" y="92" width="240" height="128" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="152.0" y="128.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">Layer 1: Eval Time</text>
+    <text x="152.0" y="145.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#1e40af">NixOS module assertions</text>
+    <text x="152.0" y="160.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#1e40af">SSH hardening &amp; nftables</text>
+    <text x="152.0" y="175.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#1e40af">auditd &amp; journald enabled</text>
+    <text x="152.0" y="190.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#1e40af">GDPR region pinning</text>
+  </g>
+  <path d="M 272 156 H 308" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <g>
+    <rect x="310" y="92" width="240" height="128" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="430.0" y="128.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#6d28d9">Layer 2: Build &amp; CI</text>
+    <text x="430.0" y="145.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#5b21b6">runNixOSTest VM probes</text>
+    <text x="430.0" y="160.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#5b21b6">auditctl -l &amp; sshd -T</text>
+    <text x="430.0" y="175.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#5b21b6">SBOM (sbomnix) + VEX</text>
+    <text x="430.0" y="190.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#5b21b6">firewall drop tests</text>
+  </g>
+  <path d="M 550 156 H 586" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <g class="pulse-delay">
+    <rect x="588" y="92" width="240" height="128" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="708.0" y="128.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#166534">Layer 3: Runtime</text>
+    <text x="708.0" y="145.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#14532d">daily posture metrics</text>
+    <text x="708.0" y="160.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#14532d">immutable audit log sink</text>
+    <text x="708.0" y="175.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#14532d">backup restore drills</text>
+    <text x="708.0" y="190.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#14532d">control-tagged alerts</text>
+  </g>
+  <rect x="85.5" y="234.0" width="133" height="20" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="152.0" y="247.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#1d4ed8">prevents bad eval</text>
+  <rect x="346.5" y="234.0" width="167" height="20" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="430.0" y="247.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#6d28d9">proves booted behavior</text>
+  <rect x="617.5" y="234.0" width="181" height="20" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+  <text x="708.0" y="247.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#166534">audit evidence over time</text>
+  <rect x="24" y="280" width="812" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="430.0" y="297" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">SOC 2 Type 2, HIPAA, and GDPR technical controls verified continuously from flake commit to live host.</text>
+</svg>

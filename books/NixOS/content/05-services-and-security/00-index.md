@@ -27,6 +27,7 @@ Running production services on NixOS shifts security from ad-hoc host hardening 
 | [k3s (optional)](11-k3s-optional.md) | Single-node and small-cluster Kubernetes on NixOS |
 | [NixOS VEX](12-nixos-vex.md) | Vulnerability Exploitability eXchange (VEX) triage for NixOS closures |
 | [Vulnerability inventory across profiles](13-vuln-inventory-across-profiles.md) | Scanning SBOMs and CVEs across NixOS system and user profiles |
+| [Continuous compliance as code](14-continuous-compliance-as-code.md) | Turning SOC 2, HIPAA, and GDPR controls into NixOS assertions, VM tests, and runtime evidence |
 
 ## Choosing a secrets strategy
 

@@ -15,29 +15,7 @@ The pipeline is driven by Hydra (Nix's continuous build and integration server) 
 - `nixos/release.nix`: Defines NixOS-specific artifacts, including installation ISOs (`iso_minimal`, `iso_graphical`), virtual machine images, netboot images, the manual, and individual NixOS VM tests.
 - `nixos/release-combined.nix`: Combines `nixos/release.nix` with the broader `nixpkgs` package set (`pkgs/top-level/release.nix`) and defines the `tested` aggregate job.
 
-```text
-nixpkgs Git Commit
-       │
-       ▼
-┌──────────────────────────┐
-│ 1. Hydra / nix-eval-jobs │  Evaluates release-combined.nix -> .drv graphs
-└────────────┬─────────────┘
-             │
-             ▼
-┌──────────────────────────┐
-│ 2. Distributed Builders  │  Builds packages + QEMU nixosTests (x86_64, aarch64)
-└────────────┬─────────────┘
-             │
-             ▼
-┌──────────────────────────┐
-│ 3. Binary Cache Upload   │  Compresses NARs, signs .narinfo -> cache.nixos.org
-└────────────┬─────────────┘
-             │
-             ▼
-┌──────────────────────────┐
-│ 4. Channel Promotion     │  If `tested` succeeds: generates nixexprs.tar.xz
-└──────────────────────────┘  and atomically flips channel symlink
-```
+![How a NixOS release is built: nixpkgs git commit evaluated by Hydra/nix-eval-jobs, built and QEMU-tested on distributed builders, uploaded to cache.nixos.org, and promoted to channel symlink](../../images/diagram-nixos-release-pipeline.svg)
 
 > [!IMPORTANT]
 > The `tested` job is a release-blocking aggregate (`releaseTools.aggregate`). Even if 99.9% of packages build cleanly, a single failing constituent job in `tested` prevents the channel pointer from advancing.

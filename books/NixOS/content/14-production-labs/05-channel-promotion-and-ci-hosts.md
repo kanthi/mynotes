@@ -10,18 +10,7 @@ Running `nix flake update` directly against production hosts couples fleet stabi
 
 A promotion pipeline treats `flake.lock` as an immutable release artifact rather than a developer convenience. Instead of operators running `nix flake update` on laptops, a CI controller advances a candidate lockfile through discrete environments:
 
-```text
-nixpkgs-unstable ──▶ [Candidate Lock] ──▶ Eval & Build (nix-eval-jobs)
-                                               │
-                                               ▼
-                                      VM Tests & Checks
-                                               │
-                                               ▼
-                                      Canary Host Group ──▶ Bake Window (Metrics/SLO)
-                                               │
-                                               ▼
-                                      Production Host Groups (Rolling Batches)
-```
+![Channel promotion pipeline: nixpkgs-unstable to candidate lock, nix-eval-jobs, VM tests, canary bake window, and rolling production batches](../../images/diagram-nixos-channel-promotion-pipeline.svg)
 
 Each stage enforces a hard gate:
 

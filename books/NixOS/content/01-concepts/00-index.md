@@ -10,18 +10,7 @@ Nix separates system configuration into two distinct phases: **pure evaluation**
 
 Every NixOS host, development shell, or container image is produced by the same pipeline:
 
-```text
-  .nix expressions (flakes, modules, pkgs)
-        │
-        ▼  [nix eval / evaluator] — lazy, pure, produces .drv graph
-  /nix/store/<hash>-foo.drv
-        │
-        ▼  [nix-daemon / builder] — sandboxed, network-isolated (except FODs)
-  /nix/store/<hash>-foo/      (immutable outputs + runtime closure)
-        │
-        ▼  [activation / profiles] — atomic symlink swap
-  /run/current-system  ──►  /nix/store/<hash>-nixos-system-...
-```
+![Nix evaluation to activation pipeline: .nix expressions become derivations, sandboxed builds produce store outputs, and atomic symlink swap activates /run/current-system](../../images/diagram-nixos-eval-to-activation.svg)
 
 At the base sits `/nix/store`, a flat namespace where every artifact is keyed by a cryptographic hash of its build inputs. Above it sits the Nix language, which exists to construct attribute sets describing derivations and compose them lazily across thousands of packages without evaluating unused branches. At the top sit the modern `nix` CLI and **flakes**, which pin external inputs in `flake.lock` so evaluations produce identical store paths across machines and over time.
 

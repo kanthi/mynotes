@@ -124,20 +124,7 @@ systemd-analyze security edge-api.service
 
 `deploy-rs` solves this with a two-phase **Magic Rollback** protocol:
 
-```text
-Deployer (CI/Laptop)                         Target Edge VM
-        │                                          │
-        ├── 1. nix copy closure ──────────────────▶│
-        ├── 2. Start rollback watchdog (timer) ───▶│ (confirmTimeout = 30s)
-        ├── 3. Activate new profile ──────────────▶│
-        │                                          │
-        │      [Case A: SSH survives]              │
-        ├── 4. Write lock/confirm file ───────────▶│ Watchdog cancels; deploy succeeds
-        │                                          │
-        │      [Case B: Firewall/SSH breaks]       │
-        │   ✕  Confirmation fails / times out      │ Watchdog triggers automatic
-        │                                          │ switch back to previous profile
-```
+![deploy-rs magic rollback sequence: copy closure, start watchdog timer, activate profile, confirm lock file on SSH success, or auto-revert on timeout](../../images/diagram-nixos-magic-rollback.svg)
 
 Configure `deploy-rs` in `flake.nix` for the edge VM:
 

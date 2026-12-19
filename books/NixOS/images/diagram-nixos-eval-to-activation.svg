@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 506" role="img" aria-label="Nix evaluation to activation pipeline: .nix expressions become derivations, sandboxed builds produce store outputs, and atomic symlink swap activates /run/current-system" color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="760" height="506" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="748" height="494" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="380.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">From Nix Expression to Running System</text>
+  <text x="380.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Pure evaluation, sandboxed building, and atomic profile activation</text>
+  <g class="pulse">
+    <rect x="90" y="74" width="580" height="64" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="380.0" y="102.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">.nix Expressions</text>
+    <text x="380.0" y="119.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">flakes, modules, pkgs</text>
+  </g>
+  <path d="M 380.0 138 V 176" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="300.0" y="148.0" width="160" height="20" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="380.0" y="161.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#6d28d9">nix eval (lazy, pure)</text>
+  <g>
+    <rect x="90" y="178" width="580" height="64" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="380.0" y="206.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#6d28d9">/nix/store/&lt;hash&gt;-foo.drv</text>
+    <text x="380.0" y="223.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">build-time derivation graph</text>
+  </g>
+  <path d="M 380.0 242 V 280" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="296.5" y="252.0" width="167" height="20" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+  <text x="380.0" y="265.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#0f766e">nix-daemon (sandboxed)</text>
+  <g>
+    <rect x="90" y="282" width="580" height="64" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+    <text x="380.0" y="310.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#0f766e">/nix/store/&lt;hash&gt;-foo/</text>
+    <text x="380.0" y="327.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">immutable outputs + runtime closure</text>
+  </g>
+  <path d="M 380.0 346 V 384" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="306.5" y="356.0" width="147" height="20" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+  <text x="380.0" y="369.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#166534">atomic symlink swap</text>
+  <g class="pulse-delay">
+    <rect x="90" y="386" width="580" height="64" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="380.0" y="414.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#166534">/run/current-system</text>
+    <text x="380.0" y="431.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">-&gt; /nix/store/&lt;hash&gt;-nixos-system-...</text>
+  </g>
+  <rect x="24" y="466" width="712" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="380.0" y="483" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Every layer is reproducible and immutable; rollbacks simply point the symlink at an older store path.</text>
+</svg>

@@ -85,6 +85,7 @@ content/05-services-and-security/11-k3s-optional.html	k3s (optional awareness)
 content/05-services-and-security/12-nixos-vex.html	nixos-vex: configuration-aware VEX for vulnerability triage
 content/05-services-and-security/12-vuln-inventory-across-profiles.html	-> content/05-services-and-security/13-vuln-inventory-across-profiles.html
 content/05-services-and-security/13-vuln-inventory-across-profiles.html	Vulnerability Inventory across Profiles and Images
+content/05-services-and-security/14-continuous-compliance-as-code.html	Continuous Compliance as Code (SOC 2, HIPAA, GDPR)
 content/06-packaging/00-index.html	Packaging craft
 content/06-packaging/01-stdenv-phases.html	stdenv and build phases
 content/06-packaging/02-fetchers-fod.html	Fetchers and fixed-output derivations

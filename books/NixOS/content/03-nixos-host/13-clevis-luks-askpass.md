@@ -9,14 +9,7 @@ Clevis automates LUKS full-disk encryption (FDE) unlocking in stage-1 initrd usi
 
 During stage-1 boot, `systemd-cryptsetup@<name>.service` attempts to unlock each encrypted volume declared in `boot.initrd.luks.devices`. When a keyfile is not directly available, `systemd-cryptsetup` posts a password query socket under `/run/systemd/ask-password/ask.*`:
 
-```text
-systemd-cryptsetup@cryptroot
-        │
-        ├──▶ /run/systemd/ask-password/ask.* ──▶ clevis-luks-askpass (Tang / TPM2 JWE)
-        │                                    └──▶ systemd-tty-ask-password-agent (console fallback)
-        ▼
-  /dev/mapper/cryptroot unlocked
-```
+![clevis-luks-askpass unlocking /dev/mapper/cryptroot via Tang or TPM2 JWE with systemd-tty-ask-password-agent console fallback](../../images/diagram-nixos-clevis-luks-askpass.svg)
 
 Whichever agent replies first with a valid LUKS slot passphrase unlocks the volume and cancels the remaining prompts. If the Tang server is offline or a TPM2 PCR check fails, the operator can immediately type the recovery passphrase at the console (or over initrd SSH) without waiting for a hard failure.
 

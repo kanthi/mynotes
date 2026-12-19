@@ -8,20 +8,7 @@ Autonomous edge nodes operating behind cellular NAT, intermittent SATCOM links, 
 
 This project builds **`edge-ota-agent`**, a lightweight Rust OTA daemon packaged in a Nix flake. It fetches an **Ed25519-signed release manifest**, pulls **signed NixOS system closures** from a Harmonia or Attic binary cache (established in [Project 10 — Monorepo build farm](10-nixos-monorepo-build-farm-binary-cache.md)), activates the generation atomically, verifies `systemd` and application health probes, and automatically reverts via `switch-to-configuration` if any post-upgrade probe fails.
 
-```text
-Signed Release Manifest (Ed25519 + monotonic epoch)
-        │
-        ▼ (1. Verify signature & epoch > local state)
-Signed Binary Cache (Harmonia / Attic)
-        │
-        ▼ (2. nix copy --from + nix store verify, require-sigs = true)
-Edge Node /nix/store
-        │
-        ▼ (3. Snapshot prev closure ─▶ nixos-rebuild switch / set profile)
-Post-Upgrade Probes (systemctl is-system-running + HTTP /healthz)
-   ├── PASS ──▶ Commit state.json (new epoch)
-   └── FAIL ──▶ Restore prev profile ─▶ <prev>/bin/switch-to-configuration switch ─▶ Quarantine epoch
-```
+![Tamper-proof edge OTA updater flow verifying signed manifest and monotonic epoch, copying from signed binary cache, activating on edge node, and either committing state.json or rolling back and quarantining on probe failure](../../images/diagram-nixos-edge-ota-updater.svg)
 
 ---
 

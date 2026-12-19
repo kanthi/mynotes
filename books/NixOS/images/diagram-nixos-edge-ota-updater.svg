@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 415" role="img" aria-label="Tamper-proof edge OTA updater flow verifying signed manifest and monotonic epoch, copying from signed binary cache, activating on edge node, and either committing state.json or rolling back and quarantining on probe failure" color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="840" height="415" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="828" height="403" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="420.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">Tamper-Proof Edge Fleet OTA Updater</text>
+  <text x="420.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Anti-rollback signed manifests with automated post-upgrade health gating</text>
+  <g class="pulse">
+    <rect x="190" y="68" width="460" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="420.0" y="88.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">Signed Release Manifest</text>
+    <text x="420.0" y="105.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#1e40af">Ed25519 signature + monotonic epoch</text>
+  </g>
+  <path d="M 420 116 V 146" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="312.5" y="121.0" width="215" height="20" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="420.0" y="134.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#6d28d9">1. verify sig &amp; epoch &gt; local</text>
+  <g>
+    <rect x="190" y="148" width="460" height="48" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="420.0" y="168.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#6d28d9">Signed Binary Cache (Harmonia / Attic)</text>
+    <text x="420.0" y="185.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">nix copy --from + require-sigs = true</text>
+  </g>
+  <path d="M 420 196 V 226" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="329.5" y="201.0" width="181" height="20" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+  <text x="420.0" y="214.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#0f766e">2. snapshot prev closure</text>
+  <g>
+    <rect x="190" y="228" width="460" height="48" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+    <text x="420.0" y="248.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#0f766e">Edge Node /nix/store &amp; Activation</text>
+    <text x="420.0" y="265.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">switch profile + run health probes (/healthz)</text>
+  </g>
+  <path d="M 310 276 L 195 314" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <path d="M 530 276 L 645 314" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <g>
+    <rect x="42" y="316" width="310" height="56" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="197.0" y="340.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#166534">PASS</text>
+    <text x="197.0" y="357.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">commit state.json (new epoch)</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="488" y="316" width="310" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="643.0" y="340.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#991b1b">FAIL — Auto-Rollback</text>
+    <text x="643.0" y="357.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#7f1d1d">restore prev profile &amp; quarantine epoch</text>
+  </g>
+  <rect x="24" y="375" width="792" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="420.0" y="392" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Monotonic epochs prevent replay/downgrade attacks while health probes protect against bad updates.</text>
+</svg>

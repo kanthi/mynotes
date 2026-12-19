@@ -52,9 +52,7 @@ Mixing top-level option assignments with an explicit `options` or `config` key t
 
 The module system resolves `imports` *before* it evaluates `config`. It collects the full tree of imported modules first so it knows all declared `options` and all `config` definitions before computing the fixed point.
 
-```text
-imports tree ──▶ collect all options & config definitions ──▶ merge per option type ──▶ final `config`
-```
+![NixOS module evaluation pipeline: imports tree to collecting options and definitions to type merging to final config](../../images/diagram-nixos-module-eval-pipeline.svg)
 
 Because `imports` are resolved before `config` exists, any attempt to make `imports` depend on `config` creates an infinite recursion:
 

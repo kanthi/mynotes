@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 526" role="img" aria-label="Binary cache lookup sequence: Client queries priority-30 cache, gets 404, falls back to cache.nixos.org priority 40, verifies Ed25519 signature, and downloads compressed NAR" color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="900" height="526" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="888" height="514" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">Binary Cache Substituter Lookup Sequence</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Priority-ordered narinfo queries, Ed25519 verification, and NAR streaming</text>
+  <g>
+    <rect x="45.0" y="74" width="190" height="54" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="140.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">Client</text>
+    <text x="140.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">nix build</text>
+  </g>
+  <line x1="140" y1="128" x2="140" y2="466" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="355.0" y="74" width="190" height="54" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="450.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#6d28d9">Team Cache</text>
+    <text x="450.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">Priority 30</text>
+  </g>
+  <line x1="450" y1="128" x2="450" y2="466" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="665.0" y="74" width="190" height="54" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="760.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#166534">cache.nixos.org</text>
+    <text x="760.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">Priority 40</text>
+  </g>
+  <line x1="760" y1="128" x2="760" y2="466" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <path d="M 143 164 H 447" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="226.1" y="147" width="137.8" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="295.0" y="158" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#1d4ed8">GET /&lt;hash&gt;.narinfo</text>
+  <path d="M 447 206 H 143" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-rose)"/>
+  <rect x="244.7" y="189" width="100.6" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="295.0" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#991b1b">404 Not Found</text>
+  <path d="M 143 248 H 757" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="381.1" y="231" width="137.8" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="450.0" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#1d4ed8">GET /&lt;hash&gt;.narinfo</text>
+  <path d="M 757 290 H 143" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="371.8" y="273" width="156.4" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="450.0" y="284" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#166534">200 OK (Sig + NAR URL)</text>
+  <path d="M 140 324 H 176 V 342 H 144" fill="none" stroke="#ca8a04" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <text x="184" y="337" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#0f172a">Verify Sig (trusted-public-keys)</text>
+  <path d="M 143 374 H 757" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="359.4" y="357" width="181.2" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="450.0" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#0f766e">GET /nar/&lt;narhash&gt;.nar.zst</text>
+  <path d="M 140 408 H 176 V 426 H 144" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <text x="184" y="421" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#0f172a">Hash-verify &amp; unpack -&gt; /nix/store</text>
+  <rect x="24" y="486" width="852" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="450.0" y="503" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Lower priority numbers are queried first; invalid signatures reject the substitute before unpacking.</text>
+</svg>

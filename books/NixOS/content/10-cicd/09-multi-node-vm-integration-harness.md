@@ -6,21 +6,7 @@ title: Automated Multi-Node NixOS VM Integration Test Harness
 
 Unit tests and `nix eval` cannot catch a firewall rule that drops WireGuard UDP packets, a `systemd` unit that attempts to bind an encrypted mesh IP before `wg0` finishes configuring, or a TLS certificate missing a Subject Alternative Name (SAN). Booting your real NixOS modules inside `pkgs.testers.runNixOSTest` solves this by instantiating a multi-node virtualized stack in CI—complete with **API**, **NATS + PostgreSQL**, and **client** VMs—and failing the build automatically on any connectivity, TLS, or failover regression.
 
-```text
-┌───────────────────┐       HTTPS (TLS)        ┌───────────────────┐
-│   client node     │ ───────────────────────▶ │     api node      │
-│  192.168.1.30     │                          │   10.77.0.11/24   │
-└───────────────────┘                          └─────────┬─────────┘
-                                                         │ WireGuard wg0 (UDP 51820)
-                                                         │ + TLS (NATS / Postgres)
-                                                         ▼
-                                               ┌───────────────────┐
-                                               │     data node     │
-                                               │ NATS JetStream +  │
-                                               │   PostgreSQL 17   │
-                                               │   10.77.0.20/24   │
-                                               └───────────────────┘
-```
+![Multi-node NixOS VM integration test harness: client node calls api node over HTTPS TLS, api node talks to data node with NATS JetStream and PostgreSQL 17 over WireGuard wg0](../../images/diagram-nixos-vm-integration-harness.svg)
 
 ## Generating Deterministic Offline Test PKI and WireGuard Keys
 

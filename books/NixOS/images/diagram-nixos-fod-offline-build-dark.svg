@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 228" role="img" aria-label="Two-phase language package build: source and lockfile fetched in fixed-output derivation (network allowed, hash checked) to vendor cache, then offline sandboxed buildPhase produces final binary" color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="860" height="228" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="848" height="216" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="430.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Two-Phase Sandboxed Language Build (FOD)</text>
+  <text x="430.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Separating network dependency fetching from reproducible offline compilation</text>
+  <g class="pulse">
+    <rect x="32" y="86" width="172" height="86" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="118.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60a5fa">source + lockfile</text>
+    <text x="118.0" y="134.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">Cargo.lock / go.sum</text>
+    <text x="118.0" y="149.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">package-lock.json</text>
+  </g>
+  <path d="M 204 129.0 H 238" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="195.0" y="60.0" width="54" height="20" rx="10" fill="#0d1117" stroke="#eab308" stroke-width="1.2"/>
+  <text x="222.0" y="73.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#fbbf24">fetch</text>
+  <g>
+    <rect x="240" y="86" width="172" height="86" rx="8" fill="#271f0e" stroke="#eab308" stroke-width="1.6"/>
+    <text x="326.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#fbbf24">FOD (hash-checked)</text>
+    <text x="326.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#fde047">network allowed</text>
+    <text x="326.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#fde047">outputHash verified</text>
+  </g>
+  <path d="M 412 129.0 H 446" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="401.0" y="60.0" width="58" height="20" rx="10" fill="#0d1117" stroke="#8b5cf6" stroke-width="1.2"/>
+  <text x="430.0" y="73.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#a78bfa">vendor</text>
+  <g>
+    <rect x="448" y="86" width="172" height="86" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="534.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#a78bfa">/nix/store vendor</text>
+    <text x="534.0" y="134.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">immutable deps</text>
+    <text x="534.0" y="149.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">or wheels cache</text>
+  </g>
+  <path d="M 620 129.0 H 654" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="605.5" y="60.0" width="65" height="20" rx="10" fill="#0d1117" stroke="#22c55e" stroke-width="1.2"/>
+  <text x="638.0" y="73.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#4ade80">offline</text>
+  <g class="pulse-delay">
+    <rect x="656" y="86" width="172" height="86" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="742.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#4ade80">buildPhase</text>
+    <text x="742.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#86efac">sandboxed, no net</text>
+    <text x="742.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#86efac">-&gt; final binary</text>
+  </g>
+  <rect x="24" y="188" width="812" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="430.0" y="205" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Lockfile changes only invalidate the FOD hash; the actual compilation stays strictly offline and reproducible.</text>
+</svg>

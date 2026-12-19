@@ -77,18 +77,7 @@ ls -lh result-netboot/
 
 Standard TFTP transfers blocks synchronously and takes minutes—or times out completely—on a 400+ MB NixOS `initrd`. The production pattern uses TFTP only to chainload **iPXE** (`ipxe.efi` for UEFI, `undionly.kpxe` for legacy BIOS), then fetches `bzImage` and `initrd` over **HTTP** at line rate:
 
-```text
-Bare-Metal Node                    Provisioning Server (NixOS)
-      │                                     │
-      ├── 1. DHCP Discover ────────────────▶│ dnsmasq (DHCP + TFTP)
-      │◀─ 2. Offer IP + ipxe.efi ───────────│
-      ├── 3. TFTP fetch ipxe.efi ──────────▶│
-      │                                     │
-      ├── 4. DHCP (iPXE User-Class) ───────▶│ dnsmasq returns http://.../netboot.ipxe
-      ├── 5. HTTP GET bzImage + initrd ────▶│ Caddy / Nginx (:80)
-      │◀─ 6. Stream 400 MB squashfs ────────│
-      └── 7. Boot live NixOS in RAM
-```
+![PXE and iPXE netboot provisioning flow: DHCP discover, offer ipxe.efi, TFTP fetch, second DHCP returning netboot.ipxe, HTTP fetch bzImage and initrd, stream squashfs, boot live NixOS in RAM](../../images/diagram-nixos-pxe-netboot-flow.svg)
 
 Configure `dnsmasq` and `caddy` on the provisioning host:
 

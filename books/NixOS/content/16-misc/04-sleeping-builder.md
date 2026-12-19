@@ -15,17 +15,7 @@ A reliable sleeping builder requires four coordinated mechanisms:
 3. **Sleep Inhibition**: While `nix-daemon` or an SSH build session is active, the builder holds a `systemd-logind` sleep inhibitor so idle timeouts never suspend the host mid-derivation.
 4. **Idle Suspend**: Once all `nix-daemon` worker processes exit and a grace period elapses, the builder suspends cleanly.
 
-```text
-Client (Workstation / CI)                  Builder (Sleeping Host)
-─────────────────────────                  ───────────────────────
-1. nix-wake-build
-   ├─ send WoL magic packet ─────────────► NIC wakes host from S3
-   └─ poll port 22 until ready ──────────► sshd + nix-daemon up
-2. nix build --builders "ssh-ng://..." ──► nix-daemon spawns workers
-                                           Inhibitor blocks suspend
-3. Build finishes, SSH closes ───────────► Grace timer (e.g. 10 min)
-                                           No active workers -> suspend
-```
+![Sleeping NixOS builder sequence: Wake-on-LAN wakes host from S3, polls SSH, runs nix build via ssh-ng with suspend inhibitor, and suspends after grace timer](../../images/diagram-nixos-sleeping-builder.svg)
 
 ## Step 1: Configuring the NixOS Builder Host
 

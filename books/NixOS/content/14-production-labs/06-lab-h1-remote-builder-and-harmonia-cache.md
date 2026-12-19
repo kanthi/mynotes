@@ -13,14 +13,7 @@ In this lab topology, a dedicated x86_64 NixOS host (`builder-01`) serves two ro
 1. **Cross-architecture remote builder**: Accepts derivations over `ssh-ng://` from laptops and CI runners, executing native `x86_64-linux` builds and QEMU `binfmt_misc` emulated `aarch64-linux` builds.
 2. **Signed binary cache**: Runs `harmonia` behind Caddy (or Nginx) with automatic TLS, serving every store path in `builder-01`'s `/nix/store` as signed `.narinfo` and `.nar.zst` responses.
 
-```text
-┌──────────────┐   ssh-ng://nixbuild    ┌──────────────────────────────────┐
-│ Workstation  │ ─────────────────────▶ │ builder-01 (NixOS)               │
-│ or CI Runner │                        │  ├─ nix-daemon (x86_64 + aarch64)│
-│              │ ◀───────────────────── │  ├─ /nix/store (signed on fly)   │
-└──────────────┘   HTTPS (Harmonia)     │  └─ Harmonia :5000 ◀── Caddy :443│
-                                        └──────────────────────────────────┘
-```
+![Remote builder and Harmonia cache architecture: Workstation or CI sends builds over ssh-ng to builder-01 and pulls signed closures over HTTPS](../../images/diagram-nixos-remote-builder-harmonia.svg)
 
 ## Generating Binary Cache Signing Keys
 

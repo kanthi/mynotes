@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 484" role="img" aria-label="deploy-rs magic rollback sequence: copy closure, start watchdog timer, activate profile, confirm lock file on SSH success, or automatic rollback to previous profile on failure/timeout" color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="780" height="484" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="768" height="472" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="390.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Magic Rollback Sequence (deploy-rs)</text>
+  <text x="390.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Protecting remote hosts from firewall or SSH lockouts during activation</text>
+  <g>
+    <rect x="35.0" y="74" width="210" height="54" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="140.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60a5fa">Deployer (CI/Laptop)</text>
+    <text x="140.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">deploy-rs</text>
+  </g>
+  <line x1="140" y1="128" x2="140" y2="424" stroke="#30363d" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="535.0" y="74" width="210" height="54" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="640.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#a78bfa">Target Edge VM</text>
+    <text x="640.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">confirmTimeout = 30s</text>
+  </g>
+  <line x1="640" y1="128" x2="640" y2="424" stroke="#30363d" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <path d="M 143 164 H 637" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="321.1" y="147" width="137.8" height="15" rx="4" fill="#0d1117" opacity="0.9"/>
+  <text x="390.0" y="158" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#60a5fa">1. nix copy closure</text>
+  <path d="M 143 206 H 637" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="280.8" y="189" width="218.4" height="15" rx="4" fill="#0d1117" opacity="0.9"/>
+  <text x="390.0" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#fbbf24">2. Start rollback watchdog timer</text>
+  <path d="M 143 248 H 637" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="308.7" y="231" width="162.6" height="15" rx="4" fill="#0d1117" opacity="0.9"/>
+  <text x="390.0" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#a78bfa">3. Activate new profile</text>
+  <path d="M 143 290 H 637" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="283.9" y="273" width="212.2" height="15" rx="4" fill="#0d1117" opacity="0.9"/>
+  <text x="390.0" y="284" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#4ade80">4a. [SSH OK] Write confirm file</text>
+  <path d="M 640 324 H 676 V 342 H 644" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <text x="684" y="337" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#e6edf3">Cancel watchdog; deploy succeeds</text>
+  <path d="M 640 366 H 676 V 384 H 644" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <text x="684" y="379" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" fill="#e6edf3">4b. [Timeout/Fail] Auto-revert prev</text>
+  <rect x="24" y="444" width="732" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="390.0" y="461" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">If a bad firewall rule severs SSH, the target watchdog automatically restores the previous working profile.</text>
+</svg>

@@ -17,21 +17,7 @@ When you call `lib.evalModules { modules = [ ... ]; specialArgs = { ... }; }`, t
 3. **Definition collection and priority merging**: All `config` blocks are gathered, `mkIf` / `mkMerge` / `mkOverride` wrappers are unwrapped into a flat list of `{ file, value }` definitions per option, and definitions are filtered by priority.
 4. **Type checking and fixpoint resolution**: Each option's type (`type.merge loc defs`) validates and combines the surviving definitions into the final `config` attribute set, which is fed back as the `config` argument to every module function via `lib.fix`.
 
-```text
-modules + specialArgs
-        │
-        ▼
-[1. Expand imports] ◄── CANNOT depend on `config` or `_module.args`
-        │
-        ▼
-[2. Collect options] ──► Option tree (mkOption + lib.types)
-        │
-        ▼
-[3. Unwrap mkIf / mkMerge / mkOverride] ──► Filtered definitions
-        │
-        ▼
-[4. type.merge & lib.fix] ──► Final `config` (fed back to module functions)
-```
+![Four phases of NixOS module system evaluation: expand imports, collect options, unwrap mkIf/mkMerge/mkOverride, and merge with lib.fix into final config](../../images/diagram-nixos-module-system-phases.svg)
 
 > [!IMPORTANT]
 > Phase 1 (`imports`) runs **before** the fixed point over `config` exists. Any expression inside `imports = [ ... ];` that touches `config`, `pkgs`, or `_module.args` forces the fixed point before the module list is even known, immediately triggering `infinite recursion encountered`.

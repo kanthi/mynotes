@@ -6,9 +6,7 @@ title: 'Project 6: Distro ISO and themes'
 
 A custom NixOS installer ISO combines the standard `installation-cd` module with three visual layers: **early console** (`console.*`), **boot splash** (`boot.plymouth`), and **graphical greeter** (`greetd` + `regreet`, or `sddm` / `gdm`). Because NixOS builds ISO-9660 images deterministically inside a sandbox, every theme asset, font, and initrd DRM driver must be declared explicitly.
 
-```text
-UEFI / BIOS ──▶ systemd-boot / GRUB ──▶ initrd (KMS + Plymouth) ──▶ greetd / regreet ──▶ live desktop
-```
+![Branded NixOS boot chain: UEFI/BIOS to systemd-boot/GRUB to initrd with KMS and Plymouth to greetd/regreet to live desktop session](../../images/diagram-nixos-boot-splash-chain.svg)
 
 ---
 

@@ -21,11 +21,7 @@ During `nixos-rebuild switch` or `nixos-rebuild test`, `switch-to-configuration`
 
 When switching generations, `switch-to-configuration` compares the generated unit files in the old and new `/etc/systemd/system` trees:
 
-```text
-old generation units ──┐
-                       ├──▶ unit file diff + X-*-Triggers ──▶ ordered stop / reload / restart / start
-new generation units ──┘
-```
+![NixOS activation comparing old and new systemd generation units and X-*-Triggers to run ordered stop, reload, restart, and start transitions](../../images/diagram-nixos-activation-unit-diff.svg)
 
 NixOS controls the transition behavior per service with three boolean unit options and two trigger lists:
 

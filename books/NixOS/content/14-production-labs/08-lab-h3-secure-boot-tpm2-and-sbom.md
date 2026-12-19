@@ -10,18 +10,7 @@ Full-disk encryption alone does not prevent an attacker with brief physical acce
 
 Standard NixOS `systemd-boot` writes unsigned kernels, initrds, and boot loader binaries to the EFI System Partition (ESP). **Lanzaboote** replaces `systemd-boot`'s installer with a Rust-based boot builder that packages the kernel, initrd, and kernel command line into signed Unified Kernel Images (UKIs) or signed EFI stubs using your own `sbctl` PKI keys.
 
-```text
-UEFI Firmware (PK/KEK/db)
-   │ verifies signature
-   ▼
-systemd-bootx64.efi (signed by db key)
-   │ verifies signature
-   ▼
-nixos-generation-N.efi (UKI: kernel + initrd + cmdline, signed by db key)
-   │ measures PCRs (0, 2, 7, 11)
-   ▼
-TPM2 Unseals LUKS2 Key ──▶ Mounts Root Filesystem
-```
+![Secure Boot and TPM2 measured boot chain: UEFI firmware verifies systemd-bootx64.efi, which verifies signed UKI nixos-generation-N.efi, measures PCRs 0, 2, 7, 11, and TPM2 unseals LUKS2 root key](../../images/diagram-nixos-secure-boot-tpm2.svg)
 
 ### Step 1: Generate Secure Boot Keys
 

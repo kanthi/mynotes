@@ -6,11 +6,7 @@ title: 'Project 3: Language package derivation'
 
 Language ecosystems manage their own dependency graphs (`go.mod` / `go.sum`, `pyproject.toml` / lockfiles), which conflict with Nix's network-isolated build sandbox. Language builders solve this by splitting dependency fetching into a **Fixed-Output Derivation (FOD)**—where network access is permitted solely to produce a content-addressed output matching an expected cryptographic hash—and then running the actual compiler or wheel builder offline against that vendored store path.
 
-```text
-source + lockfile ──▶ FOD (network allowed, hash-checked) ──▶ vendor/wheels in /nix/store
-                                                                      │
-final binary / venv ◀── offline buildPhase (sandboxed, no network) ◀──┘
-```
+![Two-phase language package build: source and lockfile fetched in fixed-output derivation to vendor cache, then offline sandboxed buildPhase produces final binary](../../images/diagram-nixos-fod-offline-build.svg)
 
 This project provides two complete, runnable tracks: **Track A** packages a Go CLI with `buildGoModule`, and **Track B** packages a Python CLI with `buildPythonApplication`. Both expose clean flake outputs (`packages.<system>.default`, `apps.<system>.default`, and `checks.<system>.*`) targeting `nixos-26.05`.
 

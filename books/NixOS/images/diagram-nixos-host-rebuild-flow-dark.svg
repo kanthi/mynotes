@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 410" role="img" aria-label="NixOS host rebuild flow from flake.nix through module evaluation to nixos-system output and boot, /etc, sw, and systemd activation" color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="860" height="410" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="848" height="398" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="430.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Anatomy of a NixOS Host Rebuild</text>
+  <text x="430.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">From pinned flake inputs to synchronized boot, /etc, packages, and services</text>
+  <g class="pulse">
+    <rect x="230" y="70" width="400" height="50" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="430.0" y="91.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60a5fa">flake.nix + flake.lock</text>
+    <text x="430.0" y="108.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">pinned inputs &amp; host definitions</text>
+  </g>
+  <path d="M 430 120 V 154" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="343.0" y="127.0" width="174" height="20" rx="10" fill="#0d1117" stroke="#8b5cf6" stroke-width="1.2"/>
+  <text x="430.0" y="140.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#a78bfa">nixpkgs.lib.nixosSystem</text>
+  <g>
+    <rect x="160" y="156" width="540" height="56" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="430.0" y="180.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#a78bfa">Module Evaluation</text>
+    <text x="430.0" y="197.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c4b5fd">configuration.nix + hardware-configuration.nix + custom modules</text>
+  </g>
+  <path d="M 430 212 V 248" fill="none" stroke="#14b8a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="295.5" y="220.0" width="269" height="20" rx="10" fill="#0d1117" stroke="#14b8a6" stroke-width="1.2"/>
+  <text x="430.0" y="233.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#2dd4bf">nixos-rebuild switch --flake .#&lt;host&gt;</text>
+  <g>
+    <rect x="160" y="250" width="540" height="34" rx="8" fill="#0f2424" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="430.0" y="271.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" fill="#2dd4bf">/nix/store/&lt;hash&gt;-nixos-system-&lt;host&gt;-&lt;version&gt;/</text>
+  </g>
+  <g>
+    <rect x="28" y="304" width="190" height="56" rx="8" fill="#271f0e" stroke="#eab308" stroke-width="1.6"/>
+    <text x="123.0" y="328.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#fbbf24">kernel / initrd</text>
+    <text x="123.0" y="345.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">-&gt; /boot (systemd-boot)</text>
+  </g>
+  <g>
+    <rect x="232" y="304" width="190" height="56" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="327.0" y="328.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60a5fa">etc/</text>
+    <text x="327.0" y="345.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">-&gt; /etc symlinks</text>
+  </g>
+  <g>
+    <rect x="436" y="304" width="190" height="56" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="531.0" y="328.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#4ade80">sw/</text>
+    <text x="531.0" y="345.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">-&gt; /run/current-system/sw</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="640" y="304" width="190" height="56" rx="8" fill="#2a1215" stroke="#ef4444" stroke-width="1.6"/>
+    <text x="735.0" y="328.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#fb7185">systemd/</text>
+    <text x="735.0" y="345.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">units reloaded/restarted</text>
+  </g>
+  <path d="M 260 284 L 123 302" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-amber)"/>
+  <path d="M 370 284 L 327 302" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-blue)"/>
+  <path d="M 490 284 L 531 302" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-green)"/>
+  <path d="M 600 284 L 735 302" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-rose)"/>
+  <rect x="24" y="370" width="812" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="430.0" y="387" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">All boot artifacts, /etc files, system packages, and systemd units descend from one generation closure.</text>
+</svg>

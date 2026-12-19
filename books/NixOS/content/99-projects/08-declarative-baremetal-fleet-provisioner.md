@@ -6,11 +6,7 @@ title: '08. Project: Declarative Bare-Metal Fleet Provisioner'
 
 Provisioning bare-metal servers manually with USB sticks does not scale across racks or homelab nodes. Combining **iPXE netboot**, **disko** (declarative GPT/LUKS/ZFS/Btrfs partitioning), and **nixos-anywhere** (kexec-based remote installation) turns bare-metal provisioning into a single reproducible command driven directly from your fleet flake.
 
-```text
-Bare-metal host ──▶ iPXE / Rescue Linux ──▶ nixos-anywhere (kexec + disko) ──▶ nixos-install
-                                                                                    │
-Day-2 updates (colmena / deploy-rs) ◀────────── reboot into declarative NixOS ◀─────┘
-```
+![Bare-metal provisioning flow: iPXE/rescue Linux to nixos-anywhere (kexec + disko) to nixos-install to Day-2 updates via colmena or deploy-rs](../../images/diagram-nixos-baremetal-provision-flow.svg)
 
 ---
 

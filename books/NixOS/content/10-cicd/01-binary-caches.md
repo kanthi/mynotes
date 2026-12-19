@@ -16,17 +16,7 @@ Every store path `/nix/store/<hash>-<name>` can be exported into two components:
 
 When Nix evaluates a derivation and needs `/nix/store/<hash>-<name>`, it queries configured `substituters` in priority order:
 
-```text
-Client                    Binary Cache (Priority 30)          cache.nixos.org (Priority 40)
-  │                                  │                                   │
-  ├── GET /<hash>.narinfo ──────────►│                                   │
-  │◄─ 404 Not Found ─────────────────┤                                   │
-  ├── GET /<hash>.narinfo ──────────────────────────────────────────────►│
-  │◄─ 200 OK (Sig + NAR URL) ────────────────────────────────────────────┤
-  ├── Verify Sig against trusted-public-keys                             │
-  ├── GET /nar/<narhash>.nar.zst ───────────────────────────────────────►│
-  └── Unpack into /nix/store                                             │
-```
+![Binary cache lookup sequence: Client queries priority-30 cache, falls back to cache.nixos.org priority 40, verifies Ed25519 signature, and downloads compressed NAR](../../images/diagram-nixos-binary-cache-lookup.svg)
 
 > [!IMPORTANT]
 > Nix verifies signatures **before** unpacking a NAR into `/nix/store`. A cache listed in `substituters` is ignored unless at least one of its `Sig:` headers matches a key in `trusted-public-keys` (or the derivation is content-addressed with a matching hash).

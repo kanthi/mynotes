@@ -6,9 +6,7 @@ title: 'Project 4: Overlay pin and patch'
 
 Forking all of `nixpkgs` to change one compiler flag, apply an upstream bugfix patch, or pin a single package version creates unnecessary maintenance overhead and cache misses. Nix **overlays** let you intercept the `nixpkgs` fixed-point attribute set and replace, wrap, or patch individual derivations while inheriting the rest of the package graph unchanged.
 
-```text
-nixpkgs base (prev) ──▶ overlay 1 (final: prev: ...) ──▶ overlay 2 ──▶ final pkgs
-```
+![Nix overlay composition chain: nixpkgs base (prev) through overlay 1 and overlay 2 producing final pkgs set](../../images/diagram-nixos-overlay-chain.svg)
 
 ---
 

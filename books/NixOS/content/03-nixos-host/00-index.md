@@ -8,21 +8,7 @@ NixOS turns the entire operating system—kernel, initrd, filesystems, bootloade
 
 ## Architecture of a NixOS host
 
-```text
-flake.nix + flake.lock
-        │
-        ▼  nixpkgs.lib.nixosSystem { modules = [ ... ]; }
-┌──────────────────────────────────────────────────────────┐
-│ Module evaluation (configuration.nix + hardware + custom) │
-└───────┬──────────────────────────────────────────────────┘
-        │
-        ▼  nixos-rebuild switch --flake .#<host>
-/nix/store/<hash>-nixos-system-<host>-<version>/
-  ├── kernel / initrd  ──►  /boot (systemd-boot / GRUB / Limine)
-  ├── etc/             ──►  /etc  (managed symlinks)
-  ├── sw/              ──►  /run/current-system/sw (systemPackages)
-  └── systemd/         ──►  systemd units reloaded/restarted
-```
+![NixOS host rebuild flow from flake.nix through module evaluation to nixos-system output and boot, /etc, sw, and systemd activation](../../images/diagram-nixos-host-rebuild-flow.svg)
 
 Because `/nix/var/nix/profiles/system` records every successful `switch` or `boot`, recovering from a broken network rule, bad kernel parameter, or misconfigured service requires rebooting into the previous generation or running `nixos-rebuild switch --rollback`.
 

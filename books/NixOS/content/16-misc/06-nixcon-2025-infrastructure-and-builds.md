@@ -71,13 +71,7 @@ Configure a NixOS build farm client with explicit `supportedFeatures` and `speed
 
 A binary cache stores two object types: `.narinfo` metadata files (containing the store path, NAR hash, compression type, references, and Ed25519 signature) and compressed `.nar` archives.
 
-```text
-Client (nix build)
-   │
-   ├─► GET /<hash>.narinfo ──► Verify Ed25519 signature (trusted-public-keys)
-   │
-   └─► GET /nar/<narhash>.nar.zst ──► Stream, decompress, hash-verify into /nix/store
-```
+![Nix binary cache verification flow: client fetches .narinfo and verifies Ed25519 signature, then streams .nar.zst and hash-verifies into /nix/store](../../images/diagram-nixos-narinfo-verify-flow.svg)
 
 Three cache architectures dominate 2025–2026 deployments:
 

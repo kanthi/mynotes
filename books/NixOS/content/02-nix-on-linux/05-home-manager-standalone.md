@@ -12,21 +12,7 @@ On NixOS, Home Manager can run as a NixOS module tied to `nixos-rebuild`. On Fed
 
 When you run `home-manager switch`, the following pipeline executes:
 
-```text
-~/.config/home-manager/flake.nix + home.nix
-        │
-        ▼  nix build
-/nix/store/<hash>-home-manager-generation/
-  ├── activate               (idempotent activation script)
-  ├── home-files/            (symlink tree for $HOME dotfiles)
-  └── home-path/             (merged bin/, share/, lib/ of home.packages)
-        │
-        ▼  activate
-~/.local/state/nix/profiles/home-manager  ──►  symlinked to new generation
-~/.local/state/home-manager/gcroots/      ──►  GC root updated
-$HOME/*                                   ──►  dotfiles & ~/.nix-profile linked
-systemd --user                            ──►  reloaded & units restarted
-```
+![Standalone Home Manager build and activation flow creating profile symlink, GC root, $HOME dotfiles, and reloading systemd user units](../../images/diagram-nixos-home-manager-standalone.svg)
 
 Every switch creates a new GC root in `~/.local/state/nix/profiles/home-manager`, meaning previous user environments remain intact in `/nix/store` until you explicitly expire and garbage-collect them (see [Store, profiles, and GC](03-store-profiles-and-gc.md)).
 

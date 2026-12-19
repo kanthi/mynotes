@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 526" role="img" aria-label="PXE iPXE netboot provisioning sequence: DHCP discover, offer ipxe.efi, TFTP fetch, second DHCP returning netboot.ipxe URL, HTTP fetch bzImage and initrd, stream squashfs, boot live NixOS in RAM" color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="780" height="526" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="768" height="514" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="390.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">PXE / iPXE Netboot Provisioning Flow</text>
+  <text x="390.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Booting bare-metal nodes straight into a live NixOS installer in RAM</text>
+  <g>
+    <rect x="35.0" y="74" width="210" height="54" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="140.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">Bare-Metal Node</text>
+    <text x="140.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">UEFI / iPXE</text>
+  </g>
+  <line x1="140" y1="128" x2="140" y2="466" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="535.0" y="74" width="210" height="54" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="640.0" y="97.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#166534">Provisioning Server</text>
+    <text x="640.0" y="114.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#0f172a">dnsmasq + Caddy</text>
+  </g>
+  <line x1="640" y1="128" x2="640" y2="466" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <path d="M 143 164 H 637" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="330.4" y="147" width="119.2" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="158" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#1d4ed8">1. DHCP Discover</text>
+  <path d="M 637 206 H 143" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="311.8" y="189" width="156.4" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="200" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#166534">2. Offer IP + ipxe.efi</text>
+  <path d="M 143 248 H 637" fill="none" stroke="#ca8a04" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="311.8" y="231" width="156.4" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#a16207">3. TFTP fetch ipxe.efi</text>
+  <path d="M 143 290 H 637" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="302.5" y="273" width="175.0" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="284" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#1d4ed8">4. DHCP (iPXE User-Class)</text>
+  <path d="M 637 332 H 143" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="277.7" y="315" width="224.6" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="326" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#166534">   Return http://.../netboot.ipxe</text>
+  <path d="M 143 374 H 637" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="293.2" y="357" width="193.6" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#6d28d9">5. HTTP GET bzImage + initrd</text>
+  <path d="M 637 416 H 143" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-teal)"/>
+  <rect x="277.7" y="399" width="224.6" height="15" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="390.0" y="410" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#0f766e">6. Stream squashfs -&gt; 7. Boot RAM</text>
+  <rect x="24" y="486" width="732" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="390.0" y="503" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Only the tiny iPXE binary uses TFTP; kernel, initrd, and squashfs stream rapidly over HTTP.</text>
+</svg>

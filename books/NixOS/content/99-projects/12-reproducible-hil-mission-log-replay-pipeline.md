@@ -8,17 +8,7 @@ Autonomous robotics, subsea vehicles, and hardware-in-the-loop (HIL) test rigs g
 
 This project builds a complete **HIL telemetry and deterministic replay pipeline** inside a single Nix flake: a **C++20 sensor simulator** (`hil-sim`) emits length-delimited **Protobuf** telemetry logs, a **Python ETL pipeline** (`mission-etl`) validates and converts those logs into Zstd-compressed **Apache Parquet** and **DuckDB**, and a **Rust replay CLI** (`mission-replay`) deterministically reproduces fault windows locally and in `nix flake check`.
 
-```text
-hil-sim (C++20 + seeded PRNG + Protobuf)
-   │
-   ▼ mission_042.binpb (length-delimited MissionFrame stream)
-mission-etl (Python + PyArrow + DuckDB)
-   ├──▶ missions/mission_042/frames.parquet (Zstd columnar archive)
-   └──▶ missions.duckdb (SQL anomaly views: IMU spikes, seq gaps)
-          │
-          ▼ slice window / .binpb
-mission-replay (Rust + prost + sha2) ──▶ bit-for-bit state hash verification
-```
+![Reproducible HIL mission log replay pipeline from C++20 hil-sim to Python/PyArrow/DuckDB ETL to Parquet and DuckDB outputs to Rust bit-for-bit SHA-256 replay verification](../../images/diagram-nixos-hil-replay-pipeline.svg)
 
 ---
 

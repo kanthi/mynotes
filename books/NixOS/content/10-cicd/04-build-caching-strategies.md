@@ -115,18 +115,7 @@ jq '.nodes | keys | map(select(startswith("nixpkgs")))' flake.lock
 
 Design your caching topology as three tiers ordered by latency and trust:
 
-```text
-Tier 1: Local / Runner Store (0 ms)
-  └── Persistent NixOS runner or GitHub Magic Nix Cache (ephemeral, fast)
-        │ miss
-        ▼
-Tier 2: Team Binary Cache — Attic / Harmonia / S3 (5–30 ms)
-  └── Organization-signed closures, custom packages, crane deps, NixOS toplevels
-        │ miss
-        ▼
-Tier 3: Upstream Cache — cache.nixos.org (20–100 ms)
-  └── Standard nixpkgs derivations and base toolchains
-```
+![Three-tier Nix build cache hierarchy: local runner store, team binary cache, upstream cache.nixos.org, falling back to local source build](../../images/diagram-nixos-cache-tiers.svg)
 
 Configure `substituters` in priority order so local/team caches are queried before `cache.nixos.org` only when they are faster, or let `cache.nixos.org` serve standard packages while your team cache serves custom derivations (default `Priority: 40` on both, or `Priority: 30` on an on-LAN Harmonia instance).
 

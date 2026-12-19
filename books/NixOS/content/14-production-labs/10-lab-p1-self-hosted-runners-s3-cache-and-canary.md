@@ -114,23 +114,7 @@ On every managed host in the fleet, add the S3/CDN endpoint as a substituter:
 
 Combining the self-hosted runner, S3 cache, and `deploy-rs` produces an automated canary rollout pipeline on every merge to `main`:
 
-```text
-Push to main
-   │
-   ▼
-[Job 1: build-and-cache]
-   ├─ nix-eval-jobs + nix build all group closures
-   └─ nix copy --to s3://fleet-nix-cache
-   │
-   ▼
-[Job 2: deploy-canary]
-   ├─ deploy-rs .#edge-canary-01 (Magic Rollback enabled)
-   └─ Post-deploy health & SLO probe (HTTP / Prometheus)
-   │
-   ▼
-[Job 3: deploy-production] (runs only if Job 2 passes)
-   └─ Rolling deploy-rs across prod-stateless, then prod-stateful
-```
+![Three-job CI deployment pipeline: build-and-cache to S3, deploy-canary with magic rollback and SLO probe, and rolling deploy-production](../../images/diagram-nixos-ci-canary-jobs.svg)
 
 ```yaml
 # .github/workflows/fleet-rollout.yml

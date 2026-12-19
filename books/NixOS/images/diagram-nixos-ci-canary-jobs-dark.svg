@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 506" role="img" aria-label="Three-job CI deployment pipeline: push to main triggers build-and-cache to S3, then deploy-canary with magic rollback and SLO probe, then rolling deploy-production" color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.0s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="760" height="506" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="748" height="494" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="380.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">CI Build, Canary &amp; Rolling Production Pipeline</text>
+  <text x="380.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Gating fleet rollouts on S3 binary cache and automated canary probes</text>
+  <g class="pulse">
+    <rect x="90" y="74" width="580" height="64" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="380.0" y="102.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#60a5fa">Push to main</text>
+    <text x="380.0" y="119.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#93c5fd">Git webhook triggers pipeline</text>
+  </g>
+  <path d="M 380.0 138 V 176" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="353.0" y="148.0" width="54" height="20" rx="10" fill="#0d1117" stroke="#8b5cf6" stroke-width="1.2"/>
+  <text x="380.0" y="161.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#a78bfa">Job 1</text>
+  <g>
+    <rect x="90" y="178" width="580" height="64" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="380.0" y="198.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#a78bfa">build-and-cache</text>
+    <text x="380.0" y="215.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">nix-eval-jobs + build group closures</text>
+    <text x="380.0" y="230.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">nix copy --to s3://fleet-nix-cache</text>
+  </g>
+  <path d="M 380.0 242 V 280" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="353.0" y="252.0" width="54" height="20" rx="10" fill="#0d1117" stroke="#eab308" stroke-width="1.2"/>
+  <text x="380.0" y="265.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#fbbf24">Job 2</text>
+  <g>
+    <rect x="90" y="282" width="580" height="64" rx="8" fill="#271f0e" stroke="#eab308" stroke-width="1.6"/>
+    <text x="380.0" y="302.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#fbbf24">deploy-canary</text>
+    <text x="380.0" y="319.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">deploy-rs .#edge-canary-01 (Magic Rollback)</text>
+    <text x="380.0" y="334.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">post-deploy HTTP &amp; Prometheus SLO probe</text>
+  </g>
+  <path d="M 380.0 346 V 384" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="300.0" y="356.0" width="160" height="20" rx="10" fill="#0d1117" stroke="#22c55e" stroke-width="1.2"/>
+  <text x="380.0" y="369.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#4ade80">Job 2 passes -&gt; Job 3</text>
+  <g class="pulse-delay">
+    <rect x="90" y="386" width="580" height="64" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="380.0" y="414.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#4ade80">deploy-production</text>
+    <text x="380.0" y="431.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e6edf3">rolling deploy-rs: prod-stateless -&gt; prod-stateful</text>
+  </g>
+  <rect x="24" y="466" width="712" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="380.0" y="483" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Production jobs run strictly after canary health and SLO assertions pass.</text>
+</svg>

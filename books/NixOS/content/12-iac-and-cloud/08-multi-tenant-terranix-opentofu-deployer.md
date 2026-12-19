@@ -6,16 +6,7 @@ title: Single-File Multi-Tenant NixOS with Terranix and OpenTofu
 
 Provisioning isolated customer or regional environments ("sites") across Google Cloud Platform (GCP) quickly drifts when cloud networking lives in hand-edited HCL directories, DNS zones live in web consoles, and monitoring dashboards are clicked together manually. Combining **Terranix**, **OpenTofu**, and **NixOS** turns every tenant environment into a **single declarative Nix file** that simultaneously drives GCP infrastructure, a WireGuard mesh, DNSSEC-signed BIND zones, and a complete VictoriaMetrics + VictoriaLogs + Grafana observability plane strictly as code.
 
-```text
-sites/acme-eu.nix (single source of truth)
-   │
-   ├──▶ terranix ──▶ config.tf.json ──▶ OpenTofu (GCP VPC, firewall, VMs, GCS state)
-   │
-   └──▶ nixosConfigurations.acme-eu-{obs,edge-01}
-           ├── WireGuard mesh (systemd-networkd, MTU 1380)
-           ├── Authoritative BIND DNSSEC (internal site zone)
-           └── VictoriaMetrics + VictoriaLogs + Vector + Grafana (all as code)
-```
+![Single-file multi-tenant NixOS architecture: sites/acme-eu.nix feeds both terranix/OpenTofu for GCP infrastructure and nixosConfigurations for WireGuard, BIND DNSSEC, and VictoriaMetrics/VictoriaLogs](../../images/diagram-nixos-terranix-single-tenant.svg)
 
 ## Single-File Site Schema and Module Evaluation
 

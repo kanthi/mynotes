@@ -12,11 +12,7 @@ Every entry in `/nix/store` follows a strict naming format:
 
 ![Anatomy of a Nix store path showing store prefix, nixbase32 input hash, package name, and version](../../images/nix-store-path-anatomy.svg)
 
-```text
-/nix/store/6h8y7b5n1k9x3m2p4q8r7v0w1z3c5d6f-ripgrep-14.1.1
-└────┬────┘ └──────────────┬───────────────┘ └──────┬──────┘
-store dir         32-char nixbase32 hash       name + version
-```
+![Anatomy of a Nix store path showing store directory, 32-char nixbase32 hash, and package name and version](../../images/diagram-nixos-store-path-anatomy.svg)
 
 - **Store directory (`/nix/store`):** Owned by `root` (or `nix-daemon`), mounted read-only to unprivileged users. Files inside have permissions `0444` or `0555` and timestamps set to the Unix epoch (`1970-01-01 00:00:01 UTC`).
 - **32-character `nixbase32` hash:** A truncated 160-bit SHA-256 digest encoded in a custom 32-character alphabet (`0-9a-df-np-sv-z`) that omits `e`, `o`, `u`, and `t` to reduce visual ambiguity and accidental offensive words.
