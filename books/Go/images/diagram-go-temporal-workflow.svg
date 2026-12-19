@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 818 282" role="img" aria-label="Temporal durable execution: starter triggers workflow on Temporal server event history log, Go workers poll task queue and replay workflow deterministically while activities run side effects with retries" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="818" height="282" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="806" height="270" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="409.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">Durable Workflow Execution (Temporal)</text>
+  <text x="409.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Surviving crashes and restarts via deterministic event-history replay</text>
+  <g class="pulse">
+    <rect x="32" y="86" width="166" height="84" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="115.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#1d4ed8">Starter / API</text>
+    <text x="115.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#1e40af">StartWorkflow</text>
+    <text x="115.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#1e40af">with WorkflowID</text>
+  </g>
+  <path d="M 198 128.0 H 226" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="185.5" y="60.0" width="55" height="20" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+  <text x="213.0" y="73.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#6d28d9">append</text>
+  <g>
+    <rect x="228" y="86" width="166" height="84" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="311.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#6d28d9">Temporal Server</text>
+    <text x="311.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#5b21b6">durable event</text>
+    <text x="311.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#5b21b6">history log</text>
+  </g>
+  <path d="M 394 128.0 H 422" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="368.5" y="60.0" width="81" height="20" rx="10" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+  <text x="409.0" y="73.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#0f766e">task queue</text>
+  <g>
+    <rect x="424" y="86" width="166" height="84" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+    <text x="507.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#0f766e">Workflow Worker</text>
+    <text x="507.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#115e59">deterministic Go</text>
+    <text x="507.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#115e59">replays history</text>
+  </g>
+  <path d="M 590 128.0 H 618" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="571.0" y="60.0" width="68" height="20" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.2"/>
+  <text x="605.0" y="73.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#166534">schedule</text>
+  <g class="pulse-delay">
+    <rect x="620" y="86" width="166" height="84" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="703.0" y="117.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#166534">Activity Worker</text>
+    <text x="703.0" y="134.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#14532d">I/O side effects</text>
+    <text x="703.0" y="149.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#14532d">retries &amp; timeouts</text>
+  </g>
+  <path d="M 703.0 170 V 206 H 311.0 V 173" fill="none" stroke="#ca8a04" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-amber)"/>
+  <rect x="427.5" y="196.0" width="159" height="20" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="1.2"/>
+  <text x="507.0" y="209.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#a16207">record activity result</text>
+  <rect x="24" y="242" width="770" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="409.0" y="259" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#334155">Keep workflow code strictly deterministic; place all HTTP calls, DB writes, and clocks inside Activities.</text>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-label="TLS 1.3 1-RTT handshake between Go client and server: ClientHello with key_share, ServerHello with EncryptedExtensions and CertificateVerify, Finished, and encrypted application data" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="780" height="428" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="768" height="416" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="390.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">TLS 1.3 Handshake (1-RTT)</text>
+  <text x="390.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Forward-secret key exchange and server authentication in a single round trip</text>
+  <g>
+    <rect x="40.0" y="74" width="200" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="140.0" y="96.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#1d4ed8">Go Client</text>
+    <text x="140.0" y="113.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#0f172a">crypto/tls</text>
+  </g>
+  <line x1="140" y1="126" x2="140" y2="368" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="540.0" y="74" width="200" height="52" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="640.0" y="96.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#166534">Go Server</text>
+    <text x="640.0" y="113.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#0f172a">tls.Listen</text>
+  </g>
+  <line x1="640" y1="126" x2="640" y2="368" stroke="#cbd5e1" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <path d="M 143 160 H 637" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="287.0" y="143" width="206.0" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="390.0" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#1d4ed8">ClientHello + key_share + ALPN</text>
+  <path d="M 637 200 H 143" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="308.7" y="183" width="162.6" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="390.0" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#166534">ServerHello + key_share</text>
+  <path d="M 637 240 H 143" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-purple)"/>
+  <rect x="293.2" y="223" width="193.6" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="390.0" y="234" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#6d28d9">{Cert, CertVerify, Finished}</text>
+  <path d="M 143 280 H 637" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="290.1" y="263" width="199.8" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="390.0" y="274" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#0f766e">{Finished} + App Data (1-RTT)</text>
+  <path d="M 637 320 H 143" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="318.0" y="303" width="144.0" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="390.0" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#166534">{Encrypted App Data}</text>
+  <rect x="24" y="388" width="732" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="390.0" y="405" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#334155">crypto/tls enables TLS 1.3 by default with AEAD ciphers and perfect forward secrecy.</text>
+</svg>

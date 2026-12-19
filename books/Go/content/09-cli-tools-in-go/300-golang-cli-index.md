@@ -87,20 +87,7 @@ Day 10     319–321     textkit, httpdbg, portability
 
 ## Mental model: a CLI is a function
 
-```text
-  argv + env + stdin + files
-           │
-           ▼
-     ┌───────────┐
-     │   parse   │  flags / subcommand / config
-     └─────┬─────┘
-           ▼
-     ┌───────────┐
-     │    run    │  pure-ish domain work (testable)
-     └─────┬─────┘
-           ▼
-     stdout (data) · stderr (diagnostics) · exit code
-```
+![Go CLI anatomy: argv, env, stdin, and files parsed into config, routed to subcommands, producing stdout data, stderr errors, and exit codes](../../images/diagram-go-cli-anatomy.svg)
 
 Keep **`run(args, stdin, stdout, stderr) error`** (or a small `App` struct) so tests do not need `os.Exit` or global `flag.CommandLine`.
 

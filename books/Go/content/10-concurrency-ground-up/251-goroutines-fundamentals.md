@@ -244,12 +244,7 @@ The empty word is a sentinel, not data. Do not use it once real input can be emp
 
 Split "pull the next word" from "count vowels". Two channels, two goroutines, and the outer function only fills the map:
 
-```text
-┌────────────┐   pending    ┌────────────┐   counted    ┌───────────┐
-│ next()     │ ───────────► │ count      │ ───────────► │ fill map  │
-│ reader     │   string     │ worker     │   pair       │ caller    │
-└────────────┘              └────────────┘              └───────────┘
-```
+![sync.WaitGroup lifecycle: pending Add(1), counted while goroutines run, Done decrements to zero, Wait unblocks](../../images/diagram-go-waitgroup-lifecycle.svg)
 
 ```go
 func tallySplit(next func() string) map[string]int {

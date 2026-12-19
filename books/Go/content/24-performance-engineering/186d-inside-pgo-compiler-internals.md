@@ -8,22 +8,7 @@ title: 'Inside PGO: Devirtualization, Inlining Budgets, and Loop Alignment'
 
 Profile-Guided Optimization (PGO) improves application performance without changing source code. Instead of rewriting compute kernels in vector assembly or restructuring logic, you record a CPU profile of your application under representative production load and provide it to the compiler during compilation (`go build -pgo=...`). The compiler uses execution frequencies to invest extra optimization effort on the code paths that actually consume runtime CPU cycles.
 
-```text
- ┌────────────────────────────────────────────────────────────────────────┐
- │                           PGO Mental Model                             │
- │                                                                        │
- │   Production Workload  ──►  CPU Profile (pprof)                        │
- │                                    │                                   │
- │                                    ▼                                   │
- │   go build -pgo=...    ──►  Trim to Call Graph Edges (cached)          │
- │                                    │                                   │
- │                     ┌──────────────┼──────────────┐                    │
- │                     ▼              ▼              ▼                    │
- │               Optimization 1  Optimization 2  Optimization 3           │
- │               Guarded         Hot Inlining    Loop Alignment           │
- │               Devirtualize    (2000 budget)   (PCALIGNMAX on x86)      │
- └────────────────────────────────────────────────────────────────────────┘
-```
+![Go Profile-Guided Optimization loop: build binary, collect production CPU pprof profile, commit default.pgo, rebuild with devirtualization and tuned inlining](../../images/diagram-go-pgo-pipeline.svg)
 
 > **Source & Scope:** This chapter synthesizes compiler internals from the Go compiler source code (`cmd/compile`, `cmd/internal/pgo`, `cmd/go`) as analyzed in [*Inside PGO*](https://internals-for-interns.com/posts/go-compiler-pgo/) (Jesús Espino / *Internals for Interns*, covering Go **1.27.3** on `amd64`). All code examples, edge models, and disassembly references reflect the production `gc` toolchain.
 

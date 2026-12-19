@@ -100,13 +100,7 @@ Always keep **`go test -race`** (or `go run -race`) in the loop for shared-memor
 
 ### Channel as data + synchronization
 
-```text
-┌─────────────┐         ┌─────────────┐
-│ goroutine A │  ch     │ goroutine B │
-│   recv      │◄────────│   send      │
-└─────────────┘         └─────────────┘
-        unbuffered send blocks until recv (rendezvous)
-```
+![Go channel hand-off: sender goroutine sends value through channel to receiver goroutine](../../images/diagram-go-channel-handoff.svg)
 
 ### Cancel vs done
 

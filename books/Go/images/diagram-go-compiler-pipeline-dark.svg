@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 224" role="img" aria-label="Go compiler pipeline from .go source through parsing, typechecking, unified IR, SSA optimization passes, machine code generation, and linking" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="830" height="224" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="818" height="212" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="415.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Go Compiler Pipeline</text>
+  <text x="415.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">How cmd/compile lowers Go source into optimized native machine code</text>
+  <g class="pulse">
+    <rect x="32" y="86" width="134" height="82" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="99.0" y="116.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#60a5fa">Parse &amp; AST</text>
+    <text x="99.0" y="133.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">.go source</text>
+    <text x="99.0" y="148.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">lexer + parser</text>
+  </g>
+  <path d="M 166 127.0 H 188" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <g>
+    <rect x="190" y="86" width="134" height="82" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="257.0" y="116.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#a78bfa">Typecheck</text>
+    <text x="257.0" y="133.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">types, generics</text>
+    <text x="257.0" y="148.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">escape analysis</text>
+  </g>
+  <path d="M 324 127.0 H 346" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <g>
+    <rect x="348" y="86" width="134" height="82" rx="8" fill="#271f0e" stroke="#eab308" stroke-width="1.6"/>
+    <text x="415.0" y="116.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#fbbf24">Unified IR</text>
+    <text x="415.0" y="133.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fde047">inlining, devirt</text>
+    <text x="415.0" y="148.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fde047">AST lowering</text>
+  </g>
+  <path d="M 482 127.0 H 504" fill="none" stroke="#14b8a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <g>
+    <rect x="506" y="86" width="134" height="82" rx="8" fill="#0f2424" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="573.0" y="116.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#2dd4bf">SSA Passes</text>
+    <text x="573.0" y="133.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#5eead4">CSE, BCE, dead</text>
+    <text x="573.0" y="148.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#5eead4">code, regalloc</text>
+  </g>
+  <path d="M 640 127.0 H 662" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <g class="pulse-delay">
+    <rect x="664" y="86" width="134" height="82" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="731.0" y="116.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#4ade80">Codegen &amp; Link</text>
+    <text x="731.0" y="133.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">native asm +</text>
+    <text x="731.0" y="148.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">cmd/link binary</text>
+  </g>
+  <rect x="24" y="184" width="782" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="415.0" y="201" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c9d1d9">Inspect decisions with go build -gcflags=&#x27;-m&#x27; (inlining/escape) and GOSSAFUNC=fn for SSA HTML dumps.</text>
+</svg>

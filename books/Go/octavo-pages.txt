@@ -305,6 +305,7 @@ content/22-security-hardening/178-goleash-package-policy.html	GoLeash: Package-L
 content/22-security-hardening/179-runtime-secret-zeroization.html	runtime/secret Zeroization
 content/22-security-hardening/179b-ca-distrust-rebuild-your-binaries.html	When a CA Is Distrusted: Go 1.27.3's x509 Denylist and Rebuilding Binaries
 content/22-security-hardening/180-workload-identity-spiffe-oidc.html	Zero-Trust Workload Identity: SPIFFE/SPIRE and OIDC/PKCE
+content/22-security-hardening/181-go-1-27-5-security-rebuild.html	Go 1.27.5 and 1.26.12: Proxy Pooling, Parser Limits, and Rebuilding
 content/23-performance-tooling/01-pprof-trace.html	Advanced Profiling (pprof/trace)
 content/23-performance-tooling/02-modern-toolkit.html	The Modern Toolkit
 content/23-performance-tooling/03-static-analysis.html	Static Analysis and Security

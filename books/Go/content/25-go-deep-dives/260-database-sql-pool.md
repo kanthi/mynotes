@@ -10,17 +10,7 @@ title: database/sql Pool and Context
 
 ## Diagram: pool
 
-```text
-  db.QueryContext
-       │
-       v
-  sql.DB pool
-     ├── idle conn
-     └── open new (≤ MaxOpen)
-       │
-       v
-  Rows / Tx  ──Close/Commit──► return to pool
-```
+![database/sql connection pool flow: QueryContext acquires idle conn or opens new one up to MaxOpenConns, blocks on connRequests FIFO if full, runs query, and returns conn on rows.Close()](../../images/diagram-go-sql-pool-flow.svg)
 
 ## Essential settings
 

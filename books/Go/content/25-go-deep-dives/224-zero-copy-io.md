@@ -13,16 +13,7 @@ Popular writeups (widely shared among systems Go engineers) stress: TLS and some
 
 ## Diagram: Copy fast path
 
-```text
-  io.Copy(dst, src)
-       │
-       ├── dst has ReadFrom? ──yes──► optimized path
-       │
-       ├── src has WriteTo?  ──yes──► optimized path
-       │
-       └── else ──► buffered copy loop
-  TLS / custom wrappers often force the slow path
-```
+![io.Copy dispatch priority: checks src.WriteTo, then dst.ReadFrom (enabling sendfile/splice), and finally falls back to 32 KiB buffered Read/Write loop](../../images/diagram-go-io-copy-fastpaths.svg)
 
 ## Copy Dispatch
 

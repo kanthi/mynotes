@@ -55,9 +55,7 @@ v, err, _ := g.Do(key, func() (any, error) {
 
 ## Cache-aside
 
-```text
-get cache → miss → load DB → set cache → return
-```
+![Cache-aside pattern: read cache, on miss load from database, populate cache with TTL, and return response](../../images/diagram-go-cache-aside-flow.svg)
 
 Write path: update DB then **delete** cache key (or short TTL).
 

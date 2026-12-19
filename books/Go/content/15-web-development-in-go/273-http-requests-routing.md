@@ -140,10 +140,7 @@ func withRecover(next http.Handler) http.Handler {
 
 Order matters: recover outermost so panics in logging still convert to 500s.
 
-```text
-  request → recover → log → auth → mux → handler
-  response ◄──────────────────────────────────
-```
+![Go net/http middleware chain: request passes through recover, log, auth, ServeMux, and handler, returning response back through wrappers](../../images/diagram-go-http-middleware-chain.svg)
 
 ## Query parameters and headers
 

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 771 228" role="img" aria-label="Go toolchain pipeline: go.mod and .go source compiled by go build into a static single binary" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="771" height="228" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="759" height="216" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="385.5" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Go Toolchain Pipeline</text>
+  <text x="385.5" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">From Go source and module graph to a self-contained executable binary</text>
+  <g class="pulse">
+    <rect x="32" y="86" width="205" height="86" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="134.5" y="118.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#60a5fa">Source Code</text>
+    <text x="134.5" y="135.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">*.go + go.mod</text>
+    <text x="134.5" y="150.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">go.sum checksums</text>
+  </g>
+  <path d="M 237 129.0 H 281" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="226.0" y="60.0" width="68" height="20" rx="10" fill="#0d1117" stroke="#8b5cf6" stroke-width="1.2"/>
+  <text x="260.0" y="73.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#a78bfa">go build</text>
+  <g>
+    <rect x="283" y="86" width="205" height="86" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="385.5" y="118.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#a78bfa">Go Compiler</text>
+    <text x="385.5" y="135.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">parse, typecheck</text>
+    <text x="385.5" y="150.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">SSA &amp; escape analysis</text>
+  </g>
+  <path d="M 488 129.0 H 532" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="484.0" y="60.0" width="54" height="20" rx="10" fill="#0d1117" stroke="#22c55e" stroke-width="1.2"/>
+  <text x="511.0" y="73.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#4ade80">link</text>
+  <g class="pulse-delay">
+    <rect x="534" y="86" width="205" height="86" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="636.5" y="118.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#4ade80">Static Binary</text>
+    <text x="636.5" y="135.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">runtime + GC + code</text>
+    <text x="636.5" y="150.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">no external VM</text>
+  </g>
+  <rect x="24" y="188" width="723" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="385.5" y="205" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c9d1d9">go run compiles to a temporary cache and executes; go test runs *_test.go files.</text>
+</svg>

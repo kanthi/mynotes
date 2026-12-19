@@ -8,14 +8,7 @@ Hand-rolled [Sagas and Process Managers](../29-event-driven-dev/20-sagas-and-pro
 
 ## How Durable Execution Works
 
-```text
-Starter / API  ──► Temporal Server (Event History Log)
-                         │
-                         ▼  (Task Queue poll)
-                   Go Worker Pool
-                     ├── Workflow fn  (deterministic replay, timers, signals)
-                     └── Activities   (HTTP/DB side effects, retries, heartbeats)
-```
+![Temporal durable execution: starter triggers workflow on Temporal server event history log, Go workers poll task queue and replay workflow deterministically while activities run side effects with retries](../../images/diagram-go-temporal-workflow.svg)
 
 - **Workflows** are deterministic Go functions whose execution history is persisted as an event log. If a worker crashes mid-workflow, another worker replays the history and resumes at the exact line where it left off.
 - **Activities** perform all non-deterministic side effects (HTTP calls, DB writes, emails) with automatic configurable retries and heartbeats.

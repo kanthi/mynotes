@@ -11,18 +11,7 @@ title: HTTP Transport and Connection Pool
 
 ## Diagram: Client stack
 
-```text
-  Client.Do(req)
-       │
-       v
-  Transport
-       ├── Dial (+ TLS)
-       ├── idle pool (per host)
-       └── HTTP/1.1 or HTTP/2 streams
-       │
-       v
-  resp.Body.Close() ──► return conn to pool
-```
+![net/http.Transport connection pool lookup: Client.Do checks idleConn pool, reuses warm TCP/TLS socket or dials new one, and returns conn after Body is drained and closed](../../images/diagram-go-http-transport-pool.svg)
 
 ## Client Stack
 

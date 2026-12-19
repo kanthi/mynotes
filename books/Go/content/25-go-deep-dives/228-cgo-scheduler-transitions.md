@@ -13,18 +13,7 @@ Go 1.26 runtime work simplified how processors track syscall/cgo blocking: **P n
 
 ## Diagram: cgo call path
 
-```text
-  Go code
-     │
-     v
-  runtime.cgocall
-     │
-     v
-  system stack → C function (may block M)
-     │
-     v
-  return to Go → reacquire P if needed
-```
+![cgo call scheduler transition: Go code calls runtime.cgocall, entersyscall detaches P, C executes on OS thread M, then exitsyscall re-acquires a P](../../images/diagram-go-cgo-transition.svg)
 
 ## Call Path (Conceptual)
 

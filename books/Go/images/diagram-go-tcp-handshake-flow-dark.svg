@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 428" role="img" aria-label="TCP three-way handshake and reliable sliding-window data transfer between sender and receiver" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="780" height="428" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="768" height="416" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="390.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">TCP Handshake &amp; Flow Control</text>
+  <text x="390.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Establishing sequence numbers and bounding in-flight bytes with rwnd</text>
+  <g>
+    <rect x="40.0" y="74" width="200" height="52" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="140.0" y="96.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#60a5fa">Client / Sender</text>
+    <text x="140.0" y="113.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">net.Dial</text>
+  </g>
+  <line x1="140" y1="126" x2="140" y2="368" stroke="#30363d" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <g>
+    <rect x="540.0" y="74" width="200" height="52" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="640.0" y="96.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#4ade80">Server / Receiver</text>
+    <text x="640.0" y="113.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.6" fill="#e6edf3">net.Listen</text>
+  </g>
+  <line x1="640" y1="126" x2="640" y2="368" stroke="#30363d" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <path d="M 143 160 H 637" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="339.7" y="143" width="100.6" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="390.0" y="154" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#60a5fa">SYN (seq = x)</text>
+  <path d="M 637 200 H 143" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-green)"/>
+  <rect x="293.2" y="183" width="193.6" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="390.0" y="194" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#4ade80">SYN-ACK (seq = y, ack = x+1)</text>
+  <path d="M 143 240 H 637" fill="none" stroke="#14b8a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="290.1" y="223" width="199.8" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="390.0" y="234" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#2dd4bf">ACK (ack = y+1) — ESTABLISHED</text>
+  <path d="M 143 280 H 637" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="283.9" y="263" width="212.2" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="390.0" y="274" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#a78bfa">DATA (bytes &lt;= min(cwnd, rwnd))</text>
+  <path d="M 637 320 H 143" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
+  <rect x="283.9" y="303" width="212.2" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="390.0" y="314" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#fbbf24">ACK (cumulative + updated rwnd)</text>
+  <rect x="24" y="388" width="732" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="390.0" y="405" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c9d1d9">TCP retransmits on timeout or duplicate ACKs; rwnd prevents a fast sender from overflowing the receiver buffer.</text>
+</svg>

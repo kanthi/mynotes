@@ -80,16 +80,7 @@ req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 
 Pattern:
 
-```text
-  request context (client gone)
-         │
-         ▼
-  timeout child (2s)
-         │
-    ┌────┴────┐
-    ▼         ▼
-  reviews   inventory
-```
+![HTTP request context cancellation propagating to database queries, outbound HTTP calls, and background helper goroutines](../../images/diagram-go-http-cancel-propagation.svg)
 
 If the browser disconnects, `r.Context()` cancels and well-behaved queries stop.
 

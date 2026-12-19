@@ -12,15 +12,7 @@ title: 'rows.Err(): The Error a rows.Next() Loop Hides'
 
 ## Mental model
 
-```text
- rows.Next() ──true──▶ Scan, use row ──┐
-     ▲                                  │
-     └──────────────────────────────────┘
-     │
-   false ──▶ why?   driver returned io.EOF       → rows.Err() == nil   (complete)
-                    driver returned anything else → rows.Err() != nil   (partial!)
-                    ctx cancelled / deadline      → rows.Err() == context error
-```
+![database/sql rows.Next loop ending on false requires checking rows.Err() to distinguish end-of-results from stream errors](../../images/diagram-go-sql-rows-err.svg)
 
 | Fact | Consequence |
 |------|-------------|

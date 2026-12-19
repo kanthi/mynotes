@@ -79,11 +79,7 @@ stream2, _ := session.Open() // Opens virtual stream 2 over the same TCP conn
 
 In standard network transfers, reading data from disk and writing it to a socket involves **four context switches and four memory copies**:
 
-```
-[ Disk ] ──(DMA)──► [ Kernel Page Cache ] ──(CPU Copy)──► [ User Buffer ]
-                                                                 │
-[ NIC ] ◄──(DMA)─── [ Kernel Socket Buffer ] ◄──(CPU Copy)───────┘
-```
+![Comparison of traditional read/write copying through user space versus zero-copy sendfile/splice directly between kernel page cache and socket buffer](../../images/diagram-go-zero-copy-sendfile.svg)
 
 ### 1. Zero-Copy with `sendfile` and `splice`
 

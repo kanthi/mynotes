@@ -168,11 +168,7 @@ Why nil?
 
 ## Fan-out / fan-in pipeline sketch
 
-```text
-  producer ──chan──► stage ──chan──► consumer
-       │                               │
-       └── cancel closed early ──► select exits (no leak)
-```
+![Go concurrency pipeline with producer, stage, and consumer connected by channels and ctx.Done() cancellation](../../images/diagram-go-pipeline-cancel.svg)
 
 Each stage: `func(in <-chan T) <-chan U` starting its own goroutine, closing out on exit, accepting cancel when needed.
 

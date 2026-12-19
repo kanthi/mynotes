@@ -39,22 +39,7 @@ TLS sits cleanly between the transport layer (TCP) and the application layer:
 
 TLS 1.3 modernized cryptography by reducing handshake latency from two round-trips (2-RTT in TLS 1.2) to a single round-trip (1-RTT):
 
-```
-Client                                                   Server
-  │                                                        │
-  │ ClientHello (Supported Cipher Suites + Key Share)      │
-  ├───────────────────────────────────────────────────────►│
-  │                                                        │
-  │ ServerHello (Selected Cipher Suite + Key Share)        │
-  │ {Server Certificate + Signature + Finished}            │
-  │◄───────────────────────────────────────────────────────┤
-  │                                                        │
-  │ {Finished}                                             │
-  ├───────────────────────────────────────────────────────►│
-  │                                                        │
-  │ [ Authenticated & Encrypted Application Data ]         │
-  │◄══════════════════════════════════════════════════════►│
-```
+![TLS 1.3 1-RTT handshake between Go client and server: ClientHello with key_share, ServerHello with CertificateVerify and Finished, and encrypted application data](../../images/diagram-go-tls13-handshake.svg)
 
 1. **ClientHello:** The client proposes supported TLS versions and cryptographic algorithms, generating and transmitting an ephemeral public key share (ECDHE).
 2. **ServerHello:** The server selects the cipher suite, responds with its own ephemeral public key share, and immediately begins encrypting subsequent handshake messages using the derived keys.

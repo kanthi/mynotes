@@ -11,12 +11,7 @@ The Go compiler turns packages into machine code through a pipeline: parse → t
 
 ## Diagram: Compiler pipeline
 
-```text
-  source → typecheck → IR → SSA → machine code → link
-                ▲                ▲
-                └── PGO profile ─┘  (hot edges)
-  -gcflags=-m  shows escape / inline decisions
-```
+![Go compiler pipeline from .go source through parsing, typechecking, unified IR, SSA optimization passes, machine code generation, and linking](../../images/diagram-go-compiler-pipeline.svg)
 
 ## Pipeline (Simplified)
 

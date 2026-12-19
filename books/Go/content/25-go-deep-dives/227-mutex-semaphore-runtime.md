@@ -11,15 +11,7 @@ title: Mutex and Semaphore Runtime
 
 ## Diagram: Lock fast/slow path
 
-```text
-  Lock attempt
-     │
-     ├── uncontended CAS ──► enter critical section
-     │
-     └── contended ──► park (semacquire)
-                           │
-  Unlock ──► wake one waiter ──► runnable
-```
+![sync.Mutex Lock path: fast atomic CAS succeeds immediately; contention enters lockSlow, spins briefly, parks on runtime semaqueue, and wakes in normal or starvation mode](../../images/diagram-go-mutex-fast-slow.svg)
 
 ## Fast Path / Slow Path
 

@@ -84,11 +84,7 @@ for range nCalls {
 
 Two parties wait for each other before continuing:
 
-```text
-G1 reaches point ──wait──┐
-                         ├── both proceed
-G2 reaches point ──wait──┘
-```
+![Two goroutines G1 and G2 meeting at an unbuffered channel rendezvous point before proceeding together](../../images/diagram-go-rendezvous-barrier.svg)
 
 ```go
 ready1 := make(chan struct{})

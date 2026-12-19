@@ -210,20 +210,7 @@ Only one store wins; others see `loaded=true`. That closes the check-then-act ho
 
 ## Diagram: three layers of “correct”
 
-```text
-  ┌─────────────────────────────────────────┐
-  │  Algorithm / invariants                 │  ← race conditions live here
-  │  (idempotent create, unique keys, CAS)  │
-  └─────────────────────────────────────────┘
-                    ▲
-  ┌─────────────────────────────────────────┐
-  │  Synchronization (mutex, chan, atomic)  │  ← kills data races
-  └─────────────────────────────────────────┘
-                    ▲
-  ┌─────────────────────────────────────────┐
-  │  Memory model / happens-before          │  ← -race reasons about this
-  └─────────────────────────────────────────┘
-```
+![Comparison between a data race (unsynchronized memory access caught by -race) and a race condition (ordering/logic bug even when mutex-protected)](../../images/diagram-go-race-vs-data-race.svg)
 
 ## Runnable lab: compare three versions
 

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 278" role="img" aria-label="Go net/http middleware chain: request passes through recover, log, auth, ServeMux, and handler, returning response back through wrappers" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.0s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay { animation: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+  </defs>
+  <rect width="830" height="278" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="818" height="266" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="415.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Go net/http Middleware Pipeline</text>
+  <text x="415.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Wrapping http.Handler values for cross-cutting concerns</text>
+  <g class="pulse">
+    <rect x="32" y="86" width="134" height="80" rx="8" fill="#2a1215" stroke="#ef4444" stroke-width="1.6"/>
+    <text x="99.0" y="115.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#fb7185">recover</text>
+    <text x="99.0" y="132.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fca5a5">catch panics</text>
+    <text x="99.0" y="147.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fca5a5">return 500</text>
+  </g>
+  <path d="M 166 126.0 H 188" fill="none" stroke="#eab308" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <g>
+    <rect x="190" y="86" width="134" height="80" rx="8" fill="#271f0e" stroke="#eab308" stroke-width="1.6"/>
+    <text x="257.0" y="115.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#fbbf24">log</text>
+    <text x="257.0" y="132.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fde047">method, path</text>
+    <text x="257.0" y="147.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#fde047">latency, status</text>
+  </g>
+  <path d="M 324 126.0 H 346" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <g>
+    <rect x="348" y="86" width="134" height="80" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="415.0" y="115.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#a78bfa">auth</text>
+    <text x="415.0" y="132.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">verify JWT</text>
+    <text x="415.0" y="147.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c4b5fd">set ctx user</text>
+  </g>
+  <path d="M 482 126.0 H 504" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <g>
+    <rect x="506" y="86" width="134" height="80" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="573.0" y="115.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#60a5fa">ServeMux</text>
+    <text x="573.0" y="132.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#93c5fd">Go 1.22+ method</text>
+    <text x="573.0" y="147.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#93c5fd">&amp; path patterns</text>
+  </g>
+  <path d="M 640 126.0 H 662" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <g class="pulse-delay">
+    <rect x="664" y="86" width="134" height="80" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="731.0" y="115.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.8" font-weight="700" fill="#4ade80">handler</text>
+    <text x="731.0" y="132.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">business logic</text>
+    <text x="731.0" y="147.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#86efac">write JSON</text>
+  </g>
+  <path d="M 731.0 166 V 202 H 99.0 V 169" fill="none" stroke="#14b8a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-teal)"/>
+  <rect x="293.5" y="192.0" width="243" height="20" rx="10" fill="#0d1117" stroke="#14b8a6" stroke-width="1.2"/>
+  <text x="415.0" y="205.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600" fill="#2dd4bf">response unwinds through middleware</text>
+  <rect x="24" y="238" width="782" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="415.0" y="255" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#c9d1d9">Each middleware calls next.ServeHTTP(w, r) to proceed or returns early to short-circuit the request.</text>
+</svg>

@@ -144,19 +144,7 @@ $ GOOS=linux GOARCH=arm GOARM=7 go build -o app-arm
 
 ## The Build Lifecycle
 
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│ Source Code │────▶│  Compiler   │────▶│   Binary    │
-│   (.go)     │     │             │     │ (executable)│
-└─────────────┘     └─────────────┘     └─────────────┘
-                           │
-                    ┌──────┴──────┐
-                    │             │
-              ┌─────▼────┐ ┌──────▼─────┐
-              │ go run   │ │  go build  │
-              │(temp bin)│ │(perm. bin) │
-              └──────────┘ └────────────┘
-```
+![Go toolchain pipeline: go.mod and .go source compiled by go build into a static single binary](../../images/diagram-go-toolchain-pipeline.svg)
 
 ## IDE and Editor Setup
 

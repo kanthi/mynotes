@@ -20,14 +20,7 @@ Events broadcast facts to zero or many interested consumers. When you want **one
 | **Can be rejected?** | Yes (validation, business invariant) | No—facts have already occurred |
 | **Topic prefix** | `commands.<CommandName>` | `events.<EventName>` |
 
-```text
-HTTP API ---> CommandBus.Send(RefundTicket) ---> Topic: commands.RefundTicket
-                                                        |
-                                                        v
-                                              [ RefundTicket Handler ]
-                                                 ├── Call payment gateway
-                                                 └── EventBus.Publish(TicketRefunded)
-```
+![CQRS command flow: HTTP API sends command via CommandBus to command topic, CommandHandler validates business rules, persists state, and emits immutable domain event](../../images/diagram-go-cqrs-command-flow.svg)
 
 ## Wiring a CommandBus and CommandProcessor
 

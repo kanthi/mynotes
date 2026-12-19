@@ -23,21 +23,7 @@ TCP delivers reliability over an unreliable IP substrate through four core mecha
 4. **Checksums:**
    Every TCP segment includes a 16-bit one's complement checksum covering the header and data, detecting bit flips introduced by faulty network equipment.
 
-```
-Sender                                              Receiver
-  │  Segment 1 [Seq 1..1000]                           │
-  ├───────────────────────────────────────────────────►│
-  │  Segment 2 [Seq 1001..2000] (Dropped in transit)   │
-  ├─── ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ✘│
-  │  Segment 3 [Seq 2001..3000]                        │
-  ├───────────────────────────────────────────────────►│
-  │  ACK 1001 (SACK 2001..3000)                        │
-  │◄───────────────────────────────────────────────────┤
-  │  Retransmit Segment 2 [Seq 1001..2000]             │
-  ├───────────────────────────────────────────────────►│
-  │  ACK 3001                                          │
-  │◄───────────────────────────────────────────────────┤
-```
+![TCP three-way handshake and reliable sliding-window data transfer between sender and receiver](../../images/diagram-go-tcp-handshake-flow.svg)
 
 ---
 

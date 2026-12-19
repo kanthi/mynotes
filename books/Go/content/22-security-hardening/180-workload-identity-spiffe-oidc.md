@@ -119,20 +119,7 @@ func CallerSPIFFEID(r *http.Request) (spiffeid.ID, bool) {
 
 When a Go CLI or desktop/web client authenticates a human user against an OIDC provider (Okta, Entra ID, Keycloak, Dex), it cannot keep a confidential `client_secret` safely. **PKCE (RFC 7636)** binds the authorization code to a one-time cryptographic secret (`code_verifier`) held only in the client's memory:
 
-```text
-CLI / App                               OIDC Provider
-   │ 1. verifier = random(32B)               │
-   │    challenge = base64url(sha256(ver))   │
-   │ 2. /authorize?code_challenge=...        │
-   ├────────────────────────────────────────►│
-   │ 3. user logs in -> returns ?code=...    │
-   │◄────────────────────────────────────────┤
-   │ 4. POST /token (code + code_verifier)   │
-   ├────────────────────────────────────────►│
-   │ 5. verifies sha256(verifier)==challenge │
-   │◄────────────────────────────────────────┤
-   │    returns id_token + access_token      │
-```
+![Workload identity OIDC exchange: CLI or app authenticates to OIDC provider, receives short-lived ID token, exchanges it with STS for temporary scoped credentials](../../images/diagram-go-oidc-workload-identity.svg)
 
 Generate the PKCE pair and state/nonce using `crypto/rand`, verify the OIDC ID token with `coreos/go-oidc/v3`, and bind the token check to `iss`, `aud`, `exp`, and `nonce`:
 

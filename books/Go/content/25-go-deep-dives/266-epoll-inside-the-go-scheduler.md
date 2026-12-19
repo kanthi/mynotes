@@ -10,18 +10,7 @@ Goroutines look like they "block on I/O", but a Go **P** rarely sits in a blocki
 
 ## Mental model
 
-```text
-  goroutine Read(socket)
-        │
-        ▼
-  runtime parks G, registers fd with netpoller
-        │
-        ▼
-  netpoller thread: epoll_wait / epoll_pwait
-        │
-        ▼
-  events → find Gs → put on P runqueues → GOMAXPROCS workers run them
-```
+![Go netpoller integrating epoll/kqueue with the scheduler: goroutine Read hits EAGAIN, registers fd in epoll, calls gopark off-CPU, background netpoll wakes ready fd, and goready pushes G back onto runq](../../images/diagram-go-netpoller-epoll.svg)
 
 | Piece | Role |
 |-------|------|
