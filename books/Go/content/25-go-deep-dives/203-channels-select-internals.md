@@ -11,33 +11,45 @@ Channels are not magic pipes — they are runtime objects (`hchan`) with a lock,
 Usage patterns: [Channel patterns](../11-concurrency-parallelism/41-channel-patterns.md).
 
 
-## Diagram: Channel park / wake
+## Under the Hood: `runtime.hchan` & Direct Stack Copy
 
-```text
-sequence (top → bottom):
-  actors: sender G, hchan, receiver G
-  sender G --> hchan  : chansend
-  hchan --> receiver G  : hand off / enqueue buf
-  hchan --> sender G  : return
-  sender G --> sender G  : gopark sendq
-  receiver G --> hchan  : chanrecv
-  hchan --> sender G  : goready
-  note: alt buffer space or waiting recv
-  note: else must wait
-```
+A Go channel is not a kernel pipe—it is a heap-allocated `runtime.hchan` struct guarded by a lightweight runtime mutex (`hchan.lock`), containing a circular ring buffer (`buf`) and two doubly-linked wait queues (`sendq` and `recvq`) of `sudog` nodes.
 
-## Channel Structure (Conceptual)
+![Go Channel Internals runtime.hchan](../../images/diagram-go-hchan-internals.svg)
 
-```text
-hchan
-  qcount      // elements in buffer
-  dataqsiz    // buffer capacity (0 = unbuffered)
-  buf         // circular queue
-  sendx/recvx // indices
-  recvq       // waiters for receive
-  sendq       // waiters for send
-  lock
-  closed
+When a sender arrives and a receiver is **already waiting** in `recvq` (which is always the case for unbuffered channels when a receiver arrives first), Go skips the ring buffer entirely and copies the value **directly from the sender's stack into the receiver's stack slot**, then calls `goready()` to mark the receiver runnable.
+
+### How `select` Avoids Deadlocks and Starvation
+
+When you write a `select` across multiple channels, `runtime.selectgo` does three things under the hood:
+1. **Randomizes poll order** (Fisher-Yates shuffle) so no ready case starves earlier/later cases.
+2. **Locks all involved `hchan`s in ascending pointer-address order** so two goroutines running `select` on `(chA, chB)` and `(chB, chA)` can never AB-BA deadlock.
+3. **Registers a `sudog` on every case** if none are ready, calls `gopark()`, and **dequeues all other `sudog`s** the instant one case wakes up.
+
+### Example: Non-Blocking Try-Send & Cancel Race
+
+```go
+package main
+
+import "fmt"
+
+func trySend(ch chan<- string, msg string) bool {
+	select {
+	case ch <- msg:
+		return true
+	default:
+		// Runtime checks ch.qcount == ch.dataqsiz and ch.recvq == nil
+		// without parking the goroutine.
+		return false
+	}
+}
+
+func main() {
+	ch := make(chan string, 1)
+	fmt.Println("first:", trySend(ch, "job-1"))  // true (buffered)
+	fmt.Println("second:", trySend(ch, "job-2")) // false (hits default)
+	fmt.Println("recv:", <-ch)
+}
 ```
 
 ### Unbuffered (`make(chan T)`)

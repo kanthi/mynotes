@@ -11,18 +11,50 @@ Go's memory model answers: **when is a write in goroutine A guaranteed visible t
 Reference: [Go Memory Model](https://go.dev/ref/mem) (normative).
 
 
-## Diagram: Happens-before edges
+## Under the Hood: Happens-Before vs. Store Buffers
 
-```text
-flow:
-  [B] --HB--> [C]
-  [C]
-       |
-       v
-  [D]
+Modern CPUs do not write directly to main RAM on every assignment; they buffer stores in per-core **store buffers** and reorder independent loads/stores. On top of that, the Go compiler hoists loop-invariant reads into registers. A **happens-before** edge is the contract that emits the memory barriers (`LOCK` / `DMB` / acquire-release) and compiler fences needed so Goroutine B sees Goroutine A's writes.
+
+![Go Memory Model happens-before vs data race](../../images/diagram-go-happens-before.svg)
+
+Without a happens-before edge, `ready == true` can be visible to Core 1 while `data` is still `0` in Core 0's store buffer—or Core 1's loop `for !ready {}` can be compiled into an infinite `if !ready { for {} }`.
+
+### Example: Lock-Free Config Publish with `atomic.Pointer`
+
+`atomic.Pointer[T]` gives you a clean happens-before edge (`Store` → `Load`) for read-heavy shared state without a mutex on the read path:
+
+```go
+package main
+
+import (
+	"fmt"
+	"sync"
+	"sync/atomic"
+)
+
+type Config struct {
+	MaxRetries int
+	Endpoint   string
+}
+
+func main() {
+	var cfg atomic.Pointer[Config]
+	cfg.Store(&Config{MaxRetries: 2, Endpoint: "https://v1.internal"})
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		// Happens-before edge: if Load observes the new pointer,
+		// all fields initialized before Store are guaranteed visible.
+		snap := cfg.Load()
+		fmt.Printf("worker sees retries=%d endpoint=%s\n", snap.MaxRetries, snap.Endpoint)
+	}()
+
+	cfg.Store(&Config{MaxRetries: 5, Endpoint: "https://v2.internal"})
+	wg.Wait()
+}
 ```
-
-Without an edge, concurrent write+read is a data race.
 
 ## Data Race Definition
 

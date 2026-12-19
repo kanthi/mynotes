@@ -6,68 +6,37 @@ title: Scheduler Deep Dive (GMP)
 
 ## Overview
 
-Go multiplexes millions of **goroutines (G)** onto fewer OS **threads (M)** using **logical processors (P)**. Understanding GMP turns vague advice ("don't spawn unbounded goroutines") into capacity math.
+If you spawn 100,000 OS threads, the kernel spends more time saving registers, flushing TLBs, and walking multi-megabyte thread stacks than running your code. Go avoids that by running its own user-space scheduler inside the binary: it multiplexes hundreds of thousands of **goroutines (G)** onto a small pool of OS **threads (M)** using **logical processors (P)**.
 
 > Diagram-rich companion series: [Internals for Interns — The Scheduler](https://internals-for-interns.com/posts/go-runtime-scheduler/).
 
 ![GMP overview](assets/gmp-overview.svg)
 
+| Entity | What it is | Key cost / limit |
+|---|---|---|
+| **G** (Goroutine) | User-space execution unit (stack + PC + state) | Starts at **2 KB** stack; grows/shrinks dynamically |
+| **M** (Machine) | OS thread managed by the kernel | Heavy (~1–8 MB kernel/OS stack + kernel context switch) |
+| **P** (Processor) | User-space scheduling context (`runq`, `mcache`, `runnext`) | Count = `GOMAXPROCS`; **only an M bound to a P** runs Go code |
 
-```text
-G  = goroutine (stack + state: runnable / running / waiting / dead)
-M  = OS thread that executes Go code
-P  = scheduling context (run queue, memory caches, limits) — count ≈ GOMAXPROCS
-```
+## Under the Hood: Multiplexing & Syscall Hand-Off
 
-Only an **M bound to a P** runs ordinary Go code. Syscalls may park the P or spin another M so other Gs keep running.
+When a goroutine runs, it executes on an OS thread **M** that holds a logical processor **P**. If that goroutine makes a blocking syscall (for example, a synchronous file read or cgo call), the OS parks **M** in the kernel. Rather than letting the other goroutines queued on **P** stall behind it, Go’s `sysmon` / hand-off mechanism detaches **P** from the blocked **M** and binds it to another idle (or newly spawned) **M** so the remaining queue keeps moving.
 
+![Go GMP M:N multiplexing and syscall hand-off](../../images/diagram-go-gmp-multiplexing.svg)
 
-## Diagram: GMP at a glance
+Meanwhile, goroutines waiting on channels, mutexes, timers, or network I/O (**netpoll**) sit off-CPU in wait queues—consuming **zero** OS threads until `goready()` pushes them back onto a **P**’s run queue.
 
-```text
-                    GOMAXPROCS ≈ number of Ps
-  ┌─────────────────────────────────────────────────────────┐
-  │  P0                    P1                    P2         │
-  │  runq [G G G]          runq [G G]            runq []    │
-  │  mcache …              mcache …              (idle)     │
-  └──────────┬─────────────────────┬────────────────────────┘
-             │ bound               │ bound
-             v                     v
-           M0 (OS thread)        M1 (OS thread)     M2 in syscall
-             │                     │                  │
-             v                     v                  │ P2 may be
-           G-run                 G-run                │ retaken for
-                                                      │ another M
-  Waiting Gs: chan / mutex / netpoll / timer ──park──► wait queues
-```
+## Lifecycle of a Goroutine (G)
 
-Only an **M bound to a P** runs ordinary Go code. Syscalls may free the P so other Gs keep running.
+Spawning a goroutine with `go f()` does not allocate a fresh OS thread or even always hit the heap allocator. Finished goroutines return their `g` struct and 2 KB stack to **P**’s free list so the next `go f()` can reuse them immediately.
 
-## Lifecycle of a G (creation → park → run)
+![Goroutine G lifecycle state machine](../../images/diagram-go-g-lifecycle.svg)
 
-```text
-                    ┌──────────────┐
-           recycle  │     Dead     │
-          ┌────────►│  (free list) │◄──────── goexit
-          │         └──────┬───────┘
-          │                │ go f / goready
-          │                v
-          │         ┌──────────────┐
-          │         │   Runnable   │◄──── wake / preempt
-          │         └──────┬───────┘
-          │                │ schedule (needs M+P)
-          │                v
-          │         ┌──────────────┐     entersyscall
-          │         │   Running    │──────────────────┐
-          │         └──────┬───────┘                  v
-          │    park        │                   ┌──────────────┐
-          │  (chan/mutex/  │                   │   Syscall    │
-          │   sleep/poll)  │                   └──────┬───────┘
-          │                v                          │
-          │         ┌──────────────┐    return /      │
-          │         │   Waiting    │    retake P      │
-          │         └──────────────┘◄─────────────────┘
-```
+1. **`go f()`**: Pulls a recycled `g` from `P`'s free list (or allocates one), sets it **Runnable**, and places it in `P`'s `runnext` slot or local run queue.
+2. **`schedule()`**: A bound `M+P` picks the next **Runnable** `G` and transitions it to **Running**.
+3. **`gopark()` / `goready()`**: Channel/mutex/netpoll waits park the `G` into **Waiting** (releasing `M+P` immediately); an unblocking event marks it **Runnable** again.
+4. **Syscall**: `entersyscall()` detaches `P` if the call blocks; `exitsyscall()` tries to reacquire a `P` or parks `G` as **Runnable** on the global queue.
+5. **`goexit()`**: Returns the `G` to **Dead** (free list) for reuse.
 
 ## Core Loop (Mental Model)
 

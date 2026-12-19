@@ -11,20 +11,48 @@ An interface value is **not** the concrete value alone. It is a small descriptor
 Usage: [Interfaces](../04-generics/26-interfaces.md).
 
 
-## Diagram: eface vs iface
+## Under the Hood: `eface` vs. `iface`
 
-```text
-regions: any / empty interface | non-empty interface
-flow:
-  [Conc]
-       |
-       v
-  [data pointer]
+On 64-bit platforms, every interface value is **16 bytes** (two machine words): a type/method descriptor pointer and a `data unsafe.Pointer`.
 
-  [itab: inter + _type + fun]
-       |
-       v
-  [Methods]
+![Go Interface Layout eface vs iface](../../images/diagram-go-eface-iface.svg)
+
+- **`eface` (`any` / `interface{}`):** Holds `_type *rtype` + `data`. No method table is needed.
+- **`iface` (non-empty interface like `io.Writer`):** Holds `tab *itab` + `data`. The `itab` caches the concrete method pointers (`fun[0..n]`) for that `(interface, concrete)` pair so dynamic dispatch is a single pointer dereference + indirect `CALL`.
+- **Boxing & Escape:** Assigning a non-pointer struct or integer to an interface may allocate a heap copy if the compiler cannot prove the interface never escapes (though small constants `0..255` and pointer-sized values have runtime fast paths).
+
+### Example: The Typed-Nil `error` Trap
+
+Because an interface is `nil` **only when both words are nil**, returning a typed `nil` pointer as `error` produces a non-nil `error`:
+
+```go
+package main
+
+import "fmt"
+
+type ValidationError struct{ Field string }
+
+func (e *ValidationError) Error() string { return "invalid: " + e.Field }
+
+func checkBroken(ok bool) error {
+	var err *ValidationError // nil pointer of concrete type *ValidationError
+	if !ok {
+		err = &ValidationError{Field: "email"}
+	}
+	return err // BUG: iface{tab: itab(error,*ValidationError), data: nil} != nil
+}
+
+func checkFixed(ok bool) error {
+	if !ok {
+		return &ValidationError{Field: "email"}
+	}
+	return nil // iface{tab: nil, data: nil} == nil
+}
+
+func main() {
+	fmt.Println("broken == nil?", checkBroken(true) == nil) // false!
+	fmt.Println("fixed  == nil?", checkFixed(true) == nil)  // true
+}
 ```
 
 ## Two Runtime Shapes

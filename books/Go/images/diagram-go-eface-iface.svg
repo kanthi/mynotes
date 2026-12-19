@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-label="Go runtime interface memory layout comparing 2-word eface and iface with itab method dispatch table">
+  <style>
+    .ptr-flow { stroke-dasharray: 6 4; animation: ptr-dash 1.4s linear infinite; }
+    @keyframes ptr-dash { to { stroke-dashoffset: -20; } }
+    @media (prefers-reduced-motion: reduce) { .ptr-flow { animation: none; } }
+  </style>
+  <defs>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="390" rx="12" fill="#ffffff"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#0f172a">Go Interface Layout: eface vs. iface (16 Bytes on 64-bit)</text>
+  <text x="480" y="52" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#475569">An interface is a two-word header: type metadata + data pointer. It is == nil only when BOTH words are nil.</text>
+
+  <!-- Left: eface -->
+  <rect x="24" y="72" width="430" height="292" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="239" y="96" text-anchor="middle" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#1d4ed8">eface (Empty Interface: any)</text>
+
+  <rect x="44" y="116" width="160" height="84" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="124" y="142" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#1d4ed8">_type *rtype</text>
+  <line x1="56" y1="158" x2="192" y2="158" stroke="#93c5fd" stroke-width="1"/>
+  <text x="124" y="180" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#1d4ed8">data unsafe.Pointer</text>
+
+  <line x1="204" y1="138" x2="262" y2="138" stroke="#2563eb" stroke-width="2" class="ptr-flow" marker-end="url(#arr-b)"/>
+  <line x1="204" y1="180" x2="262" y2="230" stroke="#2563eb" stroke-width="2" class="ptr-flow" marker-end="url(#arr-b)"/>
+
+  <rect x="268" y="114" width="166" height="62" rx="7" fill="#ffffff" stroke="#2563eb" stroke-width="1.3"/>
+  <text x="351" y="136" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#0f172a">rtype (User)</text>
+  <text x="351" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#475569">size, align, hash, kind</text>
+
+  <rect x="268" y="200" width="166" height="62" rx="7" fill="#ecfdf5" stroke="#15803d" stroke-width="1.3"/>
+  <text x="351" y="224" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#166534">Heap / Stack Value</text>
+  <text x="351" y="244" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="#15803d">User{ID: 7}</text>
+
+  <rect x="44" y="284" width="390" height="62" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="239" y="308" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#991b1b">Typed Nil Trap: var p *int = nil; var a any = p</text>
+  <text x="239" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#b91c1c">_type = *int (non-nil!), data = nil  ⇒  a != nil is TRUE</text>
+
+  <!-- Right: iface -->
+  <rect x="478" y="72" width="458" height="292" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="707" y="96" text-anchor="middle" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="#6d28d9">iface (Non-Empty Interface: io.Writer)</text>
+
+  <rect x="498" y="116" width="160" height="84" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="578" y="142" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#6d28d9">tab *itab</text>
+  <line x1="510" y1="158" x2="646" y2="158" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="578" y="180" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#6d28d9">data unsafe.Pointer</text>
+
+  <line x1="658" y1="138" x2="704" y2="138" stroke="#7c3aed" stroke-width="2" class="ptr-flow" marker-end="url(#arr-p)"/>
+  <line x1="658" y1="180" x2="704" y2="262" stroke="#7c3aed" stroke-width="2" class="ptr-flow" marker-end="url(#arr-p)"/>
+
+  <!-- itab -->
+  <rect x="710" y="114" width="208" height="108" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.4"/>
+  <text x="814" y="135" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#6d28d9">itab (Cached per pair)</text>
+  <text x="724" y="156" font-family="ui-monospace, monospace" font-size="11" fill="#0f172a">inter: *interfacetype</text>
+  <text x="724" y="174" font-family="ui-monospace, monospace" font-size="11" fill="#0f172a">_type: *rtype (*os.File)</text>
+  <text x="724" y="192" font-family="ui-monospace, monospace" font-size="11" fill="#0f172a">hash:  0x9a3f...</text>
+  <text x="724" y="210" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#15803d">fun[0]: (*os.File).Write</text>
+
+  <rect x="710" y="236" width="208" height="58" rx="7" fill="#ecfdf5" stroke="#15803d" stroke-width="1.3"/>
+  <text x="814" y="260" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="#166534">*os.File (Receiver)</text>
+  <text x="814" y="278" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" fill="#15803d">Passed as arg0 to fun[0]</text>
+
+  <text x="707" y="330" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#4c1d95">Dynamic dispatch = 1 pointer deref to itab.fun[i] + indirect CALL</text>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-label="Goroutine G lifecycle state machine: Dead or Free List to Runnable, Running, Waiting, Syscall, and back">
+  <style>
+    .flow-line {
+      stroke-dasharray: 6 5;
+      animation: flow 1.6s linear infinite;
+    }
+    .pulse-running {
+      animation: soft-pulse 2.2s ease-in-out infinite;
+    }
+    @keyframes flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes soft-pulse {
+      0%, 100% { stroke-width: 2.2; }
+      50% { stroke-width: 3.4; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-line, .pulse-running { animation: none; }
+    }
+  </style>
+  <defs>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80"/>
+    </marker>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="360" rx="12" fill="#0d1117"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#f0f6fc">Goroutine (G) Lifecycle State Machine</text>
+  <text x="480" y="52" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#8b949e">Goroutine structs and 2 KB stacks are recycled via P's free list instead of freed on every exit</text>
+
+  <!-- Dead / Free List -->
+  <rect x="40" y="138" width="160" height="74" rx="10" fill="#161b22" stroke="#6e7681" stroke-width="1.6"/>
+  <text x="120" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" fill="#e6edf3">Dead</text>
+  <text x="120" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#8b949e">Free list (recycled)</text>
+
+  <!-- Runnable -->
+  <rect x="290" y="138" width="160" height="74" rx="10" fill="#111d2e" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="370" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" fill="#60a5fa">Runnable</text>
+  <text x="370" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#93c5fd">In LRQ or GRQ</text>
+
+  <!-- Running -->
+  <rect x="545" y="138" width="165" height="74" rx="10" fill="#0d2318" stroke="#22c55e" stroke-width="2.2" class="pulse-running"/>
+  <text x="627" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" fill="#4ade80">Running</text>
+  <text x="627" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#86efac">Bound to M + P</text>
+
+  <!-- Syscall -->
+  <rect x="775" y="138" width="150" height="74" rx="10" fill="#231c0e" stroke="#d97706" stroke-width="1.6"/>
+  <text x="850" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" fill="#fbbf24">Syscall</text>
+  <text x="850" y="188" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#fcd34d">P may be retaken</text>
+
+  <!-- Waiting -->
+  <rect x="418" y="268" width="190" height="68" rx="10" fill="#1e132b" stroke="#a855f7" stroke-width="1.6"/>
+  <text x="513" y="296" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13.5" font-weight="700" fill="#c084fc">Waiting</text>
+  <text x="513" y="315" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#d8b4fe">chan / mutex / timer / netpoll</text>
+
+  <!-- Dead -> Runnable -->
+  <line x1="200" y1="175" x2="284" y2="175" stroke="#60a5fa" stroke-width="2" class="flow-line" marker-end="url(#arr-b)"/>
+  <text x="242" y="164" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="700" fill="#60a5fa">go f()</text>
+
+  <!-- Runnable -> Running -->
+  <line x1="450" y1="162" x2="539" y2="162" stroke="#4ade80" stroke-width="2" class="flow-line" marker-end="url(#arr-g)"/>
+  <text x="495" y="151" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="700" fill="#4ade80">schedule()</text>
+
+  <!-- Running -> Runnable -->
+  <line x1="545" y1="190" x2="456" y2="190" stroke="#60a5fa" stroke-width="1.8" class="flow-line" marker-end="url(#arr-b)"/>
+  <text x="500" y="207" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#93c5fd">preempt / Gosched</text>
+
+  <!-- Running -> Dead -->
+  <path d="M 627 138 L 627 92 L 120 92 L 120 132" fill="none" stroke="#94a3b8" stroke-width="1.8" class="flow-line" marker-end="url(#arr-s)"/>
+  <text x="374" y="84" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700" fill="#94a3b8">goexit() — return G to free list</text>
+
+  <!-- Running -> Syscall -->
+  <line x1="710" y1="162" x2="769" y2="162" stroke="#fbbf24" stroke-width="2" class="flow-line" marker-end="url(#arr-a)"/>
+  <text x="740" y="151" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="9.5" font-weight="700" fill="#fbbf24">enter</text>
+
+  <!-- Syscall -> Runnable -->
+  <path d="M 850 212 L 850 242 L 370 242 L 370 218" fill="none" stroke="#fbbf24" stroke-width="1.8" class="flow-line" marker-end="url(#arr-a)"/>
+  <text x="690" y="236" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#fcd34d">exitsyscall() (if P was retaken)</text>
+
+  <!-- Running -> Waiting -->
+  <path d="M 605 212 L 605 262" fill="none" stroke="#94a3b8" stroke-width="1.8" class="flow-line" marker-end="url(#arr-s)"/>
+  <text x="646" y="256" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10" fill="#94a3b8">gopark()</text>
+
+  <!-- Waiting -> Runnable -->
+  <path d="M 418 302 L 340 302 L 340 218" fill="none" stroke="#60a5fa" stroke-width="2" class="flow-line" marker-end="url(#arr-b)"/>
+  <text x="300" y="272" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="700" fill="#60a5fa">goready()</text>
+</svg>

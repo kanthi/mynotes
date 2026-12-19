@@ -16,28 +16,41 @@ Practical tuning: [Garbage collection](../03-memory/25-garbage-collection.md), [
 
 
 
-## Diagram: GC cycle
+## Under the Hood: Pacer Cycle & Tri-Color Marking
 
-```text
-  mutator allocates ──► pacer (GOGC / GOMEMLIMIT)
-                              │
-                              v
-                    ┌─────────────────┐
-                    │ mark setup STW  │  (short)
-                    └────────┬────────┘
-                             v
-                    ┌─────────────────┐
-                    │ concurrent mark │◄── mark assist from allocators
-                    │  + write barrier│
-                    └────────┬────────┘
-                             v
-                    ┌─────────────────┐
-                    │ mark term STW   │  (short)
-                    └────────┬────────┘
-                             v
-                    ┌─────────────────┐
-                    │ concurrent sweep│  reclaim spans
-                    └─────────────────┘
+Go's garbage collector runs concurrently with your goroutines so tail latencies stay in the microsecond range instead of freezing the world for tens of milliseconds. Only two tiny Stop-The-World (STW) pauses are needed: **Mark Setup** (to enable the hybrid write barrier) and **Mark Termination** (to flush per-P mark buffers and disable the barrier).
+
+![Go GC Pacer Cycle and Tri-Color Marking](../../images/diagram-go-gc-pacer-tricolor.svg)
+
+### How `GOGC` and `GOMEMLIMIT` Work Together
+
+- **`GOGC` (default `100`):** Sets the CPU-vs-memory tradeoff. With `GOGC=100` and `50 MB` of live heap after a cycle, the pacer targets a `100 MB` total heap (`live + 100%`).
+- **`GOMEMLIMIT` (e.g. `400MiB` in a 512 MiB container):** Acts as a **soft memory cap** that overrides `GOGC` when total runtime memory approaches the limit, preventing OOM kills while avoiding unnecessary GC work when memory is plentiful.
+
+### Example: Inspecting GC Pacer Decisions Live
+
+Run with `GODEBUG=gctrace=1` to watch the pacer, STW pauses, mark assist, and live heap in real time:
+
+```bash
+GODEBUG=gctrace=1 go run .
+# gc 4 @0.012s 2%: 0.018+0.42+0.004 ms clock, 0.14+0.12/0.38/0.00+0.032 ms cpu, 4->5->2 MB, 5 MB goal, 8 P
+```
+
+```go
+package main
+
+import (
+	"fmt"
+	"runtime/debug"
+)
+
+func main() {
+	// Keep 80% of a 512 MiB container for Go heap + runtime overhead,
+	// and relax GOGC so GC runs less often when memory is well below the limit.
+	prevLimit := debug.SetMemoryLimit(400 << 20)
+	prevGC := debug.SetGCPercent(200)
+	fmt.Printf("previous limit=%d bytes, previous GOGC=%d\n", prevLimit, prevGC)
+}
 ```
 
 ## Heap Building Blocks

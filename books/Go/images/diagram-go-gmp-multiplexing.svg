@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Go GMP M:N multiplexing and syscall hand-off: logical processors P0, P1, P2 bound to OS threads M0, M1, M3 while M2 blocks in a syscall">
+  <style>
+    .flow-blue {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-amber {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.8s linear infinite;
+    }
+    .pulse-green {
+      animation: pulse-ring 2.2s ease-in-out infinite;
+    }
+    .pulse-amber {
+      animation: pulse-ring 2.6s ease-in-out infinite;
+    }
+    .handoff-token {
+      animation: handoff-slide 3.2s ease-in-out infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes pulse-ring {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    @keyframes handoff-slide {
+      0%, 15% { transform: translate(0px, 0px); opacity: 1; }
+      55%, 75% { transform: translate(78px, 0px); opacity: 1; }
+      90%, 100% { transform: translate(0px, 0px); opacity: 0.85; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-blue, .flow-amber, .pulse-green, .pulse-amber, .handoff-token {
+        animation: none;
+      }
+    }
+  </style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="12" fill="#ffffff"/>
+  <text x="480" y="32" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#0f172a">GMP Multiplexing &amp; Syscall Hand-Off</text>
+  <text x="480" y="52" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#475569">GOMAXPROCS = 3 logical processors (P) multiplexing goroutines (G) onto OS threads (M)</text>
+
+  <!-- Logical Processors Container -->
+  <rect x="28" y="68" width="904" height="162" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="44" y="88" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" font-weight="700" fill="#475569">LOGICAL PROCESSORS (P) — User-space scheduling contexts</text>
+
+  <!-- P0 -->
+  <rect x="44" y="102" width="270" height="112" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="60" y="124" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#1d4ed8">P0</text>
+  <text x="90" y="124" font-family="system-ui, sans-serif" font-size="11" fill="#475569">mcache + runnext</text>
+  <rect x="60" y="136" width="238" height="36" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="70" y="158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#0f172a">runq: [G2] [G3] [G4]</text>
+  <text x="60" y="196" font-family="system-ui, sans-serif" font-size="11" fill="#1e40af">Bound to M0 — executing Go code</text>
+
+  <!-- P1 -->
+  <rect x="345" y="102" width="270" height="112" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="361" y="124" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#1d4ed8">P1</text>
+  <text x="391" y="124" font-family="system-ui, sans-serif" font-size="11" fill="#475569">mcache + runnext</text>
+  <rect x="361" y="136" width="238" height="36" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="371" y="158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#0f172a">runq: [G6] [G7]</text>
+  <text x="361" y="196" font-family="system-ui, sans-serif" font-size="11" fill="#1e40af">Bound to M1 — executing Go code</text>
+
+  <!-- P2 -->
+  <rect x="646" y="102" width="270" height="112" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.6"/>
+  <text x="662" y="124" font-family="ui-monospace, SFMono-Regular, monospace" font-size="13" font-weight="700" fill="#a16207">P2 (Handed Off)</text>
+  <rect x="662" y="136" width="238" height="36" rx="6" fill="#ffffff" stroke="#fde047" stroke-width="1.2"/>
+  <text x="672" y="158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#0f172a">runq: [G9] [G10]</text>
+  <text x="662" y="196" font-family="system-ui, sans-serif" font-size="11" fill="#854d0e">Detached from blocked M2 → M3</text>
+
+  <!-- Bindings P -> M -->
+  <line x1="179" y1="214" x2="179" y2="262" stroke="#2563eb" stroke-width="2" class="flow-blue" marker-end="url(#arr-blue)"/>
+  <line x1="480" y1="214" x2="480" y2="262" stroke="#2563eb" stroke-width="2" class="flow-blue" marker-end="url(#arr-blue)"/>
+  <line x1="825" y1="214" x2="825" y2="262" stroke="#b45309" stroke-width="2" class="flow-amber" marker-end="url(#arr-amber)"/>
+
+  <!-- Animated handoff token from M2 to M3 -->
+  <g class="handoff-token">
+    <rect x="706" y="226" width="66" height="22" rx="11" fill="#fef3c7" stroke="#d97706" stroke-width="1.3"/>
+    <text x="739" y="241" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="700" fill="#92400e">retake P2</text>
+  </g>
+
+  <!-- M0 -->
+  <rect x="64" y="268" width="230" height="84" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+  <text x="179" y="290" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#166534">M0 (OS Thread)</text>
+  <rect x="86" y="302" width="186" height="36" rx="6" fill="#15803d" class="pulse-green"/>
+  <text x="179" y="324" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#ffffff">Running: G1</text>
+
+  <!-- M1 -->
+  <rect x="365" y="268" width="230" height="84" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+  <text x="480" y="290" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12.5" font-weight="700" fill="#166534">M1 (OS Thread)</text>
+  <rect x="387" y="302" width="186" height="36" rx="6" fill="#15803d" class="pulse-green"/>
+  <text x="480" y="324" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#ffffff">Running: G5</text>
+
+  <!-- M2 (blocked in syscall) -->
+  <rect x="618" y="268" width="144" height="84" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="690" y="290" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#991b1b">M2 (Blocked)</text>
+  <rect x="630" y="302" width="120" height="36" rx="6" fill="#fee2e2" stroke="#ef4444" stroke-width="1"/>
+  <text x="690" y="324" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700" fill="#991b1b">G8 in syscall</text>
+
+  <!-- M3 (replacement OS thread) -->
+  <rect x="774" y="268" width="158" height="84" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+  <text x="853" y="290" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12" font-weight="700" fill="#166534">M3 (OS Thread)</text>
+  <rect x="786" y="302" width="134" height="36" rx="6" fill="#d97706" class="pulse-amber"/>
+  <text x="853" y="324" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" font-weight="700" fill="#ffffff">Running: G9</text>
+
+  <!-- Footer: Waiting Gs -->
+  <rect x="28" y="372" width="904" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="480" y="393" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#334155">Waiting Goroutines (Off-CPU, 0 thread cost):  chan / mutex / timer / netpoll wait queues</text>
+  <text x="480" y="410" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11" fill="#475569">[G11: netpoll]  [G12: chan recv]  [G13: time.Sleep]  ──goready()──►  pushed back to a P's runq</text>
+</svg>
