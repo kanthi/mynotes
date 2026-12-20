@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="416" viewBox="0 0 900 416" role="img" aria-label="Comparison of three Git merge conflict styles: standard 2-way merge (HEAD vs incoming only), diff3 (adds common ancestor base), and zdiff3 (adds base and trims identical prefix/suffix lines outside markers)." color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7ea6ff" stop-opacity="0.20"/><stop offset="100%" stop-color="#7ea6ff" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7ea6ff"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#56c98b" stop-opacity="0.19"/><stop offset="100%" stop-color="#56c98b" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#56c98b"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.19"/><stop offset="100%" stop-color="#4ecdc4" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4ecdc4"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b48cf2" stop-opacity="0.20"/><stop offset="100%" stop-color="#b48cf2" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b48cf2"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0a13a" stop-opacity="0.20"/><stop offset="100%" stop-color="#e0a13a" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e0a13a"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0786c" stop-opacity="0.20"/><stop offset="100%" stop-color="#f0786c" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f0786c"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eb8d5e" stop-opacity="0.20"/><stop offset="100%" stop-color="#eb8d5e" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eb8d5e"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9aa3b5" stop-opacity="0.16"/><stop offset="100%" stop-color="#9aa3b5" stop-opacity="0.06"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9aa3b5"/></marker>
+  </defs>
+  <rect x="6" y="6" width="888" height="404" rx="14" fill="none" stroke="#2c323d" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="450.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#e4e7ee">Two-Way vs. diff3 vs. zdiff3 Conflict Markers</text>
+  <text x="450.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#9aa3b5">Why adding the common merge base (|||||||) reveals intent and eliminates guesswork</text>
+  <rect x="28" y="76" width="266" height="276" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#f0786c" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="42" y="64" width="184.4" height="24" rx="12" fill="#f0786c"/>
+  <text x="53" y="80.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">merge  (2-way default)</text>
+  <g>
+    <rect x="44" y="112" width="234" height="62" rx="11" fill="url(#cg-blue)" stroke="#7ea6ff" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="113.5" width="231" height="3.2" rx="1.6" fill="#7ea6ff" fill-opacity="0.82"/>
+    <text x="161.0" y="140.2" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7ea6ff">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</text>
+    <text x="161.0" y="158.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#e4e7ee">timeout = 30</text>
+  </g>
+  <g>
+    <rect x="44" y="184" width="234" height="52" rx="11" fill="url(#cg-rose)" stroke="#f0786c" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="185.5" width="231" height="3.2" rx="1.6" fill="#f0786c" fill-opacity="0.82"/>
+    <text x="161.0" y="207.6" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#f0786c">=======</text>
+    <text x="161.0" y="225.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4" fill="#e4e7ee">No common ancestor shown</text>
+  </g>
+  <g>
+    <rect x="44" y="246" width="234" height="62" rx="11" fill="url(#cg-amber)" stroke="#e0a13a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="247.5" width="231" height="3.2" rx="1.6" fill="#e0a13a" fill-opacity="0.82"/>
+    <text x="161.0" y="274.2" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#e0a13a">&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature</text>
+    <text x="161.0" y="292.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#e4e7ee">timeout = 60</text>
+  </g>
+  <text x="161" y="334" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.0" fill="#f0786c" font-weight="600">Did WE or THEY change it?</text>
+  <rect x="316" y="76" width="268" height="276" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#b48cf2" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="330" y="64" width="126.8" height="24" rx="12" fill="#b48cf2"/>
+  <text x="341" y="80.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">diff3  (3-way)</text>
+  <g>
+    <rect x="332" y="110" width="236" height="54" rx="11" fill="url(#cg-blue)" stroke="#7ea6ff" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="333.5" y="111.5" width="233" height="3.2" rx="1.6" fill="#7ea6ff" fill-opacity="0.82"/>
+    <text x="450.0" y="134.3" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7ea6ff">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</text>
+    <text x="450.0" y="152.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e4e7ee">timeout = 30</text>
+  </g>
+  <g class="pulse">
+    <rect x="332" y="174" width="236" height="62" rx="11" fill="url(#cg-purple)" stroke="#b48cf2" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="333.5" y="175.5" width="233" height="3.2" rx="1.6" fill="#b48cf2" fill-opacity="0.82"/>
+    <text x="450.0" y="202.3" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b48cf2">||||||| base</text>
+    <text x="450.0" y="220.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e4e7ee">timeout = 10  (original)</text>
+  </g>
+  <g>
+    <rect x="332" y="246" width="236" height="54" rx="11" fill="url(#cg-amber)" stroke="#e0a13a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="333.5" y="247.5" width="233" height="3.2" rx="1.6" fill="#e0a13a" fill-opacity="0.82"/>
+    <text x="450.0" y="270.4" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#e0a13a">&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature</text>
+    <text x="450.0" y="288.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#e4e7ee">timeout = 60</text>
+  </g>
+  <text x="450" y="334" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.0" fill="#b48cf2" font-weight="600">Both sides changed from 10</text>
+  <rect x="606" y="76" width="266" height="276" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#56c98b" stroke-opacity="0.55" stroke-width="1.25"/>
+  <rect x="620" y="64" width="177.2" height="24" rx="12" fill="#56c98b"/>
+  <text x="631" y="80.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">zdiff3  (recommended)</text>
+  <g>
+    <rect x="622" y="110" width="234" height="48" rx="11" fill="url(#cg-slate)" stroke="#9aa3b5" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="623.5" y="111.5" width="231" height="3.2" rx="1.6" fill="#9aa3b5" fill-opacity="0.82"/>
+    <text x="739.0" y="131.8" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#9aa3b5">Shared context moved OUT</text>
+    <text x="739.0" y="149.8" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.0" fill="#e4e7ee">Common prefix/suffix trimmed</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="622" y="168" width="234" height="62" rx="11" fill="url(#cg-green)" stroke="#56c98b" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="623.5" y="169.5" width="231" height="3.2" rx="1.6" fill="#56c98b" fill-opacity="0.82"/>
+    <rect x="632.0" y="182.0" width="30.0" height="30.0" rx="8" fill="#56c98b" fill-opacity="0.14" stroke="#56c98b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(637.7,187.7) scale(0.7750)" fill="none" stroke="#56c98b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#56c98b"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.8-4.8"/></g>
+    <text x="671.0" y="197.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#56c98b">HEAD | base | feature</text>
+    <text x="671.0" y="215.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#e4e7ee">30  |  10  |  60</text>
+  </g>
+  <g>
+    <rect x="622" y="240" width="234" height="60" rx="11" fill="url(#cg-teal)" stroke="#4ecdc4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="623.5" y="241.5" width="231" height="3.2" rx="1.6" fill="#4ecdc4" fill-opacity="0.82"/>
+    <text x="739.0" y="260.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#4ecdc4">Minimal Diff Hunk</text>
+    <text x="739.0" y="278.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4" fill="#e4e7ee">Only the exact conflicting lines</text>
+    <text x="739.0" y="293.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.4" fill="#e4e7ee">stay inside the markers</text>
+  </g>
+  <text x="739" y="334" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.0" fill="#56c98b" font-weight="600">Cleanest &amp; clearest intent</text>
+  <rect x="24" y="374" width="852" height="28" rx="7" fill="#1d2129" stroke="#2c323d" stroke-width="1"/>
+  <text x="450.0" y="392.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#9aa3b5">Enable globally with: git config --global merge.conflictStyle zdiff3  (Git 2.35+).</text>
+</svg>
