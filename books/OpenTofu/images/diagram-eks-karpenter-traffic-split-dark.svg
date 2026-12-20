@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 524" role="img" aria-label="Traffic flow from Route 53 and CloudFront to a shared Edge ALB splitting weighted traffic between Legacy ECS Fargate and target EKS IP target group, both backed by shared Aurora and ElastiCache." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="524" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="512" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">ECS to EKS Weighted Traffic Migration</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Progressive cutover behind a shared ALB before decommissioning Fargate tasks</text>
+  <g class="pulse">
+    <rect x="300" y="74" width="300" height="56" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="450.0" y="99.1" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">Route 53 / CloudFront</text>
+    <text x="450.0" y="113.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">DNS routing + TLS edge termination</text>
+  </g>
+  <path d="M 450 130 V 162" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <g>
+    <rect x="290" y="164" width="320" height="58" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="450.0" y="183.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">Shared Edge ALB (HTTPS :443)</text>
+    <text x="450.0" y="197.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Listener weighted forward rule</text>
+    <text x="450.0" y="211.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">canary / blue-green split</text>
+  </g>
+  <path d="M 360 222 V 248 H 225 V 274" fill="none" stroke="#eab308" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="250.2" y="232.0" width="79.7" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="290.0" y="243.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#facc15">weight: ecs</text>
+  <path d="M 540 222 V 248 H 675 V 274" fill="none" stroke="#22c55e" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="570.2" y="232.0" width="79.7" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="610.0" y="243.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#4ade80">weight: eks</text>
+  <g>
+    <rect x="80" y="276" width="290" height="78" rx="8" fill="#27200c" stroke="#eab308" stroke-width="1.6"/>
+    <text x="225.0" y="305.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#facc15">ECS Target Group</text>
+    <text x="225.0" y="319.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Legacy Fargate services</text>
+    <text x="225.0" y="333.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Drain weight -&gt; 0% on cutover</text>
+    <rect x="311.0" y="267" width="51.0" height="18" rx="9" fill="#eab308"/>
+    <text x="336.5" y="279.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">LEGACY</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="530" y="276" width="290" height="78" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="675.0" y="305.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#4ade80">EKS IP Target Group</text>
+    <text x="675.0" y="319.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">AWS Load Balancer Controller</text>
+    <text x="675.0" y="333.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Karpenter spot/on-demand nodes</text>
+    <rect x="761.0" y="267" width="51.0" height="18" rx="9" fill="#22c55e"/>
+    <text x="786.5" y="279.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">TARGET</text>
+  </g>
+  <path d="M 225 354 V 382 H 430 V 408" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <path d="M 675 354 V 382 H 470 V 408" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <g>
+    <rect x="270" y="410" width="360" height="60" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="450.0" y="430.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">Shared Data Tier</text>
+    <text x="450.0" y="444.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Amazon Aurora PostgreSQL  •  ElastiCache Redis</text>
+    <text x="450.0" y="458.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Zero-downtime dual-read / single-writer</text>
+  </g>
+  <rect x="24" y="484" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="501" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Shift ALB listener weights gradually (1% -&gt; 10% -&gt; 50% -&gt; 100%) while monitoring latency, 5xx errors, and DB connections.</text>
+</svg>

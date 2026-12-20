@@ -10,24 +10,7 @@ Migrating stateful and high-throughput microservices from Amazon ECS to Amazon E
 
 The migration uses a **parallel-run strangler pattern** behind a shared Application Load Balancer (or Route53 weighted records) so traffic shifts incrementally (`100/0` -> `95/5` -> `50/50` -> `0/100`) while ECS and EKS share the same VPC and RDS/ElastiCache data plane:
 
-```text
-                       ┌──────────────────────────┐
-                       │   Route53 / CloudFront   │
-                       └────────────┬─────────────┘
-                                    │
-                       ┌────────────▼─────────────┐
-                       │   Shared Edge ALB (443)  │
-                       └──┬────────────────────┬──┘
-             weight: ecs  │                    │ weight: eks
-               ┌──────────▼─────────┐ ┌────────▼───────────┐
-               │ ECS Target Group   │ │ EKS IP TargetGroup │
-               │ (Legacy Fargate)   │ │ (AWS LB Controller)│
-               └──────────┬─────────┘ └────────┬───────────┘
-                          │                    │
-                          └─────────┬──────────┘
-                                    ▼
-                        Shared Aurora & ElastiCache
-```
+![ECS to EKS weighted traffic migration architecture](../../images/diagram-eks-karpenter-traffic-split.svg)
 
 For BYOC customers, a self-service portal collects the customer's AWS Account ID, generates a unique `ExternalId`, and triggers an OpenTofu pipeline that assumes a customer-provisioned bootstrap role to deploy the EKS + Karpenter data plane into their account while keeping state encrypted in the vendor's control plane.
 
