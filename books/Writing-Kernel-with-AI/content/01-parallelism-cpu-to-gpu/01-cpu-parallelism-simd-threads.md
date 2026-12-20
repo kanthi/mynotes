@@ -14,26 +14,7 @@ A single CPU core executes instructions across four distinct hardware mechanisms
 3. **Simultaneous Multithreading (SMT)**: A physical core presents two (or more) architectural thread contexts sharing the same execution ports, caches, and branch predictors, allowing one thread to use idle ports while the other stalls on a cache miss.
 4. **Thread-Level Parallelism (TLP)**: Multiple physical cores, often organized into Core Complex Dies (CCDs) or Non-Uniform Memory Access (NUMA) sockets, execute independent instruction streams concurrently.
 
-```text
-+-------------------------------------------------------------------------+
-| CPU Socket (e.g., 64 Cores, 2 NUMA Nodes)                               |
-|  +-------------------------------+   +-------------------------------+  |
-|  | Core 0 (SMT: 2 HW Threads)    |   | Core 1 (SMT: 2 HW Threads)    |  |
-|  |  +-----------+ +-----------+  |   |  +-----------+ +-----------+  |  |
-|  |  | Scalar    | | 512-bit   |  |   |  | Scalar    | | 512-bit   |  |  |
-|  |  | ALU/AGU   | | SIMD FMA  |  |   |  | ALU/AGU   | | SIMD FMA  |  |  |
-|  |  +-----------+ +-----------+  |   |  +-----------+ +-----------+  |  |
-|  |  L1d (48 KiB) | L1i (32 KiB)  |   |  L1d (48 KiB) | L1i (32 KiB)  |  |
-|  |  L2 Cache (1-2 MiB private)   |   |  L2 Cache (1-2 MiB private)   |  |
-|  +---------------+---------------+   +---------------+---------------+  |
-|                  |                                   |                  |
-|                  +-----------------+-----------------+                  |
-|                                    |                                    |
-|                  Shared Last-Level Cache (L3, 64-256 MiB)               |
-|                                    |                                    |
-|                  DDR5 Memory Controllers (e.g., 8-12 channels)          |
-+-------------------------------------------------------------------------+
-```
+![Modern CPU socket, SIMD lanes, and cache hierarchy](../../images/diagram-cpu-socket-simd-hierarchy.svg)
 
 Because each core dedicates vast silicon area and power to branch predictors, speculative execution, large reorder buffers, and multi-megabyte coherent caches, a high-end server CPU typically delivers $2\text{–}6\text{ TFLOP/s}$ of FP32 compute, compared to $67\text{ TFLOP/s}$ FP32 (and nearly $1{,}000\text{ TFLOP/s}$ BF16 Tensor Core) on a contemporary data-center GPU.
 
