@@ -22,6 +22,8 @@ For remote firewall changes, schedule a rollback or keep an out-of-band console.
 
 ## WireGuard as a private path
 
+![FreeBSD WireGuard gateway and PF filtering](../../images/diagram-freebsd-pf-wireguard-gateway.svg)
+
 WireGuard peers are defined by keys and allowed IP ranges. Keep private keys readable only by the service account or root, restrict peer routes to the intended networks, and verify both handshake state and actual traffic flow. A successful handshake does not prove that forwarding, firewall, or DNS configuration is correct.
 
 ## Use a FreeBSD host as a WireGuard gateway

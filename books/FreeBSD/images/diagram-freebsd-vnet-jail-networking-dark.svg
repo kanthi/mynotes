@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 422" role="img" aria-label="Three FreeBSD VNET jails (A, B, C) each owning an epair*b interface bridged via epair*a onto host bridge0 behind PF firewall and NAT to the physical NIC." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="422" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="410" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">FreeBSD VNET Jail Networking with epair &amp; if_bridge</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Each VNET jail owns an isolated network stack linked to the host via epair pairs</text>
+  <rect x="30" y="76" width="840" height="290" rx="10" fill="#161b22" stroke="#6e7681" stroke-width="1.3"/>
+  <rect x="42" y="66" width="141.4" height="20" rx="5" fill="#0d1117"/>
+  <text x="50" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#c9d1d9">FreeBSD Host Kernel</text>
+  <g class="pulse">
+    <rect x="64" y="110" width="236" height="74" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="182.0" y="138.1" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">Jail A  (VNET Stack)</text>
+    <text x="182.0" y="152.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">Own IP, routes &amp; loopback</text>
+    <text x="182.0" y="165.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">epair0b (10.20.0.10/24)</text>
+  </g>
+  <g>
+    <rect x="332" y="110" width="236" height="74" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="450.0" y="138.1" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">Jail B  (VNET Stack)</text>
+    <text x="450.0" y="152.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">Own IP, routes &amp; loopback</text>
+    <text x="450.0" y="165.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">epair1b (10.20.0.20/24)</text>
+  </g>
+  <g>
+    <rect x="600" y="110" width="236" height="74" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="718.0" y="138.1" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">Jail C  (VNET Stack)</text>
+    <text x="718.0" y="152.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">Own IP, routes &amp; loopback</text>
+    <text x="718.0" y="165.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">epair2b (10.20.0.30/24)</text>
+  </g>
+  <path d="M 182 184 V 222" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="190.5" y="195.0" width="55.1" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="218.0" y="206.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#60a5fa">epair0a</text>
+  <path d="M 450 184 V 222" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="458.5" y="195.0" width="55.1" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="486.0" y="206.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#2dd4bf">epair1a</text>
+  <path d="M 718 184 V 222" fill="none" stroke="#8b5cf6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="726.5" y="195.0" width="55.1" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="754.0" y="206.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#a78bfa">epair2a</text>
+  <g>
+    <rect x="110" y="224" width="680" height="54" rx="8" fill="#27200c" stroke="#eab308" stroke-width="1.6"/>
+    <text x="450.0" y="248.6" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#facc15">if_bridge  (bridge0 — 10.20.0.1/24 gateway)</text>
+    <text x="450.0" y="263.1" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">L2 virtual switch inside host kernel linking all epair*a interfaces</text>
+  </g>
+  <path d="M 450 278 V 302" fill="none" stroke="#ef4444" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <g class="pulse-delay">
+    <rect x="180" y="304" width="540" height="46" rx="8" fill="#2c1317" stroke="#ef4444" stroke-width="1.6"/>
+    <text x="450.0" y="331.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#fb7185">PF Firewall / NAT  -&gt;  Physical NIC (igb0 / vtnet0)</text>
+  </g>
+  <rect x="24" y="382" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="399" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Use VNET when jails need independent routing tables, VPN tunnels, or per-jail PF rules; keep shared-stack for simple services.</text>
+</svg>

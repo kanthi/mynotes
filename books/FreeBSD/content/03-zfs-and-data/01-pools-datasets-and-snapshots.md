@@ -10,6 +10,8 @@ ZFS protects blocks with checksums and can detect corruption when redundant copi
 
 ## Choose vdevs for the failure domain
 
+![FreeBSD ZFS pool, vdev, and dataset hierarchy](../../images/diagram-freebsd-zfs-pool-datasets.svg)
+
 Mirrors provide straightforward growth and strong random I/O. RAID-Z can use capacity more efficiently, but its width and parity affect rebuild behavior and small-write performance. A pool loses data when a top-level vdev is lost, so multiple vdevs change the pool's failure profile. Keep a tested backup outside the pool regardless of redundancy.
 
 Use `zpool status` to inspect health, and schedule scrubs so checksummed data is read and repaired from redundant copies where possible. A scrub cannot reconstruct data when every copy is damaged. Watch pool capacity; performance and recovery options become constrained as a pool fills.

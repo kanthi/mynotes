@@ -22,6 +22,8 @@ bhyve uses hardware virtualization to run guests with their own kernels. It comp
 
 ## Plan storage and networking
 
+![FreeBSD bhyve hypervisor and VM stack](../../images/diagram-freebsd-bhyve-vm-stack.svg)
+
 Store VM disks in a dataset with a quota and backup policy. Raw files and ZFS-backed volumes have different operational trade-offs; choose a format that your management tools can snapshot and restore reliably. Keep guest images and writable disks separate so you can replace a template without destroying state.
 
 For networking, a bridge connects guest interfaces to a host or external network. A tap interface, bridge membership, and host firewall rules must be ready before the guest starts. If using NAT, document the forwarding and DNS behavior so a VM that boots successfully is also reachable in the intended way.

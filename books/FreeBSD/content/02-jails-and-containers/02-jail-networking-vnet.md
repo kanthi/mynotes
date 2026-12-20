@@ -14,6 +14,8 @@ With shared networking, the host owns the interfaces and routes. A jail can be a
 
 ## VNET with epair and bridge
 
+![FreeBSD VNET jail networking with epair and if_bridge](../../images/diagram-freebsd-vnet-jail-networking.svg)
+
 A common VNET pattern connects an `epair` pair between a jail and a host bridge. The host side joins the bridge; the jail side is moved into the jail and renamed as an interface such as `vnet0`. Addressing can be assigned statically or by DHCP, and the host can route or NAT traffic as required.
 
 Plan interface names and bridge membership before creating many jails. Make startup order explicit so the interface exists before the jail service starts. A jail that boots without its expected interface can appear healthy while having no useful network access.
