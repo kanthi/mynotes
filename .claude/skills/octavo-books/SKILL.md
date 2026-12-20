@@ -42,7 +42,14 @@ public/                     library build output, never edited, never committed
   `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`.
 - **Link between chapters with the `.md` file path**, relative to the current file: `[sed](02-sed.md)` or `[pipes](../13-text-and-pipes/index.md#pipeline-recipes)`. Octavo rewrites it for every format. Never link to `.html` files or `_book/`. Anchors are the heading text in lower case, with spaces as hyphens.
 - **Images** are relative to the chapter, so a page two folders deep uses `../../images/x.svg`. Always write meaningful alt text.
-- **Dark-mode diagrams:** put `name-dark.svg` next to `name.svg` and reference **only** `name.svg`. Octavo switches to the dark variant on dark pages. Name diagrams `diagram-<topic>.svg`. SVGs carry `role="img"` and a descriptive `aria-label`.
+- **Dark-mode diagrams:** put `name-dark.svg` next to `name.svg` and reference **only** `name.svg`. Octavo switches to the dark variant on dark pages using `.light-only` / `.dark-only` driven by the site theme toggle. Name diagrams `diagram-<topic>.svg`. SVGs carry `role="img"` and a descriptive `aria-label`.
+- **Standard for new/upgraded diagrams (v4 Octavo-native SVGs):**
+  - Use paired transparent-background SVGs generated with [`scripts/svg_builder.py`](scripts/svg_builder.py) (next to this skill file). Never use ASCII art for conceptual/architecture/flow diagrams; keep directory trees (`├──`/`└──`) and literal terminal/compiler outputs as `text` blocks.
+  - Match Octavo's exact `book.css` fonts (`Atkinson Hyperlegible Next`, `JetBrains Mono`) and palettes: light (`#1d2330` text, `#5b6475` muted, `#e1e4ea` hairline, soft pastel tints with `#3b6fd4`/`#25855a`/`#7a4ec4`/`#b87514`/`#c04a42` accents) and dark (`#e4e7ee` text, `#9aa3b5` muted, `#2c323d` hairline, `#7ea6ff`/`#56c98b`/`#b48cf2`/`#e0a13a`/`#f0786c`/`#4ecdc4` accents at `0.13–0.14` opacity).
+  - Never rely on `@media (prefers-color-scheme: dark)` inside SVGs (OS preference can clash with the site toggle).
+  - Set explicit `width`/`height` matching `viewBox` and keep typography large and readable (`20.5px` title, `13px` subtitle, `14px` card titles, `11.4px` body, `11px` pill labels).
+  - Include subtle vertical gradient sheen (`cg-*`), semantic shapes/icons (`card()`, `cylinder()`, `timeline_bar()`, 14 built-in icons), smooth `dash-flow` / `pulse-soft` CSS animations, traveling `<animateMotion>` packet dots with soft halos, and `@media (prefers-reduced-motion: reduce)`.
+  - Use text-free raster editorial illustrations only for book covers / hero banners where helpful.
 - Raw HTML (such as `<details>`) works, but use it rarely.
 
 ## House style for pages
