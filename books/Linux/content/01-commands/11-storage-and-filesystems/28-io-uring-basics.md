@@ -10,13 +10,7 @@ title: io_uring Basics without the Ceremony
 
 ## Mental model
 
-```text
-  mmap two rings shared with the kernel
-  ┌──────── SQ ────────┐     ┌──────── CQ ────────┐
-  │ SQE: op, fd, buf…  │ --> │ CQE: res, user_data│
-  └────────────────────┘     └────────────────────┘
-  io_uring_enter() wakes / waits when needed
-```
+![io_uring memory-mapped submission and completion rings](../../../images/diagram-linux-io-uring-rings.svg)
 
 Common ops (from `linux/io_uring.h`): `IORING_OP_READV`, `WRITEV`, `FSYNC`, `ACCEPT`, `CONNECT`, …
 

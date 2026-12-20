@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 504" role="img" aria-label="Flowchart showing how PSI samples non-idle tasks to accumulate &#x27;some&#x27; (at least one stalled) and &#x27;full&#x27; (all stalled) into avg10/avg60/avg300 percentages and monotonic total microseconds." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="504" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="492" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Linux Pressure Stall Information (PSI) Accounting</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Distinguishing partial contention (&#x27;some&#x27;) from total productivity loss (&#x27;full&#x27;)</text>
+  <g>
+    <rect x="260" y="74" width="380" height="52" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="450.0" y="104.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.0" font-weight="700" fill="#60a5fa">Resource Contended? (CPU / Memory / I/O)</text>
+  </g>
+  <path d="M 450 126 V 156" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <g>
+    <rect x="170" y="158" width="560" height="62" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="450.0" y="179.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">Check Every Non-Idle Task in Domain</text>
+    <text x="450.0" y="194.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">System-wide (/proc/pressure/*) or per-cgroup (cgroup2/memory.pressure)</text>
+    <text x="450.0" y="207.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Is the task stalled waiting for that resource right now?</text>
+  </g>
+  <path d="M 320 220 V 250 H 235 V 274" fill="none" stroke="#eab308" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="219.8" y="233.0" width="110.4" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="275.0" y="244.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#facc15">at least one YES</text>
+  <path d="M 580 220 V 250 H 665 V 274" fill="none" stroke="#ef4444" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <rect x="576.0" y="233.0" width="98.1" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="625.0" y="244.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#fb7185">EVERY task YES</text>
+  <g>
+    <rect x="75" y="276" width="320" height="66" rx="8" fill="#27200c" stroke="#eab308" stroke-width="1.6"/>
+    <text x="235.0" y="299.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#facc15">&quot;some&quot;  Metric</text>
+    <text x="235.0" y="314.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Partial stall — &gt;= 1 task blocked</text>
+    <text x="235.0" y="327.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Indicates emerging contention</text>
+  </g>
+  <g class="pulse">
+    <rect x="505" y="276" width="320" height="66" rx="8" fill="#2c1317" stroke="#ef4444" stroke-width="1.6"/>
+    <text x="665.0" y="299.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#fb7185">&quot;full&quot;  Metric</text>
+    <text x="665.0" y="314.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Total stall — 0 tasks making progress</text>
+    <text x="665.0" y="327.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Severe throughput loss / thrashing</text>
+  </g>
+  <path d="M 235 342 V 370 H 410 V 390" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <path d="M 665 342 V 370 H 490 V 390" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <g>
+    <rect x="150" y="392" width="600" height="56" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="450.0" y="417.6" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">Exported Windows &amp; Counter</text>
+    <text x="450.0" y="432.1" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">avg10 / avg60 / avg300 = % wall time stalled   •   total = monotonic µs</text>
+  </g>
+  <rect x="24" y="464" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="481" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">PSI measures real lost work time instead of raw utilization—high CPU usage with low PSI &#x27;some&#x27; is healthy saturation.</text>
+</svg>

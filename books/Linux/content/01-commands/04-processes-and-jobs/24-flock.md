@@ -22,15 +22,7 @@ flock from util-linux 2.41.5
 
 ## Mental model
 
-```text
- process A                        kernel                      process B
- ─────────                        ──────                      ─────────
- open("job.lock")  ──► open file description ─┐
- flock(fd, LOCK_EX) ─► lock on that description│◄── flock(fd, LOCK_EX|LOCK_NB) → EWOULDBLOCK
-                                               │      (flock -n exits 1)
- fork() child ──── inherits fd ── same lock ───┘
- exit / crash  ──► last fd closed ─► lock released ──► B's blocking flock() returns
-```
+![flock(2) lock lifecycle across processes and fork()](../../../images/diagram-linux-flock-lifecycle.svg)
 
 | Fact | Consequence |
 |------|-------------|

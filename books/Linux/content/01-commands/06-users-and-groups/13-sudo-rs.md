@@ -24,14 +24,7 @@ Package outputs below come from the Ubuntu 26.04 LTS archive (`ubuntu-base-26.04
 
 ## Mental model
 
-```text
-/usr/bin/sudo ──► /etc/alternatives/sudo ──┬─► /usr/lib/cargo/bin/sudo   sudo-rs  priority 50  (wins in auto mode)
-                                           └─► /usr/bin/sudo.ws          C sudo   priority 40
-  slaves follow the master link:  visudo, sudoedit, and the sudo(8)/sudoers(5)/visudo(8) man pages
-
-/etc/sudoers, /etc/sudoers.d/*   one shared policy (shipped by sudo-common), read by whichever sudo is active
-/etc/pam.d/sudo, sudo-i          sudo-rs always authenticates through PAM
-```
+![sudo-rs and classic sudo alternatives coexistence](../../../images/diagram-linux-sudo-rs-alternatives.svg)
 
 | Fact | Consequence |
 |------|-------------|

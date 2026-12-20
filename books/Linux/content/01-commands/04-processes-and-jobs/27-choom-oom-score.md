@@ -30,24 +30,7 @@ All output below comes from a Debian 13 host with 16 GiB of RAM, **no swap**, ke
 
 ## Mental model
 
-```text
-  allocation fails, reclaim and compaction did not help
-           │
-           ▼
-  OOM domain ──► global:        totalpages = RAM pages + swap pages
-             └─► memory cgroup: totalpages = memory.max (+ swap.max) in pages
-           │
-           ▼  for every task in the domain   (oom_badness, mm/oom_kill.c)
-     skip  kernel threads, global init, a vfork child, oom_score_adj == -1000
-     points = rss + swap entries + page-table pages
-            + oom_score_adj × (totalpages / 1000)
-           │
-           ▼
-  highest points wins ─► SIGKILL, oom_reaper frees its anonymous memory
-           │
-           └─► an ancestor cgroup (up to the OOM domain) has memory.oom.group = 1?
-                 → kill every task in that cgroup subtree too (except -1000)
-```
+![Linux OOM killer selection and scoring flow](../../../images/diagram-linux-oom-killer-score.svg)
 
 Three facts carry the whole topic:
 

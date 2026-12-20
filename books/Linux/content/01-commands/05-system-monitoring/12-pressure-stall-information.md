@@ -43,20 +43,7 @@ All output below comes from a Debian 13 host, kernel 6.12, as an unprivileged us
 
 ## Mental model
 
-```text
-  resource contended?
-           │
-           ▼
-  for every non-idle task in the domain (system or one cgroup)
-     is it stalled waiting for that resource right now?
-           │
-           ├─ at least one yes  →  add this sample to "some"
-           └─ every one  yes  →  add this sample to "full"
-           │
-           ▼
-  avg10 / avg60 / avg300 = % of wall time over that window
-  total                  = cumulative stalled µs (monotonic)
-```
+![Linux Pressure Stall Information (PSI) accounting flow](../../../images/diagram-linux-psi-accounting.svg)
 
 Three facts:
 

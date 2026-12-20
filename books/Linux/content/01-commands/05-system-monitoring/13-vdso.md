@@ -33,21 +33,7 @@ All output below comes from a Debian 13 host, kernel 6.12 (an LTS series), x86_6
 
 ## Mental model
 
-```text
-  exec()                      kernel maps [vvar] (data, read-only) + [vdso] (code, r-x)
-    │                         and passes the vDSO's address in the aux vector (AT_SYSINFO_EHDR)
-    ▼
-  ld.so / libc start-up       finds __vdso_clock_gettime etc. in that ELF image, keeps pointers
-    │
-    ▼
-  clock_gettime(MONOTONIC)    libc → __vdso_clock_gettime()           (user space, ring 3)
-                                 ├─ clock mode usable?  no ──► real syscall (fallback)
-                                 └─ yes: loop { read seq; read TSC / pvclock;
-                                                ns = base + (cycles − last) × mult >> shift }
-                                         until seq unchanged
-  meanwhile, on every tick:   timekeeping core rewrites base/mult/last in [vvar]
-                              between write_seqcount_begin() / _end()
-```
+![Linux vDSO and vvar lock-free clock fast path](../../../images/diagram-linux-vdso-fastpath.svg)
 
 Four facts carry the whole topic:
 

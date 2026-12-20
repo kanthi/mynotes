@@ -12,18 +12,7 @@ This page runs small C labs with **gcc**, **poll(2)**, **epoll(7)**, and **libur
 
 ## Mental model
 
-```text
-  readiness (poll / epoll):     "tell me when I MAY read/write"
-       app                    kernel
-        |-- wait ------------>|
-        |<-- fd ready --------|
-        |-- read(fd) -------->|   separate syscall for the I/O
-
-  completion (io_uring):        "do this I/O; tell me when DONE"
-       app                    kernel
-        |-- SQE: read(fd,buf)->|
-        |<-- CQE: res=n -------|   I/O already finished (or failed)
-```
+![Comparison of readiness-based epoll and completion-based io_uring](../../../images/diagram-linux-epoll-vs-io-uring.svg)
 
 | API | Model | Cost scales with | Typical fit |
 |-----|--------|------------------|-------------|

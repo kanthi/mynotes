@@ -46,17 +46,7 @@ A shell is the command interpreter that runs inside the terminal. It:
 
 ## The Relationship
 
-```
-┌─────────────────────────────────────┐
-│           Terminal Emulator         │
-│  ┌─────────────────────────────────┐│
-│  │            Shell                ││
-│  │  ┌─────────────────────────────┐││
-│  │  │        Your Commands        │││
-│  │  └─────────────────────────────┘││
-│  └─────────────────────────────────┘│
-└─────────────────────────────────────┘
-```
+![Terminal emulator, shell, and user commands layers](../../../../images/diagram-linux-terminal-vs-shell.svg)
 
 ## Practical Examples
 

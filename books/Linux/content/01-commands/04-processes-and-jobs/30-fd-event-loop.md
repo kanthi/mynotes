@@ -21,12 +21,7 @@ Where you meet these: systemd's `sd-event` loop is built on all four. libuv (`uv
 
 ![Four event sources become four fds, all registered with one epoll instance](../../../images/diagram-fd-event-loop.svg)
 
-```text
-  sigprocmask(BLOCK) ─► signalfd ─┐
-  timerfd_settime    ─► timerfd  ─┤
-  write(efd, 1)      ─► eventfd  ─┼─► epoll_wait ─► read()/waitid() the ready fd
-  fork / pidfd_open  ─► pidfd    ─┘
-```
+![Unified epoll_wait loop over signalfd, timerfd, eventfd, and pidfd](../../../images/diagram-linux-fd-event-loop.svg)
 
 Three rules carry the chapter:
 

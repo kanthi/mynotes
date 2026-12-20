@@ -10,15 +10,7 @@ Jobs are **not** started as `cron …`. You install lines into a crontab; `cron`
 
 Crontab schedule fields:
 
-```text
-* * * * * command
-│ │ │ │ │
-│ │ │ │ └── day of week (0–7, Sun=0 or 7; some versions allow names)
-│ │ │ └──── month (1–12)
-│ │ └────── day of month (1–31)
-│ └──────── hour (0–23)
-└────────── minute (0–59)
-```
+![Cron five-field schedule expression anatomy](../../../images/diagram-linux-cron-fields.svg)
 
 System drop-in files under `/etc/cron.d/` use an **extra username field** after the schedule:
 
