@@ -1,5 +1,7 @@
 # Kubernetes: operations and architecture
 
+![Isometric Kubernetes cluster architecture illustration](images/hero-kubernetes-cluster.jpg)
+
 A practical guide to Kubernetes architecture, cluster operations, networking, storage, delivery, security, and observability.
 
 ## Parts
