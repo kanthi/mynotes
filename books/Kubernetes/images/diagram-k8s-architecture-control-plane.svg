@@ -1,5 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 492" role="img" aria-label="Kubernetes cluster diagram with kube-apiserver, etcd database cylinder, kube-scheduler, and kube-controller-manager in the control plane connected via animated watch loops to kubelet/CRI and CNI/eBPF on Worker Nodes 1 and 2." color-scheme="light">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 492" role="img" aria-label="Kubernetes cluster diagram with kube-apiserver, etcd database cylinder, kube-scheduler, and kube-controller-manager in the control plane connected via animated watch loops to kubelet/CRI and CNI/eBPF on Worker Nodes 1 and 2.">
   <style>
+    .t-title { fill: #475569; }
+    .t-sub   { fill: #64748b; }
+    .t-body  { fill: #526071; }
+    .t-muted { fill: #6b7280; }
+    .card-edge { stroke: #64748b; stroke-opacity: 0.28; }
+    .pill-bg { fill: #64748b; fill-opacity: 0.11; stroke: #64748b; stroke-opacity: 0.25; }
+    .group-bg { fill: #64748b; fill-opacity: 0.045; }
+    .lbl-chip { fill: #64748b; fill-opacity: 0.12; }
+    @media (prefers-color-scheme: dark) {
+      .t-title { fill: #e2e8f0; }
+      .t-sub   { fill: #94a3b8; }
+      .t-body  { fill: #cbd5e1; }
+      .t-muted { fill: #94a3b8; }
+      .pill-bg { fill: #94a3b8; fill-opacity: 0.12; stroke: #94a3b8; stroke-opacity: 0.28; }
+      .group-bg { fill: #94a3b8; fill-opacity: 0.06; }
+      .lbl-chip { fill: #0f172a; fill-opacity: 0.72; }
+    }
     .flow {
       stroke-dasharray: 6 5;
       animation: dash-flow 1.4s linear infinite;
@@ -36,7 +53,7 @@
     }
     @keyframes led-glow {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
+      50% { opacity: 0.28; }
     }
     @media (prefers-reduced-motion: reduce) {
       .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay {
@@ -48,126 +65,113 @@
     }
 </style>
   <defs>
-    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#f8fafc"/></linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%"><feDropShadow dx="0" dy="2" stdDeviation="3.2" flood-color="rgba(15, 23, 42, 0.08)"/></filter>
-    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.8" fill="#e2e8f0"/></pattern>
-    <linearGradient id="grad-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eff6ff"/><stop offset="100%" stop-color="#dbeafe"/></linearGradient>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
-    <linearGradient id="grad-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ecfdf5"/><stop offset="100%" stop-color="#d1fae5"/></linearGradient>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
-    <linearGradient id="grad-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fefce8"/><stop offset="100%" stop-color="#fef08a"/></linearGradient>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
-    <linearGradient id="grad-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f3ff"/><stop offset="100%" stop-color="#ede9fe"/></linearGradient>
-    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
-    <linearGradient id="grad-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef2f2"/><stop offset="100%" stop-color="#fee2e2"/></linearGradient>
-    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
-    <linearGradient id="grad-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0fdfa"/><stop offset="100%" stop-color="#ccfbf1"/></linearGradient>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
-    <linearGradient id="grad-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient>
-    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
-    <linearGradient id="grad-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="100%" stop-color="#ffedd5"/></linearGradient>
-    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4f83cc"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3d9970"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2f9e9b"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8169c4"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c98a2e"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c95b6b"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#cf7642"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#768394"/></marker>
   </defs>
-  <rect width="900" height="492" rx="14" fill="url(#bg-grad)"/>
-  <rect width="900" height="492" rx="14" fill="url(#dot-grid)" opacity="0.7"/>
-  <rect x="6" y="6" width="888" height="480" rx="11" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="450.0" y="33" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17.5" font-weight="700" fill="#0f172a">Kubernetes Control Plane &amp; Worker Node Architecture</text>
-  <text x="450.0" y="53" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#475569">All components communicate strictly through kube-apiserver using declarative watch loops</text>
-  <rect x="28" y="76" width="844" height="184" rx="12" fill="#f8fafc" fill-opacity="0.82" stroke="#7c3aed" stroke-width="1.35"/>
-  <rect x="42" y="65" width="102.5" height="22" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="1"/>
-  <text x="52" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" font-weight="700" fill="#6d28d9">Control Plane</text>
-  <g class="pulse" filter="url(#card-shadow)">
-    <rect x="50" y="114" width="240" height="108" rx="10" fill="url(#grad-purple)" stroke="#7c3aed" stroke-width="1.5"/>
-    <rect x="50" y="114" width="240" height="4" rx="2" fill="#7c3aed" opacity="0.85"/>
-    <rect x="62.0" y="128.0" width="30.0" height="30.0" rx="7" fill="#ddd6fe" stroke="#7c3aed" stroke-width="0.9"/>
-    <g transform="translate(67.7,133.7) scale(0.7750)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#6d28d9"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
-    <text x="102.0" y="141.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#6d28d9">kube-apiserver</text>
-    <text x="102.0" y="157.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">REST API • authn / authz</text>
-    <text x="102.0" y="170.7" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">Admission webhooks</text>
-    <text x="102.0" y="184.4" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">Single writer to etcd</text>
-    <circle cx="276" cy="130" r="3.8" fill="#7c3aed" class="led-blink"/>
+  <rect x="6" y="6" width="888" height="480" rx="12" fill="none" class="card-edge" stroke-width="1"/>
+  <text x="450.0" y="33" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17.5" font-weight="700" class="t-title">Kubernetes Control Plane &amp; Worker Node Architecture</text>
+  <text x="450.0" y="53" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" class="t-sub">All components communicate strictly through kube-apiserver using declarative watch loops</text>
+  <rect x="28" y="76" width="844" height="184" rx="12" class="group-bg" stroke="#8169c4" stroke-opacity="0.52" stroke-width="1.25"/>
+  <rect x="42" y="65" width="106.5" height="22" rx="11" fill="#8169c4" fill-opacity="0.16" stroke="#8169c4" stroke-opacity="0.6" stroke-width="0.9"/>
+  <text x="53" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#7459bd">Control Plane</text>
+  <g class="pulse">
+    <rect x="50" y="114" width="240" height="108" rx="10" fill="#8169c4" fill-opacity="0.11" stroke="#8169c4" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="51" y="115" width="238" height="3.5" rx="1.8" fill="#8169c4" fill-opacity="0.82"/>
+    <rect x="62.0" y="128.0" width="30.0" height="30.0" rx="7" fill="#8169c4" fill-opacity="0.18" stroke="#8169c4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(67.7,133.7) scale(0.7750)" fill="none" stroke="#7459bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#7459bd"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
+    <text x="102.0" y="141.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#7459bd">kube-apiserver</text>
+    <text x="102.0" y="157.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" class="t-body">REST API • authn / authz</text>
+    <text x="102.0" y="170.7" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" class="t-body">Admission webhooks</text>
+    <text x="102.0" y="184.4" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" class="t-body">Single writer to etcd</text>
+    <circle cx="276" cy="130" r="3.6" fill="#8169c4" class="led-blink"/>
   </g>
-  <path d="M 290 168 H 348" fill="none" stroke="#0d9488" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
-  <circle r="3.6" fill="#0d9488" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 290 168 H 348"/></circle>
-  <rect x="299.9" y="143.0" width="38.2" height="15.5" rx="7.5" fill="#ffffff" stroke="#0d9488" stroke-width="0.6" opacity="0.96"/>
-  <text x="319.0" y="154.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" font-weight="600" fill="#0f766e">gRPC</text>
-  <g filter="url(#card-shadow)">
-    <path d="M 350 125 V 211 A 76.0 11 0 0 0 502 211 V 125 Z" fill="url(#grad-teal)" stroke="#0d9488" stroke-width="1.5"/>
-    <ellipse cx="426.0" cy="125" rx="76.0" ry="11" fill="url(#grad-teal)" stroke="#0d9488" stroke-width="1.5"/>
-    <text x="426.0" y="151" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#0f766e">etcd</text>
-    <text x="426.0" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#0f172a">Raft consensus</text>
-    <text x="426.0" y="182" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#0f172a">Cluster state</text>
+  <path d="M 290 168 H 348" fill="none" stroke="#2f9e9b" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)"/>
+  <circle r="3.4" fill="#2f9e9b" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 290 168 H 348"/></circle>
+  <rect x="299.9" y="143.0" width="38.2" height="15.5" rx="7.5" class="lbl-chip" stroke="#2f9e9b" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="319.0" y="154.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#248f8c">gRPC</text>
+  <g>
+    <path d="M 350 125 V 211 A 76.0 11 0 0 0 502 211 V 125 Z" fill="#2f9e9b" fill-opacity="0.12" stroke="#2f9e9b" stroke-opacity="0.78" stroke-width="1.4"/>
+    <ellipse cx="426.0" cy="125" rx="76.0" ry="11" fill="#2f9e9b" fill-opacity="0.20" stroke="#2f9e9b" stroke-opacity="0.78" stroke-width="1.4"/>
+    <text x="426.0" y="151" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#248f8c">etcd</text>
+    <text x="426.0" y="168" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" class="t-body">Raft consensus</text>
+    <text x="426.0" y="182" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" class="t-body">Cluster state</text>
   </g>
-  <path d="M 548 136 H 292" fill="none" stroke="#2563eb" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-blue)"/>
-  <circle r="3.6" fill="#2563eb" class="packet-dot"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 548 136 H 292"/></circle>
-  <path d="M 548 198 H 292" fill="none" stroke="#ca8a04" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
-  <circle r="3.6" fill="#ca8a04" class="packet-dot"><animateMotion dur="3.1s" repeatCount="indefinite" path="M 548 198 H 292"/></circle>
-  <g filter="url(#card-shadow)">
-    <rect x="550" y="100" width="298" height="66" rx="10" fill="url(#grad-blue)" stroke="#2563eb" stroke-width="1.5"/>
-    <rect x="550" y="100" width="298" height="4" rx="2" fill="#2563eb" opacity="0.85"/>
-    <rect x="562.0" y="114.0" width="30.0" height="30.0" rx="7" fill="#bfdbfe" stroke="#2563eb" stroke-width="0.9"/>
-    <g transform="translate(567.7,119.7) scale(0.7750)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#1d4ed8"><rect x="6" y="6" width="12" height="12" rx="1.8"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></g>
-    <text x="602.0" y="127.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#1d4ed8">kube-scheduler</text>
-    <text x="602.0" y="143.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#0f172a">Binds unscheduled Pods to Nodes</text>
+  <path d="M 548 136 H 292" fill="none" stroke="#4f83cc" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-blue)"/>
+  <circle r="3.4" fill="#4f83cc" class="packet-dot"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 548 136 H 292"/></circle>
+  <path d="M 548 198 H 292" fill="none" stroke="#c98a2e" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
+  <circle r="3.4" fill="#c98a2e" class="packet-dot"><animateMotion dur="3.1s" repeatCount="indefinite" path="M 548 198 H 292"/></circle>
+  <g>
+    <rect x="550" y="100" width="298" height="66" rx="10" fill="#4f83cc" fill-opacity="0.11" stroke="#4f83cc" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="551" y="101" width="296" height="3.5" rx="1.8" fill="#4f83cc" fill-opacity="0.82"/>
+    <rect x="562.0" y="114.0" width="30.0" height="30.0" rx="7" fill="#4f83cc" fill-opacity="0.18" stroke="#4f83cc" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(567.7,119.7) scale(0.7750)" fill="none" stroke="#3b76c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#3b76c9"><rect x="6" y="6" width="12" height="12" rx="1.8"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></g>
+    <text x="602.0" y="127.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#3b76c9">kube-scheduler</text>
+    <text x="602.0" y="143.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" class="t-body">Binds unscheduled Pods to Nodes</text>
   </g>
-  <g filter="url(#card-shadow)">
-    <rect x="550" y="178" width="298" height="66" rx="10" fill="url(#grad-amber)" stroke="#ca8a04" stroke-width="1.5"/>
-    <rect x="550" y="178" width="298" height="4" rx="2" fill="#ca8a04" opacity="0.85"/>
-    <rect x="562.0" y="192.0" width="30.0" height="30.0" rx="7" fill="#fde68a" stroke="#ca8a04" stroke-width="0.9"/>
-    <g transform="translate(567.7,197.7) scale(0.7750)" fill="none" stroke="#a16207" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#a16207"><path d="M19.5 11a7.5 7.5 0 00-13.2-4.8L4.5 8M4.5 3.5V8H9"/><path d="M4.5 13a7.5 7.5 0 0013.2 4.8l1.8-1.8M19.5 20.5V16H15"/></g>
-    <text x="602.0" y="205.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#a16207">kube-controller-manager</text>
-    <text x="602.0" y="221.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#0f172a">Reconciles Deployments &amp; Nodes</text>
+  <g>
+    <rect x="550" y="178" width="298" height="66" rx="10" fill="#c98a2e" fill-opacity="0.11" stroke="#c98a2e" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="551" y="179" width="296" height="3.5" rx="1.8" fill="#c98a2e" fill-opacity="0.82"/>
+    <rect x="562.0" y="192.0" width="30.0" height="30.0" rx="7" fill="#c98a2e" fill-opacity="0.18" stroke="#c98a2e" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(567.7,197.7) scale(0.7750)" fill="none" stroke="#b87a1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#b87a1e"><path d="M19.5 11a7.5 7.5 0 00-13.2-4.8L4.5 8M4.5 3.5V8H9"/><path d="M4.5 13a7.5 7.5 0 0013.2 4.8l1.8-1.8M19.5 20.5V16H15"/></g>
+    <text x="602.0" y="205.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#b87a1e">kube-controller-manager</text>
+    <text x="602.0" y="221.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" class="t-body">Reconciles Deployments &amp; Nodes</text>
   </g>
-  <path d="M 170 260 V 292 H 235 V 306" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
-  <circle r="3.6" fill="#15803d" class="packet-dot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 170 260 V 292 H 235 V 306"/></circle>
-  <rect x="108.7" y="274.0" width="98.7" height="15.5" rx="7.5" fill="#ffffff" stroke="#15803d" stroke-width="0.6" opacity="0.96"/>
-  <text x="158.0" y="285.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" font-weight="600" fill="#166534">watch / status</text>
-  <path d="M 170 260 V 292 H 665 V 306" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
-  <circle r="3.6" fill="#15803d" class="packet-dot"><animateMotion dur="3.2s" repeatCount="indefinite" path="M 170 260 V 292 H 665 V 306"/></circle>
-  <rect x="28" y="304" width="408" height="132" rx="12" fill="#f8fafc" fill-opacity="0.82" stroke="#15803d" stroke-width="1.35" stroke-dasharray="6 4"/>
-  <rect x="42" y="293" width="102.5" height="22" rx="11" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
-  <text x="52" y="308" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" font-weight="700" fill="#166534">Worker Node 1</text>
-  <g filter="url(#card-shadow)">
-    <rect x="48" y="336" width="178" height="78" rx="10" fill="url(#grad-green)" stroke="#15803d" stroke-width="1.5"/>
-    <rect x="48" y="336" width="178" height="4" rx="2" fill="#15803d" opacity="0.85"/>
-    <rect x="60.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#a7f3d0" stroke="#15803d" stroke-width="0.9"/>
-    <g transform="translate(65.7,355.7) scale(0.7750)" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#166534"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
-    <text x="100.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#166534">kubelet + CRI</text>
-    <text x="100.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Runs containers</text>
-    <text x="100.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Reports status</text>
-    <circle cx="212" cy="352" r="3.8" fill="#15803d" class="led-blink"/>
+  <path d="M 170 260 V 292 H 235 V 306" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 170 260 V 292 H 235 V 306"/></circle>
+  <rect x="108.7" y="274.0" width="98.7" height="15.5" rx="7.5" class="lbl-chip" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="158.0" y="285.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#2f8f66">watch / status</text>
+  <path d="M 170 260 V 292 H 665 V 306" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="3.2s" repeatCount="indefinite" path="M 170 260 V 292 H 665 V 306"/></circle>
+  <rect x="28" y="304" width="408" height="132" rx="12" class="group-bg" stroke="#3d9970" stroke-opacity="0.52" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="42" y="293" width="106.5" height="22" rx="11" fill="#3d9970" fill-opacity="0.16" stroke="#3d9970" stroke-opacity="0.6" stroke-width="0.9"/>
+  <text x="53" y="308" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#2f8f66">Worker Node 1</text>
+  <g>
+    <rect x="48" y="336" width="178" height="78" rx="10" fill="#3d9970" fill-opacity="0.11" stroke="#3d9970" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="49" y="337" width="176" height="3.5" rx="1.8" fill="#3d9970" fill-opacity="0.82"/>
+    <rect x="60.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#3d9970" fill-opacity="0.18" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(65.7,355.7) scale(0.7750)" fill="none" stroke="#2f8f66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#2f8f66"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="100.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#2f8f66">kubelet + CRI</text>
+    <text x="100.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Runs containers</text>
+    <text x="100.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Reports status</text>
+    <circle cx="212" cy="352" r="3.6" fill="#3d9970" class="led-blink"/>
   </g>
-  <g filter="url(#card-shadow)">
-    <rect x="240" y="336" width="178" height="78" rx="10" fill="url(#grad-teal)" stroke="#0d9488" stroke-width="1.5"/>
-    <rect x="240" y="336" width="178" height="4" rx="2" fill="#0d9488" opacity="0.85"/>
-    <rect x="252.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#99f6e4" stroke="#0d9488" stroke-width="0.9"/>
-    <g transform="translate(257.7,355.7) scale(0.7750)" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#0f766e"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
-    <text x="292.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#0f766e">CNI / eBPF</text>
-    <text x="292.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Pod network &amp;</text>
-    <text x="292.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">NetworkPolicy</text>
+  <g>
+    <rect x="240" y="336" width="178" height="78" rx="10" fill="#2f9e9b" fill-opacity="0.11" stroke="#2f9e9b" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="241" y="337" width="176" height="3.5" rx="1.8" fill="#2f9e9b" fill-opacity="0.82"/>
+    <rect x="252.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#2f9e9b" fill-opacity="0.18" stroke="#2f9e9b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(257.7,355.7) scale(0.7750)" fill="none" stroke="#248f8c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#248f8c"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="292.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#248f8c">CNI / eBPF</text>
+    <text x="292.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Pod network &amp;</text>
+    <text x="292.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">NetworkPolicy</text>
   </g>
-  <rect x="464" y="304" width="408" height="132" rx="12" fill="#f8fafc" fill-opacity="0.82" stroke="#15803d" stroke-width="1.35" stroke-dasharray="6 4"/>
-  <rect x="478" y="293" width="102.5" height="22" rx="11" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
-  <text x="488" y="308" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" font-weight="700" fill="#166534">Worker Node 2</text>
-  <g class="pulse-delay" filter="url(#card-shadow)">
-    <rect x="484" y="336" width="178" height="78" rx="10" fill="url(#grad-green)" stroke="#15803d" stroke-width="1.5"/>
-    <rect x="484" y="336" width="178" height="4" rx="2" fill="#15803d" opacity="0.85"/>
-    <rect x="496.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#a7f3d0" stroke="#15803d" stroke-width="0.9"/>
-    <g transform="translate(501.7,355.7) scale(0.7750)" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#166534"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
-    <text x="536.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#166534">kubelet + CRI</text>
-    <text x="536.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Runs containers</text>
-    <text x="536.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Reports status</text>
-    <circle cx="648" cy="352" r="3.8" fill="#15803d" class="led-blink-delay"/>
+  <rect x="464" y="304" width="408" height="132" rx="12" class="group-bg" stroke="#3d9970" stroke-opacity="0.52" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="478" y="293" width="106.5" height="22" rx="11" fill="#3d9970" fill-opacity="0.16" stroke="#3d9970" stroke-opacity="0.6" stroke-width="0.9"/>
+  <text x="489" y="308" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#2f8f66">Worker Node 2</text>
+  <g class="pulse-delay">
+    <rect x="484" y="336" width="178" height="78" rx="10" fill="#3d9970" fill-opacity="0.11" stroke="#3d9970" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="485" y="337" width="176" height="3.5" rx="1.8" fill="#3d9970" fill-opacity="0.82"/>
+    <rect x="496.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#3d9970" fill-opacity="0.18" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(501.7,355.7) scale(0.7750)" fill="none" stroke="#2f8f66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#2f8f66"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="536.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#2f8f66">kubelet + CRI</text>
+    <text x="536.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Runs containers</text>
+    <text x="536.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Reports status</text>
+    <circle cx="648" cy="352" r="3.6" fill="#3d9970" class="led-blink-delay"/>
   </g>
-  <g filter="url(#card-shadow)">
-    <rect x="676" y="336" width="178" height="78" rx="10" fill="url(#grad-teal)" stroke="#0d9488" stroke-width="1.5"/>
-    <rect x="676" y="336" width="178" height="4" rx="2" fill="#0d9488" opacity="0.85"/>
-    <rect x="688.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#99f6e4" stroke="#0d9488" stroke-width="0.9"/>
-    <g transform="translate(693.7,355.7) scale(0.7750)" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#0f766e"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
-    <text x="728.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#0f766e">CNI / eBPF</text>
-    <text x="728.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Pod network &amp;</text>
-    <text x="728.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">NetworkPolicy</text>
+  <g>
+    <rect x="676" y="336" width="178" height="78" rx="10" fill="#2f9e9b" fill-opacity="0.11" stroke="#2f9e9b" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="677" y="337" width="176" height="3.5" rx="1.8" fill="#2f9e9b" fill-opacity="0.82"/>
+    <rect x="688.0" y="350.0" width="30.0" height="30.0" rx="7" fill="#2f9e9b" fill-opacity="0.18" stroke="#2f9e9b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(693.7,355.7) scale(0.7750)" fill="none" stroke="#248f8c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#248f8c"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="728.0" y="363.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#248f8c">CNI / eBPF</text>
+    <text x="728.0" y="379.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Pod network &amp;</text>
+    <text x="728.0" y="392.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">NetworkPolicy</text>
   </g>
-  <rect x="24" y="452" width="852" height="26" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="450.0" y="468.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#334155">Controllers never mutate etcd directly—they watch kube-apiserver and patch status or create child objects idempotently.</text>
+  <rect x="24" y="452" width="852" height="26" rx="7" class="pill-bg" stroke-width="1"/>
+  <text x="450.0" y="468.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" class="t-muted">Controllers never mutate etcd directly—they watch kube-apiserver and patch status or create child objects idempotently.</text>
 </svg>

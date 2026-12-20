@@ -1,5 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 332" role="img" aria-label="Operator loop watching a Custom Resource via an Informer Cache, running idempotent Reconcile() to manage owned resources and updating CR .status Conditions." color-scheme="light">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 332" role="img" aria-label="Operator loop watching a Custom Resource via an Informer Cache, running idempotent Reconcile() to manage owned resources and updating CR .status Conditions.">
   <style>
+    .t-title { fill: #475569; }
+    .t-sub   { fill: #64748b; }
+    .t-body  { fill: #526071; }
+    .t-muted { fill: #6b7280; }
+    .card-edge { stroke: #64748b; stroke-opacity: 0.28; }
+    .pill-bg { fill: #64748b; fill-opacity: 0.11; stroke: #64748b; stroke-opacity: 0.25; }
+    .group-bg { fill: #64748b; fill-opacity: 0.045; }
+    .lbl-chip { fill: #64748b; fill-opacity: 0.12; }
+    @media (prefers-color-scheme: dark) {
+      .t-title { fill: #e2e8f0; }
+      .t-sub   { fill: #94a3b8; }
+      .t-body  { fill: #cbd5e1; }
+      .t-muted { fill: #94a3b8; }
+      .pill-bg { fill: #94a3b8; fill-opacity: 0.12; stroke: #94a3b8; stroke-opacity: 0.28; }
+      .group-bg { fill: #94a3b8; fill-opacity: 0.06; }
+      .lbl-chip { fill: #0f172a; fill-opacity: 0.72; }
+    }
     .flow {
       stroke-dasharray: 6 5;
       animation: dash-flow 1.4s linear infinite;
@@ -36,7 +53,7 @@
     }
     @keyframes led-glow {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
+      50% { opacity: 0.28; }
     }
     @media (prefers-reduced-motion: reduce) {
       .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay {
@@ -48,83 +65,70 @@
     }
 </style>
   <defs>
-    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#f8fafc"/></linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%"><feDropShadow dx="0" dy="2" stdDeviation="3.2" flood-color="rgba(15, 23, 42, 0.08)"/></filter>
-    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.8" fill="#e2e8f0"/></pattern>
-    <linearGradient id="grad-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eff6ff"/><stop offset="100%" stop-color="#dbeafe"/></linearGradient>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
-    <linearGradient id="grad-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ecfdf5"/><stop offset="100%" stop-color="#d1fae5"/></linearGradient>
-    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
-    <linearGradient id="grad-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fefce8"/><stop offset="100%" stop-color="#fef08a"/></linearGradient>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
-    <linearGradient id="grad-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f3ff"/><stop offset="100%" stop-color="#ede9fe"/></linearGradient>
-    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
-    <linearGradient id="grad-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef2f2"/><stop offset="100%" stop-color="#fee2e2"/></linearGradient>
-    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
-    <linearGradient id="grad-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0fdfa"/><stop offset="100%" stop-color="#ccfbf1"/></linearGradient>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
-    <linearGradient id="grad-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient>
-    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
-    <linearGradient id="grad-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff7ed"/><stop offset="100%" stop-color="#ffedd5"/></linearGradient>
-    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4f83cc"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3d9970"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2f9e9b"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8169c4"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c98a2e"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c95b6b"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#cf7642"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#768394"/></marker>
   </defs>
-  <rect width="900" height="332" rx="14" fill="url(#bg-grad)"/>
-  <rect width="900" height="332" rx="14" fill="url(#dot-grid)" opacity="0.7"/>
-  <rect x="6" y="6" width="888" height="320" rx="11" fill="none" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="450.0" y="33" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17.5" font-weight="700" fill="#0f172a">Kubernetes Operator Reconciliation Loop</text>
-  <text x="450.0" y="53" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#475569">Level-triggered, idempotent control over Custom Resources and their owned child objects</text>
-  <g class="pulse" filter="url(#card-shadow)">
-    <rect x="40" y="128" width="210" height="88" rx="10" fill="url(#grad-blue)" stroke="#2563eb" stroke-width="1.5"/>
-    <rect x="40" y="128" width="210" height="4" rx="2" fill="#2563eb" opacity="0.85"/>
-    <rect x="52.0" y="142.0" width="30.0" height="30.0" rx="7" fill="#bfdbfe" stroke="#2563eb" stroke-width="0.9"/>
-    <g transform="translate(57.7,147.7) scale(0.7750)" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#1d4ed8"><path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-5M12 12v9.5M12 12L4 7"/></g>
-    <text x="92.0" y="155.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#1d4ed8">Custom Resource</text>
-    <text x="92.0" y="171.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">spec: desired state</text>
-    <text x="92.0" y="184.7" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">status: observed</text>
+  <rect x="6" y="6" width="888" height="320" rx="12" fill="none" class="card-edge" stroke-width="1"/>
+  <text x="450.0" y="33" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17.5" font-weight="700" class="t-title">Kubernetes Operator Reconciliation Loop</text>
+  <text x="450.0" y="53" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" class="t-sub">Level-triggered, idempotent control over Custom Resources and their owned child objects</text>
+  <g class="pulse">
+    <rect x="40" y="128" width="210" height="88" rx="10" fill="#4f83cc" fill-opacity="0.11" stroke="#4f83cc" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="41" y="129" width="208" height="3.5" rx="1.8" fill="#4f83cc" fill-opacity="0.82"/>
+    <rect x="52.0" y="142.0" width="30.0" height="30.0" rx="7" fill="#4f83cc" fill-opacity="0.18" stroke="#4f83cc" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(57.7,147.7) scale(0.7750)" fill="none" stroke="#3b76c9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#3b76c9"><path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-5M12 12v9.5M12 12L4 7"/></g>
+    <text x="92.0" y="155.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#3b76c9">Custom Resource</text>
+    <text x="92.0" y="171.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" class="t-body">spec: desired state</text>
+    <text x="92.0" y="184.7" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" class="t-body">status: observed</text>
   </g>
-  <path d="M 250 156 H 314" fill="none" stroke="#2563eb" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
-  <circle r="3.6" fill="#2563eb" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 250 156 H 314"/></circle>
-  <rect x="259.9" y="131.0" width="44.2" height="15.5" rx="7.5" fill="#ffffff" stroke="#2563eb" stroke-width="0.6" opacity="0.96"/>
-  <text x="282.0" y="142.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" font-weight="600" fill="#1d4ed8">watch</text>
-  <rect x="316" y="78" width="276" height="192" rx="12" fill="#f8fafc" fill-opacity="0.82" stroke="#7c3aed" stroke-width="1.35"/>
-  <rect x="330" y="67" width="154.5" height="22" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="1"/>
-  <text x="340" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" font-weight="700" fill="#6d28d9">Operator / Controller</text>
-  <g filter="url(#card-shadow)">
-    <rect x="336" y="112" width="236" height="62" rx="10" fill="url(#grad-teal)" stroke="#0d9488" stroke-width="1.5"/>
-    <rect x="336" y="112" width="236" height="4" rx="2" fill="#0d9488" opacity="0.85"/>
-    <rect x="348.0" y="126.0" width="30.0" height="30.0" rx="7" fill="#99f6e4" stroke="#0d9488" stroke-width="0.9"/>
-    <g transform="translate(353.7,131.7) scale(0.7750)" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#0f766e"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></g>
-    <text x="388.0" y="139.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#0f766e">Informer Cache</text>
-    <text x="388.0" y="155.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Shared list/watch cache</text>
+  <path d="M 250 156 H 314" fill="none" stroke="#4f83cc" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <circle r="3.4" fill="#4f83cc" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 250 156 H 314"/></circle>
+  <rect x="259.9" y="131.0" width="44.2" height="15.5" rx="7.5" class="lbl-chip" stroke="#4f83cc" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="282.0" y="142.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#3b76c9">watch</text>
+  <rect x="316" y="78" width="276" height="192" rx="12" class="group-bg" stroke="#8169c4" stroke-opacity="0.52" stroke-width="1.25"/>
+  <rect x="330" y="67" width="158.5" height="22" rx="11" fill="#8169c4" fill-opacity="0.16" stroke="#8169c4" stroke-opacity="0.6" stroke-width="0.9"/>
+  <text x="341" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#7459bd">Operator / Controller</text>
+  <g>
+    <rect x="336" y="112" width="236" height="62" rx="10" fill="#2f9e9b" fill-opacity="0.11" stroke="#2f9e9b" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="337" y="113" width="234" height="3.5" rx="1.8" fill="#2f9e9b" fill-opacity="0.82"/>
+    <rect x="348.0" y="126.0" width="30.0" height="30.0" rx="7" fill="#2f9e9b" fill-opacity="0.18" stroke="#2f9e9b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(353.7,131.7) scale(0.7750)" fill="none" stroke="#248f8c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#248f8c"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></g>
+    <text x="388.0" y="139.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#248f8c">Informer Cache</text>
+    <text x="388.0" y="155.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Shared list/watch cache</text>
   </g>
-  <path d="M 454 174 V 196" fill="none" stroke="#7c3aed" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
-  <circle r="3.6" fill="#7c3aed" class="packet-dot"><animateMotion dur="1.5s" repeatCount="indefinite" path="M 454 174 V 196"/></circle>
-  <g filter="url(#card-shadow)">
-    <rect x="336" y="198" width="236" height="60" rx="10" fill="url(#grad-purple)" stroke="#7c3aed" stroke-width="1.5"/>
-    <rect x="336" y="198" width="236" height="4" rx="2" fill="#7c3aed" opacity="0.85"/>
-    <rect x="348.0" y="212.0" width="30.0" height="30.0" rx="7" fill="#ddd6fe" stroke="#7c3aed" stroke-width="0.9"/>
-    <g transform="translate(353.7,217.7) scale(0.7750)" fill="none" stroke="#6d28d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#6d28d9"><path d="M19.5 11a7.5 7.5 0 00-13.2-4.8L4.5 8M4.5 3.5V8H9"/><path d="M4.5 13a7.5 7.5 0 0013.2 4.8l1.8-1.8M19.5 20.5V16H15"/></g>
-    <text x="388.0" y="225.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#6d28d9">Reconcile(ctx, req)</text>
-    <text x="388.0" y="241.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">Idempotent • level-triggered</text>
+  <path d="M 454 174 V 196" fill="none" stroke="#8169c4" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <circle r="3.4" fill="#8169c4" class="packet-dot"><animateMotion dur="1.5s" repeatCount="indefinite" path="M 454 174 V 196"/></circle>
+  <g>
+    <rect x="336" y="198" width="236" height="60" rx="10" fill="#8169c4" fill-opacity="0.11" stroke="#8169c4" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="337" y="199" width="234" height="3.5" rx="1.8" fill="#8169c4" fill-opacity="0.82"/>
+    <rect x="348.0" y="212.0" width="30.0" height="30.0" rx="7" fill="#8169c4" fill-opacity="0.18" stroke="#8169c4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(353.7,217.7) scale(0.7750)" fill="none" stroke="#7459bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#7459bd"><path d="M19.5 11a7.5 7.5 0 00-13.2-4.8L4.5 8M4.5 3.5V8H9"/><path d="M4.5 13a7.5 7.5 0 0013.2 4.8l1.8-1.8M19.5 20.5V16H15"/></g>
+    <text x="388.0" y="225.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#7459bd">Reconcile(ctx, req)</text>
+    <text x="388.0" y="241.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">Idempotent • level-triggered</text>
   </g>
-  <path d="M 592 224 H 660" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
-  <circle r="3.6" fill="#15803d" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 592 224 H 660"/></circle>
-  <rect x="603.9" y="199.0" width="44.2" height="15.5" rx="7.5" fill="#ffffff" stroke="#15803d" stroke-width="0.6" opacity="0.96"/>
-  <text x="626.0" y="210.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" font-weight="600" fill="#166534">apply</text>
-  <g class="pulse-delay" filter="url(#card-shadow)">
-    <rect x="662" y="128" width="200" height="88" rx="10" fill="url(#grad-green)" stroke="#15803d" stroke-width="1.5"/>
-    <rect x="662" y="128" width="200" height="4" rx="2" fill="#15803d" opacity="0.85"/>
-    <rect x="674.0" y="142.0" width="30.0" height="30.0" rx="7" fill="#a7f3d0" stroke="#15803d" stroke-width="0.9"/>
-    <g transform="translate(679.7,147.7) scale(0.7750)" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#166534"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g>
-    <text x="714.0" y="155.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#166534">Managed Objects</text>
-    <text x="714.0" y="171.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">StatefulSets, Secrets,</text>
-    <text x="714.0" y="184.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" fill="#0f172a">External APIs</text>
-    <circle cx="848" cy="144" r="3.8" fill="#15803d" class="led-blink"/>
+  <path d="M 592 224 H 660" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 592 224 H 660"/></circle>
+  <rect x="603.9" y="199.0" width="44.2" height="15.5" rx="7.5" class="lbl-chip" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="626.0" y="210.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#2f8f66">apply</text>
+  <g class="pulse-delay">
+    <rect x="662" y="128" width="200" height="88" rx="10" fill="#3d9970" fill-opacity="0.11" stroke="#3d9970" stroke-opacity="0.72" stroke-width="1.4"/>
+    <rect x="663" y="129" width="198" height="3.5" rx="1.8" fill="#3d9970" fill-opacity="0.82"/>
+    <rect x="674.0" y="142.0" width="30.0" height="30.0" rx="7" fill="#3d9970" fill-opacity="0.18" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(679.7,147.7) scale(0.7750)" fill="none" stroke="#2f8f66" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#2f8f66"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g>
+    <text x="714.0" y="155.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#2f8f66">Managed Objects</text>
+    <text x="714.0" y="171.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">StatefulSets, Secrets,</text>
+    <text x="714.0" y="184.5" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.0" class="t-body">External APIs</text>
+    <circle cx="848" cy="144" r="3.6" fill="#3d9970" class="led-blink"/>
   </g>
-  <path d="M 336 242 H 145 V 218" fill="none" stroke="#ca8a04" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
-  <circle r="3.6" fill="#ca8a04" class="packet-dot"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 336 242 H 145 V 218"/></circle>
-  <rect x="154.4" y="247.0" width="171.3" height="15.5" rx="7.5" fill="#ffffff" stroke="#ca8a04" stroke-width="0.6" opacity="0.96"/>
-  <text x="240.0" y="258.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" font-weight="600" fill="#a16207">patch .status &amp; Conditions</text>
-  <rect x="24" y="292" width="852" height="26" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1"/>
-  <text x="450.0" y="308.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" fill="#334155">Use Finalizers for safe external cleanup on deletion, and requeue transient errors with exponential backoff.</text>
+  <path d="M 336 242 H 145 V 218" fill="none" stroke="#c98a2e" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
+  <circle r="3.4" fill="#c98a2e" class="packet-dot"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 336 242 H 145 V 218"/></circle>
+  <rect x="154.4" y="247.0" width="171.3" height="15.5" rx="7.5" class="lbl-chip" stroke="#c98a2e" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="240.0" y="258.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#b87a1e">patch .status &amp; Conditions</text>
+  <rect x="24" y="292" width="852" height="26" rx="7" class="pill-bg" stroke-width="1"/>
+  <text x="450.0" y="308.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" class="t-muted">Use Finalizers for safe external cleanup on deletion, and requeue transient errors with exponential backoff.</text>
 </svg>
