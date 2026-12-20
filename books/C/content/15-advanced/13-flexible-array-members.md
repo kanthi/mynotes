@@ -10,13 +10,7 @@ A **flexible array member** (C99) is the standard way to attach a variable-lengt
 
 ## Mental model
 
-```text
-  malloc(sizeof(struct packet) + n)
-  ┌──────────┬─────────────────────┐
-  │ len      │ data[0 .. n-1]      │
-  └──────────┴─────────────────────┘
-       ↑ sizeof(struct packet) stops here
-```
+![Flexible array member contiguous memory layout](../../images/diagram-c-flexible-array-member.svg)
 
 Rules of thumb:
 

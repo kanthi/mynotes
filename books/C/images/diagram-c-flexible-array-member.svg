@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 316" role="img" aria-label="Memory block allocated by malloc(sizeof(struct packet) + n) showing fixed len field followed immediately by contiguous data[0..n-1] payload." color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/></marker>
+  </defs>
+  <rect width="900" height="316" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="888" height="304" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">Flexible Array Member Memory Layout</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Single contiguous allocation for header metadata and variable-length payload bytes</text>
+  <text x="450" y="96" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.2" font-weight="700" fill="#0f172a">malloc(sizeof(struct packet) + n)</text>
+  <g>
+    <rect x="90" y="128" width="220" height="86" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="200.0" y="161.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#1d4ed8">size_t len</text>
+    <text x="200.0" y="176.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">fixed struct header</text>
+    <text x="200.0" y="189.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">included in sizeof</text>
+  </g>
+  <g class="pulse">
+    <rect x="314" y="128" width="496" height="86" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="562.0" y="161.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#166534">unsigned char data[0 .. n-1]</text>
+    <text x="562.0" y="176.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">flexible array member — contiguous tail storage</text>
+    <text x="562.0" y="189.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">zero extra pointer indirection, single free()</text>
+  </g>
+  <path d="M 90 236 H 310" fill="none" stroke="#2563eb" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+  <rect x="129.4" y="243.0" width="141.2" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="200.0" y="254.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#1d4ed8">sizeof(struct packet)</text>
+  <path d="M 314 236 H 810" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-start="url(#arr-green)" marker-end="url(#arr-green)"/>
+  <rect x="482.2" y="243.0" width="159.6" height="15" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text x="562.0" y="254.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#166534">n bytes allocated inline</text>
+  <rect x="24" y="276" width="852" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="450.0" y="293" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Always allocate with sizeof(struct packet) + n (checking for integer overflow first) and release with one free().</text>
+</svg>

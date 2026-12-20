@@ -76,13 +76,7 @@ An IEEE 754 binary64 (`double`) value consists of 64 bits structured into three 
 2. **Biased exponent**: 11 bits ($e$), with a bias of 1023
 3. **Significand fraction**: 52 bits ($f$)
 
-```
- 1 bit   11 bits                       52 bits
-+------+-----------+--------------------------------------------------+
-| Sign | Exponent  |                     Fraction                     |
-+------+-----------+--------------------------------------------------+
-  63    62       52 51                                               0
-```
+![IEEE 754 binary64 double bit layout](../../images/diagram-ieee754-double-layout.svg)
 
 52 bits are exactly 13 hex digits ($52 / 4 = 13$). So for a normal number, the 13 digits after `0x1.` in `%a` output *are* the fraction field, and the `p` exponent plus 1023 is the exponent field. For example, `0x1.8p+4` (24.0) has sign 0, exponent field $4 + 1023 = 1027$ = `0x403`, and fraction `0x8000000000000`. Packed together, the 64 bits are `0x4038000000000000`.
 

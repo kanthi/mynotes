@@ -16,20 +16,7 @@ The boring operator habit: **every size, offset, or count that comes from outsid
 
 ## Mental model
 
-```text
-          a (any integer type)      b (any integer type)
-                    \                 /
-                     ▼               ▼
-           exact arithmetic in "infinite precision" — never UB
-                              │
-                              ▼
-            convert to the type of *result   (the ONLY type that matters)
-                              │
-              ┌───────────────┴───────────────┐
-         fits exactly                    does not fit
-    *result = exact value            *result = value wrapped to width
-     return false                     return true   ← treat as error
-```
+![C23 checked integer arithmetic flow](../../images/diagram-c23-checked-arithmetic.svg)
 
 Three consequences follow:
 

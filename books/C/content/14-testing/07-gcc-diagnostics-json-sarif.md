@@ -19,13 +19,7 @@ This chapter is verified on **GCC 14.2.0** (Debian 14.2.0-19) — the toolchain 
 
 ## Mental model
 
-```text
-  gcc -Wall -c foo.c
-           │
-           ├─ text          → humans / logs
-           ├─ json*         → jq, custom bots, lighter parsers
-           └─ sarif*        → GitHub code scanning, IDEs, SARIF viewers
-```
+![GCC diagnostic output formats](../../images/diagram-gcc-diagnostics-formats.svg)
 
 SARIF wraps a `runs[]` entry with tool metadata (`driver.name`, `version`, `rules[]`) and `results[]` that point at `physicalLocation.region`. JSON mode is a flatter list of `{kind, message, option, locations, children}` objects — fine for a five-line `jq` gate, less standard across vendors.
 

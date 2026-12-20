@@ -10,13 +10,7 @@ title: C11 Atomics and Memory Order
 
 ## Mental model
 
-```text
-  atomic_int counter;
-  atomic_fetch_add_explicit(&counter, 1, memory_order_relaxed);
-        │                         │
-        │                         └─ how visible to other threads
-        └─ RMW that cannot tear
-```
+![Anatomy of a C11 atomic read-modify-write operation](../../images/diagram-c11-atomic-rmw-ordering.svg)
 
 - **`memory_order_relaxed`**: atomicity only; no ordering with other memory.
 - **`memory_order_acquire` / `release`**: pair a producer store with a consumer load.

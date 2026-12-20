@@ -27,16 +27,7 @@ char buf[] = "Hello";     /* mutable copy in your array */
 
 ### Memory Layout
 
-```text
-char s[] = "Hi";
-
- index:  0    1    2
-       ┌────┬────┬────┐
-       │'H' │'i' │'\0'│
-       └────┴────┴────┘
- length strlen(s) == 2
- storage size sizeof s == 3
-```
+![C string memory layout and NUL terminator](../../images/diagram-c-string-nul-terminator.svg)
 
 ### Literals Must Not Be Modified
 

@@ -37,12 +37,7 @@ Think of memory as numbered boxes. Variable names label boxes; pointers hold box
 int x = 42;
 ```
 
-```text
-  name: x
-  ┌────────┐
-  │   42   │   address e.g. 0x1000
-  └────────┘
-```
+![Variable x holding value 42 at address 0x1000 and pointer p pointing to it](../../images/diagram-c-pointer-indirection.svg)
 
 ### Step 2 — Point at it
 
@@ -50,12 +45,7 @@ int x = 42;
 int *p = &x;   /* p holds the address of x */
 ```
 
-```text
-  name: p                      name: x
-  ┌──────────┐                 ┌────────┐
-  │  0x1000  │ ──────────────► │   42   │  0x1000
-  └──────────┘                 └────────┘
-```
+The pointer `p` holds `0x1000`, so dereferencing `*p` follows the arrow to read or modify `42` at address `0x1000`.
 
 ### Step 3 — Read through the pointer
 

@@ -27,14 +27,7 @@ GCC's own docs are clear on a subtlety: even with `=zero` or `=pattern`, the com
 
 ## Mental model
 
-```text
-auto object, no initializer
-        │
-        ├─ default (=uninitialized):  contents = leftover stack garbage
-        ├─ =zero:                     all bytes 0x00 (fields + padding)
-        └─ =pattern:                  fields get 0xFE.. pattern;
-                                      padding still zeroed (GCC docs)
-```
+![Effect of -ftrivial-auto-var-init modes on stack objects](../../images/diagram-c-trivial-auto-var-init.svg)
 
 | Choice | Typical use |
 |--------|-------------|

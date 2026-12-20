@@ -39,38 +39,7 @@ C is not the only systems language. It is still the lingua franca of low-level i
 
 A `.c` file is not what the CPU executes. The build tools turn text into a binary image; the operating system loads that image as a **process**.
 
-```
-  source.c
-      │
-      ▼
- ┌─────────────┐
- │ Preprocess  │  #include, #define, conditional compilation
- └──────┬──────┘
-      .i (optional intermediate)
-      │
-      ▼
- ┌─────────────┐
- │  Compile    │  C → assembly (or straight to object on some toolchains)
- └──────┬──────┘
-      .s
-      │
-      ▼
- ┌─────────────┐
- │  Assemble   │  assembly → machine code in a relocatable object
- └──────┬──────┘
-      .o
-      │
-      ▼
- ┌─────────────┐
- │    Link     │  resolve symbols, pull in libc, produce executable
- └──────┬──────┘
-   a.out / hello
-      │
-      ▼
- ┌─────────────┐
- │     Run     │  OS loads program → process with its own address space
- └─────────────┘
-```
+![The C compilation pipeline from source.c to running process](../../images/diagram-c-compilation-pipeline.svg)
 
 ### What each stage does
 
@@ -124,27 +93,7 @@ You do not need to memorize assembly. You do need the mental model: **source →
 
 When your program runs, the process address space is divided into regions. Details differ by OS and architecture, but this classic picture is enough for foundations:
 
-```
-High addresses
-┌──────────────────────────────┐
-│          stack               │  grows downward ← local vars, call frames
-│             │                │
-│             ▼                │
-│                              │
-│          (free)              │
-│                              │
-│             ▲                │
-│             │                │
-│          heap                │  grows upward ← malloc / free
-├──────────────────────────────┤
-│   BSS (uninitialized data)   │  global/static zeros
-├──────────────────────────────┤
-│   data (initialized)         │  global/static with values
-├──────────────────────────────┤
-│   text (code)                │  machine instructions (often read-only)
-└──────────────────────────────┘
-Low addresses
-```
+![Typical C process virtual memory layout](../../images/diagram-c-process-memory-layout.svg)
 
 | Region | Typical contents | Lifetime |
 |--------|------------------|----------|

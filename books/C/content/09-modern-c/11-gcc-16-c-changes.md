@@ -20,19 +20,7 @@ This chapter is the C migration checklist. It cites the [GCC 16 changes page](ht
 
 ## Mental model
 
-```text
-  Your Makefile / meson / cmake
-           │
-           ├─ never pins -std= …  →  you silently inherit the compiler default
-           │                         (C17 on GCC 14, C23/gnu23 on 15+, C++20 on GCC 16++)
-           └─ pins -std=gnu23 / c23 / gnu17 …
-                                     →  behaviour-stable across toolchain bumps
-
-  Machine-readable diagnostics
-           │
-           ├─ GCC ≤15:  -fdiagnostics-format=json   (removed in 16)
-           └─ GCC 16+:  SARIF only (−fdiagnostics-format=sarif / add-output=sarif)
-```
+![GCC 16 C migration: language standards and diagnostics](../../images/diagram-gcc16-c-migration.svg)
 
 | Rule | Consequence |
 |------|-------------|
