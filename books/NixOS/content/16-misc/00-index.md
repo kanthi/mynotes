@@ -26,12 +26,14 @@ This part collects ecosystem snapshots, release mechanics, conference engineerin
 | [Installing NixOS on a Small VPS](14-installing-nixos-on-a-small-vps.md) | Low-RAM installation, `nixos-infect` alternatives, swap/zram tuning | Provisioning constrained 1–2 GB cloud instances cleanly |
 | [Restic Backups Field Report](15-restic-backups-field-report.md) | Practical Restic scheduling, pruning, repository locking, and restore traps | Hardening off-site backup jobs on NixOS servers |
 | [deploy-rs Field Notes](16-deploy-rs-field-notes.md) | Profile activation, magic rollback, SSH timeouts, and multi-profile hosts | Troubleshooting `deploy-rs` in flaky or restricted networks |
+| [Incremental Kernel Builds with Dynamic Derivations](17-incremental-kernel-builds-dynamic-derivations.md) | Nix 2.36 daemon RPC, `nix-ninja`, IFD avoidance, and Hugging Face `kernel-builder` benchmarks | Caching compilation units for large CUDA/C++ builds without IFD |
 
 ## Choosing the Right Reference
 
 - **Auditing a release or package delay**: Start with [Current Nix and NixOS](01-current-nix-and-nixos.md) and [How a Release Is Built](02-how-a-release-is-built.md) to trace Hydra evaluation and channel promotion gates.
 - **Deploying on constrained or remote hardware**: Pair [Installing NixOS on a Small VPS](14-installing-nixos-on-a-small-vps.md) with [Sleeping Builder](04-sleeping-builder.md) so small targets never OOM during evaluation or compilation.
 - **Hardening day-2 operations**: Review [Restic Backups Field Report](15-restic-backups-field-report.md) and [deploy-rs Field Notes](16-deploy-rs-field-notes.md) alongside the capstone rollout patterns in [Automated Fleet Rollout and Disaster Recovery](../15-production-capstones/05-automated-fleet-rollout-and-disaster-recovery.md).
+- **Speeding up large GPU/C++ rebuilds**: Read [Incremental Kernel Builds with Dynamic Derivations](17-incremental-kernel-builds-dynamic-derivations.md) together with [NixCon 2026: Core, Builds, and Stores](10-nixcon-2026-core-builds-and-stores.md) and [Nix 2.36 Release and Installer](13-nix-2-36-release-and-installer.md).
 
 ## Quick Local Environment Inspection
 
