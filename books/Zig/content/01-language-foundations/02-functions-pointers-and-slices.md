@@ -4,6 +4,8 @@ Functions make data ownership and failure visible through their types and argume
 
 ## Choose the right view
 
+![Zig pointers vs slices at a glance](../../images/diagram-zig-pointers-and-slices.svg)
+
 Use a pointer when a function needs to mutate a value or refer to storage without copying it. Use a slice for a variable-length view of contiguous elements, while remembering that the slice does not own the backing allocation. The caller and callee need an explicit agreement about how long that memory remains valid.
 
 ## Check boundaries explicitly

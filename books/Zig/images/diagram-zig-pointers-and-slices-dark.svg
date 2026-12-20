@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 336" role="img" aria-label="Three-column comparison of Zig single-item pointer (*T), fat-pointer slice ([]T with ptr and len plus bounds checks), and unknown-length many-item pointer ([*]T)." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="336" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="324" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Zig Pointers vs. Slices at a Glance</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Encoding cardinality and bounds directly in the type system instead of guessing from C pointers</text>
+  <rect x="34" y="78" width="250" height="200" rx="10" fill="#161b22" stroke="#3b82f6" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <rect x="46" y="68" width="134.8" height="20" rx="5" fill="#0d1117"/>
+  <text x="54" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#60a5fa">Single Pointer: *T</text>
+  <g>
+    <rect x="60" y="122" width="198" height="58" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="159.0" y="142.2" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">ptr: 0x1000</text>
+    <text x="159.0" y="156.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#e6edf3">points to 1 value only</text>
+    <text x="159.0" y="169.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#e6edf3">no pointer arithmetic</text>
+  </g>
+  <path d="M 159 180 V 214" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <g>
+    <rect x="86" y="216" width="146" height="44" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="159.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.0" font-weight="700" fill="#4ade80">T (42)</text>
+  </g>
+  <rect x="304" y="78" width="286" height="200" rx="10" fill="#161b22" stroke="#8b5cf6" stroke-width="1.3"/>
+  <rect x="316" y="68" width="181.0" height="20" rx="5" fill="#0d1117"/>
+  <text x="324" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#a78bfa">Slice: []T  (Fat Pointer)</text>
+  <g class="pulse">
+    <rect x="328" y="118" width="116" height="56" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="386.0" y="143.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">ptr</text>
+    <text x="386.0" y="158.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.3" fill="#e6edf3">0x2000</text>
+  </g>
+  <g>
+    <rect x="448" y="118" width="118" height="56" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="507.0" y="143.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">len</text>
+    <text x="507.0" y="158.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.3" fill="#e6edf3">4 items</text>
+  </g>
+  <path d="M 386 174 V 214" fill="none" stroke="#8b5cf6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <g>
+    <rect x="328" y="216" width="56" height="44" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="356.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">[0]</text>
+  </g>
+  <g>
+    <rect x="388" y="216" width="56" height="44" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="416.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">[1]</text>
+  </g>
+  <g>
+    <rect x="448" y="216" width="56" height="44" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="476.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">[2]</text>
+  </g>
+  <g>
+    <rect x="508" y="216" width="56" height="44" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="536.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#4ade80">[3]</text>
+  </g>
+  <rect x="610" y="78" width="256" height="200" rx="10" fill="#161b22" stroke="#eab308" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <rect x="622" y="68" width="141.4" height="20" rx="5" fill="#0d1117"/>
+  <text x="630" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#facc15">Many-Item Ptr: [*]T</text>
+  <g>
+    <rect x="636" y="122" width="204" height="58" rx="8" fill="#27200c" stroke="#eab308" stroke-width="1.6"/>
+    <text x="738.0" y="142.2" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#facc15">ptr: 0x3000</text>
+    <text x="738.0" y="156.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#e6edf3">unknown length!</text>
+    <text x="738.0" y="169.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" fill="#e6edf3">FFI / low-level only</text>
+  </g>
+  <path d="M 738 180 V 214" fill="none" stroke="#eab308" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <g>
+    <rect x="636" y="216" width="204" height="44" rx="8" fill="#2c1317" stroke="#ef4444" stroke-width="1.6"/>
+    <text x="738.0" y="242.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#fb7185">T  T  T  ...  (?)</text>
+  </g>
+  <rect x="24" y="296" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="313" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Prefer []T (or []const T) for APIs so Zig enforces runtime bounds checks in Debug/ReleaseSafe builds.</text>
+</svg>

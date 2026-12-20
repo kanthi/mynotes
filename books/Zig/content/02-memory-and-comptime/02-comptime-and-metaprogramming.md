@@ -10,6 +10,8 @@ Metaprogramming should leave a comprehensible generated result. If a compile-tim
 
 ## Keep build and runtime responsibilities separate
 
+![Zig comptime vs runtime execution boundary](../../images/diagram-zig-comptime-vs-runtime.svg)
+
 Build scripts can select targets, options, and dependencies. Runtime code should not depend on accidental properties of the machine that performed the build. Pin compiler versions and make build inputs explicit so a CI build and a developer build agree.
 
 Because the language and build APIs evolve, check examples against the pinned compiler release. Keep a small compile-time test that exercises the generic case and boundary types.
