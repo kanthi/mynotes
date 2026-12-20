@@ -14,6 +14,8 @@ Define a small desired-state schema with validation and defaults. Keep status se
 
 ## Make reconciliation idempotent
 
+![Kubernetes operator reconciliation loop](../../images/diagram-k8s-operator-reconcile-loop.svg)
+
 A controller may see the same event many times or retry after a partial failure. Reconcile should safely converge when rerun. Use owner references where garbage collection is correct, handle deletion explicitly for external resources, and retry conflicts by rereading current state.
 
 Kubebuilder scaffolds common APIs and controller patterns, while controller-runtime provides caches, clients, and work queues. Generated code does not remove the need to test business logic. Unit-test translation and policy functions, then run integration tests against a real API server for admission and lifecycle behavior.

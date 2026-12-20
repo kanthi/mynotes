@@ -2,6 +2,8 @@
 
 ## Design the Git-to-cluster handoff
 
+![Argo CD GitOps delivery pipeline](../../images/diagram-k8s-argocd-gitops-flow.svg)
+
 The delivery pipeline should build and test an artifact, publish it, and then propose a change to the environment repository. Argo CD can reconcile the approved state into the cluster and report whether it converged. Keep build credentials separate from cluster credentials; the CI job should not need cluster-admin just to ship an image. Add automated checks for policy and rendered manifests before promotion, and define who can approve production changes.
 
 For multiple services, group repository paths and Argo Applications around ownership and blast radius. A deployment pipeline case study from [Dodo Payments](https://dodopayments.com/engineering/deployment-pipeline-gitops-argocd-kubernetes) shows one way to connect GitOps, Argo CD, and Kubernetes delivery.

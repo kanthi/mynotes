@@ -10,6 +10,8 @@ Attaching a Pod through macvlan can give it an address on the physical LAN, whic
 
 ## Debug the packet path by hop
 
+![Kubernetes service discovery and packet path](../../images/diagram-k8s-service-dns-packet-path.svg)
+
 For Pod-to-Pod traffic, check that both Pods are ready, their addresses and routes are correct, and the CNI has programmed the node interfaces. For Pod-to-Service traffic, verify the Service selector and EndpointSlices before investigating kube-proxy or an eBPF replacement. For ingress traffic, follow the path from external load balancer through Gateway or Ingress, Service, and destination Pod. NetworkPolicy can block a path even when names and endpoints are correct, so test from the actual source namespace and identity.
 
 The [Kubernetes networking deep dive](https://freedium-mirror.cfd/medium.com/cloud-wizards/kubernetes-networking-a-deep-dive-6f87b1531d90) and [networking overview](https://medium.com/write-a-catalyst/kubernetes-networking-explained) provide additional diagrams and examples.

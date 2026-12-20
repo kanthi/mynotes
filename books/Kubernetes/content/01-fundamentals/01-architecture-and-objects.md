@@ -14,6 +14,8 @@ Kubernetes is a control system for reconciling declared desired state with obser
 
 ## The control plane
 
+![Kubernetes control plane and worker node architecture](../../images/diagram-k8s-architecture-control-plane.svg)
+
 The API server authenticates and validates requests, then persists objects in etcd. The scheduler selects a node for unscheduled Pods. Controllers watch API objects and create or update related resources. Kubelets on worker nodes receive assigned Pods and ask the container runtime to run them.
 
 This separation explains many debugging symptoms. An accepted Deployment can exist while no Pod is ready; scheduling, image pulls, volume attachment, or application startup may still fail. Inspect status and events at each layer instead of assuming `kubectl apply` means the workload is running.
