@@ -1,22 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 332" role="img" aria-label="Operator loop watching a Custom Resource via an Informer Cache, running idempotent Reconcile() to manage owned resources and updating CR .status Conditions.">
   <style>
-    .t-title { fill: #475569; }
-    .t-sub   { fill: #64748b; }
-    .t-body  { fill: #526071; }
-    .t-muted { fill: #6b7280; }
-    .card-edge { stroke: #64748b; stroke-opacity: 0.28; }
-    .pill-bg { fill: #64748b; fill-opacity: 0.11; stroke: #64748b; stroke-opacity: 0.25; }
-    .group-bg { fill: #64748b; fill-opacity: 0.045; }
-    .lbl-chip { fill: #64748b; fill-opacity: 0.12; }
-    @media (prefers-color-scheme: dark) {
-      .t-title { fill: #e2e8f0; }
-      .t-sub   { fill: #94a3b8; }
-      .t-body  { fill: #cbd5e1; }
-      .t-muted { fill: #94a3b8; }
-      .pill-bg { fill: #94a3b8; fill-opacity: 0.12; stroke: #94a3b8; stroke-opacity: 0.28; }
-      .group-bg { fill: #94a3b8; fill-opacity: 0.06; }
-      .lbl-chip { fill: #0f172a; fill-opacity: 0.72; }
-    }
+    .t-title { fill: #5f6c7b; }
+    .t-sub   { fill: #6e7b8b; }
+    .t-body  { fill: #64748b; }
+    .t-muted { fill: #6c7a89; }
+    .card-edge { stroke: #768394; stroke-opacity: 0.32; }
+    .pill-bg { fill: #768394; fill-opacity: 0.10; stroke: #768394; stroke-opacity: 0.28; }
+    .group-bg { fill: #768394; fill-opacity: 0.045; }
+    .lbl-chip { fill: #768394; fill-opacity: 0.14; }
     .flow {
       stroke-dasharray: 6 5;
       animation: dash-flow 1.4s linear infinite;

@@ -1,22 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 492" role="img" aria-label="Kubernetes cluster diagram with kube-apiserver, etcd database cylinder, kube-scheduler, and kube-controller-manager in the control plane connected via animated watch loops to kubelet/CRI and CNI/eBPF on Worker Nodes 1 and 2.">
   <style>
-    .t-title { fill: #475569; }
-    .t-sub   { fill: #64748b; }
-    .t-body  { fill: #526071; }
-    .t-muted { fill: #6b7280; }
-    .card-edge { stroke: #64748b; stroke-opacity: 0.28; }
-    .pill-bg { fill: #64748b; fill-opacity: 0.11; stroke: #64748b; stroke-opacity: 0.25; }
-    .group-bg { fill: #64748b; fill-opacity: 0.045; }
-    .lbl-chip { fill: #64748b; fill-opacity: 0.12; }
-    @media (prefers-color-scheme: dark) {
-      .t-title { fill: #e2e8f0; }
-      .t-sub   { fill: #94a3b8; }
-      .t-body  { fill: #cbd5e1; }
-      .t-muted { fill: #94a3b8; }
-      .pill-bg { fill: #94a3b8; fill-opacity: 0.12; stroke: #94a3b8; stroke-opacity: 0.28; }
-      .group-bg { fill: #94a3b8; fill-opacity: 0.06; }
-      .lbl-chip { fill: #0f172a; fill-opacity: 0.72; }
-    }
+    .t-title { fill: #5f6c7b; }
+    .t-sub   { fill: #6e7b8b; }
+    .t-body  { fill: #64748b; }
+    .t-muted { fill: #6c7a89; }
+    .card-edge { stroke: #768394; stroke-opacity: 0.32; }
+    .pill-bg { fill: #768394; fill-opacity: 0.10; stroke: #768394; stroke-opacity: 0.28; }
+    .group-bg { fill: #768394; fill-opacity: 0.045; }
+    .lbl-chip { fill: #768394; fill-opacity: 0.14; }
     .flow {
       stroke-dasharray: 6 5;
       animation: dash-flow 1.4s linear infinite;
@@ -122,12 +113,12 @@
     <text x="602.0" y="205.0" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.4" font-weight="700" fill="#b87a1e">kube-controller-manager</text>
     <text x="602.0" y="221.0" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.1" class="t-body">Reconciles Deployments &amp; Nodes</text>
   </g>
-  <path d="M 170 260 V 292 H 235 V 306" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
-  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 170 260 V 292 H 235 V 306"/></circle>
-  <rect x="108.7" y="274.0" width="98.7" height="15.5" rx="7.5" class="lbl-chip" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.7"/>
-  <text x="158.0" y="285.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#2f8f66">watch / status</text>
-  <path d="M 170 260 V 292 H 665 V 306" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
-  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="3.2s" repeatCount="indefinite" path="M 170 260 V 292 H 665 V 306"/></circle>
+  <path d="M 170 260 V 280 H 235 V 302" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 170 260 V 280 H 235 V 302"/></circle>
+  <rect x="245.7" y="272.0" width="98.7" height="15.5" rx="7.5" class="lbl-chip" stroke="#3d9970" stroke-opacity="0.45" stroke-width="0.7"/>
+  <text x="295.0" y="283.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.7" font-weight="600" fill="#2f8f66">watch / status</text>
+  <path d="M 170 260 V 280 H 665 V 302" fill="none" stroke="#3d9970" stroke-opacity="0.88" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#3d9970" class="packet-dot"><animateMotion dur="3.2s" repeatCount="indefinite" path="M 170 260 V 280 H 665 V 302"/></circle>
   <rect x="28" y="304" width="408" height="132" rx="12" class="group-bg" stroke="#3d9970" stroke-opacity="0.52" stroke-width="1.25" stroke-dasharray="6 4"/>
   <rect x="42" y="293" width="106.5" height="22" rx="11" fill="#3d9970" fill-opacity="0.16" stroke="#3d9970" stroke-opacity="0.6" stroke-width="0.9"/>
   <text x="53" y="308" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.6" font-weight="700" fill="#2f8f66">Worker Node 1</text>
