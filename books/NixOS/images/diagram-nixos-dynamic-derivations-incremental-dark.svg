@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="496" viewBox="0 0 900 496" role="img" aria-label="Proportional Gantt comparison of monolithic 39.6 minute layer-norm rebuild versus Nix 2.36 dynamic derivations with nix-ninja daemon RPC completing in 118 seconds (20x faster) by reusing 57 cached object files." color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 5; animation: dash-flow 1.4s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 5; animation: dash-flow 2.1s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 5; animation: dash-flow-rev 1.6s linear infinite; }
+    .pulse { animation: pulse-soft 2.6s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 2.6s ease-in-out 1.3s infinite; }
+    .led-blink { animation: led-glow 1.8s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 1.8s ease-in-out 0.9s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -22; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 22; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.78; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.28; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot { display: none; }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7ea6ff"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#56c98b"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4ecdc4"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b48cf2"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e0a13a"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f0786c"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eb8d5e"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9aa3b5"/></marker>
+  </defs>
+  <rect x="6" y="6" width="888" height="484" rx="12" fill="none" stroke="#2c323d" stroke-width="1"/>
+  <text x="450.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" fill="#e4e7ee">Regular vs. Dynamic-Derivation Incremental Kernel Builds</text>
+  <text x="450.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#9aa3b5">Proportional timeline comparing layer-norm rebuild after editing a single .cu file (10 cores, Nix 2.36)</text>
+  <rect x="28" y="74" width="844" height="114" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#f0786c" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="42" y="62" width="530.0" height="24" rx="12" fill="#f0786c"/>
+  <text x="53" y="78.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">Regular Monolithic Build  —  layer-norm  (1-file edit -&gt; full rebuild)</text>
+  <text x="90" y="116" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.2" font-weight="700" fill="#e4e7ee">Single .drv</text>
+  <g class="pulse"><rect x="146" y="98" width="690" height="26" rx="5" fill="#f0786c" fill-opacity="0.14" stroke="#f0786c" stroke-opacity="0.82" stroke-width="1.4"/><text x="491.0" y="115.0" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.2" font-weight="700" fill="#f0786c">Recompile ALL 58 compilation units + link + checks   (39.6 min)</text></g>
+  <text x="146" y="148" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#9aa3b5">0 min</text>
+  <text x="490" y="148" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#9aa3b5">20 min</text>
+  <text x="836" y="148" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#f0786c" font-weight="700">39.6 min (13h across 20 variants)</text>
+  <rect x="28" y="206" width="844" height="240" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#56c98b" stroke-opacity="0.55" stroke-width="1.25"/>
+  <rect x="42" y="194" width="544.4" height="24" rx="12" fill="#56c98b"/>
+  <text x="53" y="210.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">Dynamic Derivations (Nix 2.36 + nix-ninja)  —  layer-norm  (20× faster!)</text>
+  <g>
+    <rect x="44" y="238" width="178" height="78" rx="10" fill="#7ea6ff" fill-opacity="0.14" stroke="#7ea6ff" stroke-opacity="0.72" stroke-width="1.5"/>
+    <rect x="45" y="239" width="176" height="3.5" rx="1.8" fill="#7ea6ff" fill-opacity="0.88"/>
+    <rect x="54.0" y="252.0" width="30.0" height="30.0" rx="7" fill="#7ea6ff" fill-opacity="0.16" stroke="#7ea6ff" stroke-opacity="0.48" stroke-width="0.9"/>
+    <g transform="translate(59.7,257.7) scale(0.7750)" fill="none" stroke="#7ea6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#7ea6ff"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.8-4.8"/></g>
+    <text x="93.0" y="267.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7ea6ff">Pure Eval</text>
+    <text x="93.0" y="285.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Never blocks</text>
+    <text x="93.0" y="301.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Writes plan .drv</text>
+  </g>
+  <path d="M 222 277 H 262" fill="none" stroke="#b48cf2" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <circle r="3.4" fill="#b48cf2" class="packet-dot"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 222 277 H 262"/></circle>
+  <g class="pulse">
+    <rect x="264" y="238" width="214" height="78" rx="10" fill="#b48cf2" fill-opacity="0.14" stroke="#b48cf2" stroke-opacity="0.72" stroke-width="1.5"/>
+    <rect x="265" y="239" width="212" height="3.5" rx="1.8" fill="#b48cf2" fill-opacity="0.88"/>
+    <rect x="274.0" y="252.0" width="30.0" height="30.0" rx="7" fill="#b48cf2" fill-opacity="0.16" stroke="#b48cf2" stroke-opacity="0.48" stroke-width="0.9"/>
+    <g transform="translate(279.7,257.7) scale(0.7750)" fill="none" stroke="#b48cf2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#b48cf2"><path d="M13 2.5L4.5 13.5H11l-1 8 9.5-11H13l0-8z"/></g>
+    <text x="313.0" y="267.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b48cf2">nix-ninja (RPC)</text>
+    <text x="313.0" y="285.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Parses Ninja DAG</text>
+    <text x="313.0" y="301.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">58 .drvs via daemon</text>
+    <rect x="399.6" y="229" width="68.4" height="18" rx="9" fill="#b48cf2"/>
+    <text x="433.8" y="241.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#14171d">NIX 2.36</text>
+  </g>
+  <path d="M 478 264 H 516" fill="none" stroke="#56c98b" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="3.4" fill="#56c98b" class="packet-dot"><animateMotion dur="1.6s" repeatCount="indefinite" path="M 478 264 H 516"/></circle>
+  <path d="M 478 289 H 516" fill="none" stroke="#e0a13a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <circle r="3.4" fill="#e0a13a" class="packet-dot"><animateMotion dur="1.9s" repeatCount="indefinite" path="M 478 289 H 516"/></circle>
+  <g><rect x="518" y="246" width="224" height="25" rx="5" fill="#56c98b" fill-opacity="0.13" stroke="#56c98b" stroke-opacity="0.82" stroke-width="1.4"/><text x="630.0" y="262.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.2" font-weight="700" fill="#56c98b">57 unchanged .cu.o (STORE HIT)</text></g>
+  <g class="pulse"><rect x="518" y="278" width="134" height="25" rx="5" fill="#e0a13a" fill-opacity="0.14" stroke="#e0a13a" stroke-opacity="0.82" stroke-width="1.4"/><text x="585.0" y="294.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.2" font-weight="700" fill="#e0a13a">ln_fwd_1024.cu.o</text></g>
+  <path d="M 742 258 H 764 V 274 H 776" fill="none" stroke="#56c98b" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <path d="M 652 290 H 776" fill="none" stroke="#e0a13a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <g>
+    <rect x="778" y="238" width="76" height="78" rx="10" fill="#4ecdc4" fill-opacity="0.13" stroke="#4ecdc4" stroke-opacity="0.72" stroke-width="1.5"/>
+    <rect x="779" y="239" width="74" height="3.5" rx="1.8" fill="#4ecdc4" fill-opacity="0.88"/>
+    <text x="816.0" y="274.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#4ecdc4">Link</text>
+    <text x="816.0" y="292.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">.so</text>
+  </g>
+  <text x="90" y="364" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.2" font-weight="700" fill="#e4e7ee">Time scale</text>
+  <g class="pulse"><rect x="146" y="346" width="48" height="26" rx="5" fill="#56c98b" fill-opacity="0.13" stroke="#56c98b" stroke-opacity="0.82" stroke-width="1.4"/><text x="170.0" y="363.0" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.2" font-weight="700" fill="#56c98b">118s</text></g>
+  <text x="206" y="364" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#56c98b">1.97 min  —  37.7 min saved / variant  (~40 min for 20 variants)</text>
+  <rect x="146" y="382" width="690" height="4" rx="2" fill="#2c323d"/>
+  <line x1="836" y1="336" x2="836" y2="392" stroke="#f0786c" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <text x="836" y="408" text-anchor="end" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#f0786c">regular build finishes here (39.6 min)</text>
+  <rect x="24" y="454" width="852" height="28" rx="7" fill="#1d2129" stroke="#2c323d" stroke-width="1"/>
+  <text x="450.0" y="472.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#9aa3b5">Enable experimental-features = flakes nix-command dynamic-derivations (Nix &gt;= 2.36) and build .#incremental.redistributable.*</text>
+</svg>
