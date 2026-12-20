@@ -4,6 +4,8 @@ unnumbered: true
 
 # Notes on Nix & NixOS
 
+![Isometric crystalline Nix dependency build graph illustration](images/hero-nixos-build-graph.jpg)
+
 Nix replaces mutable, imperative system state with a pure functional build graph and an immutable, cryptographically addressed store at `/nix/store`. Every package, configuration file, systemd unit, kernel, and initrd is realized as a store path of the form `/nix/store/<32-char-base32-hash>-<name>`, where the hash is computed over the complete closure of build inputs, build scripts, and dependencies. NixOS extends this architecture to the entire Linux operating system: switching configurations atomically swaps symlinks under `/nix/var/nix/profiles/system` and updates bootloader entries without mutating `/usr` or `/etc` in place.
 
 > [!IMPORTANT]
