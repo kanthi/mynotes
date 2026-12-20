@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 448" role="img" aria-label="Architecture diagram showing the pure Protocol State Machine communicating with an external I/O driver via poll_transmit, handle_input, poll_timeout, and handle_timeout." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="448" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="436" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Sans-I/O Protocol State Machine Architecture</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Isolate pure protocol logic from sockets, timers, and async runtimes</text>
+  <rect x="32" y="78" width="370" height="314" rx="10" fill="#161b22" stroke="#22c55e" stroke-width="1.3"/>
+  <rect x="44" y="68" width="227.2" height="20" rx="5" fill="#0d1117"/>
+  <text x="52" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#4ade80">Pure Protocol Core (No Syscalls)</text>
+  <g>
+    <rect x="58" y="108" width="318" height="60" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="217.0" y="135.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">Application</text>
+    <text x="217.0" y="150.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">High-level intent &amp; domain events</text>
+  </g>
+  <path d="M 160 168 V 208" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <rect x="69.1" y="181.0" width="85.8" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="112.0" y="192.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#60a5fa">send(&quot;ping&quot;)</text>
+  <path d="M 274 208 V 168" fill="none" stroke="#22c55e" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="283.1" y="181.0" width="85.8" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="326.0" y="192.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#4ade80">poll_event()</text>
+  <g class="pulse">
+    <rect x="58" y="210" width="318" height="152" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="217.0" y="270.2" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#4ade80">Protocol State Machine</text>
+    <text x="217.0" y="284.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">&amp;mut self — completely deterministic</text>
+    <text x="217.0" y="298.1" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Zero sockets, timers, or async runtime</text>
+    <text x="217.0" y="311.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Easy unit &amp; fuzz testing with fake time</text>
+  </g>
+  <rect x="538" y="78" width="330" height="314" rx="10" fill="#161b22" stroke="#8b5cf6" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <rect x="550" y="68" width="161.2" height="20" rx="5" fill="#0d1117"/>
+  <text x="558" y="82" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#a78bfa">I/O Driver (You Write)</text>
+  <g>
+    <rect x="566" y="118" width="274" height="72" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="703.0" y="144.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">Network Transport</text>
+    <text x="703.0" y="159.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">socket.send() / socket.recv()</text>
+    <text x="703.0" y="172.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">TCP / UDP / QUIC / WebSocket</text>
+  </g>
+  <g>
+    <rect x="566" y="208" width="274" height="72" rx="8" fill="#27200c" stroke="#eab308" stroke-width="1.6"/>
+    <text x="703.0" y="234.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#facc15">Timer / Clock</text>
+    <text x="703.0" y="249.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">Instant::now(), sleep_until()</text>
+    <text x="703.0" y="262.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#e6edf3">epoll / kqueue / tokio::select!</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="566" y="298" width="274" height="64" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="703.0" y="321.1" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">Runtime Agnostic</text>
+    <text x="703.0" y="335.6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">Works with std, Tokio, async-std,</text>
+    <text x="703.0" y="348.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#e6edf3">smol, or no_std embedded</text>
+  </g>
+  <path d="M 376 232 H 562" fill="none" stroke="#8b5cf6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <rect x="389.2" y="211.0" width="159.6" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="469.0" y="222.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#a78bfa">poll_transmit() -&gt; bytes</text>
+  <path d="M 562 266 H 376" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-blue)"/>
+  <rect x="404.6" y="245.0" width="128.9" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="469.0" y="256.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#60a5fa">handle_input(bytes)</text>
+  <path d="M 376 306 H 562" fill="none" stroke="#eab308" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <rect x="386.1" y="285.0" width="165.8" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="469.0" y="296.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#facc15">poll_timeout() -&gt; Instant</text>
+  <path d="M 562 340 H 376" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-teal)"/>
+  <rect x="404.6" y="319.0" width="128.9" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="469.0" y="330.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#2dd4bf">handle_timeout(now)</text>
+  <rect x="24" y="408" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="425" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Because the state machine never performs I/O directly, the entire protocol can be deterministically unit-tested and fuzzed.</text>
+</svg>

@@ -16,19 +16,7 @@ Stable const generics basics (structs/functions parameterized by `const N: usize
 
 ## Mental model
 
-```text
-Stable today
-  const arg ::=  N  |  <fully concrete expr>
-                 └── generic param alone
-
-GCE (legacy nightly)     — evaluate complex exprs; hard to stabilize
-GCA (current nightly)    — mark exprs with gca!(…); equality by definition
-       │
-       ├── gca_adts              arrays / tuples / structs / enums in gca!(…)
-       ├── gca_min_const_items   const items whose RHS is gca!(…)
-       ├── gca_const_items       + opaque const items, assoc bindings, dyn, needs -Znext-solver often
-       └── gca_macroless_*       experimental: insert gca!(…) for you (rough)
-```
+![Generic Const Arguments (GCA) feature landscape](../../images/diagram-rust-generic-const-args.svg)
 
 | Fact | Consequence |
 |------|-------------|

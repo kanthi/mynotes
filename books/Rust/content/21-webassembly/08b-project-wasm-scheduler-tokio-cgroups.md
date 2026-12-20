@@ -8,15 +8,7 @@ Schedule untrusted, multi-tenant **WebAssembly (WASI)** workers using **`wasmtim
 
 ## Architecture
 
-```text
-Incoming HTTP Request (/fn/{tenant_id})
-        │
-        ▼
-[ Tokio + Axum Reverse Proxy ]
-   ├── Lookup/compile Wasm module cache (wasmtime::Engine + precompiled .cwasm)
-   ├── Enforce Fuel / Epoch interruption (CPU time cap) + StoreLimits (linear memory cap)
-   └── Dispatch to Worker Pool / Isolated Linux Namespace + cgroup v2 (memory.max, cpu.max)
-```
+![Multi-tenant Wasm scheduler architecture with Tokio and cgroups v2](../../images/diagram-rust-wasm-scheduler.svg)
 
 ## Step 1: Bounded `wasmtime` Execution with `StoreLimits` and Epoch Interruption
 

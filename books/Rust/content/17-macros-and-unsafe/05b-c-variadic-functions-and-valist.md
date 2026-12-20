@@ -14,18 +14,7 @@ The feature is deliberately sharp. A variadic list carries **no count and no typ
 
 ## Mental model
 
-```text
-C caller                       Rust callee (unsafe extern "C" fn f(fixed, ap: ...))
-─────────                      ───────────────────────────────────────────────────
-f(2, "x", 3.5f)                ap: VaList          ← va_start happens for you
-   │  default argument               │
-   │  promotions:                    ├─ ap.next_arg::<*const c_char>()   ← va_arg
-   │   char/short → int              ├─ ap.next_arg::<c_double>()        ← va_arg
-   │   float      → double           │
-   ▼                                 ├─ ap.clone()                       ← va_copy
-registers / stack per ABI            │
-                                     └─ drop(ap)                         ← va_end
-```
+![C variadic calls mapped to Rust VaList API](../../images/diagram-rust-c-variadic-valist.svg)
 
 | C | Rust 1.99 |
 |---|-----------|

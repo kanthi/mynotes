@@ -12,19 +12,7 @@ That split buys three things operators and library authors care about. Tests run
 
 ## Mental model
 
-```text
-  application                         driver (you write)
-       │                                    │
-       │  send("ping")                      │  socket.send / recv
-       ▼                                    │  sleep / select / epoll
-  ┌─────────────────────┐                   │
-  │  protocol state     │  poll_transmit ▶──┘
-  │  (pure &mut self)   │◀── handle_input ── socket bytes
-  │                     │◀── handle_timeout ─ Instant from driver
-  │                     │  poll_event    ▶── app messages / errors
-  │                     │  poll_timeout  ▶── next wake Instant
-  └─────────────────────┘
-```
+![Sans-I/O protocol state machine architecture](../../images/diagram-rust-sans-io-protocol.svg)
 
 | Idea | Consequence |
 |------|-------------|

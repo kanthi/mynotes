@@ -14,18 +14,7 @@ The same release changes **never type fallback** to `!` on every edition, which 
 
 ## Mental model
 
-```text
-            ┌──────────────────── every type ────────────────────┐
-            │   u32   String   ()   Vec<T>   Result<T, E>   …   │
-            └───────────────────────────▲─────────────────────────┘
-                                        │  coerces to any type
-                                        │  (unreachable code needs no value)
-                                       `!`   — no values at all
-
-Result<T, !>   =  Ok(T) | Err(<impossible>)      → only Ok can exist
-size_of::<Result<u32, !>>() == size_of::<u32>()  → no discriminant needed
-Infallible     =  !   (type alias since 1.100)
-```
+![The never type (!) coercing to any type and Infallible alias](../../images/diagram-rust-never-type.svg)
 
 Three facts carry the whole chapter:
 

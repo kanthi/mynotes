@@ -12,20 +12,7 @@ Toolchain note: examples assume a recent stable Rust. Current `servo` releases a
 
 ## Mental model
 
-```text
-  Your application (windowing, input, IPC, privileges)
-           │
-           │  embedding API (servo crate + embedder traits)
-           ▼
-  ┌─────────────────────────────────────────────────────┐
-  │  Servo library                                        │
-  │  constellation · script · layout · paint · net · …    │
-  │  optional: webgl / webgpu / webxr / media-gstreamer   │
-  └─────────────────────────────────────────────────────┘
-           │
-           ▼
-  OS graphics / audio / network backends (surfman, etc.)
-```
+![Servo 0.1 embeddable engine architecture](../../images/diagram-rust-servo-embedding.svg)
 
 | Concept | Meaning |
 |---------|---------|

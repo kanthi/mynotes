@@ -14,19 +14,7 @@ This chapter builds two allocators on the stable surface, a counting wrapper and
 
 ## Mental model
 
-```text
-                 Vec<T, A>  /  Box<T, A>          (A defaults to Global)
-                        │  holds an A by value
-                        ▼
-   ┌──────────────────── unsafe trait Allocator ─────────────────────┐
-   │ allocate(&self, Layout)        -> Result<NonNull<[u8]>, AllocError>
-   │ deallocate(&self, NonNull<u8>, Layout)            (unsafe)
-   │ grow / grow_zeroed / shrink / allocate_zeroed     (provided)
-   └──────────────────────────────────────────────────────────────────┘
-          ▲                 ▲                    ▲
-        Global            System           your type, or &YourType
-   (#[global_allocator]) (the OS heap)     (arena, pool, counter…)
-```
+![Rust Allocator API architecture](../../images/diagram-rust-allocator-api.svg)
 
 Four facts carry the chapter:
 
