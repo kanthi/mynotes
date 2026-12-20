@@ -14,14 +14,7 @@ Pulumi's **Automation API** (`pulumi.automation`) wraps the Pulumi CLI engine be
 
 The Automation API separates *where* a project lives and how it is configured from *which* stack instance is currently executing.
 
-```text
-Python Application (FastAPI / Typer / Worker)
-   │
-   ▼
-pulumi.automation.Stack  ──▶  LocalWorkspace (plugins, env, Pulumi.yaml)
-   │                               │
-   └────────── gRPC / CLI ─────────┴──▶ Pulumi Engine ──▶ Provider Plugins
-```
+![Pulumi Automation API architecture](../../images/diagram-pulumi-automation-api.svg)
 
 - **`LocalWorkspace`**: Represents the execution environment on disk—working directory, `PULUMI_BACKEND_URL` or `PULUMI_CONFIG_PASSPHRASE` environment variables, installed provider plugins, and `Pulumi.yaml` metadata.
 - **`Stack`**: Binds a `Workspace` to a specific stack name (such as `dev` or `org/app/prod-us-east`) and exposes lifecycle methods: `preview()`, `up()`, `refresh()`, `destroy()`, `export_stack()`, `import_stack()`, and `cancel()`.
