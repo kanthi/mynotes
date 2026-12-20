@@ -4,6 +4,8 @@ GitOps moves infrastructure and application desired state into versioned reposit
 
 ## Define the source of truth
 
+![GitOps pull-based reconciliation loop](../../images/diagram-devops-gitops-reconcile.svg)
+
 Decide which repository or controller owns each resource. Avoid managing the same object imperatively and through GitOps at the same time. Pull-based agents can work well for networks that do not accept inbound management traffic, while push-based systems may fit a centralized release pipeline.
 
 Use separate environments or promotion references with clear review rules. A successful sync proves that the controller applied the desired manifest, not that the application is healthy. Add readiness and service-level checks after deployment.

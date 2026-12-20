@@ -10,6 +10,8 @@ An OCI image is a manifest that references configuration and an ordered set of f
 
 ## Build for a small runtime
 
+![Multi-stage container image build and layer caching](../../images/diagram-devops-multistage-image.svg)
+
 Use multi-stage builds so compilers and development packages do not ship with the service. Copy only required artifacts into the final stage, run as a non-root user, and include a minimal set of certificates and runtime libraries. A smaller base is useful only if it remains maintained and diagnosable.
 
 Order build steps so stable dependencies can be cached. Use `.dockerignore` to keep large or sensitive files out of the build context. Do not place credentials in `ARG` or `ENV`; build arguments and deleted files may still be represented in image history or layers.

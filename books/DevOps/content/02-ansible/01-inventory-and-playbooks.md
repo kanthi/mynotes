@@ -2,6 +2,8 @@
 
 ## Roll out a fleet change in controlled batches
 
+![Ansible agentless batch rollout](../../images/diagram-devops-ansible-batch-rollout.svg)
+
 The same play can configure a handful of hosts or a large fleet, but fleet size changes the failure strategy. I define clear inventory groups, check connectivity and privilege escalation first, then target a canary before increasing `serial` batch sizes. The play should be idempotent, expose failures per host, and preserve enough progress information to resume without repeating unsafe actions.
 
 Installing a monitoring agent is a good example: verify the downloaded release and checksum, install a dedicated service account, install a managed service definition, enable it at boot, and confirm the endpoint responds. Keep distribution-specific service management explicit instead of assuming every host uses systemd. The same approach applies to other agents and baseline configuration.

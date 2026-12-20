@@ -4,6 +4,8 @@ DevOps is not a collection of tools or a job title. It is the practice of making
 
 ## Automate repeated, understood work
 
+![The automated DevOps delivery loop](../../images/diagram-devops-delivery-loop.svg)
+
 Automation is valuable when a task is repeatable and its success can be checked. Before writing a script or pipeline, identify inputs, expected outputs, failure modes, and recovery. If the manual process is ambiguous, automating it usually makes the ambiguity faster and harder to notice.
 
 Prefer idempotent operations where possible: running the same playbook twice should converge rather than duplicate resources. Make destructive actions explicit, log useful context, and return non-zero status when a required step fails.
