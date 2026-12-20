@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 482" role="img" aria-label="Three-node Proxmox VE and Ceph cluster (pve01, pve02, pve03) hosting pve-rbd, k8s-rbd, and shared-cephfs pools connected over the public network to NixOS VMs, NixOS hosts, and a Kubernetes cluster via ceph-csi." color-scheme="dark">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eab308"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#14b8a6"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6e7681"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/></marker>
+  </defs>
+  <rect width="900" height="482" rx="12" fill="#0d1117"/>
+  <rect x="6" y="6" width="888" height="470" rx="10" fill="none" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#f0f6fc">Proxmox VE + Ceph Storage Architecture</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#8b949e">Dedicated replication network with isolated pools serving NixOS VMs, hosts, and Kubernetes</text>
+  <rect x="34" y="76" width="832" height="210" rx="10" fill="#161b22" stroke="#8b5cf6" stroke-width="1.3"/>
+  <rect x="46" y="66" width="464.8" height="20" rx="5" fill="#0d1117"/>
+  <text x="54" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#a78bfa">Proxmox VE + Ceph Cluster  (10GbE / 25GbE Cluster Network, MTU 9000)</text>
+  <g class="pulse">
+    <rect x="60" y="106" width="230" height="62" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="175.0" y="127.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">pve01</text>
+    <text x="175.0" y="141.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">MON • MGR • OSD</text>
+    <text x="175.0" y="155.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">NVMe / SAS replicas</text>
+  </g>
+  <g>
+    <rect x="335" y="106" width="230" height="62" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="450.0" y="127.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">pve02</text>
+    <text x="450.0" y="141.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">MON • MGR • OSD</text>
+    <text x="450.0" y="155.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">NVMe / SAS replicas</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="610" y="106" width="230" height="62" rx="8" fill="#1e1633" stroke="#8b5cf6" stroke-width="1.6"/>
+    <text x="725.0" y="127.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a78bfa">pve03</text>
+    <text x="725.0" y="141.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">MON • OSD</text>
+    <text x="725.0" y="155.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Quorum tie-breaker</text>
+  </g>
+  <path d="M 290 137 H 335" fill="none" stroke="#8b5cf6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-purple)" marker-end="url(#arr-purple)"/>
+  <path d="M 565 137 H 610" fill="none" stroke="#8b5cf6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-purple)" marker-end="url(#arr-purple)"/>
+  <g>
+    <rect x="60" y="192" width="230" height="72" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="175.0" y="218.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">pve-rbd</text>
+    <text x="175.0" y="233.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">Proxmox VM disks</text>
+    <text x="175.0" y="246.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">replicated size=3, min_size=2</text>
+  </g>
+  <g>
+    <rect x="335" y="192" width="230" height="72" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="450.0" y="218.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">k8s-rbd</text>
+    <text x="450.0" y="233.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">Kubernetes RWO PVCs</text>
+    <text x="450.0" y="246.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">via external ceph-csi</text>
+  </g>
+  <g>
+    <rect x="610" y="192" width="230" height="72" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="725.0" y="218.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#4ade80">shared-cephfs</text>
+    <text x="725.0" y="233.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">NixOS &amp; K8s RWX volumes</text>
+    <text x="725.0" y="246.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#e6edf3">POSIX shared filesystem</text>
+  </g>
+  <path d="M 175 286 V 338" fill="none" stroke="#3b82f6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <path d="M 450 286 V 314 H 450 V 338" fill="none" stroke="#22c55e" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <rect x="345.6" y="303.0" width="208.8" height="15" rx="4" fill="#0d1117" opacity="0.92"/>
+  <text x="450.0" y="314.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.1" font-weight="600" fill="#4ade80">Public Network (MTU 9000 / 1500)</text>
+  <path d="M 725 286 V 338" fill="none" stroke="#14b8a6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <g>
+    <rect x="50" y="342" width="240" height="88" rx="8" fill="#111d2e" stroke="#3b82f6" stroke-width="1.6"/>
+    <text x="170.0" y="368.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#60a5fa">NixOS VM</text>
+    <text x="170.0" y="383.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">RBD disk via Proxmox VE</text>
+    <text x="170.0" y="397.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">VirtIO SCSI discard=on</text>
+    <text x="170.0" y="412.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Snapshot &amp; live-migrate</text>
+  </g>
+  <g>
+    <rect x="330" y="342" width="240" height="88" rx="8" fill="#0f2419" stroke="#22c55e" stroke-width="1.6"/>
+    <text x="450.0" y="368.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#4ade80">NixOS Host</text>
+    <text x="450.0" y="383.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Kernel CephFS / RBD mount</text>
+    <text x="450.0" y="397.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Declarative systemd automount</text>
+    <text x="450.0" y="412.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Least-privilege cephx key</text>
+  </g>
+  <g>
+    <rect x="610" y="342" width="240" height="88" rx="8" fill="#0e2423" stroke="#14b8a6" stroke-width="1.6"/>
+    <text x="730.0" y="368.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#2dd4bf">Kubernetes Cluster</text>
+    <text x="730.0" y="383.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">External ceph-csi driver</text>
+    <text x="730.0" y="397.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Dynamic RWO &amp; RWX PVCs</text>
+    <text x="730.0" y="412.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3" fill="#e6edf3">Scoped pool keyring</text>
+  </g>
+  <rect x="24" y="442" width="852" height="26" rx="6" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+  <text x="450.0" y="459" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#c9d1d9">Keep Ceph cluster replication traffic on an isolated MTU 9000 VLAN and scope cephx client keys per pool.</text>
+</svg>

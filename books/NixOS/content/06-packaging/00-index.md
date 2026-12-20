@@ -32,16 +32,6 @@ Consuming `nixpkgs` gets a fleet running; authoring and maintaining derivations 
 
 ## Choosing the right packaging mechanism
 
-```text
-Need to modify an existing nixpkgs package?
-  ├── Change build inputs or Nix options? ──▶ pkg.override { ... }
-  ├── Change version, src, patches, or flags? ──▶ pkg.overrideAttrs (old: { ... })
-  └── Apply across an entire NixOS host/flake? ──▶ nixpkgs.overlays
-
-Need to package new software?
-  ├── Standard C/C++ (Make/CMake/Meson)? ──▶ stdenv.mkDerivation (finalAttrs: { ... })
-  ├── Rust / Go / Python / Node.js? ──▶ Language builder (buildRustPackage, buildGoModule, ...)
-  └── Prebuilt proprietary binary? ──▶ stdenv.mkDerivation + autoPatchelfHook
-```
+![NixOS packaging and override decision flow](../../images/diagram-nixos-packaging-decision-flow.svg)
 
 Start with [stdenv and build phases](01-stdenv-phases.md) to understand the underlying bash builder and sandbox model that every higher-level language builder inherits.

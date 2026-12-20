@@ -75,6 +75,8 @@ For broader strategies to eliminate IFD in CI, see [NixCon 2025: Deep Dives](09-
 
 ### Dynamic derivations and the Nix 2.36 daemon RPC
 
+![IFD vs dynamic derivations for incremental kernel builds](../../images/diagram-nixos-dynamic-derivations-incremental.svg)
+
 Experimental **dynamic derivations** let one derivation depend on a `.drv` file produced during the build of another derivation. Instead of bouncing back into evaluation, `kernel-builder` converts the Ninja file into a Nix build graph during the build phase and then realizes that graph as an input to the downstream linking derivation.
 
 Historically, dynamic derivations were awkward for multi-node graphs because a derivation's output had to be a single `.drv` file. Starting with **Nix 2.36**, Nix exposes a **daemon RPC interface** allowing a build to ask `nix-daemon` over the socket to place multiple generated `.drv` files directly into the store. That lets a single build stage emit the entire compilation-unit graph and hand it off to Nix for parallel scheduling.

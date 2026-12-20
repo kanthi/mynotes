@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 504" role="img" aria-label="Comparison of Import From Derivation blocking evaluation versus Nix 2.36 dynamic derivations using nix-ninja daemon RPC to emit compilation-unit derivations, reusing 57 cached object files and rebuilding only the changed unit." color-scheme="light">
+  <style>
+    .flow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 1.4s linear infinite;
+    }
+    .flow-slow {
+      stroke-dasharray: 6 5;
+      animation: dash-flow 2.1s linear infinite;
+    }
+    .flow-rev {
+      stroke-dasharray: 6 5;
+      animation: dash-flow-rev 1.6s linear infinite;
+    }
+    .pulse {
+      animation: pulse-soft 2.6s ease-in-out infinite;
+    }
+    .pulse-delay {
+      animation: pulse-soft 2.6s ease-in-out 1.3s infinite;
+    }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -22; }
+    }
+    @keyframes dash-flow-rev {
+      to { stroke-dashoffset: 22; }
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay {
+        animation: none;
+      }
+    }
+</style>
+  <defs>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/></marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ca8a04"/></marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/></marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c"/></marker>
+  </defs>
+  <rect width="900" height="504" rx="12" fill="#ffffff"/>
+  <rect x="6" y="6" width="888" height="492" rx="10" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="450.0" y="32" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#0f172a">IFD vs. Dynamic Derivations for Incremental Kernel Builds</text>
+  <text x="450.0" y="52" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#475569">Moving Ninja-to-Nix translation into the build phase with Nix 2.36 daemon RPC and per-object caching</text>
+  <rect x="28" y="74" width="844" height="152" rx="10" fill="#f8fafc" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <rect x="40" y="64" width="464.8" height="20" rx="5" fill="#ffffff"/>
+  <text x="48" y="78" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#991b1b">Traditional IFD  —  Evaluation Blocks on Build-Time Graph Generation</text>
+  <g>
+    <rect x="48" y="108" width="170" height="74" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="133.0" y="135.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#991b1b">1. nix eval</text>
+    <text x="133.0" y="150.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#0f172a">Reads flake.nix</text>
+    <text x="133.0" y="163.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.8" fill="#0f172a">Hits IFD barrier</text>
+  </g>
+  <path d="M 218 145 H 258" fill="none" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <g>
+    <rect x="260" y="108" width="224" height="74" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.6"/>
+    <text x="372.0" y="135.9" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#a16207">2. Build Blocked</text>
+    <text x="372.0" y="150.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#0f172a">Fetches Torch/ROCm/CUDA</text>
+    <text x="372.0" y="163.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.4" fill="#0f172a">Runs CMake + Ninja per variant</text>
+    <rect x="418.5" y="99" width="57.5" height="18" rx="9" fill="#ca8a04"/>
+    <text x="447.2" y="111.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">BLOCKED</text>
+  </g>
+  <path d="M 484 145 H 524" fill="none" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <g>
+    <rect x="526" y="108" width="154" height="74" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+    <text x="603.0" y="135.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#991b1b">3. Resume eval</text>
+    <text x="603.0" y="150.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">Imports generated</text>
+    <text x="603.0" y="163.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">Nix expressions</text>
+  </g>
+  <path d="M 680 145 H 712" fill="none" stroke="#dc2626" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <g>
+    <rect x="714" y="108" width="138" height="74" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.6"/>
+    <text x="783.0" y="135.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#334155">4. Build</text>
+    <text x="783.0" y="150.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">Serial per</text>
+    <text x="783.0" y="163.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">kernel variant</text>
+  </g>
+  <rect x="28" y="256" width="844" height="198" rx="10" fill="#f8fafc" stroke="#15803d" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <rect x="40" y="246" width="537.4" height="20" rx="5" fill="#ffffff"/>
+  <text x="48" y="260" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#166534">Dynamic Derivations (Nix 2.36+)  —  Pure Eval + Parallel Compilation-Unit Cache</text>
+  <g>
+    <rect x="48" y="302" width="146" height="80" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="121.0" y="332.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#1d4ed8">1. Pure Eval</text>
+    <text x="121.0" y="347.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">Never blocks</text>
+    <text x="121.0" y="360.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.6" fill="#0f172a">Writes plan .drv</text>
+  </g>
+  <path d="M 194 342 H 228" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <g class="pulse">
+    <rect x="230" y="302" width="186" height="80" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="323.0" y="326.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#6d28d9">2. nix-ninja</text>
+    <text x="323.0" y="341.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">Parses CMake Ninja DAG</text>
+    <text x="323.0" y="354.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">Nix 2.36 daemon RPC</text>
+    <text x="323.0" y="367.4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.2" fill="#0f172a">adds N .drvs to store</text>
+    <rect x="372.0" y="293" width="36.0" height="18" rx="9" fill="#7c3aed"/>
+    <text x="390.0" y="305.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#ffffff">RPC</text>
+  </g>
+  <path d="M 416 320 H 458" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <path d="M 416 342 H 458" fill="none" stroke="#0d9488" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-teal)"/>
+  <path d="M 416 364 H 458" fill="none" stroke="#ca8a04" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <g>
+    <rect x="460" y="286" width="188" height="34" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="554.0" y="307.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.2" font-weight="700" fill="#166534">57 unchanged .cu.o (HIT)</text>
+  </g>
+  <g class="pulse-delay">
+    <rect x="460" y="326" width="188" height="34" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.6"/>
+    <text x="554.0" y="347.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.6" font-weight="700" fill="#a16207">ln_fwd_1024.cu.o (REBUILD)</text>
+  </g>
+  <g>
+    <rect x="460" y="366" width="188" height="34" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+    <text x="554.0" y="387.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.8" font-weight="700" fill="#0f766e">torch_binding.cpp.o (HIT)</text>
+  </g>
+  <path d="M 648 303 H 686 V 332 H 706" fill="none" stroke="#15803d" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <path d="M 648 343 H 706" fill="none" stroke="#ca8a04" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <path d="M 648 383 H 686 V 354 H 706" fill="none" stroke="#0d9488" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <g>
+    <rect x="708" y="302" width="144" height="80" rx="8" fill="#ecfdf5" stroke="#15803d" stroke-width="1.6"/>
+    <text x="780.0" y="326.4" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.6" font-weight="700" fill="#166534">3. Link &amp; Test</text>
+    <text x="780.0" y="340.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.3" fill="#0f172a">Relinks .so only</text>
+    <text x="780.0" y="354.2" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.3" fill="#0f172a">layer-norm: 118 s</text>
+    <text x="780.0" y="367.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.3" fill="#0f172a">vs 39.6 min (20×)</text>
+  </g>
+  <rect x="24" y="464" width="852" height="26" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+  <text x="450.0" y="481" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.8" fill="#334155">Enable experimental-features = flakes nix-command dynamic-derivations (Nix &gt;= 2.36) and build .#incremental.redistributable.*</text>
+</svg>

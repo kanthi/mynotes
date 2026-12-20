@@ -10,24 +10,7 @@ Ceph provides unified block (RBD), filesystem (CephFS), and object (RGW) storage
 
 In a Proxmox VE + Ceph deployment, the Proxmox hypervisor nodes run the Ceph Monitors (`mon`), Managers (`mgr`), Metadata Servers (`mds` for CephFS), and OSD daemons (`osd`) on dedicated NVMe drives. NixOS VMs and Kubernetes clusters act as **external Ceph clients** or consume RBD-backed virtual disks presented through Proxmox.
 
-```text
-+-------------------------------------------------------------------+
-| Proxmox VE + Ceph Cluster (10GbE/25GbE Cluster Network, MTU 9000) |
-|  [pve01: mon/mgr/osd]  [pve02: mon/mgr/osd]  [pve03: mon/osd]     |
-|   Pools:                                                          |
-|    - pve-rbd      (Proxmox VM disks, replicated size=3 min_size=2)|
-|    - k8s-rbd      (Kubernetes RWO PVCs via ceph-csi)              |
-|    - shared-cephfs (NixOS & Kubernetes RWX shared volumes)        |
-+-------------------+-------------------------+---------------------+
-                    | Public Network (MTU 9000 / 1500)
-        +-----------+-----------+-------------+
-        v                       v             v
-+---------------+       +---------------+   +--------------------+
-| NixOS VM      |       | NixOS Host    |   | Kubernetes Cluster |
-| (RBD via PVE) |       | (Kernel CephFS|   | (external ceph-csi |
-|               |       |  / RBD mount) |   |  RWO + RWX PVCs)   |
-+---------------+       +---------------+   +--------------------+
-```
+![Proxmox VE and Ceph storage architecture](../../images/diagram-nixos-proxmox-ceph-storage.svg)
 
 ### Pool Isolation and CRUSH Rules
 
