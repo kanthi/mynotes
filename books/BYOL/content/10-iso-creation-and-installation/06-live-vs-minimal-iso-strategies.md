@@ -21,16 +21,7 @@ Every Linux distribution ships at least one of two distinct ISO architectures: a
 
 A Live ISO mounts a read-only compressed filesystem image (traditionally `SquashFS`, and increasingly `EROFS` for faster random-read decompression in 2025–2026) and layers a writable `tmpfs` (or persistent partition) on top using `overlayfs`.
 
-```text
-Live Medium (/dev/sr0 or /dev/sdb1)
-  └─▶ /LiveOS/squashfs.img (or /casper/filesystem.squashfs)
-        │  [read-only lowerdir]
-        ▼
-  overlayfs mount at /sysroot
-        ▲
-        │  [writable upperdir + workdir]
-  tmpfs in RAM (or persistent USB ext4 partition)
-```
+![Live ISO root filesystem via overlayfs](../../images/diagram-byol-live-overlayfs.svg)
 
 ### SquashFS vs. EROFS Compression Trade-Offs
 

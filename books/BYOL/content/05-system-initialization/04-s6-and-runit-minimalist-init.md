@@ -14,15 +14,7 @@ Traditional init scripts lose process ownership the moment a daemon double-forks
 - **Dedicated pipe-connected loggers**: Standard output and standard error from the service flow through a persistent OS pipe held open by the supervisor into a companion logger process (`svlogd` or `s6-log`). Even if the service crashes and restarts, the pipe stays open, guaranteeing zero dropped log lines during crashes or log rotation.
 - **No dynamic memory allocation in PID 1**: Both `runit` and `s6-svscan` operate with fixed, minimal memory footprints (often under 1 MiB RSS), making them immune to OOM-induced PID 1 failures and ideal for embedded systems, minimal distributions (Void Linux, Alpine, Artix), and OCI containers.
 
-```text
-PID 1 (runit / s6-svscan)
- ├── supervisor (service A)
- │    ├── daemon A (foreground) ──stdout/stderr──┐
- │    └── logger (svlogd / s6-log) <─────────────┘
- └── supervisor (service B)
-      ├── daemon B (foreground) ──stdout/stderr──┐
-      └── logger (svlogd / s6-log) <─────────────┘
-```
+![runit and s6 process supervision tree](../../images/diagram-byol-s6-runit-supervision.svg)
 
 ## runit: Three-Stage Boot and Service Directories
 

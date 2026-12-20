@@ -10,16 +10,7 @@ Arch Linux implements a single-head curated rolling release: there are no releas
 
 Since migrating its packaging infrastructure from Subversion to GitLab and `pkgctl`, Arch manages each package in its own Git repository with a `PKGBUILD` and `.SRCINFO`. Updates flow through a staged promotion pipeline:
 
-```text
-  Maintainer `pkgctl build` (clean chroot)
-         │
-         ├──▶ [core-testing] / [extra-testing]  (opt-in QA, ~24–72h soak)
-         │
-         ├──▶ [staging]  (isolated multi-package SONAME rebuilds)
-         │
-         ▼
-  [core] / [extra] / [multilib]  ──▶  Tier-0/Tier-1 Mirrors  ──▶  pacman -Syu
-```
+![Arch Linux rolling release flow](../../images/diagram-byol-arch-rolling-model.svg)
 
 - **`[core]`**: Minimal base system (`linux`, `glibc`, `systemd`, `pacman`, `openssl`) required to boot and install packages.
 - **`[extra]`**: All other officially maintained binary packages (~14,000+ packages; `[community]` was merged into `[extra]` in 2023).

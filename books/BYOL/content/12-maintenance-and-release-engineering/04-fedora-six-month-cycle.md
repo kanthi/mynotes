@@ -8,18 +8,7 @@ Fedora operates a time-boxed, six-month release cadence (typically April and Oct
 
 ## Rawhide, Branching, and Stabilization Phases
 
-```text
-  Rawhide (continuous trunk, daily composes)
-         │
-         ├──[Branch Point: ~10 weeks before release]──▶ Branched (e.g., f43)
-         │                                                  │
-         │                                            [Beta Freeze + QA]
-         │                                                  │
-         │                                            [Final Freeze + Blocker Triage]
-         │                                                  │
-         ▼                                                  ▼
-  Rawhide moves to f44                               Fedora 43 GA (f43 + updates)
-```
+![Fedora six-month branching and release cycle](../../images/diagram-byol-fedora-release-cycle.svg)
 
 - **Rawhide**: The rolling development branch where new compilers, kernels, and desktop stacks land daily. Rawhide uses Koji's `rawhide` tag and produces daily `pungi` composes.
 - **Change Proposals**: Features are classified as **System-Wide Changes** (affecting multiple packages or core architecture, reviewed by FESCo—the Fedora Engineering Steering Committee) or **Self-Contained Changes** (isolated to one package/SIG).

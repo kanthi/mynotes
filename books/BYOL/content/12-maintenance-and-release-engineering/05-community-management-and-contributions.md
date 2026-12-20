@@ -57,17 +57,7 @@ Manual tarball inspection does not scale. Modern distributions treat package upd
 
 A production contribution workflow enforces four automated gates before a human reviewer even reads the diff:
 
-```text
-Contributor PR
-   │
-   ├─► 1. Static & Policy Lint (shellcheck, SPDX license check, DCO sign-off)
-   │
-   ├─► 2. Source Provenance (tarball checksum match, GPG/Sigstore signature check)
-   │
-   ├─► 3. Clean-Chroot Build (nspawn/container build + reproducible diffoscope)
-   │
-   └─► 4. Reverse-Dependency & ABI Check (libabigail abidiff, soname bump scan)
-```
+![Distro contributor PR verification gates](../../images/diagram-byol-contributor-pr-gates.svg)
 
 ### Enforcing DCO and Signed Commits
 

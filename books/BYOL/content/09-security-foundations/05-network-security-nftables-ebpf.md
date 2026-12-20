@@ -10,32 +10,7 @@ A Linux distribution's default network security layer sits on two complementary 
 
 Every packet traversing the Linux network stack passes through a fixed sequence of Netfilter hooks, each identified by its attachment point in the protocol stack:
 
-```text
-  NIC Driver (RX)
-       │
-       ▼  [XDP hook: before sk_buff allocation]
-  netif_receive_skb
-       │
-       ▼  [tcx / ingress netdev hook]
-  NF_INET_PRE_ROUTING ──► Routing Decision
-                               │
-                 ┌─────────────┴─────────────┐
-                 ▼ (local delivery)          ▼ (forwarded)
-          NF_INET_LOCAL_IN            NF_INET_FORWARD
-                 │                           │
-                 ▼                           │
-          Local Socket / Process             │
-                 │                           │
-                 ▼                           │
-          NF_INET_LOCAL_OUT                  │
-                 │                           │
-                 └─────────────┬─────────────┘
-                               ▼
-                      NF_INET_POST_ROUTING
-                               │
-                               ▼  [tcx / egress netdev hook]
-                        NIC Driver (TX)
-```
+![Linux RX/TX packet path through XDP, eBPF, and nftables hooks](../../images/diagram-byol-xdp-nftables-ebpf-path.svg)
 
 Legacy `iptables` (using `x_tables`) suffered from three structural limitations that `nftables` eliminates:
 

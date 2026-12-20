@@ -6,19 +6,7 @@ title: Bootloader Configuration
 
 A modern x86_64 live ISO must boot reliably on both legacy BIOS (SeaBIOS, CSM) and UEFI (OVMF, bare-metal EFI) firmware without requiring manual firmware toggles. GRUB 2.12 achieves this via two independent boot artifacts placed inside `$BYOL_ROOT/iso-staging`: an El Torito `i386-pc` stage (`boot/grub/bios.img`) and a FAT16 EFI System Partition image (`EFI/boot/efiboot.img`) containing `/EFI/BOOT/BOOTX64.EFI`.
 
-```text
-Firmware Boot Path
-  ├──► Legacy BIOS (SeaBIOS) ──► El Torito boot/grub/bios.img (i386-pc)
-  │                                  │
-  │                                  ▼
-  └──► UEFI (OVMF) ────────────► EFI/boot/efiboot.img ──► /EFI/BOOT/BOOTX64.EFI (x86_64-efi)
-                                     │
-                                     ▼
-                         Embedded early config locates /boot/grub/grub.cfg
-                                     │
-                                     ▼
-                         Loads /boot/vmlinuz + /boot/initramfs.img
-```
+![Hybrid BIOS and UEFI bootloader flow](../../images/diagram-byol-bios-uefi-boot.svg)
 
 ## Writing the Master `grub.cfg`
 

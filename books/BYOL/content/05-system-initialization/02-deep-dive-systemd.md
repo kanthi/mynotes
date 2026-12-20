@@ -92,15 +92,7 @@ Unless `DefaultDependencies=no` is set in `[Unit]`, `systemd` automatically inje
 
 Targets act as directed synchronization barriers during boot:
 
-```text
-local-fs.target ──> sysinit.target ──> basic.target ──> multi-user.target ──> graphical.target
-                         │                                    ▲
-                         └──> network-pre.target              │
-                                   │                          │
-                                   └──> network.target ───────┘
-                                             │
-                                             └──> network-online.target
-```
+![systemd boot target dependency graph](../../images/diagram-byol-systemd-targets.svg)
 
 - `local-fs.target`: All local filesystems in `/etc/fstab` are mounted.
 - `sysinit.target`: Early system initialization (`udev`, `tmpfiles`, swap, random seed, `sysctl`) is complete.

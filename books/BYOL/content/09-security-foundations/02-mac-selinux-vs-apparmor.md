@@ -18,13 +18,7 @@ The kernel evaluates DAC first; only if DAC permits the operation does the LSM h
 
 SELinux (Security-Enhanced Linux) models the entire operating system as **subjects** (processes) and **objects** (files, sockets, ports, IPC channels), where every subject and object carries a security context label stored in extended attributes (`security.selinux`).
 
-```text
-system_u:object_r:httpd_sys_content_t:s0
-  │         │            │             └─ MLS/MCS sensitivity & category
-  │         │            └─────────────── Type (primary Type Enforcement key)
-  │         └──────────────────────────── Role (RBAC)
-  └────────────────────────────────────── SELinux user
-```
+![SELinux security context label anatomy](../../images/diagram-byol-selinux-context.svg)
 
 ### Type Enforcement and MCS Container Isolation
 

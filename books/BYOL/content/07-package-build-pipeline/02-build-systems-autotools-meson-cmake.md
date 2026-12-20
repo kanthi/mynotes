@@ -18,19 +18,7 @@ Modern build tools separate **configuration** (probing headers, libraries, and c
 | CMake | `CMakeLists.txt` | `cmake` | Ninja or GNU Make | LLVM, KDE, `curl`, C++ libraries |
 | Meson | `meson.build` | `meson setup` | Ninja (`ninja` / `muon` / `samu`) | `systemd`, Mesa, GNOME, Wayland |
 
-```text
-Upstream Tarball
-   │
-   ├─► [Configure Phase] ──► Probes toolchain, pkg-config, headers, endianness
-   │                              │
-   │                              ▼
-   │                     Generated Build Graph (Makefile / build.ninja)
-   │                              │
-   └─► [Build Phase] ─────────────┴──► Parallel compile + link (make -jN / ninja)
-                                          │
-                                          ▼
-                                 [Install Phase] ──► DESTDIR=/pkg/staging install
-```
+![Standard distro package build pipeline](../../images/diagram-byol-package-build-pipeline.svg)
 
 > [!IMPORTANT]
 > Never let a distribution package build mutate `/usr` or `/lib` directly during `install`. Always stage into an isolated `DESTDIR` (or `meson install --destdir`) so the packaging tool can inspect file ownership, strip debug symbols, and record exact file manifests.

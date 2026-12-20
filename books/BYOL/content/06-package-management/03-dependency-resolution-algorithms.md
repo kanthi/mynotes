@@ -121,11 +121,7 @@ Package managers have evolved through three distinct solver architectures as rep
 
 Early resolvers picked the highest-scoring candidate for each dependency in depth-first order. Consider a diamond dependency:
 
-```text
-  app ──▶ libfoo (>= 1.0) ──▶ libssl (= 1.1)
-   │
-   └────▶ libbar (>= 2.0) ──▶ libssl (= 3.0)
-```
+![Diamond dependency conflict between incompatible libssl SONAMEs](../../images/diagram-byol-dependency-conflict.svg)
 
 If `libbar 2.0` depends on `libssl 3.0`, while `libbar 1.5` works with `libssl 1.1`, a greedy solver that immediately locks `libbar 2.0` because it is the newest version will hit a dead end at `libssl`. Without conflict-driven backjumping, naive DFS either fails outright or thrashes across unrelated branches before discovering that `libbar 1.5` resolves the diamond.
 

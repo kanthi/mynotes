@@ -8,18 +8,7 @@ Debian separates continuous package ingestion from release stabilization through
 
 ## Suite Topology and Package Flow
 
-```text
-  Maintainer Upload
-         │
-         ├──▶ experimental (opt-in staging, never auto-migrates)
-         │
-         ▼
-     unstable (sid) ──[Britney2: age + RC bugs + dose3 + debci]──▶ testing (e.g., forky)
-                                                                       │
-                                                                 [Freeze + Release]
-                                                                       ▼
-     stable-security ──[point-release merge]──▶ proposed-updates ──▶ stable (e.g., trixie)
-```
+![Debian suite promotion and release pipeline](../../images/diagram-byol-debian-release-flow.svg)
 
 - **`experimental`**: Staging area for disruptive toolchain upgrades (new GCC, LLVM, or GNOME major releases) that would break `unstable` if uploaded directly.
 - **`unstable` (`sid`)**: Permanent rolling intake suite. Binary packages are compiled across all release architectures by the [Debian buildd network](../11-automation-cicd-build-infrastructure/03-debian-buildd-network.md).
