@@ -32,6 +32,7 @@ Operating NixOS in production shifts system administration from imperative host 
 | [Is my flake.lock stale](16-is-my-flake-lock-stale.md) | Input age auditing and security patch tracking | `flake.lock`, `nix flake metadata` |
 | [Clan and nix-darwin Hybrid Fleets](17-clan-and-nix-darwin-hybrid-fleets.md) | Cross-platform NixOS and macOS fleet management | `clan`, `nix-darwin` |
 | [`nh`: Unified CLI and Layered Cleanup](18-nh-nix-helper.md) | Rust `nixos-rebuild` replacement, `dix`/`rom` diffs, and `programs.nh.clean` | `nh`, `rom`, `dix` |
+| [Nixson: JSON Inventory and Web UI](19-nixson-json-inventory-and-web-ui.md) | Ansible-style JSON inventory, web console, `nixos-anywhere` bootstrap, WireGuard & vault | `nixson`, `nixos-anywhere` |
 
 ## Choosing a deployment topology
 
@@ -41,4 +42,5 @@ No single tool fits every fleet size or network topology. Select the mechanism t
 - **Zero-to-NixOS bare-metal or VPS bootstrap:** [Disko](01-disko.md) paired with [nixos-anywhere](04b-nixos-anywhere-comin-and-deploy-landscape.md) over `kexec` from any rescue Linux environment.
 - **Multi-profile application servers:** [deploy-rs 1.0](03b-deploy-rs-2026-and-app-profiles.md) separating OS updates from unprivileged service profiles with HTTP health checks.
 - **Medium-to-large homogeneous fleets (`10-200+` nodes):** [Colmena](04-colmena.md) for parallel evaluation, tag-based canarying (`@canary`, `@prod`), and `colmena exec` ad-hoc commands.
+- **Web-UI-driven inventory and fleet console:** [Nixson](19-nixson-json-inventory-and-web-ui.md) for teams that prefer Ansible-style JSON templates, schema-driven web forms, encrypted vault credentials, and built-in `nixos-anywhere` / WireGuard management over raw Nix editing.
 - **NAT-bound edge devices or air-gapped pull fleets:** `comin` or [Auto-upgrade](14-auto-upgrade.md) polling a signed Git repository or binary cache without inbound SSH.

@@ -147,6 +147,7 @@ Each deployment tool occupies a distinct niche defined by its transport model, r
 | `nixos-rebuild --target-host` | Push | SSH | Manual `--rollback` | Small fleets (1–5 hosts), quick one-off fixes |
 | `deploy-rs` | Push | SSH | Automatic magic rollback | Critical hosts where a bad network change must self-revert; see [deploy-rs](03-deploy-rs.md) |
 | `colmena` | Push | SSH (parallel) | Manual generation switch | Medium-to-large fleets (10–200 hosts) with tag-based rollouts; see [colmena](04-colmena.md) |
+| `nixson` | Push + Web UI | SSH / WireGuard | Git revert + redeploy | Teams wanting an Ansible-style JSON inventory, web forms, vault, and `nixos-anywhere` console; see [Nixson](19-nixson-json-inventory-and-web-ui.md) |
 | `nixos-anywhere` | Bootstrap | SSH + kexec | Re-run / rescue | Day-0 bare-metal and VPS provisioning from scratch |
 | `comin` | Pull (GitOps) | Outbound HTTPS/Git | Git revert or `testing` reboot | NATed edge nodes, workstations, and CI-driven GitOps fleets |
 | `systemd-sysupdate` | Pull (A/B image) | HTTPS | Automatic boot-counting | Immutable appliance fleets with signed UKI/disk images |
