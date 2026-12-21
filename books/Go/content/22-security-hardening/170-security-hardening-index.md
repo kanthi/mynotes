@@ -43,6 +43,7 @@ Part 21 covered tooling and application hardening baselines. This part deepens *
 | 177 Project: secure checklist | Harden a real service | Evidence-based security pass |
 | 180 Workload identity | SPIFFE/SPIRE (`go-spiffe`), OIDC/PKCE | [Zero-trust workload identity](180-workload-identity-spiffe-oidc.md) |
 | 181 Go 1.27.5 security release | Proxy pooling, parser limits, rebuild rule | [Go 1.27.5 and 1.26.12](181-go-1-27-5-security-rebuild.md) |
+| 182 Post-quantum defaults | tlskex/tlsauth, checksum DB | Enforce PQ policy, spot opt-outs |
 
 ## Core Principles
 
