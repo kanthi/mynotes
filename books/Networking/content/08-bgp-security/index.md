@@ -47,3 +47,5 @@ Read sequentially for a full routing-security track, or jump straight to `31-rpk
 | [BGP no_export and Well-Known Communities](30-05-bgp-no-export-community.md) | `30-05-bgp-no-export-community.md` |
 | [RPKI ROAs and the maxLength Trap](30-06-rpki-roa-maxlength.md) | `30-06-rpki-roa-maxlength.md` |
 | [Hands-On Lab: RPKI Route Origin Validation with Containerlab](31-rpki-rov-containerlab-lab.md) | `31-rpki-rov-containerlab-lab.md` |
+| [ASPA AS 0 Objects: Declaring You Have No Transit Provider](32-aspa-as0-provider-free-networks.md) | `32-aspa-as0-provider-free-networks.md` |
+| [When the Trust Anchor Fails: The November 2026 RIPE RPKI Outage](33-rpki-trust-anchor-outage-fail-open.md) | `33-rpki-trust-anchor-outage-fail-open.md` |
