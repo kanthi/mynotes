@@ -87,3 +87,4 @@ For short exercises without container images, compare [IP fragment offsets](68-i
 | [Lab 68 — Read IPv4 Fragment Offsets on Loopback](68-ipv4-fragments-on-loopback.md) | `68-ipv4-fragments-on-loopback.md` |
 | [Lab 69 — Short Reads on TCP and UDP Sockets](69-tcp-and-udp-short-reads.md) | `69-tcp-and-udp-short-reads.md` |
 | [Lab 70 — Verify the Certificate Path and Service Name](70-certificate-path-and-service-name.md) | `70-certificate-path-and-service-name.md` |
+| [Lab 71: FRR BGP Break-Fix Lab — RFC 8212 Policy Drops, Next-Hop-Self, and Scripted Rebuilds](71-frr-bgp-break-fix-and-rebuild-lab.md) | `71-frr-bgp-break-fix-and-rebuild-lab.md` |

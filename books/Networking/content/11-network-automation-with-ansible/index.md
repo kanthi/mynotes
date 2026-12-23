@@ -40,6 +40,7 @@ Read Parts One through Four sequentially to master Ansible mechanics, network co
 | [Chapter 12 — Connection Plugins Demystified](12-connection-plugins-demystified.md) | `12-connection-plugins-demystified.md` |
 | [Chapter 13 — Authentication and Privilege](13-authentication-and-privilege.md) | `13-authentication-and-privilege.md` |
 | [Chapter 14 — The Cisco Collections](14-the-cisco-collections.md) | `14-the-cisco-collections.md` |
+| [Chapter 14b — Ansible Network Collections, Zero Trust NetOps, and Ecosystem Updates (Late 2026)](14b-ansible-network-collections-2026-updates.md) | `14b-ansible-network-collections-2026-updates.md` |
 | [Chapter 15 — Resource Modules in Depth](15-resource-modules-in-depth.md) | `15-resource-modules-in-depth.md` |
 | [Chapter 16 — Beyond Cisco: Juniper and Fortinet](16-beyond-cisco-juniper-and-fortinet.md) | `16-beyond-cisco-juniper-and-fortinet.md` |
 | [Chapter 17 — Parsing Device Output](17-parsing-device-output.md) | `17-parsing-device-output.md` |

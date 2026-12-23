@@ -24,6 +24,7 @@ Operating NixOS in production shifts system administration from imperative host 
 | [CI pipeline](10-ci-pipeline.md) | Caching, flake checks, automated promotion | GitHub Actions, Attic, Harmonia |
 | [GC hygiene](11-gc-hygiene.md) | Store pruning, generation retention, disk budgets | `nix-collect-garbage`, `nh` |
 | [Secure Boot and TPM](12-secure-boot-tpm.md) | Measured boot, Lanzaboote, TPM2 auto-unlock | `lanzaboote`, `systemd-cryptenroll` |
+| [Measured Boot with UKIs and `systemd-pcrlock`](12b-measured-boot-systemd-pcrlock.md) | Dynamic PCR 4 UKI allowlists, systemd 262 PIN-protected LUKS2 unlock, generation retirement | `systemd-pcrlock`, `nixos-measured-boot` |
 | [Backups](13-backups.md) | Encrypted snapshots, offsite retention, restore drills | `restic`, `borgbackup` |
 | [Auto-upgrade](14-auto-upgrade.md) | Unattended pulls and scheduled reboots | `system.autoUpgrade` |
 | [Deployment Lifeline: tmux, et, and btop](15b-deployment-lifeline-tmux-et-btop.md) | Resilient remote sessions during network flaps | `tmux`, `et`, `btop` |
