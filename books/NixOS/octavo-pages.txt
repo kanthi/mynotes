@@ -41,6 +41,7 @@ content/03-nixos-host/07-systemd-via-nix.html	systemd via Nix
 content/03-nixos-host/08-modules-as-consumer.html	Modules as a consumer
 content/03-nixos-host/09-custom-modules.html	Writing custom modules
 content/03-nixos-host/10-boot-and-hardware.html	Boot and hardware
+content/03-nixos-host/10b-systemd-boot-boot-counting.html	Automatic boot counting with systemd-boot
 content/03-nixos-host/11-filesystems.html	Filesystems and state
 content/03-nixos-host/12-activation-reload-restart-deprecation.html	Activation Reload/Restart Deprecation
 content/03-nixos-host/13-clevis-luks-askpass.html	Clevis LUKS Askpass in Initrd
@@ -121,6 +122,7 @@ content/07-ops-and-fleet/09-more-tests.html	More testing patterns
 content/07-ops-and-fleet/10-ci-pipeline.html	CI pipelines for flakes
 content/07-ops-and-fleet/11-gc-hygiene.html	GC and store hygiene
 content/07-ops-and-fleet/12-secure-boot-tpm.html	Secure Boot and TPM (awareness)
+content/07-ops-and-fleet/12b-measured-boot-systemd-pcrlock.html	Measured Boot with UKIs and systemd-pcrlock
 content/07-ops-and-fleet/13-backups.html	Backup story
 content/07-ops-and-fleet/14-auto-upgrade.html	Unattended upgrades (system.autoUpgrade)
 content/07-ops-and-fleet/15-read-an-update-before-switching.html	Read an Update Before You Switch: diff-closures, path-info and why-depends
@@ -129,6 +131,7 @@ content/07-ops-and-fleet/15c-nix-diff-between-revisions.html	Diffing NixOS confi
 content/07-ops-and-fleet/16-is-my-flake-lock-stale.html	Is My flake.lock Stale? Lock Age, Branch Distance and End-of-Life Branches
 content/07-ops-and-fleet/17-clan-and-nix-darwin-hybrid-fleets.html	Hybrid fleets with Clan and nix-darwin
 content/07-ops-and-fleet/18-nh-nix-helper.html	nh: Unified NixOS CLI, Diffs, and Layered Cleanup
+content/07-ops-and-fleet/19-nixson-json-inventory-and-web-ui.html	Nixson: Ansible-Style JSON Inventory and Web UI for NixOS Fleets
 content/08-internals/00-index.html	Internals and currency
 content/08-internals/01-evaluator.html	The evaluator
 content/08-internals/01b-nix-implementations-conformance.html	One language, several evaluators
@@ -232,6 +235,7 @@ content/16-misc/13-nix-2-36-release-and-installer.html	Nix 2.36 and the official
 content/16-misc/14-installing-nixos-on-a-small-vps.html	Installing NixOS on a small VPS: a field report
 content/16-misc/15-restic-backups-field-report.html	Restic backups: a field report and the NixOS mapping
 content/16-misc/16-deploy-rs-field-notes.html	deploy-rs: field notes for my fleet
+content/16-misc/17-incremental-kernel-builds-dynamic-derivations.html	Incremental kernel builds with Nix dynamic derivations
 content/99-projects/00-index.html	Projects index
 content/99-projects/01-derivation-hello-cli.html	Project 1: Hello CLI derivation
 content/99-projects/02-derivation-script-tool.html	Project 2: Script tool derivation

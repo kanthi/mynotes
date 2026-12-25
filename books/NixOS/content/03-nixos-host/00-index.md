@@ -26,6 +26,7 @@ Because `/nix/var/nix/profiles/system` records every successful `switch` or `boo
 | [Modules as consumer](08-modules-as-consumer.md) | Reading NixOS module options, `mkDefault`, `mkForce`, and `mkIf` priority |
 | [Custom modules](09-custom-modules.md) | Authoring reusable `options` + `config` modules with `lib.types` validation |
 | [Boot and hardware](10-boot-and-hardware.md) | Bootloaders, kernel selection, initrd modules, microcode, and firmware |
+| [Automatic boot counting with systemd-boot](10b-systemd-boot-boot-counting.md) | NixOS 26.11 `bootCounting`, Automatic Boot Assessment, and fallback to working generations |
 | [Filesystems](11-filesystems.md) | `fileSystems`, Btrfs subvolumes, ZFS, swap/zram, and `fstab` generation |
 | [Activation, reload, restart, deprecation](12-activation-reload-restart-deprecation.md) | Activation scripts, `switch-to-configuration`, unit restarts, and `assertions` |
 | [Clevis, LUKS, and askpass](13-clevis-luks-askpass.md) | Automated TPM2/Tang disk unlocking and remote SSH initrd unlock |
@@ -43,7 +44,7 @@ Because `/nix/var/nix/profiles/system` records every successful `switch` or `boo
 |-------|----------------------|
 | **First bare-metal or VM host** | [Install](01-install.md) → [Flake-defined hosts](02-flake-host.md) → [Rebuild and generations](03-rebuild-and-generations.md) → [Users and access](04-users-and-access.md) → [Networking and firewall](05-networking-firewall.md) |
 | **Module engineering** | [Packages and programs](06-packages-and-programs.md) → [Systemd via Nix](07-systemd-via-nix.md) → [Modules as consumer](08-modules-as-consumer.md) → [Custom modules](09-custom-modules.md) → [Activation and deprecation](12-activation-reload-restart-deprecation.md) |
-| **Storage, boot, and security** | [Boot and hardware](10-boot-and-hardware.md) → [Filesystems](11-filesystems.md) → [Systemd stage 1](16-systemd-stage-1.md) → [Clevis and LUKS](13-clevis-luks-askpass.md) → [Boot partition full](19-boot-partition-full.md) |
+| **Storage, boot, and security** | [Boot and hardware](10-boot-and-hardware.md) → [Automatic boot counting](10b-systemd-boot-boot-counting.md) → [Filesystems](11-filesystems.md) → [Systemd stage 1](16-systemd-stage-1.md) → [Clevis and LUKS](13-clevis-luks-askpass.md) → [Boot partition full](19-boot-partition-full.md) |
 
 ## Part readiness gate
 

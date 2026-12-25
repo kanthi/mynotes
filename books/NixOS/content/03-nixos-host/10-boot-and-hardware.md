@@ -26,6 +26,24 @@ On modern UEFI systems, `systemd-boot` is the standard NixOS bootloader because 
 
 Setting `configurationLimit` prevents old kernels and initrds from filling a small ESP; see [Boot partition full](19-boot-partition-full.md) for diagnosing and sizing `/boot`.
 
+### Automatic boot counting (NixOS 26.11+)
+
+With `boot.loader.systemd-boot.bootCounting` enabled in [NixOS 26.11](https://www.fosslinux.com/165035/nixos-26-11-zokor.htm), `systemd-boot` counts failed boot attempts before automatically moving to a generation that worked:
+
+```nix
+{
+  boot.loader.systemd-boot = {
+    enable = true;
+    bootCounting = {
+      enable = true;
+      tries = 3; # Default: 3 attempts before falling back
+    };
+  };
+}
+```
+
+New entries receive a boot counter suffix (`nixos-<content-hash>+3.conf`), `systemd-boot` decrements it on every boot attempt, and `systemd-bless-boot.service` removes the counter once `boot-complete.target` is reached. If all attempts fail, `systemd-boot` skips the broken generation and boots the latest known-good one. See [Automatic boot counting with systemd-boot](10b-systemd-boot-boot-counting.md) for health-gate wiring, `bootctl` diagnostics, and filename migration details.
+
 For legacy BIOS hosts, dual-boot setups where Windows or another OS lives on a separate disk without sharing an ESP, or encrypted `/boot`, use GRUB:
 
 ```nix

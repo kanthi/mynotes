@@ -109,6 +109,8 @@ sudo /nix/var/nix/profiles/system-40-link/bin/switch-to-configuration switch
 > [!WARNING]
 > Rolling back a NixOS generation reverts `/nix/store` binaries, `/etc` configuration, and systemd units, but it does **not** roll back mutable state in `/var/lib` (such as PostgreSQL data directories or migrated database schemas). Always snapshot stateful data before major service version upgrades.
 
+On [NixOS 26.11](https://www.fosslinux.com/165035/nixos-26-11-zokor.htm) and later, you can also automate boot-level recovery: enabling `boot.loader.systemd-boot.bootCounting.enable = true` lets `systemd-boot` count failed boot attempts before automatically moving to a generation that worked (see [Automatic boot counting with systemd-boot](10b-systemd-boot-boot-counting.md)).
+
 ## Garbage collection and `/boot` capacity
 
 Old generations keep their entire closure alive in `/nix/store` and their kernel/initrd pairs alive on `/boot` (the EFI System Partition). Unbounded generations eventually exhaust either `/` or `/boot`:

@@ -92,14 +92,20 @@ nix run nixpkgs#colmena -- apply --on @stateful
 When a deployment breaks networking or fails a post-activation check, two complementary mechanisms restore availability without manual console intervention:
 
 1. **Activation-time test-and-rollback**: Deploy with `colmena apply test` (or `nixos-rebuild test` / `deploy-rs` magic rollback) when modifying `nftables`, `networking.wireguard`, or `systemd` unit dependencies. If the SSH control connection drops or a confirmation timer expires, the host reverts to the previous generation.
-2. **Boot-level automatic fallback (`systemd-boot` boot counting)**: Enable `systemd-bless-boot` on hosts using `systemd-boot` with `systemd` Stage 1 (`boot.initrd.systemd.enable = true`). If a kernel or `initrd` upgrade panics or fails to reach `multi-user.target` three times, the bootloader automatically falls back to the previous known-good NixOS generation.
+2. **Boot-level automatic fallback (`systemd-boot` boot counting)**: On [NixOS 26.11](https://www.fosslinux.com/165035/nixos-26-11-zokor.htm)+, enable `boot.loader.systemd-boot.bootCounting.enable = true` (paired with `boot.initrd.systemd.enable = true` and `boot-complete.target` health checks). `systemd-boot` counts failed boot attempts (default `3`) and automatically moves to a generation that worked if a kernel or `initrd` upgrade panics or fails to reach `boot-complete.target` (see [Automatic boot counting with systemd-boot](../03-nixos-host/10b-systemd-boot-boot-counting.md)).
 
 ```nix
 # modules/boot-safety.nix
 { ... }:
 {
-  boot.loader.systemd-boot.enable = true;
-  boot.loader.systemd-boot.configurationLimit = 10;
+  boot.loader.systemd-boot = {
+    enable = true;
+    configurationLimit = 10;
+    bootCounting = {
+      enable = true;
+      tries = 3;
+    };
+  };
   boot.initrd.systemd.enable = true;
 
   # Mark generation good only after multi-user.target and wg0 succeed
