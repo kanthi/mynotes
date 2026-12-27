@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="394" viewBox="0 0 860 394" role="img" aria-label="Architecture diagram showing inbound TCP client reader goroutines sending to a single-owner hub goroutine that performs non-blocking fan-out to bounded per-client outbound channels, evicting slow clients without blocking healthy peers." color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8f0fe" stop-opacity="0.91"/><stop offset="100%" stop-color="#e8f0fe" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b6fd4"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e6f5ed" stop-opacity="0.91"/><stop offset="100%" stop-color="#e6f5ed" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#25855a"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e4f4f3" stop-opacity="0.91"/><stop offset="100%" stop-color="#e4f4f3" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1d8a86"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efeaf9" stop-opacity="0.91"/><stop offset="100%" stop-color="#efeaf9" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7a4ec4"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcf2e1" stop-opacity="0.91"/><stop offset="100%" stop-color="#fcf2e1" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b87514"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbeaea" stop-opacity="0.91"/><stop offset="100%" stop-color="#fbeaea" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c04a42"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fceee6" stop-opacity="0.91"/><stop offset="100%" stop-color="#fceee6" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c46233"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f6f8" stop-opacity="0.96"/><stop offset="100%" stop-color="#f5f6f8" stop-opacity="0.86"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="6" y="6" width="848" height="382" rx="14" fill="none" stroke="#e1e4ea" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="430.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#1d2330">TCP Chat Hub with Slow-Client Isolation</text>
+  <text x="430.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#5b6475">One hub goroutine owns membership and fans out to bounded per-client send channels</text>
+  <rect x="24" y="82" width="225" height="250" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#3b6fd4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="70" width="134.0" height="24" rx="12" fill="#3b6fd4"/>
+  <text x="49" y="86.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">Inbound Readers</text>
+  <g>
+    <rect x="40" y="108" width="193" height="62" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="41.5" y="109.5" width="190" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <rect x="50.0" y="122.0" width="30.0" height="30.0" rx="8" fill="#3b6fd4" fill-opacity="0.14" stroke="#3b6fd4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(55.7,127.7) scale(0.7750)" fill="none" stroke="#3b6fd4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#3b6fd4"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="89.0" y="137.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">Client A (nc)</text>
+    <text x="89.0" y="155.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">readLoop goroutine</text>
+    <text x="89.0" y="171.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">sends msg -&gt; hub.broadcast</text>
+    <circle cx="219" cy="124" r="3.6" fill="#3b6fd4" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="40" y="182" width="193" height="62" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="41.5" y="183.5" width="190" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="50.0" y="196.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(55.7,201.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="89.0" y="211.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">Client B (nc)</text>
+    <text x="89.0" y="229.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">readLoop goroutine</text>
+    <text x="89.0" y="245.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">join / leave events</text>
+  </g>
+  <g>
+    <rect x="40" y="256" width="193" height="62" rx="11" fill="url(#cg-rose)" stroke="#c04a42" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="41.5" y="257.5" width="190" height="3.2" rx="1.6" fill="#c04a42" fill-opacity="0.82"/>
+    <rect x="50.0" y="270.0" width="30.0" height="30.0" rx="8" fill="#c04a42" fill-opacity="0.14" stroke="#c04a42" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(55.7,275.7) scale(0.7750)" fill="none" stroke="#c04a42" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#c04a42"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></g>
+    <text x="89.0" y="285.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#c04a42">Client C (slow)</text>
+    <text x="89.0" y="303.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">stalled TCP receiver</text>
+    <text x="89.0" y="319.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">socket buffer full</text>
+  </g>
+  <rect x="295" y="82" width="230" height="250" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#7a4ec4" stroke-opacity="0.55" stroke-width="1.25"/>
+  <rect x="309" y="70" width="213.2" height="24" rx="12" fill="#7a4ec4"/>
+  <text x="320" y="86.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">Single-Owner Hub Goroutine</text>
+  <g class="pulse">
+    <rect x="312" y="112" width="196" height="98" rx="11" fill="url(#cg-purple)" stroke="#7a4ec4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="313.5" y="113.5" width="193" height="3.2" rx="1.6" fill="#7a4ec4" fill-opacity="0.82"/>
+    <rect x="322.0" y="126.0" width="30.0" height="30.0" rx="8" fill="#7a4ec4" fill-opacity="0.14" stroke="#7a4ec4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(327.7,131.7) scale(0.7750)" fill="none" stroke="#7a4ec4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#7a4ec4"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g>
+    <text x="361.0" y="141.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7a4ec4">hub.run() select</text>
+    <text x="361.0" y="159.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">join   &lt;- client</text>
+    <text x="361.0" y="175.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">leave  &lt;- client</text>
+    <text x="361.0" y="191.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">msg    &lt;- broadcast</text>
+    <text x="361.0" y="208.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">owns clients map (0 locks)</text>
+    <rect x="446.0" y="102.5" width="52.0" height="19" rx="9.5" fill="#7a4ec4"/>
+    <text x="472.0" y="115.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">ACTOR</text>
+  </g>
+  <g>
+    <rect x="312" y="226" width="196" height="90" rx="11" fill="url(#cg-amber)" stroke="#b87514" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="313.5" y="227.5" width="193" height="3.2" rx="1.6" fill="#b87514" fill-opacity="0.82"/>
+    <rect x="322.0" y="240.0" width="30.0" height="30.0" rx="8" fill="#b87514" fill-opacity="0.14" stroke="#b87514" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(327.7,245.7) scale(0.7750)" fill="none" stroke="#b87514" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#b87514"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
+    <text x="361.0" y="255.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b87514">Non-blocking Fan-Out</text>
+    <text x="361.0" y="273.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">select {</text>
+    <text x="361.0" y="289.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">case c.out &lt;- msg:</text>
+    <text x="361.0" y="305.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">default: evictSlow(c)</text>
+    <text x="361.0" y="322.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">}</text>
+    <rect x="424.4" y="216.5" width="73.6" height="19" rx="9.5" fill="#b87514"/>
+    <text x="461.2" y="229.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">ISOLATED</text>
+  </g>
+  <rect x="570" y="82" width="266" height="250" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#25855a" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="584" y="70" width="220.4" height="24" rx="12" fill="#25855a"/>
+  <text x="595" y="86.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">Per-Client Bounded Channels</text>
+  <g>
+    <rect x="586" y="108" width="234" height="62" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="587.5" y="109.5" width="231" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="596.0" y="122.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(601.7,127.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.8-4.8"/></g>
+    <text x="635.0" y="137.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">Client A out (cap 32)</text>
+    <text x="635.0" y="155.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">writeLoop -&gt; SetWriteDeadline</text>
+    <text x="635.0" y="171.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">delivers immediately</text>
+    <circle cx="806" cy="124" r="3.6" fill="#25855a" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="586" y="182" width="234" height="62" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="587.5" y="183.5" width="231" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="596.0" y="196.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(601.7,201.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.8-4.8"/></g>
+    <text x="635.0" y="211.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">Client B out (cap 32)</text>
+    <text x="635.0" y="229.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">writeLoop -&gt; SetWriteDeadline</text>
+    <text x="635.0" y="245.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">delivers immediately</text>
+  </g>
+  <g>
+    <rect x="586" y="256" width="234" height="62" rx="11" fill="url(#cg-rose)" stroke="#c04a42" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="587.5" y="257.5" width="231" height="3.2" rx="1.6" fill="#c04a42" fill-opacity="0.82"/>
+    <rect x="596.0" y="270.0" width="30.0" height="30.0" rx="8" fill="#c04a42" fill-opacity="0.14" stroke="#c04a42" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(601.7,275.7) scale(0.7750)" fill="none" stroke="#c04a42" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#c04a42"><path d="M13 2.5L4.5 13.5H11l-1 8 9.5-11H13l0-8z"/></g>
+    <text x="635.0" y="285.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#c04a42">Client C out (FULL)</text>
+    <text x="635.0" y="303.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">default branch triggers!</text>
+    <text x="635.0" y="319.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">close(out) &amp; drop client</text>
+    <rect x="743.6" y="246.5" width="66.4" height="19" rx="9.5" fill="#c04a42"/>
+    <text x="776.8" y="259.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">EVICTED</text>
+  </g>
+  <path d="M 233 139 L 310 148" fill="none" stroke="#3b6fd4" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <circle r="6.2" fill="#3b6fd4" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.1s" repeatCount="indefinite" path="M 233 139 L 310 148"/></circle>
+  <circle r="3.2" fill="#3b6fd4" class="packet-dot"><animateMotion dur="2.1s" repeatCount="indefinite" path="M 233 139 L 310 148"/></circle>
+  <path d="M 233 213 L 310 174" fill="none" stroke="#1d8a86" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-teal)"/>
+  <path d="M 410 210 L 410 225" fill="none" stroke="#7a4ec4" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-purple)"/>
+  <path d="M 508 248 C 542 248, 545 139, 584 139" fill="none" stroke="#25855a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#25855a" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.3s" repeatCount="indefinite" path="M 508 248 C 542 248, 545 139, 584 139"/></circle>
+  <circle r="3.2" fill="#25855a" class="packet-dot"><animateMotion dur="2.3s" repeatCount="indefinite" path="M 508 248 C 542 248, 545 139, 584 139"/></circle>
+  <path d="M 508 264 C 542 264, 548 213, 584 213" fill="none" stroke="#25855a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#25855a" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 508 264 C 542 264, 548 213, 584 213"/></circle>
+  <circle r="3.2" fill="#25855a" class="packet-dot"><animateMotion dur="2.6s" repeatCount="indefinite" path="M 508 264 C 542 264, 548 213, 584 213"/></circle>
+  <path d="M 508 286 L 584 286" fill="none" stroke="#c04a42" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-rose)"/>
+  <rect x="522.0" y="262.5" width="48.0" height="19.5" rx="9.75" fill="#c04a42"/>
+  <text x="546.0" y="276.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" font-weight="700" fill="#ffffff">full</text>
+  <rect x="24" y="352" width="812" height="28" rx="7" fill="#f5f6f8" stroke="#e1e4ea" stroke-width="1"/>
+  <text x="430.0" y="370.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#5b6475">Healthy clients keep receiving at full speed; a stalled TCP socket fills its buffer and is evicted instead of freezing the room.</text>
+</svg>

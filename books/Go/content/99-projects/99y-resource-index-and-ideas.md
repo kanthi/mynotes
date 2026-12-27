@@ -6,14 +6,38 @@ title: '025 Project 25: Resource Index + 150 More Ideas'
 
 This chapter is a curated idea generator based on well-known Go learning resources and book/tutorial indexes.
 
-## Resource Anchors
+## Resource Anchors & Canonical Go Roadmap Directory
 
-1. Go by Example: [gobyexample.com](https://gobyexample.com/)
-2. Exercism Go Track (141 exercises): [exercism.org/tracks/go](https://exercism.org/tracks/go)
-3. Exercism Go docs/testing: [exercism.org/docs/tracks/go](https://exercism.org/docs/tracks/go)
-4. Build Your Own X list: [github.com/codecrafters-io/build-your-own-x](https://github.com/codecrafters-io/build-your-own-x)
-5. Awesome Go: [github.com/uhub/awesome-go](https://github.com/uhub/awesome-go)
-6. Go by Example (book index/public page): [simonandschuster.com/.../Go-by-Example](https://www.simonandschuster.com/books/Go-by-Example/Inanc-Gumus/9781617299896)
+### Official Go Documentation & Blog Classics
+
+1. **Core Docs:** [Install Go](https://go.dev/doc/install) · [A Tour of Go](https://go.dev/tour/) · [Go Docs](https://go.dev/doc/) · [Standard Library](https://pkg.go.dev/std) · [Go Playground](https://go.dev/play) · [Go Language Spec](https://go.dev/ref/spec) · [Go Blog](https://go.dev/blog/)
+2. **Basics & Types:** [Tutorial: Getting Started](https://go.dev/doc/tutorial/getting-started) · [Effective Go](https://go.dev/doc/effective_go) (classic idioms; cross-check modern Go 1.24–1.27 features) · [Slices: Usage and Internals](https://go.dev/blog/slices-intro) · [Error Handling and Go](https://go.dev/blog/error-handling-and-go) · [Working with Errors (Go 1.13+)](https://go.dev/blog/go1.13-errors) · [Tutorial: Generics](https://go.dev/doc/tutorial/generics)
+3. **Modules, Testing & Code Review:** [Create a Module](https://go.dev/doc/tutorial/create-module) · [How to Write Go Code](https://go.dev/doc/code) · [Organizing a Go Module](https://go.dev/doc/modules/layout) · [Tutorial: Fuzzing](https://go.dev/doc/tutorial/fuzz) · [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments)
+4. **Concurrency:** [Tour: Concurrency](https://go.dev/tour/concurrency/1) · [Go Wiki: Learn Concurrency](https://go.dev/wiki/LearnConcurrency) (ordered reading list) · [Pipelines and Cancellation](https://go.dev/blog/pipelines) · [The Context Package](https://go.dev/blog/context)
+5. **Web, Databases & Production:** [Writing Web Applications](https://go.dev/doc/articles/wiki/) · [Routing Enhancements (`net/http`)](https://go.dev/blog/routing-enhancements) · [Accessing a Database](https://go.dev/doc/tutorial/database-access) · [REST API with Gin](https://go.dev/doc/tutorial/web-service-gin) · [Structured Logging with `slog`](https://go.dev/blog/slog) · [Tutorial: `govulncheck`](https://go.dev/doc/tutorial/govulncheck)
+6. **Performance & Runtime:** [Go Diagnostics](https://go.dev/doc/diagnostics) · [A Guide to the Go Garbage Collector](https://go.dev/doc/gc-guide) · [The Go Memory Model](https://go.dev/ref/mem)
+
+### Interactive Practice, Books & Ecosystem Tooling
+
+- **Hands-on Practice:** [Go by Example](https://gobyexample.com/) · [Learn Go with Tests](https://quii.gitbook.io/learn-go-with-tests/) · [Exercism Go Track](https://exercism.org/tracks/go) ([docs/testing](https://exercism.org/docs/tracks/go)) · [Gophercises](https://gophercises.com/) · [Vidya Bodha Builds](https://vidya-bodha.com/build) (load balancer, AI agent loop, cache server, job queue, KV store, MCP server, RAG pipeline, rate limiter) · [Build Your Own X](https://github.com/codecrafters-io/build-your-own-x) · [CodeCrafters](https://codecrafters.io/)
+- **Books & Deep Courses:** [100 Go Mistakes and How to Avoid Them](https://100go.co/) · [Let's Go](https://lets-go.alexedwards.net/) (web development) · [Writing an Interpreter in Go](https://interpreterbook.com/) · [Fly.io Distributed Systems Challenges (Gossip Glomers)](https://fly.io/dist-sys/) · [MIT 6.5840 Distributed Systems (Raft in Go)](https://pdos.csail.mit.edu/6.824/)
+- **Community Directories & Roadmaps:** [Awesome Go](https://github.com/avelino/awesome-go) · [roadmap.sh/golang](https://roadmap.sh/golang) · [Anshit Gupta's Learn Go by Building Roadmap](https://github.com/Anshit-Gupta/Golang-Complete-Learning-Roadmap) · [Go by Example (book index)](https://www.simonandschuster.com/books/Go-by-Example/Inanc-Gumus/9781617299896)
+- **Production Libraries & CLI Tools:** [`chi`](https://github.com/go-chi/chi) (lightweight `net/http`-compatible router) · [`sqlc`](https://sqlc.dev/) (type-safe Go from SQL) · [`golangci-lint`](https://golangci-lint.run/) (linter aggregator) · [`hey`](https://github.com/rakyll/hey) (HTTP load generator)
+
+### Open-Source Reference Implementations (Compare After Building)
+
+Read the project brief in this book, write your own implementation first, and then inspect one or two open-source references to compare trade-offs:
+
+| Roadmap Milestone | Book Chapter | Reference Repositories |
+|---|---|---|
+| 1. To-do CLI | [100t To-do CLI](100t-todo-cli.md) | [go-cli-todo](https://github.com/hossamelkady/go-cli-todo) · [go-todo-cli](https://github.com/Ahmd-Sal/go-todo-cli) |
+| 2. Expense Tracker | [100u Expense Tracker CLI](100u-expense-tracker-cli.md) | [expense-tracker (JSON/CSV)](https://github.com/GeorgiosLymperis/expense-tracker) · [expense-tracker (CSV)](https://github.com/SukhsimarSingh/expense-tracker) |
+| 3. Concurrent Site Checker | [100v Concurrent Site Checker](100v-concurrent-site-checker.md) | [SiteCheck](https://github.com/Anshit-Gupta/SiteCheck) |
+| 4. TCP Chat Server | [100w TCP Chat Server](100w-tcp-chat-server.md) | [golang-chat](https://github.com/kljensen/golang-chat) · [Goftagu](https://github.com/Anshit-Gupta/Goftagu) |
+| 5. URL Shortener | [99b URL Shortener API](99b-url-shortener-api.md) | [URLite.go](https://github.com/Anshit-Gupta/URLite.go) · [url-shortener-service](https://github.com/ThisCode09/url-shortener-service) |
+| 6. Persistent KV Store | [99t KV HTTP Store](99t-kv-http-store.md) | [Kairo](https://github.com/Anshit-Gupta/Kairo) · [skv](https://github.com/rapidloop/skv) |
+| 7. Reverse Proxy / LB | [Reverse Proxy & Load Balancing](../13-network-systems/133-reverse-proxy-load-balancing.md) | [GoProxy](https://github.com/Anshit-Gupta/GoProxy) · [load-balancer-go](https://github.com/singh-sidharth/load-balancer-go) |
+| 8. Persistent Task Queue | [99f Mini Job Runner & Task Queue](99f-mini-job-runner.md) | [Tasko](https://github.com/Anshit-Gupta/Tasko) · [go-task-queue](https://github.com/Bevilh2o/go-task-queue) |
 
 ## 150 Additional Project Ideas
 

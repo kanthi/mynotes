@@ -4,7 +4,7 @@ title: The 3-Layer Practice System
 
 # The 3-Layer Practice System: Read, Write, Ship
 
-Learning a language like Go isn't about memorizing syntax; it's about building muscle memory. In 2026, the most effective way to master Go is through a cyclic system we call **Read, Write, Ship**.
+Learning a language like Go isn't about memorizing syntax; it's about building muscle memory. In 2027, the most effective way to master Go is through a cyclic system we call **Read, Write, Ship**.
 
 ## Layer 1: Read (Input)
 

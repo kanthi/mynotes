@@ -118,7 +118,7 @@ Go exists because the software industry needed a language that could:
 Understanding these origins helps you write more idiomatic Go code that embraces the language's philosophy.
 
 ## Related Topics
-- [Learning Go in 2026](01a-learning-path-2026.md)
+- [Learning Go in 2027](01a-learning-path-2027.md)
 - [Installing and Running Go](02-installing-running-go.md)
 - [How Go Code Is Organized](03-code-organization.md)
 - [Go as a Systems Language](../17-systems-programming/140a-go-as-systems-language.md)

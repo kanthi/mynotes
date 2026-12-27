@@ -226,7 +226,7 @@ func Helper() { }
 
 ## Related Topics
 - [Why Go Exists](01-why-go-exists.md)
-- [Learning Go in 2026](01a-learning-path-2026.md)
+- [Learning Go in 2027](01a-learning-path-2027.md)
 - [How Go Code Is Organized](03-code-organization.md)
 - [Core Go Commands](05-core-go-commands.md)
 

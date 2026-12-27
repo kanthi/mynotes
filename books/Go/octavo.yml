@@ -10,7 +10,7 @@ book:
     - part: 'Foundations & Toolchain'
       contents:
       - content/01-foundations/01-why-go-exists.md
-      - content/01-foundations/01a-learning-path-2026.md
+      - content/01-foundations/01a-learning-path-2027.md
       - content/01-foundations/01b-boring-philosophy.md
       - content/01-foundations/01c-3-layer-practice.md
       - content/01-foundations/01d-java-node-transition.md
@@ -602,6 +602,8 @@ book:
         - content/99-projects/99m-linux-wc-clone.md
         - content/99-projects/99s-linux-ps-lite.md
         - content/99-projects/99o-tui-system-monitor.md
+        - content/99-projects/100t-todo-cli.md
+        - content/99-projects/100u-expense-tracker-cli.md
       - part: 'Web, Network & Concurrent Services'
         contents:
         - content/99-projects/99b-url-shortener-api.md
@@ -611,6 +613,8 @@ book:
         - content/99-projects/99t-kv-http-store.md
         - content/99-projects/99u-websocket-chat.md
         - content/99-projects/99v-log-shipper-cli.md
+        - content/99-projects/100v-concurrent-site-checker.md
+        - content/99-projects/100w-tcp-chat-server.md
       - part: 'Cloud, Kubernetes, Terraform & Observability'
         contents:
         - content/99-projects/99x-controller-pattern-sim.md
@@ -689,6 +693,7 @@ format:
   html:
     theme: auto
     redirects:
+      content/01-foundations/01a-learning-path-2026.html: content/01-foundations/01a-learning-path-2027.md
       content/25-go-deep-dives/245-x-scout-topic-radar.html: content/25-go-deep-dives/200-deep-dives-index.md
       content/25-go-deep-dives/246-internals-for-interns-radar.html: content/25-go-deep-dives/200-deep-dives-index.md
   epub: {}

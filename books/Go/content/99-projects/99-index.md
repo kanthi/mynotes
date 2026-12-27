@@ -29,6 +29,19 @@ Learning loop
 read -> build -> run -> debug -> extend -> repeat
 ```
 
+## Core 7-Stage Roadmap Builds (Start Here)
+
+If you are following the [7-Stage Build-First Learning Path](../01-foundations/01a-learning-path-2027.md), build these eight milestone projects in order:
+
+1. [To-do CLI (JSON Storage & Subcommands)](100t-todo-cli.md) — Stage 01 Basics
+2. [Expense Tracker CLI (Interfaces, Errors & Table-Driven Tests)](100u-expense-tracker-cli.md) — Stages 02–03 Types, Errors & Testing
+3. [Concurrent Site Checker (Worker Pool & Timeouts)](100v-concurrent-site-checker.md) — Stage 04 Concurrency
+4. [Concurrent TCP Broadcast Chat Server (Slow-Client Isolation)](100w-tcp-chat-server.md) — Stage 04 Concurrency & Networking
+5. [URL Shortener API](99b-url-shortener-api.md) — Stages 05–06 Web, Databases & Deployment
+6. [KV HTTP Store (Append-Only Log, Recovery & Compaction)](99t-kv-http-store.md) — Stage 07 Systems Persistence
+7. [Reverse Proxy & Load Balancer](../13-network-systems/133-reverse-proxy-load-balancing.md) — Stage 07 Edge Networking
+8. [Mini Job Runner & Persistent HTTP Task Queue](99f-mini-job-runner.md) — Stage 07 Queues, Backoff & Recovery
+
 ## Project Path (Beginner -> Advanced)
 
 1. [CLI Ping Tool](99a-cli-ping-tool.md)

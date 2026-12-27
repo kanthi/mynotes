@@ -3,12 +3,14 @@
 # Each line: the page, a tab, then its chapter title, or "-> " and the page
 # its old address now forwards to.
 content/01-foundations/01-why-go-exists.html	Why Go Exists
-content/01-foundations/01a-learning-path-2026.html	Learning Go in 2026
+content/01-foundations/01a-learning-path-2026.html	-> content/01-foundations/01a-learning-path-2027.html
+content/01-foundations/01a-learning-path-2027.html	Learning Go in 2027
 content/01-foundations/01b-boring-philosophy.html	The Go Philosophy
 content/01-foundations/01c-3-layer-practice.html	The 3-Layer Practice System
 content/01-foundations/01d-java-node-transition.html	Transitioning to Go
 content/01-foundations/01e-whats-new-in-go-1-27.html	What's New in Go 1.27
 content/01-foundations/01f-upgrading-a-module-to-go-1-27.html	Upgrading to Go 1.27: What Breaks, What to Adopt First
+content/01-foundations/01g-testing-go-1-28-rc1-what-to-check.html	Testing Go 1.28 RC1: What to Check Before February
 content/01-foundations/02-installing-running-go.html	Installing and Running Go
 content/01-foundations/03-code-organization.html	How Go Code Is Organized
 content/01-foundations/05-core-go-commands.html	Core Go Commands
@@ -306,6 +308,7 @@ content/22-security-hardening/179-runtime-secret-zeroization.html	runtime/secret
 content/22-security-hardening/179b-ca-distrust-rebuild-your-binaries.html	When a CA Is Distrusted: Go 1.27.3's x509 Denylist and Rebuilding Binaries
 content/22-security-hardening/180-workload-identity-spiffe-oidc.html	Zero-Trust Workload Identity: SPIFFE/SPIRE and OIDC/PKCE
 content/22-security-hardening/181-go-1-27-5-security-rebuild.html	Go 1.27.5 and 1.26.12: Proxy Pooling, Parser Limits, and Rebuilding
+content/22-security-hardening/182-go-post-quantum-defaults-tlskex-tlsauth.html	Go Post-Quantum Defaults: tlskex, tlsauth, and the Checksum Database
 content/23-performance-tooling/01-pprof-trace.html	Advanced Profiling (pprof/trace)
 content/23-performance-tooling/02-modern-toolkit.html	The Modern Toolkit
 content/23-performance-tooling/03-static-analysis.html	Static Analysis and Security
@@ -492,6 +495,10 @@ content/99-projects/100p-tinygo-button-interrupt.html	042 Project 42: TinyGo But
 content/99-projects/100q-tinygo-uart-sensor-loop.html	043 Project 43: TinyGo UART Sensor Loop
 content/99-projects/100r-tinygo-cooperative-tasks.html	044 Project 44: TinyGo Cooperative Tasks (Soft RT)
 content/99-projects/100s-tinygo-i2c-realtime-monitor.html	045 Project 45: TinyGo I2C Realtime Monitor
+content/99-projects/100t-todo-cli.html	100t Project: JSON-Backed To-do CLI
+content/99-projects/100u-expense-tracker-cli.html	100u Project: Expense Tracker CLI
+content/99-projects/100v-concurrent-site-checker.html	100v Project: Concurrent Site Checker
+content/99-projects/100w-tcp-chat-server.html	100w Project: Concurrent TCP Broadcast Chat Server
 content/99-projects/101-system-design/01-web-crawler.html	Design Lab: A Bounded Web Crawler
 content/99-projects/101-system-design/02-notification-delivery.html	Design Lab: Notification Delivery and Preferences
 content/99-projects/101-system-design/03-news-feed.html	Design Lab: A News Feed with Fan-Out and Cursors

@@ -212,7 +212,7 @@ Relative `//line` filenames resolve against the file that contains the directive
 ## What to do in this book next
 
 1. [Upgrading to Go 1.27: What Breaks, What to Adopt First](01f-upgrading-a-module-to-go-1-27.md) — upgrade flowchart, breaking changes, and migration checklist.
-2. [Learning path](01a-learning-path-2026.md) — module baseline.
+2. [Learning path](01a-learning-path-2027.md) — module baseline.
 3. [Installing](02-installing-running-go.md) — 1.27.4 tarball / macOS 13+.
 4. [Core commands](05-core-go-commands.md) and [vet/docs](06-formatting-vetting-docs.md).
 5. [JSON](../07-stdlib/985-encoding-json-csv-xml.md), [uuid/crypto](../07-stdlib/992-crypto-hash-rand-regexp.md).

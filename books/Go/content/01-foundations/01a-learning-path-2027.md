@@ -1,12 +1,12 @@
 ---
-title: Learning Go in 2026
+title: Learning Go in 2027
 ---
 
-# Learning Go in 2026
+# Learning Go in 2027
 
-## Why Go is Worth Learning in 2026 🤔
+## Why Go is Worth Learning in 2027 🤔
 
-Go (Golang) has moved beyond hype into the backbone of modern engineering. In 2026, it remains the language of choice for cloud-native systems, DevOps tooling, and scalable backend infrastructure.
+Go (Golang) has moved beyond hype into the backbone of modern engineering. In 2027, it remains the language of choice for cloud-native systems, DevOps tooling, and scalable backend infrastructure.
 
 Companies love Go for:
 - **Simplicity**: Minimalist syntax that is easy to read and maintain.
@@ -59,14 +59,30 @@ This system ensures you don't just consume content but actually learn to build:
 2.  🟡 **Layer 2: Write**: Rewrite examples from memory. Don’t copy-paste. Intentionally break things to see how the compiler and runtime react.
 3.  🔵 **Layer 3: Ship**: Push your code to GitHub. Use Go to solve your own small problems, like automating a repetitive task.
 
-## 🧪 Go Projects That Make You Job-Ready
+## 🧪 Learn Go by Building: 7-Stage Curriculum & Self-Check Gates
 
-Build these in order to gain real-world experience:
-1. **REST API**: Use the standard library or a lightweight router with middleware and JSON handling.
-2. **CLI Tool**: Use flags and arguments to create a useful command-line utility.
-3. **Concurrent Worker Pool**: Process data in parallel using goroutines and channels.
-4. **Log Monitor**: A tool that watches files or streams and alerts on patterns.
-5. **Microservice**: A simple service with environment-based configuration and health checks.
+> [!IMPORTANT]
+> **The One Rule:** Read a little, then build. If you have read three chapters or watched three videos without writing and running code, stop consuming and start building.
+
+Every stage below ends with something that runs. Start the stage project halfway through the reading, not after you think you have memorized everything.
+
+| Stage | Core Syllabus | Milestone Build | Exit Gate ("Check Yourself") |
+|-------|---------------|-----------------|------------------------------|
+| **01. Basics** | Setup, packages, types, zero values, control flow, [slices](../02-core/15-arrays-slices.md), maps, structs, [pointers](../03-memory/23-pointers.md), files | [To-do CLI](../99-projects/100t-todo-cli.md) | Explain why `append` may or may not mutate the caller's slice, and when you actually need a pointer. |
+| **02. Types & Errors** | Value vs pointer receivers, [interfaces](../04-generics/26-interfaces.md) (`io.Reader`/`io.Writer`), composition, type switches, [error wrapping](../05-errors/34-error-wrapping.md) (`errors.Is`/`As`), generics | [Expense Tracker CLI](../99-projects/100u-expense-tracker-cli.md) | Swap JSON file storage for in-memory storage behind an interface without touching business logic; verify every returned error adds context. |
+| **03. Testing & Tooling** | Modules, `gofmt`, `go vet`, [table-driven tests & subtests](../06-testing/36-testing-fundamentals.md), coverage, benchmarks, fuzzing, `golangci-lint` | Add full test suites to your To-do CLI & Expense Tracker | `go vet ./...` and `go test -cover ./...` run clean, and all calculation & error paths are covered. |
+| **04. Concurrency** | Goroutines, `WaitGroup`, channels, `select`/timeouts, `Mutex`/`RWMutex`/`Once`/`atomic`, `context`, worker pools, pipelines ([Concurrency Ground Up](../10-concurrency-ground-up/250-concurrency-ground-up-index.md)) | [Concurrent Site Checker](../99-projects/100v-concurrent-site-checker.md) & [TCP Chat Server](../99-projects/100w-tcp-chat-server.md) | `go test -race ./...` is completely clean, and you can explain how every goroutine you spawn terminates. |
+| **05. Web & Databases** | HTTP semantics, `net/http` routing & middleware, JSON validation, `httptest`, `database/sql` / `pgx`, pools, transactions, migrations, auth ([Web Dev](../15-web-development-in-go/270-web-dev-golang-index.md)) | [URL Shortener API](../99-projects/99b-url-shortener-api.md) | Learn the standard library first; only adopt a router or toolkit (`chi`, `gin`, `sqlc`) once you know what boilerplate it saves you. |
+| **06. Production** | Env config, `log/slog`, server timeouts & graceful shutdown, [multi-stage Docker](../20-infrastructure/70-docker-multistage.md), CI (`vet`, `-race`, `govulncheck`), [metrics & health checks](../19-observability-sre/160-observability-sre-index.md), load testing (`hey`), secrets hygiene | Deploy your URL Shortener | Done when a stranger can use the live service and you can diagnose failures directly from structured logs and metrics. |
+| **07. Advanced Tracks** | Pick a specialization rather than doing everything at once: **Performance** ([pprof, traces, GC](../24-performance-engineering/180-performance-engineering-index.md)), **Correctness** ([memory model](../25-go-deep-dives/202-memory-model-happens-before.md), atomics, common mistakes), **Systems** (proxying, WAL/compaction, queues), or **Distributed Systems & Languages** | [KV HTTP Store (WAL & Compaction)](../99-projects/99t-kv-http-store.md), [Reverse Proxy](../13-network-systems/133-reverse-proxy-load-balancing.md), [HTTP Task Queue](../99-projects/99f-mini-job-runner.md) | Crash and restart your store/queue under load without losing acknowledged state; verify recovery, compaction, and backoff behavior under `-race`. |
+
+### Stage 07 Deep-Specialization External Tracks
+
+Once you finish Stages 01–06, pick one deep track based on your goals (see the full curated list in [Resource Index & Roadmap Directory](../99-projects/99y-resource-index-and-ideas.md)):
+
+- **Distributed Systems Challenges:** [Fly.io Gossip Glomers](https://fly.io/dist-sys/) and [MIT 6.5840 (Raft in Go)](https://pdos.csail.mit.edu/6.824/).
+- **Language & Compiler Craft:** [Writing an Interpreter in Go](https://interpreterbook.com/).
+- **Correctness & Edge Cases:** [The Go Memory Model](https://go.dev/ref/mem), [100 Go Mistakes](https://100go.co/), and [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments).
 
 ## 🧩 Why Go is a DevOps Superpower
 
@@ -86,7 +102,7 @@ Go turns "glue code" into reliable software engineering.
 
 ## Go 1.27 Migration Checklist (Shared)
 
-Use this checklist when upgrading existing projects to Go 1.27 (from 1.26 or earlier). Go 1.25 is out of support as of the 1.27 release. Feature-by-feature notes and runnable samples: [What's New in Go 1.27](01e-whats-new-in-go-1-27.md) ([official release notes](https://go.dev/doc/go1.27)).
+Use this checklist when upgrading existing projects to Go 1.27 (from 1.26 or earlier). Go 1.25 is out of support as of the 1.27 release. Feature-by-feature notes and runnable samples: [What's New in Go 1.27](01e-whats-new-in-go-1-27.md) ([official release notes](https://go.dev/doc/go1.27)). If you are also testing ahead for the upcoming February 2027 release, see [Testing Go 1.28 RC1](01g-testing-go-1-28-rc1-what-to-check.md).
 
 ```text
 upgrade path
