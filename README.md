@@ -6,6 +6,7 @@ My notes and training material, written as books with [Octavo](https://github.co
 
 | Book | Folder |
 |---|---|
+| Blood | `books/Blood` |
 | Boring Linux | `books/Boring-Linux` |
 | BYOL | `books/BYOL` |
 | C | `books/C` |

@@ -29,5 +29,6 @@ Start with your host OS guide (`01` or `02`), run through Containerlab fundament
 | [Free Image Matrix & Resources](04-free-image-matrix.md) | `04-free-image-matrix.md` |
 | [Building Vendor Lab Images with vrnetlab: Cisco IOL and Juniper vJunos-router](04b-building-vendor-images-vrnetlab-iol-vjunos.md) | `04b-building-vendor-images-vrnetlab-iol-vjunos.md` |
 | [Running Cisco Catalyst 9800-CL in Containerlab](04c-cisco-catalyst-9800-cl-containerlab.md) | `04c-cisco-catalyst-9800-cl-containerlab.md` |
+| [Running Juniper Junos in Containerlab](04d-junos-in-containerlab.md) | `04d-junos-in-containerlab.md` |
 | [Linux Networking for Lab Hosts](05-linux-networking-for-labs.md) | `05-linux-networking-for-labs.md` |
 | [Lab Hygiene](06-lab-hygiene.md) | `06-lab-hygiene.md` |

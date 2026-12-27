@@ -1,0 +1,128 @@
+book:
+  title: "Blood: Systems Programming with Typed Effects & Verification"
+  author: Kanthi
+  date: "2026-12-27"
+  description: "A 7-volume Blood curriculum: core foundations, ownership and linear types, data structures and algorithms, typed effects and verification, systems programming, networking and distributed simulation, metaprogramming, GPU UI and WebAssembly, compiler internals, eight live projects, and reference appendices."
+  chapters:
+  - index.md
+  - part: "Volume I: Core Blood & Memory Foundations"
+    contents:
+    - part: "Part 1: Getting Started & Architecture"
+      contents:
+      - content/01-getting-started/index.md
+      - content/01-getting-started/01-why-blood-and-architecture.md
+      - content/01-getting-started/02-installation-and-tooling.md
+      - content/01-getting-started/03-packages-workspaces-and-capabilities.md
+    - part: "Part 2: Language Foundations & Refinement Types"
+      contents:
+      - content/02-language-foundations/index.md
+      - content/02-language-foundations/01-values-types-and-control-flow.md
+      - content/02-language-foundations/02-refinement-types-and-contracts.md
+      - content/02-language-foundations/03-traits-generics-and-collections.md
+    - part: "Part 3: Ownership, Views & Linear Types"
+      contents:
+      - content/03-ownership-and-memory/index.md
+      - content/03-ownership-and-memory/01-ownership-without-lifetimes.md
+      - content/03-ownership-and-memory/02-linear-types-defer-and-arenas.md
+      - content/03-ownership-and-memory/03-memory-layout-and-zero-copy-patterns.md
+  - part: "Volume II: Data Structures & Algorithms"
+    contents:
+    - part: "Data Structures & Algorithms in Blood"
+      contents:
+      - content/11-data-structures-and-algorithms/index.md
+      - content/11-data-structures-and-algorithms/01-stacks-queues-and-ring-buffers.md
+      - content/11-data-structures-and-algorithms/02-trees-heaps-and-tries.md
+      - content/11-data-structures-and-algorithms/03-graphs-shortest-paths-and-toposort.md
+      - content/11-data-structures-and-algorithms/04-sorting-searching-and-bloom-filters.md
+  - part: "Volume III: Effects, Concurrency & Verification"
+    contents:
+    - part: "Typed Effects & Mock-Free Testing"
+      contents:
+      - content/04-effects-and-errors/index.md
+      - content/04-effects-and-errors/01-typed-effects-needs-and-fails.md
+      - content/04-effects-and-errors/02-testing-without-mocks.md
+      - content/04-effects-and-errors/03-service-architecture-and-layer-composition.md
+    - part: "Structured Concurrency & Built-In Verification"
+      contents:
+      - content/05-concurrency-and-verification/index.md
+      - content/05-concurrency-and-verification/01-structured-concurrency.md
+      - content/05-concurrency-and-verification/02-property-testing-and-model-checking.md
+      - content/05-concurrency-and-verification/03-deterministic-simulation-and-linearizability.md
+  - part: "Volume IV: Systems, Networking & Distributed Infra"
+    contents:
+    - part: "Systems Programming & Networking"
+      contents:
+      - content/12-systems-and-networking/index.md
+      - content/12-systems-and-networking/01-file-descriptors-safe-io-and-wal.md
+      - content/12-systems-and-networking/02-tcp-udp-and-custom-wire-protocols.md
+      - content/12-systems-and-networking/03-http-resilience-middleware-and-proxies.md
+      - content/12-systems-and-networking/04-processes-signals-and-supervisors.md
+    - part: "Distributed Systems & Simulation"
+      contents:
+      - content/13-distributed-systems/index.md
+      - content/13-distributed-systems/01-rate-limiting-circuit-breakers-and-retries.md
+      - content/13-distributed-systems/02-consistent-hashing-and-idempotency.md
+      - content/13-distributed-systems/03-replicated-log-and-consensus-sim.md
+  - part: "Volume V: Metaprogramming, Apps & Targets"
+    contents:
+    - part: "Metaprogramming & Batteries-Included Stack"
+      contents:
+      - content/06-metaprogramming-and-batteries/index.md
+      - content/06-metaprogramming-and-batteries/01-compile-time-derive.md
+      - content/06-metaprogramming-and-batteries/02-sql-http-and-cli-tutorials.md
+      - content/06-metaprogramming-and-batteries/03-cli-tui-and-data-formats.md
+    - part: "Native GPU UI, WebAssembly & Production Readiness"
+      contents:
+      - content/07-native-ui-and-webassembly/index.md
+      - content/07-native-ui-and-webassembly/01-native-gpu-ui.md
+      - content/07-native-ui-and-webassembly/02-webassembly-and-benchmarks.md
+  - part: "Volume VI: Performance, Internals & AI Workflows"
+    contents:
+    - part: "Performance & Compiler Internals"
+      contents:
+      - content/08-performance-and-compiler-internals/index.md
+      - content/08-performance-and-compiler-internals/01-store-internals-and-caching.md
+      - content/08-performance-and-compiler-internals/02-profiling-budgets-and-optimization.md
+      - content/08-performance-and-compiler-internals/03-ai-agent-inner-loop.md
+  - part: "Volume VII: Live Projects, Practice Labs & Reference"
+    contents:
+    - content/09-projects-and-exercises/index.md
+    - part: "CLI & UNIX Utility Projects"
+      contents:
+      - content/09-projects-and-exercises/01-project-log-scanner-cli.md
+      - content/09-projects-and-exercises/04-project-blood-grep-and-wc-cli.md
+    - part: "Web, Network & Concurrent Services"
+      contents:
+      - content/09-projects-and-exercises/02-project-verified-task-api.md
+      - content/09-projects-and-exercises/05-project-concurrent-site-checker.md
+      - content/09-projects-and-exercises/06-project-kv-http-store-with-wal.md
+      - content/09-projects-and-exercises/07-project-mini-job-runner-and-scheduler.md
+      - content/09-projects-and-exercises/08-project-url-shortener-api.md
+      - content/09-projects-and-exercises/09-project-http-load-tester.md
+    - part: "Practice Workout"
+      contents:
+      - content/09-projects-and-exercises/03-blood-workout-exercises.md
+    - part: "System Design in Blood"
+      contents:
+      - content/14-system-design/index.md
+      - content/14-system-design/01-distributed-rate-limiter.md
+      - content/14-system-design/02-politeness-aware-web-crawler.md
+      - content/14-system-design/03-notification-delivery-pipeline.md
+      - content/14-system-design/04-double-entry-payment-ledger.md
+      - content/14-system-design/05-realtime-metrics-ingestor.md
+      - content/14-system-design/06-multi-tenant-job-control-plane.md
+    - part: "Appendices & Quick Reference"
+      contents:
+      - content/10-appendices/index.md
+      - content/10-appendices/01-syntax-and-cli-cheat-sheet.md
+      - content/10-appendices/02-glossary.md
+      - content/10-appendices/03-releases-and-migration-guide.md
+
+format:
+  html:
+    theme: auto
+    font: literata
+    css: custom.css
+  epub: {}
+  pdf:
+    paper: A4

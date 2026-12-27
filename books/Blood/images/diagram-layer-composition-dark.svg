@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="436" viewBox="0 0 900 436" role="img" aria-label="Diagram showing compile-time topological ordering of Blood service layers and LIFO teardown on scope exit" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7ea6ff" stop-opacity="0.20"/><stop offset="100%" stop-color="#7ea6ff" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7ea6ff"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#56c98b" stop-opacity="0.19"/><stop offset="100%" stop-color="#56c98b" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#56c98b"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.19"/><stop offset="100%" stop-color="#4ecdc4" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4ecdc4"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b48cf2" stop-opacity="0.20"/><stop offset="100%" stop-color="#b48cf2" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b48cf2"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0a13a" stop-opacity="0.20"/><stop offset="100%" stop-color="#e0a13a" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e0a13a"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0786c" stop-opacity="0.20"/><stop offset="100%" stop-color="#f0786c" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f0786c"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eb8d5e" stop-opacity="0.20"/><stop offset="100%" stop-color="#eb8d5e" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eb8d5e"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9aa3b5" stop-opacity="0.16"/><stop offset="100%" stop-color="#9aa3b5" stop-opacity="0.06"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9aa3b5"/></marker>
+  </defs>
+  <rect x="6" y="6" width="888" height="424" rx="14" fill="none" stroke="#2c323d" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="450.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#e4e7ee">Service Layer Composition &amp; LIFO Teardown</text>
+  <text x="450.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#9aa3b5">Static topological wiring of dependent layers inside provide { ... } blocks</text>
+  <rect x="24" y="84" width="852" height="166" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#7ea6ff" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="72" width="414.8" height="24" rx="12" fill="#7ea6ff"/>
+  <text x="49" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">Compile-Time Topological Wiring inside provide { ... }</text>
+  <g>
+    <rect x="44" y="114" width="210" height="114" rx="11" fill="url(#cg-green)" stroke="#56c98b" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="115.5" width="207" height="3.2" rx="1.6" fill="#56c98b" fill-opacity="0.82"/>
+    <rect x="54.0" y="128.0" width="30.0" height="30.0" rx="8" fill="#56c98b" fill-opacity="0.14" stroke="#56c98b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(59.7,133.7) scale(0.7750)" fill="none" stroke="#56c98b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#56c98b"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></g>
+    <text x="93.0" y="143.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#56c98b">1. Base Layers</text>
+    <text x="93.0" y="161.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">std.sys.Clock.Live</text>
+    <text x="93.0" y="177.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">std.sys.Fs (or MemFs)</text>
+    <text x="93.0" y="193.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Initialized FIRST</text>
+  </g>
+  <path d="M 254 171 L 342 171" fill="none" stroke="#56c98b" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#56c98b" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 254 171 L 342 171"/></circle>
+  <circle r="3.2" fill="#56c98b" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 254 171 L 342 171"/></circle>
+  <rect x="271.0" y="142.5" width="54.0" height="19.5" rx="9.75" fill="#56c98b"/>
+  <text x="298.0" y="156.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" font-weight="700" fill="#14171d">needs</text>
+  <g class="pulse">
+    <rect x="342" y="114" width="216" height="114" rx="11" fill="url(#cg-teal)" stroke="#4ecdc4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="343.5" y="115.5" width="213" height="3.2" rx="1.6" fill="#4ecdc4" fill-opacity="0.82"/>
+    <rect x="352.0" y="128.0" width="30.0" height="30.0" rx="8" fill="#4ecdc4" fill-opacity="0.14" stroke="#4ecdc4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(357.7,133.7) scale(0.7750)" fill="none" stroke="#4ecdc4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#4ecdc4"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></g>
+    <text x="391.0" y="143.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#4ecdc4">2. Storage Layer</text>
+    <text x="391.0" y="161.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">sql.sqlite.Memory</text>
+    <text x="391.0" y="177.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">needs { Clock }</text>
+    <text x="391.0" y="193.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Initialized SECOND</text>
+  </g>
+  <path d="M 558 171 L 646 171" fill="none" stroke="#4ecdc4" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <circle r="6.2" fill="#4ecdc4" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 558 171 L 646 171"/></circle>
+  <circle r="3.2" fill="#4ecdc4" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 558 171 L 646 171"/></circle>
+  <rect x="575.0" y="142.5" width="54.0" height="19.5" rx="9.75" fill="#4ecdc4"/>
+  <text x="602.0" y="156.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" font-weight="700" fill="#14171d">needs</text>
+  <g>
+    <rect x="646" y="114" width="210" height="114" rx="11" fill="url(#cg-purple)" stroke="#b48cf2" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="647.5" y="115.5" width="207" height="3.2" rx="1.6" fill="#b48cf2" fill-opacity="0.82"/>
+    <rect x="656.0" y="128.0" width="30.0" height="30.0" rx="8" fill="#b48cf2" fill-opacity="0.14" stroke="#b48cf2" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(661.7,133.7) scale(0.7750)" fill="none" stroke="#b48cf2" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#b48cf2"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="695.0" y="143.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b48cf2">3. Domain &amp; HTTP</text>
+    <text x="695.0" y="161.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Users.Live + Http.App</text>
+    <text x="695.0" y="177.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">needs { Sql, Clock }</text>
+    <text x="695.0" y="193.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Initialized THIRD</text>
+  </g>
+  <rect x="24" y="274" width="852" height="112" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#f0786c" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="262" width="371.6" height="24" rx="12" fill="#f0786c"/>
+  <text x="49" y="278.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">Scope Exit: Strict LIFO Teardown (Reverse Order)</text>
+  <g>
+    <rect x="646" y="300" width="210" height="68" rx="11" fill="url(#cg-rose)" stroke="#f0786c" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="647.5" y="301.5" width="207" height="3.2" rx="1.6" fill="#f0786c" fill-opacity="0.82"/>
+    <rect x="656.0" y="314.0" width="30.0" height="30.0" rx="8" fill="#f0786c" fill-opacity="0.14" stroke="#f0786c" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(661.7,319.7) scale(0.7750)" fill="none" stroke="#f0786c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#f0786c"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
+    <text x="695.0" y="329.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#f0786c">Drop 1: HTTP/Users</text>
+    <text x="695.0" y="347.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Flush &amp; release routes</text>
+  </g>
+  <path d="M 646 334 L 558 334" fill="none" stroke="#f0786c" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-rose)"/>
+  <circle r="6.2" fill="#f0786c" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 646 334 L 558 334"/></circle>
+  <circle r="3.2" fill="#f0786c" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 646 334 L 558 334"/></circle>
+  <g>
+    <rect x="342" y="300" width="216" height="68" rx="11" fill="url(#cg-amber)" stroke="#e0a13a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="343.5" y="301.5" width="213" height="3.2" rx="1.6" fill="#e0a13a" fill-opacity="0.82"/>
+    <rect x="352.0" y="314.0" width="30.0" height="30.0" rx="8" fill="#e0a13a" fill-opacity="0.14" stroke="#e0a13a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(357.7,319.7) scale(0.7750)" fill="none" stroke="#e0a13a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#e0a13a"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></g>
+    <text x="391.0" y="329.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#e0a13a">Drop 2: SQL / DB</text>
+    <text x="391.0" y="347.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Close handles cleanly</text>
+  </g>
+  <path d="M 342 334 L 254 334" fill="none" stroke="#e0a13a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-rev" marker-end="url(#arr-amber)"/>
+  <circle r="6.2" fill="#e0a13a" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 342 334 L 254 334"/></circle>
+  <circle r="3.2" fill="#e0a13a" class="packet-dot"><animateMotion dur="2.0s" repeatCount="indefinite" path="M 342 334 L 254 334"/></circle>
+  <g>
+    <rect x="44" y="300" width="210" height="68" rx="11" fill="url(#cg-slate)" stroke="#9aa3b5" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="301.5" width="207" height="3.2" rx="1.6" fill="#9aa3b5" fill-opacity="0.82"/>
+    <rect x="54.0" y="314.0" width="30.0" height="30.0" rx="8" fill="#9aa3b5" fill-opacity="0.14" stroke="#9aa3b5" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(59.7,319.7) scale(0.7750)" fill="none" stroke="#9aa3b5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#9aa3b5"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.8-4.8"/></g>
+    <text x="93.0" y="329.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#9aa3b5">Drop 3: Fs / Clock</text>
+    <text x="93.0" y="347.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Base layers drop last</text>
+  </g>
+  <rect x="24" y="394" width="852" height="28" rx="7" fill="#1d2129" stroke="#2c323d" stroke-width="1"/>
+  <text x="450.0" y="412.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#9aa3b5">Missing or cyclic providers fail at compile time with missing_provider / service_wiring</text>
+</svg>

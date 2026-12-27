@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="434" viewBox="0 0 900 434" role="img" aria-label="Diagram of Blood deterministic simulation layers swapping Tasks, Clock, Disk/Fs, and HTTP under pkg/verify" color-scheme="dark">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7ea6ff" stop-opacity="0.20"/><stop offset="100%" stop-color="#7ea6ff" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7ea6ff"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#56c98b" stop-opacity="0.19"/><stop offset="100%" stop-color="#56c98b" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#56c98b"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ecdc4" stop-opacity="0.19"/><stop offset="100%" stop-color="#4ecdc4" stop-opacity="0.09"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4ecdc4"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b48cf2" stop-opacity="0.20"/><stop offset="100%" stop-color="#b48cf2" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b48cf2"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e0a13a" stop-opacity="0.20"/><stop offset="100%" stop-color="#e0a13a" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#e0a13a"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0786c" stop-opacity="0.20"/><stop offset="100%" stop-color="#f0786c" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f0786c"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eb8d5e" stop-opacity="0.20"/><stop offset="100%" stop-color="#eb8d5e" stop-opacity="0.10"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#eb8d5e"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9aa3b5" stop-opacity="0.16"/><stop offset="100%" stop-color="#9aa3b5" stop-opacity="0.06"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9aa3b5"/></marker>
+  </defs>
+  <rect x="6" y="6" width="888" height="422" rx="14" fill="none" stroke="#2c323d" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="450.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#e4e7ee">Deterministic Simulation Stack in Blood</text>
+  <text x="450.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#9aa3b5">Run unmodified production logic under virtual time, simulated disks, and loopback HTTP</text>
+  <g class="pulse">
+    <rect x="230" y="82" width="440" height="64" rx="11" fill="url(#cg-blue)" stroke="#7ea6ff" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="231.5" y="83.5" width="437" height="3.2" rx="1.6" fill="#7ea6ff" fill-opacity="0.82"/>
+    <rect x="240.0" y="96.0" width="30.0" height="30.0" rx="8" fill="#7ea6ff" fill-opacity="0.14" stroke="#7ea6ff" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(245.7,101.7) scale(0.7750)" fill="none" stroke="#7ea6ff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#7ea6ff"><path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-5M12 12v9.5M12 12L4 7"/></g>
+    <text x="279.0" y="111.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7ea6ff">Application Under Test (Unchanged Production Code)</text>
+    <text x="279.0" y="129.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Uses needs { Fs, Clock, Tasks } — zero test #ifdefs</text>
+  </g>
+  <rect x="24" y="174" width="852" height="118" rx="12" fill="#1d2129" fill-opacity="0.60" stroke="#4ecdc4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="162" width="515.6" height="24" rx="12" fill="#4ecdc4"/>
+  <text x="49" y="178.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#14171d">Deterministic Simulation Layers (Swapped via single provide { ... })</text>
+  <g>
+    <rect x="44" y="202" width="190" height="74" rx="11" fill="url(#cg-purple)" stroke="#b48cf2" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="45.5" y="203.5" width="187" height="3.2" rx="1.6" fill="#b48cf2" fill-opacity="0.82"/>
+    <rect x="54.0" y="216.0" width="30.0" height="30.0" rx="8" fill="#b48cf2" fill-opacity="0.14" stroke="#b48cf2" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(59.7,221.7) scale(0.7750)" fill="none" stroke="#b48cf2" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#b48cf2"><path d="M19.5 11a7.5 7.5 0 00-13.2-4.8L4.5 8M4.5 3.5V8H9"/><path d="M4.5 13a7.5 7.5 0 0013.2 4.8l1.8-1.8M19.5 20.5V16H15"/></g>
+    <text x="93.0" y="231.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b48cf2">Tasks.Deterministic</text>
+    <text x="93.0" y="249.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Virtual-time fibers</text>
+    <text x="93.0" y="265.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Seeded scheduling</text>
+  </g>
+  <g>
+    <rect x="252" y="202" width="190" height="74" rx="11" fill="url(#cg-green)" stroke="#56c98b" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="253.5" y="203.5" width="187" height="3.2" rx="1.6" fill="#56c98b" fill-opacity="0.82"/>
+    <rect x="262.0" y="216.0" width="30.0" height="30.0" rx="8" fill="#56c98b" fill-opacity="0.14" stroke="#56c98b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(267.7,221.7) scale(0.7750)" fill="none" stroke="#56c98b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#56c98b"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></g>
+    <text x="301.0" y="231.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#56c98b">Clock.Fixed / Test</text>
+    <text x="301.0" y="249.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Instant jumps</text>
+    <text x="301.0" y="265.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Zero real sleeps</text>
+  </g>
+  <g>
+    <rect x="460" y="202" width="190" height="74" rx="11" fill="url(#cg-rose)" stroke="#f0786c" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="461.5" y="203.5" width="187" height="3.2" rx="1.6" fill="#f0786c" fill-opacity="0.82"/>
+    <rect x="470.0" y="216.0" width="30.0" height="30.0" rx="8" fill="#f0786c" fill-opacity="0.14" stroke="#f0786c" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(475.7,221.7) scale(0.7750)" fill="none" stroke="#f0786c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#f0786c"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13"/><path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></g>
+    <text x="509.0" y="231.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#f0786c">SimDisk + SimFs</text>
+    <text x="509.0" y="249.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">eio_at &amp; space=0</text>
+    <text x="509.0" y="265.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Atomic crash check</text>
+    <circle cx="636" cy="218" r="3.6" fill="#f0786c" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="668" y="202" width="190" height="74" rx="11" fill="url(#cg-amber)" stroke="#e0a13a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="669.5" y="203.5" width="187" height="3.2" rx="1.6" fill="#e0a13a" fill-opacity="0.82"/>
+    <rect x="678.0" y="216.0" width="30.0" height="30.0" rx="8" fill="#e0a13a" fill-opacity="0.14" stroke="#e0a13a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(683.7,221.7) scale(0.7750)" fill="none" stroke="#e0a13a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#e0a13a"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="717.0" y="231.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#e0a13a">http.Call.Loopback</text>
+    <text x="717.0" y="249.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">In-process HTTP</text>
+    <text x="717.0" y="265.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Zero TCP sockets</text>
+  </g>
+  <path d="M 139 202 L 139 162 L 350 162 L 350 146" fill="none" stroke="#b48cf2" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-purple)"/>
+  <circle r="6.2" fill="#b48cf2" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 139 202 L 139 162 L 350 162 L 350 146"/></circle>
+  <circle r="3.2" fill="#b48cf2" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 139 202 L 139 162 L 350 162 L 350 146"/></circle>
+  <path d="M 347 202 L 347 162 L 420 162 L 420 146" fill="none" stroke="#56c98b" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#56c98b" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 347 202 L 347 162 L 420 162 L 420 146"/></circle>
+  <circle r="3.2" fill="#56c98b" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 347 202 L 347 162 L 420 162 L 420 146"/></circle>
+  <path d="M 555 202 L 555 162 L 480 162 L 480 146" fill="none" stroke="#f0786c" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-rose)"/>
+  <circle r="6.2" fill="#f0786c" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 555 202 L 555 162 L 480 162 L 480 146"/></circle>
+  <circle r="3.2" fill="#f0786c" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 555 202 L 555 162 L 480 162 L 480 146"/></circle>
+  <path d="M 763 202 L 763 162 L 550 162 L 550 146" fill="none" stroke="#e0a13a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <circle r="6.2" fill="#e0a13a" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 763 202 L 763 162 L 550 162 L 550 146"/></circle>
+  <circle r="3.2" fill="#e0a13a" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 763 202 L 763 162 L 550 162 L 550 146"/></circle>
+  <g>
+    <rect x="140" y="314" width="620" height="70" rx="11" fill="url(#cg-green)" stroke="#56c98b" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="141.5" y="315.5" width="617" height="3.2" rx="1.6" fill="#56c98b" fill-opacity="0.82"/>
+    <rect x="150.0" y="328.0" width="30.0" height="30.0" rx="8" fill="#56c98b" fill-opacity="0.14" stroke="#56c98b" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(155.7,333.7) scale(0.7750)" fill="none" stroke="#56c98b" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#56c98b"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
+    <text x="189.0" y="343.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#56c98b">Verification Oracle: std.Tape + pkg/verify (explore / conform / linearizable)</text>
+    <text x="189.0" y="361.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#e4e7ee">Reproducible seeds -&gt; automatic shrinking -&gt; --replay bt1_... &amp; --trace event log</text>
+    <rect x="611.6" y="304.5" width="138.4" height="19" rx="9.5" fill="#56c98b"/>
+    <text x="680.8" y="317.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#14171d">100% REPRODUCIBLE</text>
+  </g>
+  <path d="M 450 292 L 450 314" fill="none" stroke="#56c98b" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#56c98b" fill-opacity="0.22" class="packet-halo"><animateMotion dur="1.6s" repeatCount="indefinite" path="M 450 292 L 450 314"/></circle>
+  <circle r="3.2" fill="#56c98b" class="packet-dot"><animateMotion dur="1.6s" repeatCount="indefinite" path="M 450 292 L 450 314"/></circle>
+  <rect x="24" y="392" width="852" height="28" rx="7" fill="#1d2129" stroke="#2c323d" stroke-width="1"/>
+  <text x="450.0" y="410.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#9aa3b5">One provide block turns distributed failure scenarios into fast, reproducible unit tests</text>
+</svg>

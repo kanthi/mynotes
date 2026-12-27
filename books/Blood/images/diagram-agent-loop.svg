@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" role="img" aria-label="Diagram of the 4-stage Blood inner loop: introspect, edit, fast test loop, and JSON finish gate" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8f0fe" stop-opacity="0.91"/><stop offset="100%" stop-color="#e8f0fe" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b6fd4"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e6f5ed" stop-opacity="0.91"/><stop offset="100%" stop-color="#e6f5ed" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#25855a"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e4f4f3" stop-opacity="0.91"/><stop offset="100%" stop-color="#e4f4f3" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1d8a86"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efeaf9" stop-opacity="0.91"/><stop offset="100%" stop-color="#efeaf9" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7a4ec4"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcf2e1" stop-opacity="0.91"/><stop offset="100%" stop-color="#fcf2e1" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b87514"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbeaea" stop-opacity="0.91"/><stop offset="100%" stop-color="#fbeaea" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c04a42"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fceee6" stop-opacity="0.91"/><stop offset="100%" stop-color="#fceee6" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c46233"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f6f8" stop-opacity="0.96"/><stop offset="100%" stop-color="#f5f6f8" stop-opacity="0.86"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="6" y="6" width="888" height="418" rx="14" fill="none" stroke="#e1e4ea" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="450.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#1d2330">The Blood Developer &amp; AI-Agent Inner Loop</text>
+  <text x="450.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#5b6475">Offline signature discovery, selective reach-graph testing, and machine-readable finish gates</text>
+  <g>
+    <rect x="34" y="118" width="185" height="116" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="35.5" y="119.5" width="182" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <rect x="44.0" y="132.0" width="30.0" height="30.0" rx="8" fill="#3b6fd4" fill-opacity="0.14" stroke="#3b6fd4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(49.7,137.7) scale(0.7750)" fill="none" stroke="#3b6fd4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#3b6fd4"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><line x1="3.8" y1="9.2" x2="20.2" y2="9.2"/><line x1="3.8" y1="14.8" x2="20.2" y2="14.8"/></g>
+    <text x="83.0" y="147.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">1. Introspect</text>
+    <text x="83.0" y="165.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood guide &lt;topic&gt;</text>
+    <text x="83.0" y="181.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood map --sig</text>
+    <text x="83.0" y="197.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood show --docs</text>
+    <text x="83.0" y="214.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Zero API guessing</text>
+  </g>
+  <path d="M 219 176 L 260 176" fill="none" stroke="#3b6fd4" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <circle r="6.2" fill="#3b6fd4" fill-opacity="0.22" class="packet-halo"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 219 176 L 260 176"/></circle>
+  <circle r="3.2" fill="#3b6fd4" class="packet-dot"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 219 176 L 260 176"/></circle>
+  <g>
+    <rect x="260" y="118" width="185" height="116" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="261.5" y="119.5" width="182" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="270.0" y="132.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(275.7,137.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><path d="M12 2.5L20 7v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-5M12 12v9.5M12 12L4 7"/></g>
+    <text x="309.0" y="147.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">2. Edit .blood</text>
+    <text x="309.0" y="165.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">No import headers</text>
+    <text x="309.0" y="181.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Full dot paths</text>
+    <text x="309.0" y="197.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Auto-syncs to</text>
+    <text x="309.0" y="214.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">~/.cache/blood</text>
+  </g>
+  <path d="M 445 176 L 486 176" fill="none" stroke="#1d8a86" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <circle r="6.2" fill="#1d8a86" fill-opacity="0.22" class="packet-halo"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 445 176 L 486 176"/></circle>
+  <circle r="3.2" fill="#1d8a86" class="packet-dot"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 445 176 L 486 176"/></circle>
+  <g class="pulse">
+    <rect x="486" y="118" width="185" height="116" rx="11" fill="url(#cg-amber)" stroke="#b87514" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="487.5" y="119.5" width="182" height="3.2" rx="1.6" fill="#b87514" fill-opacity="0.82"/>
+    <rect x="496.0" y="132.0" width="30.0" height="30.0" rx="8" fill="#b87514" fill-opacity="0.14" stroke="#b87514" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(501.7,137.7) scale(0.7750)" fill="none" stroke="#b87514" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#b87514"><path d="M13 2.5L4.5 13.5H11l-1 8 9.5-11H13l0-8z"/></g>
+    <text x="535.0" y="147.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b87514">3. Fast Test Loop</text>
+    <text x="535.0" y="165.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood test</text>
+    <text x="535.0" y="181.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Reach-graph only</text>
+    <text x="535.0" y="197.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Shrink + --replay</text>
+    <text x="535.0" y="214.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">@budget trap</text>
+  </g>
+  <path d="M 671 176 L 712 176" fill="none" stroke="#b87514" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <circle r="6.2" fill="#b87514" fill-opacity="0.22" class="packet-halo"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 671 176 L 712 176"/></circle>
+  <circle r="3.2" fill="#b87514" class="packet-dot"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 671 176 L 712 176"/></circle>
+  <g>
+    <rect x="712" y="118" width="164" height="116" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="713.5" y="119.5" width="161" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="722.0" y="132.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(727.7,137.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><path d="M12 2.5l7.5 3v6c0 5-3.2 8.8-7.5 10-4.3-1.2-7.5-5-7.5-10v-6l7.5-3z"/><path d="M9 12l2 2 4-4"/></g>
+    <text x="761.0" y="147.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">4. Finish Gate</text>
+    <text x="761.0" y="165.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood --json check</text>
+    <text x="761.0" y="181.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood lint --json</text>
+    <text x="761.0" y="197.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">blood build</text>
+    <text x="761.0" y="214.2" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">profile --compare</text>
+    <circle cx="862" cy="134" r="3.6" fill="#25855a" class="led-blink"/>
+  </g>
+  <path d="M 578 234 L 578 276 L 352 276 L 352 234" fill="none" stroke="#c04a42" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow-slow" marker-end="url(#arr-rose)"/>
+  <circle r="6.2" fill="#c04a42" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 578 234 L 578 276 L 352 276 L 352 234"/></circle>
+  <circle r="3.2" fill="#c04a42" class="packet-dot"><animateMotion dur="2.8s" repeatCount="indefinite" path="M 578 234 L 578 276 L 352 276 L 352 234"/></circle>
+  <rect x="351.6" y="250.5" width="226.8" height="19.5" rx="9.75" fill="#c04a42"/>
+  <text x="465.0" y="264.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" font-weight="700" fill="#ffffff">diagnostic / --trace feedback</text>
+  <g>
+    <rect x="80" y="304" width="740" height="76" rx="11" fill="url(#cg-purple)" stroke="#7a4ec4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="81.5" y="305.5" width="737" height="3.2" rx="1.6" fill="#7a4ec4" fill-opacity="0.82"/>
+    <rect x="90.0" y="318.0" width="30.0" height="30.0" rx="8" fill="#7a4ec4" fill-opacity="0.14" stroke="#7a4ec4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(95.7,323.7) scale(0.7750)" fill="none" stroke="#7a4ec4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#7a4ec4"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g>
+    <text x="129.0" y="333.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7a4ec4">Why This Loop Works for Humans &amp; Autonomous Agents (skills/blood/SKILL.md)</text>
+    <text x="129.0" y="351.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.4" fill="#1d2330">Stable error codes (use_after_move, live_view, service_wiring, linear_not_consumed)</text>
+    <text x="129.0" y="367.4" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.4" fill="#1d2330">Opt-in local telemetry via BLOOD_CALLS (~/.blood/calls.jsonl) — never phoned home</text>
+  </g>
+  <rect x="24" y="388" width="852" height="28" rx="7" fill="#f5f6f8" stroke="#e1e4ea" stroke-width="1"/>
+  <text x="450.0" y="406.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#5b6475">Run blood test in the inner loop; run blood --json check, lint, build, and profile at the end</text>
+</svg>
