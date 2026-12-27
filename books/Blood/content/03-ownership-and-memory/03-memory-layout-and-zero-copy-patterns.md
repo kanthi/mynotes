@@ -71,4 +71,4 @@ LLVM's auto-vectorizer can process dense `x[]` and `y[]` columns with AVX2/NEON 
 
 ## Next Steps
 
-Move to [Part 4: Typed Effects & Mock-Free Testing](../04-effects-and-errors/index.md) to compose zero-cost capability layers.
+Move to [Part 4: Typed Effects & Mock-Free Testing](../04-effects-and-errors/01-typed-effects-needs-and-fails.md) to compose zero-cost capability layers.

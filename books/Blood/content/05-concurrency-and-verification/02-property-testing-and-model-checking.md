@@ -122,4 +122,4 @@ blood profile my_entry --fn parse --asm --static
 
 ## Next Steps
 
-Explore how Blood eliminates boilerplate for JSON, CLI parsers, SoA layouts, SQL, and HTTP in [Part 6: Metaprogramming & Batteries-Included Stack](../06-metaprogramming-and-batteries/index.md).
+Explore how Blood eliminates boilerplate for JSON, CLI parsers, SoA layouts, SQL, and HTTP in [Part 6: Metaprogramming & Batteries-Included Stack](../06-metaprogramming-and-batteries/01-compile-time-derive.md).

@@ -80,4 +80,4 @@ blood rewrite --to 0.0.24 --from 0.0.23 --apply --allow-dirty
 
 ## Next Steps
 
-Move to [Part 2: Language Foundations & Refinement Types](../02-language-foundations/index.md) to master Blood's syntax, types, generics, traits, and `where` refinements.
+Move to [Part 2: Language Foundations & Refinement Types](../02-language-foundations/01-values-types-and-control-flow.md) to master Blood's syntax, types, generics, traits, and `where` refinements.

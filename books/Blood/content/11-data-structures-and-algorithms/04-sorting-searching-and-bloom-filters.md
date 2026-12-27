@@ -118,7 +118,7 @@ pub fn bloom_might_contain(bf: view BloomFilter, key: u64) -> bool {
 ```
 
 > [!NOTE]
-> For string or byte-slice keys, hash them with BLAKE3 in `std.hash` to derive `(h1, h2)`. Keep in mind that `std.hash` / `std.crypto` are unaudited in pre-alpha `v0.0.24`, which is fine for non-cryptographic Bloom filters and hash tables.
+> For string or byte-slice keys, hash them with BLAKE3 in `std.hash` to derive `(h1, h2)`. Keep in mind that `std.hash` / `std.crypto` are unaudited in pre-alpha `v0.0.25`, which is fine for non-cryptographic Bloom filters and hash tables.
 
 ## Property Tests: No False Negatives & Sorted `lower_bound`
 

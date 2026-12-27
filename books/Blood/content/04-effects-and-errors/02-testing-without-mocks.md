@@ -82,4 +82,4 @@ test "a failed save keeps the original note" {
 
 ## Next Steps
 
-In [Part 5: Structured Concurrency & Built-In Verification](../05-concurrency-and-verification/index.md), we apply the exact same `provide` superpower to concurrent tasks (`Tasks.Deterministic`), seeded property shrinking (`std.Tape`), and finite-state model checking (`pkg/verify`).
+In [Part 5: Structured Concurrency & Built-In Verification](../05-concurrency-and-verification/01-structured-concurrency.md), we apply the exact same `provide` superpower to concurrent tasks (`Tasks.Deterministic`), seeded property shrinking (`std.Tape`), and finite-state model checking (`pkg/verify`).

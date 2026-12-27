@@ -3,7 +3,7 @@
 Blood (`anomalyco/blood`, [blood-lang.org](https://blood-lang.org/)) is a self-hosting, MIT-licensed systems programming language built by Anomaly (the creators of OpenCode). It compiles to native machine code and WebAssembly via LLVM (`-O3` in release mode) with no garbage collector, no hidden reference counting, no `'a` lifetime annotations, and zero `unsafe` blocks in user code or external packages.
 
 > [!WARNING]
-> Blood is in **early pre-alpha** (v0.0.24 as of December 2026) with no backward-compatibility guarantee before 1.0. The ownership checker still has documented pre-alpha gaps, and the cryptography and TLS packages (`std.crypto`, `pkg/tls`, `pkg/http/tls`, `pkg/jwt`, `pkg/bls`, `pkg/kzg`, `pkg/merkle`, `pkg/secp256k1`) are unaudited. Do not use them in production.
+> Blood is in **early pre-alpha** (v0.0.25 as of December 2026) with no backward-compatibility guarantee before 1.0. The ownership checker still has documented pre-alpha gaps, and the cryptography and TLS packages (`std.crypto`, `pkg/tls`, `pkg/http/tls`, `pkg/jwt`, `pkg/bls`, `pkg/kzg`, `pkg/merkle`, `pkg/secp256k1`) are unaudited. Do not use them in production.
 
 ## Why Build Another Systems Language?
 
@@ -81,7 +81,7 @@ Watch what the incremental store does under two different edits:
 
 Blood occupies a distinct design point among modern systems languages:
 
-| Systems Axis | Blood (v0.0.24, pre-alpha) | Rust (stable) | Zig (0.x) | Go (1.x) |
+| Systems Axis | Blood (v0.0.25, pre-alpha) | Rust (stable) | Zig (0.x) | Go (1.x) |
 | :--- | :--- | :--- | :--- | :--- |
 | Memory model | Origin-inferred ownership + arenas; zero GC, zero RC | Borrow checker + `'a` lifetimes; zero GC | Manual + explicit `Allocator` + `defer` | Tracing concurrent GC |
 | Linear types | First-class (`linear struct`, `?Discard`) | Affine only (`Drop` runs implicitly) | None (`defer` discipline) | None (`defer` discipline) |

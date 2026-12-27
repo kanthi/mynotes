@@ -5,7 +5,7 @@ Instead of inventing a separate token-macro DSL (like Rust's `macro_rules!` or C
 ![Compile-Time @derive Metaprogramming](../../images/diagram-derive-metaprogramming.svg)
 
 > [!NOTE]
-> **Capability-Bounded Derives (v0.0.24):** External `@derive` code generators cannot smuggle arbitrary compile-time side effects—any helper with `needs` called by an external `@derive` wrapper is strictly bounded by the writer package's declared capability grants.
+> **Capability-Bounded Derives (v0.0.24–v0.0.25):** External `@derive` code generators cannot smuggle arbitrary compile-time side effects—any helper with `needs` called by an external `@derive` wrapper is strictly bounded by the writer package's declared capability grants (and v0.0.25 honors `test_caps` when expanding derives from `test_deps` in test batches without granting extra capabilities to production code).
 
 ## Four Official `@derive` Showcase Examples
 

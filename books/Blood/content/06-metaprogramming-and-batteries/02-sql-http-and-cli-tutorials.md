@@ -90,4 +90,4 @@ The repository also ships drop-in native CLI utilities under `apps/`—including
 
 ## Next Steps
 
-Move to [Part 7: Native GPU UI, WebAssembly & Production Readiness](../07-native-ui-and-webassembly/index.md) to build cross-platform GPU interfaces and inspect Blood's WebAssembly output and benchmark methodology.
+Move to [Part 7: Native GPU UI, WebAssembly & Production Readiness](../07-native-ui-and-webassembly/01-native-gpu-ui.md) to build cross-platform GPU interfaces and inspect Blood's WebAssembly output and benchmark methodology.

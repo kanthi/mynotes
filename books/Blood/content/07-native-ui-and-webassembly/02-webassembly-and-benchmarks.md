@@ -40,8 +40,8 @@ Blood's benchmark repository (`anomalyco/blood-benchmarks`) publishes reproducib
 
 Before choosing Blood for any real project, keep four official boundaries front and center:
 
-1. **No backward compatibility before 1.0:** Rapid pre-alpha releases (v0.0.19 through v0.0.24 in December 2026 alone) include breaking syntax, cache format, and stdlib changes—use `blood rewrite --to <ver>` when upgrading.
-2. **Ownership checker is hardening:** While v0.0.24 closed multiple soundness bugs, the checker is not yet a Rust-hardened memory proof.
+1. **No backward compatibility before 1.0:** Rapid pre-alpha releases (v0.0.19 through v0.0.25 in December 2026 alone) include breaking syntax, cache format, and stdlib changes—use `blood update` and `blood rewrite --to <ver>` when upgrading.
+2. **Ownership checker is hardening:** While v0.0.24–v0.0.25 closed multiple soundness bugs and loop-body `view_escapes` regressions, the checker is not yet a Rust-hardened memory proof.
 3. **Unaudited cryptography and TLS:** Never deploy `std.crypto`, BLAKE3 in `std.hash`, `pkg/tls`, `pkg/http/tls`, `pkg/jwt`, `pkg/bls`, `pkg/kzg`, `pkg/merkle`, or `pkg/secp256k1` in production. Terminate TLS in front of Blood (Caddy, nginx, HAProxy, Cloudflare) or link an audited native library over FFI.
 4. **Untrusted caches:** Never run against a `.blood/` cache committed inside an untrusted repository.
 

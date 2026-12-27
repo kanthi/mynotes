@@ -44,4 +44,4 @@ Blood never phones home. If you are benchmarking your own engineering or coding-
 
 ## Next Steps
 
-Put everything you have learned together in [Part 9: Hands-On Projects & Practice Exercises](../09-projects-and-exercises/index.md).
+Put everything you have learned together in [Part 9: Hands-On Projects & Practice Exercises](../09-projects-and-exercises/01-project-log-scanner-cli.md).

@@ -50,4 +50,4 @@ Blood ships native, zero-`unsafe` codecs so you can parse configuration files, s
 
 ## Next Steps
 
-See how Blood renders GPU-accelerated desktop windows and lean WebAssembly modules in [Part 7: Native GPU UI, WebAssembly & Production Readiness](../07-native-ui-and-webassembly/index.md).
+See how Blood renders GPU-accelerated desktop windows and lean WebAssembly modules in [Part 7: Native GPU UI, WebAssembly & Production Readiness](../07-native-ui-and-webassembly/01-native-gpu-ui.md).

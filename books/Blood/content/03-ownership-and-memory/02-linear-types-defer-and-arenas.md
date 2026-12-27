@@ -53,4 +53,4 @@ Because Blood's origin checker tracks arena regions statically, attempting to re
 
 ## Next Steps
 
-Move to [Part 4: Typed Effects & Mock-Free Testing](../04-effects-and-errors/index.md) to see how `needs`, `fails`, `service`, `layer`, and `provide` turn every external dependency into a compile-time checked, zero-cost swappable contract.
+Move to [Part 4: Typed Effects & Mock-Free Testing](../04-effects-and-errors/01-typed-effects-needs-and-fails.md) to see how `needs`, `fails`, `service`, `layer`, and `provide` turn every external dependency into a compile-time checked, zero-cost swappable contract.

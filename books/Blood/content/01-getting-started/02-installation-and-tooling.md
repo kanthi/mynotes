@@ -118,4 +118,4 @@ Official editor integrations live under `editors/` in `anomalyco/blood` and cove
 
 ## Next Steps
 
-Move on to [Part 2: Language Foundations & Refinement Types](../02-language-foundations/index.md) to learn Blood's import-free syntax, types, pattern matching, and `where` refinements.
+Move on to [Part 2: Language Foundations & Refinement Types](../02-language-foundations/01-values-types-and-control-flow.md) to learn Blood's import-free syntax, types, pattern matching, and `where` refinements.

@@ -78,4 +78,4 @@ Validating via `Type.check(raw)` at the system edge gives every downstream funct
 
 ## Next Steps
 
-Continue to [Part 3: Ownership, Views & Linear Types](../03-ownership-and-memory/index.md) to see how Blood achieves zero-GC memory safety without `'a` lifetime annotations.
+Continue to [Part 3: Ownership, Views & Linear Types](../03-ownership-and-memory/01-ownership-without-lifetimes.md) to see how Blood achieves zero-GC memory safety without `'a` lifetime annotations.

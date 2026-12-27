@@ -61,4 +61,4 @@ Keep your `fails { ... }` rows narrow and semantic:
 
 ## Next Steps
 
-Combine `provide` with virtual-time concurrency and exhaustive state-space verification in [Part 5: Structured Concurrency & Built-In Verification](../05-concurrency-and-verification/index.md).
+Combine `provide` with virtual-time concurrency and exhaustive state-space verification in [Part 5: Structured Concurrency & Built-In Verification](../05-concurrency-and-verification/01-structured-concurrency.md).

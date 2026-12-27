@@ -5,7 +5,7 @@ Blood enforces the same fundamental aliasing invariant as Rust—**one exclusive
 ![Ownership Without Lifetime Annotations](../../images/diagram-ownership-lanes.svg)
 
 > [!WARNING]
-> **Pre-Alpha Checker Notice:** Per `.github/SECURITY.md`, Blood's ownership checker is still hardening (v0.0.24 closed several soundness gaps around borrowed handles, read-only cuts, and callbacks) and still has known pre-alpha gaps. Treat it as an evolving safety boundary until 1.0.
+> **Pre-Alpha Checker Notice:** Per `.github/SECURITY.md`, Blood's ownership checker is still hardening (v0.0.24 closed several soundness gaps around borrowed handles, read-only cuts, and callbacks, and v0.0.25 fixed loop-body `view_escapes` false positives and cold-check performance) and still has known pre-alpha gaps. Treat it as an evolving safety boundary until 1.0.
 
 ## Call-Site Access Modes: Borrow, `mut`, and `move`
 

@@ -86,4 +86,4 @@ test "second-class closures with Option and ranges" {
 
 ## Next Steps
 
-Move to [Part 3: Ownership, Views & Linear Types](../03-ownership-and-memory/index.md) to learn how Blood's origin checker guarantees memory safety without `'a` lifetime annotations.
+Move to [Part 3: Ownership, Views & Linear Types](../03-ownership-and-memory/01-ownership-without-lifetimes.md) to learn how Blood's origin checker guarantees memory safety without `'a` lifetime annotations.

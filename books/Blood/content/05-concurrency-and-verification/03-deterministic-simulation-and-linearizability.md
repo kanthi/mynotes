@@ -63,4 +63,4 @@ Beyond finite-state `explore` / `liveness` proofs, `pkg/verify` ships three adva
 
 ## Next Steps
 
-See how `@derive` generates JSON, CLI, SQL, SoA, and HTTP layers on top of this same capability system in [Part 6: Metaprogramming & Batteries-Included Stack](../06-metaprogramming-and-batteries/index.md).
+See how `@derive` generates JSON, CLI, SQL, SoA, and HTTP layers on top of this same capability system in [Part 6: Metaprogramming & Batteries-Included Stack](../06-metaprogramming-and-batteries/01-compile-time-derive.md).

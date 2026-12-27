@@ -1,6 +1,6 @@
 # Syntax & CLI Cheat Sheet
 
-A single-page desk reference for Blood's core syntax, ownership annotations, effect wiring, built-in test layers, and CLI commands (verified against `v0.0.24`).
+A single-page desk reference for Blood's core syntax, ownership annotations, effect wiring, built-in test layers, and CLI commands (verified against `v0.0.25`).
 
 ## Core Language Syntax
 
