@@ -35,3 +35,5 @@ To trace a user's access, start with [keys and encryption boundaries](12-keys-id
 | [IPv6 First-Hop Security and Binding Validation](11-ipv6-first-hop-security.md) | `11-ipv6-first-hop-security.md` |
 | [Keys, Identities, and Encryption Boundaries](12-keys-identities-and-encryption-boundaries.md) | `12-keys-identities-and-encryption-boundaries.md` |
 | [Federated Login and API Authorization](13-federated-login-and-api-authorization.md) | `13-federated-login-and-api-authorization.md` |
+| [Router Management-Plane Exposure: The OpenWrt uhttpd Lesson](14-router-management-plane-exposure-openwrt-uhttpd.md) | `14-router-management-plane-exposure-openwrt-uhttpd.md` |
+| [Stateful WAF Detection: The Attack Is in the Pattern](15-stateful-waf-detection-the-attack-is-in-the-pattern.md) | `15-stateful-waf-detection-the-attack-is-in-the-pattern.md` |

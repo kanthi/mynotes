@@ -33,7 +33,9 @@ This part is modular—use the table below to jump directly to DNS (`05`–`19`)
 | [DNS Message Size: EDNS(0), the TC Bit and TCP Fallback](17-dns-message-size-edns-tcp-fallback.md) | `17-dns-message-size-edns-tcp-fallback.md` |
 | [CNAME Chains and Answer Order: What the RFCs Say and What glibc Does](18-cname-chains-and-answer-order.md) | `18-cname-chains-and-answer-order.md` |
 | [Anycast Services: One Address, Many Servers, and Withdrawing When Sick](19-anycast-services-and-dns.md) | `19-anycast-services-and-dns.md` |
+| [Measuring the DNS root: RootViz reachability data, now open](20-rootviz-dns-root-reachability-data.md) | `20-rootviz-dns-root-reachability-data.md` |
 | [NAT64, DNS64 and 464XLAT: Running IPv6-Only Without Losing the IPv4 Internet](21-nat64-dns64-464xlat.md) | `21-nat64-dns64-464xlat.md` |
 | [IPv4 as a Service over IPv6: DS-Lite, MAP-E, MAP-T and 6rd](21b-ds-lite-map-e-map-t-6rd.md) | `21b-ds-lite-map-e-map-t-6rd.md` |
 | [DHCPv6 Prefix Delegation: How a CPE Router Gets Its /56 and What It Must Do](22-dhcpv6-prefix-delegation.md) | `22-dhcpv6-prefix-delegation.md` |
 | [Link-Local Service Discovery: mDNS, DNS-SD and Why the Printer Vanishes Across](24-mdns-dns-sd-service-discovery.md) | `24-mdns-dns-sd-service-discovery.md` |
+| [DNSSEC with ECDSA P-384: Is Algorithm 14 Ready to Sign With?](25-dnssec-ecdsa-p-384-algorithm-14-readiness.md) | `25-dnssec-ecdsa-p-384-algorithm-14-readiness.md` |
