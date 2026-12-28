@@ -488,6 +488,11 @@ book:
       - content/09-lab-workbook/68-ipv4-fragments-on-loopback.md
       - content/09-lab-workbook/69-tcp-and-udp-short-reads.md
       - content/09-lab-workbook/70-certificate-path-and-service-name.md
+    - part: Cisco Packet Tracer Labs
+      contents:
+      - content/12-cisco-packet-tracer/index.md
+      - content/12-cisco-packet-tracer/01-ccna-10-core-labs.md
+      - content/12-cisco-packet-tracer/02-packet-tracer-lab-sources-and-topic-checklist.md
     - part: Capstone Projects (C1–C4)
       contents:
       - content/09-projects/index.md
