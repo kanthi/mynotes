@@ -14,7 +14,7 @@ A comprehensive, 7-volume curriculum for **[Blood](https://blood-lang.org/)** (`
 | :--- | :--- | :--- |
 | **Volume I: Core Blood & Memory Foundations** | | |
 | [Getting Started & Architecture](content/01-getting-started/01-why-blood-and-architecture.md) | 3 chapters | Design philosophy, store-backed incremental compiler, installation, CLI, packages, workspaces & capability boundaries |
-| [Language Foundations & Refinement Types](content/02-language-foundations/01-values-types-and-control-flow.md) | 3 chapters | Import-free dot paths, `@prelude`, structs, enums, `match`, `where` refinement types, `.check`, traits, generics & collections |
+| [Language Foundations & Refinement Types](content/02-language-foundations/01-values-types-and-control-flow.md) | 5 chapters | Import-free dot paths, `@prelude`, structs, enums, `match`, `where` refinement types, `.check`, traits, generics, collections, UTF-8 byte budgets & checked decimal parsing |
 | [Ownership, Views & Linear Types](content/03-ownership-and-memory/01-ownership-without-lifetimes.md) | 3 chapters | Call-site `mut`/`move`, `view T` & `from { ... }`, `linear` (`?Discard`), `defer`/`errdefer`, `Arena`, 24-byte zero-RC/SSO layout & zero-copy patterns |
 | **Volume II: Data Structures & Algorithms** | | |
 | [Data Structures & Algorithms in Blood](content/11-data-structures-and-algorithms/01-stacks-queues-and-ring-buffers.md) | 4 chapters | Zero-alloc ring buffers, arena-backed trees/heaps/tries, graphs/Dijkstra/toposort, sorting, binary search & Bloom filters |
@@ -22,7 +22,7 @@ A comprehensive, 7-volume curriculum for **[Blood](https://blood-lang.org/)** (`
 | [Typed Effects & Mock-Free Testing](content/04-effects-and-errors/01-typed-effects-needs-and-fails.md) | 3 chapters | `needs { ... }`, `fails { ... }`, `service`, `layer`, `provide { ... }`, `MemFs`/`SimFs`/`Clock.Fixed`/`SimDisk`, multi-layer service architecture |
 | [Structured Concurrency & Built-In Verification](content/05-concurrency-and-verification/01-structured-concurrency.md) | 3 chapters | `scope`, `fork`, `all`, `race`, `Tasks.Deterministic`, `std.Tape` property tests & shrinking, `pkg/verify` model checking, deterministic simulation & linearizability |
 | **Volume IV: Systems, Networking & Distributed Infra** | | |
-| [Systems Programming & Networking](content/12-systems-and-networking/01-file-descriptors-safe-io-and-wal.md) | 4 chapters | Linear `Fd`/`DirFd` & WAL crash recovery (`SimDisk`), TCP/UDP binary wire framing, HTTP resilience (`SingleFlight`, `race_ok`, `with_timeout`), process supervisors |
+| [Systems Programming & Networking](content/12-systems-and-networking/01-file-descriptors-safe-io-and-wal.md) | 5 chapters | Linear `Fd`/`DirFd` & WAL crash recovery (`SimDisk`), TCP/UDP binary wire framing, HTTP resilience (`SingleFlight`, `race_ok`, `with_timeout`), process supervisors & streaming UTF-8 records |
 | [Distributed Systems & Simulation](content/13-distributed-systems/01-rate-limiting-circuit-breakers-and-retries.md) | 3 chapters | Token-bucket rate limiters & circuit breakers (`Clock.Fixed`), consistent hashing & SQLite idempotency keys, deterministic 3-node consensus simulation |
 | **Volume V: Metaprogramming, Apps & Targets** | | |
 | [Metaprogramming & Batteries-Included Stack](content/06-metaprogramming-and-batteries/01-compile-time-derive.md) | 4 chapters | `@derive` (`std.Json`, `cli.Command`, `std.SoA`, `http.Api`, `sql.Row`), `bsqlite`/`pg`/`redis`, `grpc`/`jsonrpc`/`otel`/`metrics`, `std.compress`, `Env.Test` & `Stdio.Capture` |
@@ -36,7 +36,7 @@ A comprehensive, 7-volume curriculum for **[Blood](https://blood-lang.org/)** (`
 
 ## How to Run the Examples
 
-Most examples in this book are self-contained `@test` blocks or `pub fn main()` programs. Create a scratch project once and paste examples into `src/main.blood`:
+Create a scratch project with Blood 0.0.25. Replace the generated `main.blood` at the package root for a complete program, or add `test` blocks below its existing definitions.
 
 ```bash
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh

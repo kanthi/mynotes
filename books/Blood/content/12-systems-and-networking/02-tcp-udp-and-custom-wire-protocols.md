@@ -150,3 +150,7 @@ fn wire_protocol_roundtrips_under_arbitrary_chunking(seed: u64, mut random: std.
     std.assert_eq(full.consumed, wire.len());
 }
 ```
+
+## Further Practice
+
+Try [streaming UTF-8 records across reads](05-streaming-utf8-records.md) to test how a decoder handles split characters, oversized messages and end of input.

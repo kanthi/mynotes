@@ -1,0 +1,63 @@
+# Every page address this book's website has had, kept by Octavo so that
+# links to moved chapters keep working. Commit this file with the book.
+# Each line: the page, a tab, then its chapter title, or "-> " and the page
+# its old address now forwards to.
+content/01-getting-started/01-why-blood-and-architecture.html	Why Blood & Store-Backed Architecture
+content/01-getting-started/02-installation-and-tooling.html	Installation, Projects & the Blood CLI
+content/01-getting-started/03-packages-workspaces-and-capabilities.html	Packages, Workspaces & Capability Grants
+content/02-language-foundations/01-values-types-and-control-flow.html	Values, Types & Control Flow
+content/02-language-foundations/02-refinement-types-and-contracts.html	Refinement Types & Contracts
+content/02-language-foundations/03-traits-generics-and-collections.html	Traits, Generics & Core Collections
+content/02-language-foundations/04-utf8-and-byte-budgets.html	UTF-8 & Byte Budgets
+content/02-language-foundations/05-checked-decimal-parsing.html	Checked Decimal Parsing & Error Positions
+content/03-ownership-and-memory/01-ownership-without-lifetimes.html	Ownership Without Lifetimes
+content/03-ownership-and-memory/02-linear-types-defer-and-arenas.html	Linear Types, defer & Arenas
+content/03-ownership-and-memory/03-memory-layout-and-zero-copy-patterns.html	Memory Layout & Zero-Copy Patterns
+content/04-effects-and-errors/01-typed-effects-needs-and-fails.html	Typed Effects: needs, fails, service & provide
+content/04-effects-and-errors/02-testing-without-mocks.html	Tutorial: Testing Without Mocks & Fault Injection
+content/04-effects-and-errors/03-service-architecture-and-layer-composition.html	Service Architecture & Layer Composition
+content/05-concurrency-and-verification/01-structured-concurrency.html	Structured Concurrency & Deterministic Simulation
+content/05-concurrency-and-verification/02-property-testing-and-model-checking.html	Property Testing, Model Checking & @budget
+content/05-concurrency-and-verification/03-deterministic-simulation-and-linearizability.html	Deterministic Simulation & Linearizability
+content/06-metaprogramming-and-batteries/01-compile-time-derive.html	Compile-Time @derive Metaprogramming
+content/06-metaprogramming-and-batteries/02-sql-http-and-cli-tutorials.html	Tutorials: SQL (bsqlite), HTTP APIs & CLI Tools
+content/06-metaprogramming-and-batteries/03-cli-tui-and-data-formats.html	CLI Tools, Terminal UIs & Data Formats
+content/06-metaprogramming-and-batteries/04-databases-rpc-observability-and-compression.html	First-Party Stack: Databases, RPC, Observability & Compression
+content/07-native-ui-and-webassembly/01-native-gpu-ui.html	Native GPU UI with pkg/ui
+content/07-native-ui-and-webassembly/02-webassembly-and-benchmarks.html	WebAssembly, Benchmarks & Security Boundaries
+content/07-native-ui-and-webassembly/03-flagship-cli-suite-and-cross-platform-targets.html	Flagship CLI Suite, Benchmarks & Cross-Platform Targets
+content/08-performance-and-compiler-internals/01-store-internals-and-caching.html	Compiler Store Internals & Cache Architecture
+content/08-performance-and-compiler-internals/02-profiling-budgets-and-optimization.html	Profiling, @budget Gates & Hot-Path Optimization
+content/08-performance-and-compiler-internals/03-ai-agent-inner-loop.html	The Developer & AI Coding-Agent Inner Loop
+content/08-performance-and-compiler-internals/04-security-unsafe-caps-and-hardening.html	Security Model, std.Unsafe, caps & Hardening
+content/09-projects-and-exercises/01-project-log-scanner-cli.html	Project 1: Zero-Copy Log Scanner CLI
+content/09-projects-and-exercises/02-project-verified-task-api.html	Project 2: Verified Task API Server
+content/09-projects-and-exercises/03-blood-workout-exercises.html	Blood Workout: 25 Progressive Exercises
+content/09-projects-and-exercises/04-project-blood-grep-and-wc-cli.html	Project 4: bgrep & bwc UNIX CLI Clones
+content/09-projects-and-exercises/05-project-concurrent-site-checker.html	Project 5: Concurrent Site & Health Checker
+content/09-projects-and-exercises/06-project-kv-http-store-with-wal.html	Project 6: Crash-Safe KV HTTP Store with WAL
+content/09-projects-and-exercises/07-project-mini-job-runner-and-scheduler.html	Project 7: Mini Job Runner & Retry Scheduler
+content/09-projects-and-exercises/08-project-url-shortener-api.html	Project 8: URL Shortener API
+content/09-projects-and-exercises/09-project-http-load-tester.html	Project 9: Concurrent HTTP Load Tester
+content/10-appendices/01-syntax-and-cli-cheat-sheet.html	Syntax & CLI Cheat Sheet
+content/10-appendices/02-glossary.html	Glossary of Blood Concepts
+content/10-appendices/03-releases-and-migration-guide.html	Releases, Roadmap & Migration Guide
+content/11-data-structures-and-algorithms/01-stacks-queues-and-ring-buffers.html	Stacks, Queues & Zero-Alloc Ring Buffers
+content/11-data-structures-and-algorithms/02-trees-heaps-and-tries.html	Arena-Backed Trees, Heaps & Prefix Tries
+content/11-data-structures-and-algorithms/03-graphs-shortest-paths-and-toposort.html	Graphs, Shortest Paths & Topological Sort
+content/11-data-structures-and-algorithms/04-sorting-searching-and-bloom-filters.html	Sorting, Binary Search & Bloom Filters
+content/12-systems-and-networking/01-file-descriptors-safe-io-and-wal.html	File Descriptors, Safe I/O & Write-Ahead Logs
+content/12-systems-and-networking/02-tcp-udp-and-custom-wire-protocols.html	TCP, UDP & Custom Wire Protocols
+content/12-systems-and-networking/03-http-resilience-middleware-and-proxies.html	HTTP Resilience, Middleware & Reverse Proxies
+content/12-systems-and-networking/04-processes-signals-and-supervisors.html	Processes, Signals & Worker Supervisors
+content/12-systems-and-networking/05-streaming-utf8-records.html	Streaming UTF-8 Records Across Reads
+content/13-distributed-systems/01-rate-limiting-circuit-breakers-and-retries.html	Rate Limiting, Circuit Breakers & Retries
+content/13-distributed-systems/02-consistent-hashing-and-idempotency.html	Consistent Hashing & Idempotency Keys
+content/13-distributed-systems/03-replicated-log-and-consensus-sim.html	Replicated Log & Consensus Simulation
+content/14-system-design/01-distributed-rate-limiter.html	Distributed Rate Limiter
+content/14-system-design/02-politeness-aware-web-crawler.html	Politeness-Aware Web Crawler
+content/14-system-design/03-notification-delivery-pipeline.html	Notification Delivery Pipeline
+content/14-system-design/04-double-entry-payment-ledger.html	Double-Entry Payment Ledger
+content/14-system-design/05-realtime-metrics-ingestor.html	Real-Time Time-Series Metrics Ingestor
+content/14-system-design/06-multi-tenant-job-control-plane.html	Multi-Tenant Job Control Plane
+index.html	Blood Programming Language

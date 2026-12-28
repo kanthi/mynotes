@@ -17,6 +17,8 @@ book:
       - content/02-language-foundations/01-values-types-and-control-flow.md
       - content/02-language-foundations/02-refinement-types-and-contracts.md
       - content/02-language-foundations/03-traits-generics-and-collections.md
+      - content/02-language-foundations/04-utf8-and-byte-budgets.md
+      - content/02-language-foundations/05-checked-decimal-parsing.md
     - part: "Part 3: Ownership, Views & Linear Types"
       contents:
       - content/03-ownership-and-memory/01-ownership-without-lifetimes.md
@@ -50,6 +52,7 @@ book:
       - content/12-systems-and-networking/02-tcp-udp-and-custom-wire-protocols.md
       - content/12-systems-and-networking/03-http-resilience-middleware-and-proxies.md
       - content/12-systems-and-networking/04-processes-signals-and-supervisors.md
+      - content/12-systems-and-networking/05-streaming-utf8-records.md
     - part: "Distributed Systems & Simulation"
       contents:
       - content/13-distributed-systems/01-rate-limiting-circuit-breakers-and-retries.md
