@@ -14,6 +14,7 @@ book:
     - content/01-foundations/02-language-fundamentals.md
     - content/01-foundations/03-functions-and-modules.md
     - content/01-foundations/04-structs-and-traits.md
+    - content/01-foundations/04b-enums-unions-and-pattern-matching.md
   - part: 'Volume II: Memory Safety, Ownership & Metaprogramming'
     contents:
     - content/02-memory-and-generics/05-ownership-and-borrowing.md
