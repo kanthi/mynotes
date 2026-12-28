@@ -18,6 +18,8 @@ Start with `01` for the kernel packet path, then move up the delivery stack thro
 | [L4/L7 Load Balancing, DSR, and Reverse Proxies](02-l4-l7-load-balancing-dsr-and-proxies.md) | `02-l4-l7-load-balancing-dsr-and-proxies.md` |
 | [CDN Architecture and Edge Traffic Delivery](03-cdn-architecture-and-edge-delivery.md) | `03-cdn-architecture-and-edge-delivery.md` |
 | [Service Mesh, mTLS Identity, and SD-WAN / ZTNA](04-service-mesh-mtls-and-sdwan.md) | `04-service-mesh-mtls-and-sdwan.md` |
+| [Global Rate Limiting at the Edge](05-global-rate-limiting-at-the-edge.md) | `05-global-rate-limiting-at-the-edge.md` |
+| [UDP Flood Protection with eBPF Socket Filters](06-udp-flood-protection-ebpf-socket-filters.md) | `06-udp-flood-protection-ebpf-socket-filters.md` |
 ## Dataplane Latency Spectrum & NIC Queue Inspection Lab
 
 ![Packet dataplane latency comparison across Linux kernel sk_buff, XDP eBPF, and DPDK kernel bypass](../../images/diagram-net-dataplane-xdp-dpdk.svg)
