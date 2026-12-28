@@ -40,7 +40,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      OCTAVO_REV: 7b90c2bed38f75726abb6b7d852ff92f423dc404
+      OCTAVO_REV: e8a3e6f0d247537ea04f116e15f3b4bea3458ecd
       BLOOD_VERSION: 0.0.25
       BLOOD_CPU: generic
     steps:
