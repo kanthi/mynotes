@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 25
     runs-on: ubuntu-24.04
     env:
-      OCTAVO_REV: 7b90c2bed38f75726abb6b7d852ff92f423dc404
+      OCTAVO_REV: e8a3e6f0d247537ea04f116e15f3b4bea3458ecd
       BLOOD_VERSION: 0.0.25
       BLOOD_CPU: generic
     steps:
@@ -69,7 +69,7 @@ jobs:
           GOPROXY: direct
           GOBIN: ${{ runner.temp }}/go-bin
         run: |
-          go install github.com/kanthi/octavo/cmd/octavo@latest
+          go install github.com/kanthi/octavo/cmd/octavo@v0.3.0
           "$GOBIN/octavo" version
           go version -m "$GOBIN/octavo" | head -5
           typst --version
@@ -107,3 +107,5 @@ jobs:
             du -sh "$RUNNER_TEMP/$dir/"{html,pdf,epub}
             head -c 24 "$RUNNER_TEMP/$dir/pdf/Networking.pdf" | od -c
           done
+          diff -q "$RUNNER_TEMP/Go1-pages" "$RUNNER_TEMP/Blood1-pages"
+          diff -q "$RUNNER_TEMP/Go2-pages" "$RUNNER_TEMP/Blood2-pages"
