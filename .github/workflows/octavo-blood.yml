@@ -1,0 +1,189 @@
+# Publishes the library on GitHub Pages on every push to main. Started by
+# "octavo publish --setup github", then changed to rebuild only what changed.
+#
+# Only the books a push changed are rebuilt. The site from the last build is
+# kept in GitHub's cache; the books that did not change keep their copies in
+# it, and the portal and sitemap are refreshed. Everything is rebuilt when
+# that is the safe choice:
+#
+#   - there is no earlier build in the cache (the first run, or it expired);
+#   - a file outside books/ changed (octavo-library.yml, this workflow);
+#   - a book was removed or renamed;
+#   - a different Octavo is building than the one that built the cached site;
+#   - "Run workflow" on the Actions tab, with "Rebuild every book" ticked.
+#
+# Once, on GitHub: Settings > Pages > Build and deployment > Source:
+# "GitHub Actions".
+name: Publish with Octavo Blood
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # a "Run workflow" button on the Actions tab
+    inputs:
+      full:
+        description: Rebuild every book
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time; a newer push replaces one that is still waiting.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      OCTAVO_REV: 7b90c2bed38f75726abb6b7d852ff92f423dc404
+      BLOOD_VERSION: 0.0.25
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all history: "Last updated" dates come from git, and the changes since the last build
+          persist-credentials: false
+
+      - name: Restore Octavo Blood binary
+        id: binary
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/octavo-bin
+          key: octavo-blood-ubuntu24-x64-${{ env.BLOOD_VERSION }}-${{ env.OCTAVO_REV }}
+
+      - name: Check out Octavo Blood
+        if: steps.binary.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: kanthi/octavo-blood
+          ref: ${{ env.OCTAVO_REV }}
+          path: .octavo-src
+          persist-credentials: false
+
+      - name: Install text shaping libraries and fallback fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpango1.0-dev fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+
+      - name: Compile Octavo Blood
+        if: steps.binary.outputs.cache-hit != 'true'
+        working-directory: .octavo-src
+        run: |
+          archive="blood-$BLOOD_VERSION-linux-x86_64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/blood" "$RUNNER_TEMP/octavo-bin"
+          curl -fsSL --retry 3 "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/blood"
+          "$RUNNER_TEMP/blood/blood" --version
+          "$RUNNER_TEMP/blood/blood" build octavo.main -o "$RUNNER_TEMP/octavo-bin/octavo"
+
+      - name: Activate Octavo Blood
+        run: |
+          "$RUNNER_TEMP/octavo-bin/octavo" version
+          echo "$RUNNER_TEMP/octavo-bin" >> "$GITHUB_PATH"
+
+      - name: Install Typst, for fast PDFs
+        uses: typst-community/setup-typst@v5
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Restore the last build
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            public
+            .octavo-build
+          key: blood-site-${{ env.OCTAVO_REV }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: blood-site-${{ env.OCTAVO_REV }}-
+
+      - name: Choose the books to rebuild
+        id: plan
+        env:
+          FULL: ${{ inputs.full }}
+        run: |
+          full() { echo "Rebuilding every book: $1"; echo "books=" >> "$GITHUB_OUTPUT"; echo "mode=full" >> "$GITHUB_OUTPUT"; exit 0; }
+          version=$OCTAVO_REV
+          [ "$FULL" = true ] && full "asked for on the Actions tab"
+          [ -f .octavo-build ] && [ -d public ] || full "no earlier build in the cache"
+          read -r built_from built_with < .octavo-build
+          [ "$built_with" = "$version" ] || full "Octavo changed ($built_with -> $version)"
+          git cat-file -e "$built_from^{commit}" 2>/dev/null || full "the last build's commit is no longer in the history"
+          books=""
+          while IFS= read -r file; do
+            case "$file" in
+              books/*/*) name=${file#books/}; name=${name%%/*} ;;
+              README.md|.gitignore) continue ;;
+              *) full "$file changed" ;;
+            esac
+            [ -f "books/$name/octavo.yml" ] || full "book $name was removed or renamed"
+            [[ "$name" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || full "book name needs a full build"
+            case " $books " in *" $name "*) ;; *) books="$books $name" ;; esac
+          done < <(git diff --name-only --no-renames "$built_from" HEAD)
+          books=${books# }
+          if [ -z "$books" ]; then
+            echo "No book changed since $built_from; publishing the last build as it is."
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+          else
+            echo "Rebuilding only: $books (changed since $built_from)"
+            echo "mode=some" >> "$GITHUB_OUTPUT"
+          fi
+          echo "books=$books" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        if: steps.plan.outputs.mode != 'none'
+        # GitHub gives the address as http:// when the repository does not
+        # enforce HTTPS, though the site is served over https://.
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          BOOKS: ${{ steps.plan.outputs.books }}
+        run: |
+          export OCTAVO_SITE_URL="${BASE_URL/#http:/https:}/"
+          full_build() {
+            # Discard restored files for removed or renamed books.
+            if [ -d public ]; then mv public "$RUNNER_TEMP/previous-site"; fi
+            octavo render
+          }
+          start=$SECONDS
+          if [ -n "$BOOKS" ]; then
+            read -ra selected <<< "$BOOKS"
+            octavo render "${selected[@]}" || full_build
+          else
+            full_build
+          fi
+          elapsed=$((SECONDS - start))
+          test -s public/index.html
+          test -s public/sitemap.xml
+          echo "$GITHUB_SHA $OCTAVO_REV" > .octavo-build
+          {
+            echo "### Octavo Blood"
+            echo "Rendered in ${elapsed}s. Selected books: ${BOOKS:-all}."
+            echo "Site size: $(du -sh public | cut -f1). HTML pages: $(find public -name '*.html' | wc -l)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep this build for the next run
+        if: steps.plan.outputs.mode != 'none'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            public
+            .octavo-build
+          key: blood-site-${{ env.OCTAVO_REV }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
