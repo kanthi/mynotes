@@ -8,7 +8,7 @@ title: Intro
 
 ## How to use this part
 
-Start with [QUIC Version 2 and Compatible Version Negotiation](06-quic-v2-and-version-negotiation.md) and [TCP States, Reproduced](09a-tcp-states-lab.md), then explore congestion, buffers, and Linux socket tuning. Related tracks live in [TLS, PKI, and Cryptographic Protocols](../08-tls-pki/index.md) and [HTTP, Proxies, and Traffic Delivery](../08-http-proxies/index.md).
+Start with [QUIC Version 2 and Compatible Version Negotiation](06-quic-v2-and-version-negotiation.md) and [TCP States, Reproduced](09a-tcp-states-lab.md), then explore congestion, buffers, and Linux socket tuning. For a missing sensor report, start with [UDP delivery accounting](09p-udp-delivery-accounting.md). Related tracks live in [TLS, PKI, and Cryptographic Protocols](../08-tls-pki/index.md) and [HTTP, Proxies, and Traffic Delivery](../08-http-proxies/index.md).
 
 ## Chapters in this part
 
@@ -32,3 +32,4 @@ Start with [QUIC Version 2 and Compatible Version Negotiation](06-quic-v2-and-ve
 | [Batching UDP on Linux: sendmmsg, recvmmsg, UDP GSO and GRO](09m-udp-batching-mmsg-gso-gro.md) | `09m-udp-batching-mmsg-gso-gro.md` |
 | [Choosing a Source Port: connect(), bind() and the Ephemeral Range](09n-source-port-selection-ephemeral-range.md) | `09n-source-port-selection-ephemeral-range.md` |
 | [Blind Resets and Challenge ACKs: RFC 5961 on Linux](09o-tcp-rfc5961-challenge-acks.md) | `09o-tcp-rfc5961-challenge-acks.md` |
+| [Where Did the UDP Records Go?](09p-udp-delivery-accounting.md) | `09p-udp-delivery-accounting.md` |

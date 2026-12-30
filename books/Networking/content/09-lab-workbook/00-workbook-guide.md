@@ -32,6 +32,7 @@ The namespace-based examples above were run on the writing host as documented in
 |---|---|---|
 | What appears on a small-MTU link and what reaches UDP? | [Read fragment offsets at two observation points](68-ipv4-fragments-on-loopback.md) | Linux with user/network namespaces, iproute2, Bash, Python 3.10+ |
 | Where do unread bytes go after a short receive? | [Compare stream and datagram reads](69-tcp-and-udp-short-reads.md) | Python 3 on Linux or macOS |
+| Did the socket or the worker miss a UDP record? | [Replay a burst at two queue capacities](72-udp-delivery-accounting.md) | Python 3 and IPv4 loopback |
 | Why can verification fail for a certificate issued by a trusted CA? | [Change the reference name and the trust anchor independently](70-certificate-path-and-service-name.md) | Bash and OpenSSL 3 |
 
 ## Switching and campus path

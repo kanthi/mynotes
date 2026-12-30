@@ -12,7 +12,12 @@ content/01-lab-platform/03e-containerlab-inspect-graph-ssh.html	Containerlab Ins
 content/01-lab-platform/03f-netlab-modules-provision-validate.html	netlab Modules, Provisioning and Validation
 content/01-lab-platform/03g-clabernetes-c9s-runtime.html	Clabernetes (c9s): Running Containerlab Topologies on Kubernetes
 content/01-lab-platform/03h-raspberry-pi-multivendor-nso-lab.html	A Multi-Vendor Network Lab on Raspberry Pi 5
+content/01-lab-platform/03i-netlab-ui-web-interface.html	netlab-ui: Visual Topology Editor, Lenses, and Fault Testing for netlab
+content/01-lab-platform/03j-packet-captures-containerlab-netlab.html	Packet Captures in Containerlab and netlab
 content/01-lab-platform/04-free-image-matrix.html	Free Image Matrix & Resources
+content/01-lab-platform/04b-building-vendor-images-vrnetlab-iol-vjunos.html	Building Vendor Lab Images with vrnetlab: Cisco IOL and Juniper vJunos-router
+content/01-lab-platform/04c-cisco-catalyst-9800-cl-containerlab.html	Running Cisco Catalyst 9800-CL in Containerlab
+content/01-lab-platform/04d-junos-in-containerlab.html	Running Juniper Junos in Containerlab
 content/01-lab-platform/05-linux-networking-for-labs.html	Linux Networking for Lab Hosts
 content/01-lab-platform/06-lab-hygiene.html	Lab Hygiene
 content/01-lab-platform/index.html	Intro
@@ -82,10 +87,12 @@ content/04-network-services/05h-svcb-https-records.html	SVCB and HTTPS Records: 
 content/04-network-services/17-dns-message-size-edns-tcp-fallback.html	DNS Message Size: EDNS(0), the TC Bit and TCP Fallback
 content/04-network-services/18-cname-chains-and-answer-order.html	CNAME Chains and Answer Order: What the RFCs Say and What glibc Does
 content/04-network-services/19-anycast-services-and-dns.html	Anycast Services: One Address, Many Servers, and Withdrawing When Sick
+content/04-network-services/20-rootviz-dns-root-reachability-data.html	Measuring the DNS root: RootViz reachability data, now open
 content/04-network-services/21-nat64-dns64-464xlat.html	NAT64, DNS64 and 464XLAT: Running IPv6-Only Without Losing the IPv4 Internet
 content/04-network-services/21b-ds-lite-map-e-map-t-6rd.html	IPv4 as a Service over IPv6: DS-Lite, MAP-E, MAP-T and 6rd
 content/04-network-services/22-dhcpv6-prefix-delegation.html	DHCPv6 Prefix Delegation: How a CPE Router Gets Its /56 and What It Must Do With It
 content/04-network-services/24-mdns-dns-sd-service-discovery.html	Link-Local Service Discovery: mDNS, DNS-SD and Why the Printer Vanishes Across VLANs
+content/04-network-services/25-dnssec-ecdsa-p-384-algorithm-14-readiness.html	DNSSEC with ECDSA P-384: Is Algorithm 14 Ready to Sign With?
 content/04-network-services/index.html	Intro
 content/05-dynamic-routing/00-dynamic-routing-ideas.html	Dynamic Routing Ideas: Distance-Vector vs Link-State
 content/05-dynamic-routing/01-ospf-basics.html	OSPF Basics
@@ -129,6 +136,8 @@ content/06-policy-qos-hardening/10-rtbh-and-flowspec.html	Dropping Attack Traffi
 content/06-policy-qos-hardening/11-ipv6-first-hop-security.html	IPv6 First-Hop Security and Binding Validation
 content/06-policy-qos-hardening/12-keys-identities-and-encryption-boundaries.html	Keys, Identities, and Encryption Boundaries
 content/06-policy-qos-hardening/13-federated-login-and-api-authorization.html	Federated Login and API Authorization
+content/06-policy-qos-hardening/14-router-management-plane-exposure-openwrt-uhttpd.html	Router Management-Plane Exposure: The OpenWrt uhttpd Lesson
+content/06-policy-qos-hardening/15-stateful-waf-detection-the-attack-is-in-the-pattern.html	Stateful WAF Detection: The Attack Is in the Pattern
 content/06-policy-qos-hardening/index.html	Intro
 content/06-security-operations/01-observability-for-networks.html	Observability for Networks
 content/06-security-operations/01b-flow-export-ipfix.html	Flow Export with IPFIX: Templates, Timeouts and Sampling (a Working Exporter and Collector)
@@ -184,6 +193,7 @@ content/07-b-fabrics-multi-area/07-bgp-unnumbered-clos.html	BGP Unnumbered in Cl
 content/07-b-fabrics-multi-area/08-optics-hardware-and-ai-fabrics.html	Optics, Switch ASICs, and Lossless AI/ML Fabrics
 content/07-b-fabrics-multi-area/09-rocev2-lossless-ethernet-and-ai-fabrics.html	09. RoCEv2, Lossless Ethernet, and AI/GPU Fabrics
 content/07-b-fabrics-multi-area/10-optical-dwdm-coherent-and-uet.html	10. Optical DWDM, Coherent Optics, and Ultra Ethernet Transport (UET)
+content/07-b-fabrics-multi-area/11-big-dumb-networks-mrc-srv6-packet-spraying.html	Big, Dumb Networks: SRv6 Packet Spraying and MRC in AI Training Fabrics
 content/07-b-fabrics-multi-area/index.html	Intro
 content/07-c-cloud-kubernetes-networking/01-cloud-vpc-networking-patterns.html	Cloud VPC Networking Patterns
 content/07-c-cloud-kubernetes-networking/02-container-and-cni-primitives.html	Container Networking and CNI Primitives
@@ -197,6 +207,8 @@ content/07-d-dataplanes-and-traffic-delivery/01-ebpf-xdp-and-tc-dataplane.html	L
 content/07-d-dataplanes-and-traffic-delivery/02-l4-l7-load-balancing-dsr-and-proxies.html	L4/L7 Load Balancing, DSR, and Reverse Proxies
 content/07-d-dataplanes-and-traffic-delivery/03-cdn-architecture-and-edge-delivery.html	CDN Architecture and Edge Traffic Delivery
 content/07-d-dataplanes-and-traffic-delivery/04-service-mesh-mtls-and-sdwan.html	Service Mesh, mTLS Identity, and SD-WAN / ZTNA
+content/07-d-dataplanes-and-traffic-delivery/05-global-rate-limiting-at-the-edge.html	Global Rate Limiting at the Edge
+content/07-d-dataplanes-and-traffic-delivery/06-udp-flood-protection-ebpf-socket-filters.html	UDP Flood Protection with eBPF Socket Filters
 content/07-d-dataplanes-and-traffic-delivery/index.html	Intro
 content/08-bgp-security/00-why-routing-security-is-harder-than-it-looks.html	Why Routing Security Is Harder Than It Looks
 content/08-bgp-security/01-architecture-of-global-connectivity.html	The Architecture of Global Connectivity
@@ -231,13 +243,16 @@ content/08-bgp-security/29-current-state-and-future-of-internet-routing-security
 content/08-bgp-security/30-05-bgp-no-export-community.html	BGP no_export and Well-Known Communities
 content/08-bgp-security/30-06-rpki-roa-maxlength.html	RPKI ROAs and the maxLength Trap
 content/08-bgp-security/31-rpki-rov-containerlab-lab.html	Hands-On Lab: RPKI Route Origin Validation with Containerlab
+content/08-bgp-security/32-aspa-as0-provider-free-networks.html	ASPA AS 0 Objects: Declaring You Have No Transit Provider
+content/08-bgp-security/33-rpki-trust-anchor-outage-fail-open.html	When the Trust Anchor Fails: The November 2026 RIPE RPKI Outage
 content/08-bgp-security/index.html	Intro
-content/08-http-proxies/07-l4-load-balancing-health-checks.html	07-l4-load-balancing-health-checks
+content/08-http-proxies/07-l4-load-balancing-health-checks.html	Layer 4 Load Balancing and Health Checks
 content/08-http-proxies/08-quic-load-balancing-with-nftables.html	QUIC Load Balancing with nftables: Routing on Connection IDs
 content/08-http-proxies/09-http3-stream-cancellation.html	HTTP/3 Stream Cancellation: STOP_SENDING, RESET_STREAM, and 499
 content/08-http-proxies/09b-hpack-qpack-header-compression.html	Header Compression in HTTP/2 and HTTP/3: HPACK and QPACK from the Wire Up
 content/08-http-proxies/09c-http-request-smuggling.html	HTTP Request Smuggling: CL.TE, TE.CL and Obfuscated Transfer-Encoding
 content/08-http-proxies/09p-grpc-websockets-sse-and-webrtc.html	gRPC, WebSockets, SSE, and WebRTC Media Paths
+content/08-http-proxies/09q-grpc-at-the-edge-grpc-web-translation.html	gRPC at the Edge: Why Trailers Force a gRPC-Web Translation
 content/08-http-proxies/10-caddy-slowloris-idle-timeouts.html	Caddy 2.11.6: Slowloris idle timeouts and url_pattern matchers
 content/08-http-proxies/16-load-balancer-hashing-maglev.html	Load Balancer Hashing: Modulo, Rings, Rendezvous and Maglev
 content/08-http-proxies/25-proxy-protocol.html	The PROXY Protocol: Keeping the Client Address Through an L4 Proxy
@@ -272,6 +287,7 @@ content/08-tls-pki/20-merkle-tree-certificates.html	Merkle Tree Certificates: Ke
 content/08-tls-pki/20b-caa-acme-and-revocation.html	Who May Issue Your Certificate: CAA, ACME Challenges and Revocation After OCSP
 content/08-tls-pki/20c-x509-path-building-name-constraints.html	X.509 Path Building Traps: Intermediates, nameConstraints and pathlen
 content/08-tls-pki/23-dns-nist-sp-800-81r3-audit.html	Auditing DNS Against NIST SP 800-81r3
+content/08-tls-pki/24-p256-ca-distrust-deadlines.html	The P-256 CA Deadline: Distrust Dates, P-384 as an Interim, and Checking Your Chain
 content/08-tls-pki/index.html	Intro
 content/08-transport-and-applications/06-quic-v2-and-version-negotiation.html	QUIC Version 2 and Compatible Version Negotiation
 content/08-transport-and-applications/06b-quic-loss-recovery.html	QUIC Loss Recovery: Packet Threshold, Time Threshold and PTO (RFC 9002)
@@ -296,6 +312,7 @@ content/08-transport-and-applications/09m-udp-batching-mmsg-gso-gro.html	Batchin
 content/08-transport-and-applications/09n-source-port-selection-ephemeral-range.html	Choosing a Source Port: connect(), bind() and the Ephemeral Range
 content/08-transport-and-applications/09o-tcp-rfc5961-challenge-acks.html	Blind Resets and Challenge ACKs: RFC 5961 on Linux
 content/08-transport-and-applications/09p-grpc-websockets-sse-and-webrtc.html	-> content/08-http-proxies/09p-grpc-websockets-sse-and-webrtc.html
+content/08-transport-and-applications/09p-udp-delivery-accounting.html	Where Did the UDP Records Go?
 content/08-transport-and-applications/10-caddy-slowloris-idle-timeouts.html	-> content/08-http-proxies/10-caddy-slowloris-idle-timeouts.html
 content/08-transport-and-applications/10-tls13-key-schedule.html	-> content/08-tls-pki/10-tls13-key-schedule.html
 content/08-transport-and-applications/11-root-ksk-rollover-rfc5011.html	-> content/08-tls-pki/11-root-ksk-rollover-rfc5011.html
@@ -385,6 +402,8 @@ content/09-lab-workbook/67-ebpf-xdp-drop-and-tcp-bbr-netem.html	Lab 67: eBPF XDP
 content/09-lab-workbook/68-ipv4-fragments-on-loopback.html	Lab 68 — Read IPv4 Fragment Offsets on Loopback
 content/09-lab-workbook/69-tcp-and-udp-short-reads.html	Lab 69 — Short Reads on TCP and UDP Sockets
 content/09-lab-workbook/70-certificate-path-and-service-name.html	Lab 70 — Verify the Certificate Path and Service Name
+content/09-lab-workbook/71-frr-bgp-break-fix-and-rebuild-lab.html	Lab 71: FRR BGP Break-Fix Lab — RFC 8212 Policy Drops, Next-Hop-Self, and Scripted Rebuilds
+content/09-lab-workbook/72-udp-delivery-accounting.html	Lab 72 — Separate UDP Arrivals from Queue Drops
 content/09-lab-workbook/index.html	Intro
 content/09-projects/03-capstone-outline.html	Capstone Outline
 content/09-projects/03b-campus-vlan-vrrp-ospf.html	Campus Lab: VLANs, VRRP, and OSPF
@@ -418,6 +437,7 @@ content/11-network-automation-with-ansible/11-error-handling-and-execution-contr
 content/11-network-automation-with-ansible/12-connection-plugins-demystified.html	Chapter 12 — Connection Plugins Demystified
 content/11-network-automation-with-ansible/13-authentication-and-privilege.html	Chapter 13 — Authentication and Privilege
 content/11-network-automation-with-ansible/14-the-cisco-collections.html	Chapter 14 — The Cisco Collections
+content/11-network-automation-with-ansible/14b-ansible-network-collections-2026-updates.html	Chapter 14b — Ansible Network Collections, Zero Trust NetOps, and Ecosystem Updates (Late 2026)
 content/11-network-automation-with-ansible/15-resource-modules-in-depth.html	Chapter 15 — Resource Modules in Depth
 content/11-network-automation-with-ansible/16-beyond-cisco-juniper-and-fortinet.html	Chapter 16 — Beyond Cisco: Juniper and Fortinet
 content/11-network-automation-with-ansible/17-parsing-device-output.html	Chapter 17 — Parsing Device Output
@@ -445,4 +465,57 @@ content/11-network-automation-with-ansible/38-appendix-c-lab-build-guide.html	Ap
 content/11-network-automation-with-ansible/39-appendix-d-glossary.html	Appendix D — Glossary
 content/11-network-automation-with-ansible/40-appendix-e-repository-structure.html	Appendix E — Repository Structure
 content/11-network-automation-with-ansible/index.html	Intro
+content/12-cisco-packet-tracer/01-ccna-10-core-labs.html	10 Core CCNA Packet Tracer Labs (With Solutions)
+content/12-cisco-packet-tracer/02-packet-tracer-lab-sources-and-topic-checklist.html	Free Packet Tracer Lab Sources, Topic Checklist & Custom Workflows
+content/12-cisco-packet-tracer/index.html	Intro
+content/13-cisco-ccna-v2/01-ccna-v2-exam-and-course-plan.html	Lesson 01 — The CCNA 200-301 v2.0 Exam and How to Use This Course
+content/13-cisco-ccna-v2/02-build-your-lab-and-master-ios-xe-cli.html	Lesson 02 — Build Your Lab and Master the IOS XE CLI
+content/13-cisco-ccna-v2/03-models-encapsulation-and-device-roles.html	Lesson 03 — Models, Encapsulation and Device Roles
+content/13-cisco-ccna-v2/04-ethernet-arp-tcp-and-udp.html	Lesson 04 — Ethernet, ARP, TCP and UDP
+content/13-cisco-ccna-v2/05-copper-and-fiber-cabling-pinouts-and-transceivers.html	Lesson 05 — Copper and Fiber Cabling, Pinouts and Transceivers
+content/13-cisco-ccna-v2/06-diagnosing-interfaces-speed-duplex-errors-err-disabled.html	Lesson 06 — Diagnosing Interfaces: Speed, Duplex, Errors and err-disabled
+content/13-cisco-ccna-v2/07-hypervisors-virtual-machines-and-containers.html	Lesson 07 — Hypervisors, Virtual Machines and Containers
+content/13-cisco-ccna-v2/08-ipv4-addresses-structure-public-private-special.html	Lesson 08 — IPv4 Addresses: Structure, Public, Private and Special Ranges
+content/13-cisco-ccna-v2/09-subnetting-with-the-magic-number-method.html	Lesson 09 — Subnetting with the Magic Number Method
+content/13-cisco-ccna-v2/10-vlsm-summarization-and-ipv4-troubleshooting.html	Lesson 10 — VLSM, Summarization and IPv4 Troubleshooting
+content/13-cisco-ccna-v2/11-ipv6-addresses-types-and-prefix-sizing.html	Lesson 11 — IPv6 Addresses, Types and Prefix Sizing
+content/13-cisco-ccna-v2/12-eui-64-slaac-dhcpv6-and-ipv6-troubleshooting.html	Lesson 12 — EUI-64, SLAAC, DHCPv6 and IPv6 Troubleshooting
+content/13-cisco-ccna-v2/13-wireless-rf-bands-channels-and-interference.html	Lesson 13 — Wireless RF, Bands, Channels and Interference
+content/13-cisco-ccna-v2/14-wlan-architecture-and-wireless-security.html	Lesson 14 — WLAN Architecture and Wireless Security
+content/13-cisco-ccna-v2/15-troubleshooting-wired-and-wireless-clients.html	Lesson 15 — Troubleshooting Wired and Wireless Clients
+content/13-cisco-ccna-v2/16-dhcpv4-server-relay-client-and-troubleshooting.html	Lesson 16 — DHCPv4: Server, Relay, Client and Troubleshooting
+content/13-cisco-ccna-v2/17-switching-vlans-and-access-ports.html	Lesson 17 — Switching, VLANs and Access Ports
+content/13-cisco-ccna-v2/18-8021q-trunks-native-vlan-and-dtp.html	Lesson 18 — 802.1Q Trunks, Native VLAN and DTP
+content/13-cisco-ccna-v2/19-etherchannel-lacp-layer2-and-layer3.html	Lesson 19 — EtherChannel with LACP at Layer 2 and Layer 3
+content/13-cisco-ccna-v2/20-inter-vlan-routing-svis-and-router-on-a-stick.html	Lesson 20 — Inter-VLAN Routing with SVIs and Router-on-a-Stick
+content/13-cisco-ccna-v2/21-edge-ports-desktops-printers-iot-ip-phones-poe.html	Lesson 21 — Edge Ports for Desktops, Printers, IoT and IP Phones with PoE
+content/13-cisco-ccna-v2/22-ports-for-access-points-virtualized-hosts-and-appliances.html	Lesson 22 — Ports for Access Points, Virtualized Hosts and Appliances
+content/13-cisco-ccna-v2/23-validating-network-documentation-cdp-and-lldp.html	Lesson 23 — Validating Network Documentation with CDP and LLDP
+content/13-cisco-ccna-v2/24-troubleshooting-toolkit-show-logs-ping-traceroute-capture.html	Lesson 24 — The Troubleshooting Toolkit: show, Logs, Ping, Traceroute and Capture
+content/13-cisco-ccna-v2/25-spanning-tree-root-election-port-roles-and-states.html	Lesson 25 — Spanning Tree: Root Election, Port Roles and States
+content/13-cisco-ccna-v2/26-configuring-rapid-pvst-portfast-and-stp-guards.html	Lesson 26 — Configuring Rapid PVST+, PortFast and STP Guards
+content/13-cisco-ccna-v2/27-interpreting-the-routing-table.html	Lesson 27 — Interpreting the Routing Table
+content/13-cisco-ccna-v2/28-ipv4-and-ipv6-static-routing.html	Lesson 28 — IPv4 and IPv6 Static Routing
+content/13-cisco-ccna-v2/29-ospfv2-link-state-concepts-router-id-and-adjacencies.html	Lesson 29 — OSPFv2: Link-State Concepts, Router ID and Adjacencies
+content/13-cisco-ccna-v2/30-ospf-network-types-dr-bdr-cost-and-troubleshooting.html	Lesson 30 — OSPF Network Types, DR/BDR, Cost and Troubleshooting
+content/13-cisco-ccna-v2/31-ospfv3-for-ipv6.html	Lesson 31 — OSPFv3 for IPv6
+content/13-cisco-ccna-v2/32-first-hop-redundancy-hsrp-and-vrrp.html	Lesson 32 — First Hop Redundancy: Interpreting HSRP and VRRP
+content/13-cisco-ccna-v2/33-local-users-ssh-and-aaa-tacacs-radius.html	Lesson 33 — Local Users, SSH and AAA with TACACS+ and RADIUS
+content/13-cisco-ccna-v2/34-configuration-and-software-files-scp-and-sftp.html	Lesson 34 — Configuration and Software Files with SCP and SFTP
+content/13-cisco-ccna-v2/35-nat-and-pat-on-ios-xe-routers.html	Lesson 35 — NAT and PAT on IOS XE Routers
+content/13-cisco-ccna-v2/36-dns-records-and-name-resolution.html	Lesson 36 — DNS Records and Name Resolution
+content/13-cisco-ccna-v2/37-ipsec-site-to-site-and-remote-access-vpns.html	Lesson 37 — IPsec Site-to-Site and Remote-Access VPNs
+content/13-cisco-ccna-v2/38-acl-logic-wildcard-masks-and-standard-acls.html	Lesson 38 — ACL Logic, Wildcard Masks and Standard ACLs
+content/13-cisco-ccna-v2/39-extended-and-named-acls-with-troubleshooting.html	Lesson 39 — Extended and Named ACLs with Troubleshooting
+content/13-cisco-ccna-v2/40-port-security-dhcp-snooping-and-dai.html	Lesson 40 — Port Security, DHCP Snooping and Dynamic ARP Inspection
+content/13-cisco-ccna-v2/41-storm-control-ra-guard-and-secured-access-port.html	Lesson 41 — Storm Control, RA Guard and the Secured Access Port
+content/13-cisco-ccna-v2/42-agentic-ai-in-network-operations.html	Lesson 42 — Agentic AI in Network Operations
+content/13-cisco-ccna-v2/43-prompting-generative-ai-for-network-operations.html	Lesson 43 — Prompting Generative AI for Network Operations
+content/13-cisco-ccna-v2/44-management-approaches-and-infrastructure-as-code.html	Lesson 44 — Management Approaches and Infrastructure as Code
+content/13-cisco-ccna-v2/45-snmp-and-syslog.html	Lesson 45 — SNMP and Syslog
+content/13-cisco-ccna-v2/46-running-commands-with-ansible.html	Lesson 46 — Running Commands with Ansible
+content/13-cisco-ccna-v2/47-integrated-netco-scenarios.html	Lesson 47 — Integrated NetCo Scenarios
+content/13-cisco-ccna-v2/48-exam-strategy-exhibits-traps-and-time.html	Lesson 48 — Exam Strategy: Exhibits, Traps and Time
+content/13-cisco-ccna-v2/49-final-review-and-mock-exam.html	Lesson 49 — Final Review and Mock Exam
+content/13-cisco-ccna-v2/index.html	Intro
 index.html	Networking

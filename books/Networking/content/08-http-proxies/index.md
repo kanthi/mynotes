@@ -14,6 +14,7 @@ Pair [HTTP/3 Stream Cancellation](09-http3-stream-cancellation.md) and [HPACK an
 
 | Chapter | File |
 |---------|------|
+| [Layer 4 Load Balancing and Health Checks](07-l4-load-balancing-health-checks.md) | `07-l4-load-balancing-health-checks.md` |
 | [QUIC Load Balancing with nftables: Routing on Connection IDs](08-quic-load-balancing-with-nftables.md) | `08-quic-load-balancing-with-nftables.md` |
 | [HTTP/3 Stream Cancellation: STOP_SENDING, RESET_STREAM, and 499](09-http3-stream-cancellation.md) | `09-http3-stream-cancellation.md` |
 | [Header Compression in HTTP/2 and HTTP/3: HPACK and QPACK from the Wire Up](09b-hpack-qpack-header-compression.md) | `09b-hpack-qpack-header-compression.md` |

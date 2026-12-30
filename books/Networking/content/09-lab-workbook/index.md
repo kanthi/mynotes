@@ -10,7 +10,7 @@ title: Intro
 
 Start with [Workbook Guide](00-workbook-guide.md) to pick a learning path based on the images available on your lab host.
 
-For short exercises without container images, compare [IP fragment offsets](68-ipv4-fragments-on-loopback.md), [TCP and UDP receive buffers](69-tcp-and-udp-short-reads.md), and [certificate trust and service names](70-certificate-path-and-service-name.md).
+For short exercises without container images, compare [IP fragment offsets](68-ipv4-fragments-on-loopback.md), [TCP and UDP receive buffers](69-tcp-and-udp-short-reads.md), [certificate trust and service names](70-certificate-path-and-service-name.md), and [UDP queue drops](72-udp-delivery-accounting.md).
 
 ## Chapters in this part
 
@@ -88,3 +88,4 @@ For short exercises without container images, compare [IP fragment offsets](68-i
 | [Lab 69 — Short Reads on TCP and UDP Sockets](69-tcp-and-udp-short-reads.md) | `69-tcp-and-udp-short-reads.md` |
 | [Lab 70 — Verify the Certificate Path and Service Name](70-certificate-path-and-service-name.md) | `70-certificate-path-and-service-name.md` |
 | [Lab 71: FRR BGP Break-Fix Lab — RFC 8212 Policy Drops, Next-Hop-Self, and Scripted Rebuilds](71-frr-bgp-break-fix-and-rebuild-lab.md) | `71-frr-bgp-break-fix-and-rebuild-lab.md` |
+| [Lab 72 — Separate UDP Arrivals from Queue Drops](72-udp-delivery-accounting.md) | `72-udp-delivery-accounting.md` |

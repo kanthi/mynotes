@@ -204,6 +204,7 @@ book:
       - content/08-transport-and-applications/09m-udp-batching-mmsg-gso-gro.md
       - content/08-transport-and-applications/09n-source-port-selection-ephemeral-range.md
       - content/08-transport-and-applications/09o-tcp-rfc5961-challenge-acks.md
+      - content/08-transport-and-applications/09p-udp-delivery-accounting.md
     - part: TLS, PKI & Cryptographic Protocols
       contents:
       - content/08-tls-pki/index.md
@@ -488,6 +489,8 @@ book:
       - content/09-lab-workbook/68-ipv4-fragments-on-loopback.md
       - content/09-lab-workbook/69-tcp-and-udp-short-reads.md
       - content/09-lab-workbook/70-certificate-path-and-service-name.md
+      - content/09-lab-workbook/71-frr-bgp-break-fix-and-rebuild-lab.md
+      - content/09-lab-workbook/72-udp-delivery-accounting.md
     - part: Capstone Projects (C1–C4)
       contents:
       - content/09-projects/index.md

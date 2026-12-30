@@ -1,3 +1,22 @@
+# Layer 4 Load Balancing and Health Checks
+
+A TCP connection to the virtual address succeeds, yet every second request stalls. A load balancer can establish a connection to both backends even when only one can serve useful work. Start with a prediction about what each check actually exercises.
+
+## Compare observations from the same client path
+
+| Observation | What it demonstrates | What remains open |
+| --- | --- | --- |
+| A connection to the virtual address succeeds | A listener answered | Whether any backend completed a request |
+| A direct TCP connection to each backend succeeds | Both listeners accept connections from the test host | Whether either process can serve a response |
+| One backend times out on a small application request | The failure follows that backend under the tested conditions | Whether a dependency, overload or configuration caused it |
+
+Use a harmless request that resembles normal traffic. Keep the hostname, protocol and deadline constant when comparing the pool with individual backends. Reuse of one persistent connection may keep all requests on one backend, so test fresh connections too.
+
+## Work through the transition
+
+Suppose probes start every five seconds and two consecutive failures remove a backend from rotation. The probe at second 0 succeeds. The backend fails just afterward. Immediate failures at seconds 5 and 10 cause removal at second 10. A two-second timeout on each attempt moves those observations to seconds 7 and 12 if the starts stay fixed. A scheduler that waits five seconds after completion behaves differently.
+
+Record the last successful probe, first failure, change in pool membership and last failed client request. Existing connections can outlive removal from new connection selection. Repeat with every backend unavailable and document what the client actually receives.
 
 ## Compare NGINX stream balancing with HAProxy
 
