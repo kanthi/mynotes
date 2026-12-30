@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420" role="img" aria-label="Routing table selection rules, OSPF adjacency checks, and HSRP active/standby" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8f0fe" stop-opacity="0.91"/><stop offset="100%" stop-color="#e8f0fe" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b6fd4"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e6f5ed" stop-opacity="0.91"/><stop offset="100%" stop-color="#e6f5ed" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#25855a"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e4f4f3" stop-opacity="0.91"/><stop offset="100%" stop-color="#e4f4f3" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1d8a86"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efeaf9" stop-opacity="0.91"/><stop offset="100%" stop-color="#efeaf9" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7a4ec4"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcf2e1" stop-opacity="0.91"/><stop offset="100%" stop-color="#fcf2e1" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b87514"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbeaea" stop-opacity="0.91"/><stop offset="100%" stop-color="#fbeaea" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c04a42"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fceee6" stop-opacity="0.91"/><stop offset="100%" stop-color="#fceee6" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c46233"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f6f8" stop-opacity="0.96"/><stop offset="100%" stop-color="#f5f6f8" stop-opacity="0.86"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="6" y="6" width="968" height="408" rx="14" fill="none" stroke="#e1e4ea" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="490.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#1d2330">IP Routing Decisions, OSPF Area 0 &amp; HSRP Redundancy</text>
+  <text x="490.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#5b6475">How IOS XE selects the forwarding path and protects the default gateway</text>
+  <rect x="24" y="84" width="450" height="275" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#7a4ec4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="72" width="227.6" height="24" rx="12" fill="#7a4ec4"/>
+  <text x="49" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">Routing Table Decision Order</text>
+  <g class="pulse">
+    <rect x="42" y="120" width="414" height="68" rx="11" fill="url(#cg-purple)" stroke="#7a4ec4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="121.5" width="411" height="3.2" rx="1.6" fill="#7a4ec4" fill-opacity="0.82"/>
+    <text x="249.0" y="151.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7a4ec4">1. Longest Prefix Match (Always Wins First)</text>
+    <text x="249.0" y="169.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">/30 beats /24 beats /16 beats 0.0.0.0/0</text>
+    <rect x="386.8" y="110.5" width="59.2" height="19" rx="9.5" fill="#7a4ec4"/>
+    <text x="416.4" y="123.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">RULE 1</text>
+  </g>
+  <g>
+    <rect x="42" y="200" width="414" height="68" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="201.5" width="411" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <text x="249.0" y="231.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">2. Lowest Administrative Distance (AD)</text>
+    <text x="249.0" y="249.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Connected 0 · Static 1 · eBGP 20 · EIGRP 90 · OSPF 110</text>
+    <rect x="386.8" y="190.5" width="59.2" height="19" rx="9.5" fill="#3b6fd4"/>
+    <text x="416.4" y="203.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">RULE 2</text>
+  </g>
+  <g>
+    <rect x="42" y="280" width="414" height="64" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="281.5" width="411" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <text x="249.0" y="309.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">3. Lowest Protocol Metric (Same Protocol)</text>
+    <text x="249.0" y="327.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">OSPF Cost = Ref BW / Interface BW (ECMP on tie)</text>
+    <rect x="386.8" y="270.5" width="59.2" height="19" rx="9.5" fill="#1d8a86"/>
+    <text x="416.4" y="283.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">RULE 3</text>
+  </g>
+  <rect x="498" y="84" width="458" height="275" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#25855a" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="512" y="72" width="328.4" height="24" rx="12" fill="#25855a"/>
+  <text x="523" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">OSPFv2/v3 Area 0 &amp; HSRP Gateway Redundancy</text>
+  <g>
+    <rect x="516" y="120" width="200" height="96" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="517.5" y="121.5" width="197" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="526.0" y="134.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(531.7,139.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="565.0" y="149.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">HQ-DIST1 (HSRP Active)</text>
+    <text x="565.0" y="167.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">VIP: 10.10.10.1</text>
+    <text x="565.0" y="183.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Priority 110 + Preempt</text>
+    <text x="565.0" y="199.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Track uplink → -20</text>
+    <circle cx="702" cy="136" r="3.6" fill="#25855a" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="738" y="120" width="200" height="96" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="739.5" y="121.5" width="197" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="748.0" y="134.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(753.7,139.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="787.0" y="149.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">HQ-DIST2 (HSRP Standby)</text>
+    <text x="787.0" y="167.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Priority 100 (default)</text>
+    <text x="787.0" y="183.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Takes VIP if DIST1 fails</text>
+    <text x="787.0" y="199.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">OSPFv2 &amp; OSPFv3 FULL</text>
+    <circle cx="924" cy="136" r="3.6" fill="#1d8a86" class="led-blink-delay"/>
+  </g>
+  <path d="M 716 168 L 738 168" fill="none" stroke="#25855a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-start="url(#arr-green)" marker-end="url(#arr-green)"/>
+  <g>
+    <rect x="516" y="238" width="422" height="102" rx="11" fill="url(#cg-amber)" stroke="#b87514" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="517.5" y="239.5" width="419" height="3.2" rx="1.6" fill="#b87514" fill-opacity="0.82"/>
+    <text x="727.0" y="271.1" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b87514">OSPF Adjacency Must-Match Checklist</text>
+    <text x="727.0" y="289.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#1d2330">Same Area ID · Same Subnet/Mask · Same Hello/Dead Timers</text>
+    <text x="727.0" y="304.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#1d2330">Unique Router IDs (32-bit even in OSPFv3) · Matching MTU</text>
+    <text x="727.0" y="320.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#1d2330">Not passive-interface · Matching Authentication &amp; Stub flags</text>
+  </g>
+  <rect x="24" y="378" width="932" height="28" rx="7" fill="#f5f6f8" stroke="#e1e4ea" stroke-width="1"/>
+  <text x="490.0" y="396.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#5b6475">Verify Layer 3 with: show ip route · show ip ospf neighbor · show ipv6 ospf neighbor · show standby brief</text>
+</svg>

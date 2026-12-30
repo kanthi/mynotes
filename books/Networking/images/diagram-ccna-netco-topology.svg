@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420" role="img" aria-label="NetCo enterprise campus, WAN, and branch topology" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8f0fe" stop-opacity="0.91"/><stop offset="100%" stop-color="#e8f0fe" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b6fd4"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e6f5ed" stop-opacity="0.91"/><stop offset="100%" stop-color="#e6f5ed" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#25855a"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e4f4f3" stop-opacity="0.91"/><stop offset="100%" stop-color="#e4f4f3" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1d8a86"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efeaf9" stop-opacity="0.91"/><stop offset="100%" stop-color="#efeaf9" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7a4ec4"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcf2e1" stop-opacity="0.91"/><stop offset="100%" stop-color="#fcf2e1" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b87514"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbeaea" stop-opacity="0.91"/><stop offset="100%" stop-color="#fbeaea" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c04a42"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fceee6" stop-opacity="0.91"/><stop offset="100%" stop-color="#fceee6" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c46233"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f6f8" stop-opacity="0.96"/><stop offset="100%" stop-color="#f5f6f8" stop-opacity="0.86"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="6" y="6" width="968" height="408" rx="14" fill="none" stroke="#e1e4ea" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="490.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#1d2330">NetCo Enterprise Topology (CCNA 200-301 v2.0)</text>
+  <text x="490.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#5b6475">One unified campus-and-branch lab topology built progressively in Cisco Packet Tracer</text>
+  <rect x="24" y="84" width="340" height="290" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#3b6fd4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="72" width="242.0" height="24" rx="12" fill="#3b6fd4"/>
+  <text x="49" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">NetCo HQ Campus (10.10.0.0/16)</text>
+  <g>
+    <rect x="42" y="120" width="145" height="74" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="121.5" width="142" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <rect x="52.0" y="134.0" width="30.0" height="30.0" rx="8" fill="#3b6fd4" fill-opacity="0.14" stroke="#3b6fd4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(57.7,139.7) scale(0.7750)" fill="none" stroke="#3b6fd4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#3b6fd4"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="91.0" y="149.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">HQ-R1 (Edge)</text>
+    <text x="91.0" y="167.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">4331 · 10.254.0.1</text>
+    <text x="91.0" y="183.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">OSPF + NAT + ACL</text>
+    <circle cx="173" cy="136" r="3.6" fill="#3b6fd4" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="202" y="120" width="145" height="74" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="203.5" y="121.5" width="142" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="212.0" y="134.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(217.7,139.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><path d="M12 3L3.5 7.5 12 12l8.5-4.5L12 3z"/><path d="M3.5 12L12 16.5l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></g>
+    <text x="251.0" y="149.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">HQ-DIST1 / DIST2</text>
+    <text x="251.0" y="167.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">3650 · HSRP Active</text>
+    <text x="251.0" y="183.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">SVIs VLAN 10/20/30</text>
+    <circle cx="333" cy="136" r="3.6" fill="#1d8a86" class="led-blink-delay"/>
+  </g>
+  <g>
+    <rect x="42" y="224" width="145" height="70" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="225.5" width="142" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="52.0" y="238.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(57.7,243.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="91.0" y="253.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">HQ-ACC1 / ACC2</text>
+    <text x="91.0" y="271.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">2960 · LACP Po1</text>
+    <text x="91.0" y="287.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">PortSec + DAI</text>
+  </g>
+  <g>
+    <rect x="202" y="224" width="145" height="70" rx="11" fill="url(#cg-purple)" stroke="#7a4ec4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="203.5" y="225.5" width="142" height="3.2" rx="1.6" fill="#7a4ec4" fill-opacity="0.82"/>
+    <rect x="212.0" y="238.0" width="30.0" height="30.0" rx="8" fill="#7a4ec4" fill-opacity="0.14" stroke="#7a4ec4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(217.7,243.7) scale(0.7750)" fill="none" stroke="#7a4ec4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#7a4ec4"><rect x="6" y="6" width="12" height="12" rx="1.8"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></g>
+    <text x="251.0" y="253.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7a4ec4">WLC &amp; Servers</text>
+    <text x="251.0" y="271.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">VLAN 30 · DHCP/DNS</text>
+    <text x="251.0" y="287.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">TACACS+ / Syslog</text>
+  </g>
+  <g>
+    <rect x="42" y="312" width="305" height="46" rx="11" fill="url(#cg-slate)" stroke="#5b6475" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="313.5" width="302" height="3.2" rx="1.6" fill="#5b6475" fill-opacity="0.82"/>
+    <text x="194.5" y="340.0" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#5b6475">Endpoints: PCs (V10) · IP Phones (V20) · Cameras (V40) · Wi-Fi APs</text>
+  </g>
+  <rect x="392" y="84" width="245" height="290" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#b87514" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="406" y="72" width="184.4" height="24" rx="12" fill="#b87514"/>
+  <text x="417" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">WAN / Internet / Cloud</text>
+  <g class="pulse">
+    <rect x="412" y="124" width="205" height="76" rx="11" fill="url(#cg-amber)" stroke="#b87514" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="413.5" y="125.5" width="202" height="3.2" rx="1.6" fill="#b87514" fill-opacity="0.82"/>
+    <rect x="422.0" y="138.0" width="30.0" height="30.0" rx="8" fill="#b87514" fill-opacity="0.14" stroke="#b87514" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(427.7,143.7) scale(0.7750)" fill="none" stroke="#b87514" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#b87514"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><line x1="3.8" y1="9.2" x2="20.2" y2="9.2"/><line x1="3.8" y1="14.8" x2="20.2" y2="14.8"/></g>
+    <text x="461.0" y="153.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b87514">ISP-1 &amp; ISP-2</text>
+    <text x="461.0" y="171.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">203.0.113.0/30</text>
+    <text x="461.0" y="187.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">IPsec VPN + PAT</text>
+  </g>
+  <g>
+    <rect x="412" y="228" width="205" height="76" rx="11" fill="url(#cg-orange)" stroke="#c46233" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="413.5" y="229.5" width="202" height="3.2" rx="1.6" fill="#c46233" fill-opacity="0.82"/>
+    <rect x="422.0" y="242.0" width="30.0" height="30.0" rx="8" fill="#c46233" fill-opacity="0.14" stroke="#c46233" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(427.7,247.7) scale(0.7750)" fill="none" stroke="#c46233" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#c46233"><path d="M13 2.5L4.5 13.5H11l-1 8 9.5-11H13l0-8z"/></g>
+    <text x="461.0" y="257.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#c46233">NetOps &amp; AI Control</text>
+    <text x="461.0" y="275.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Ansible + Git IaC</text>
+    <text x="461.0" y="291.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">SNMP/Syslog + AI</text>
+  </g>
+  <rect x="665" y="84" width="290" height="290" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#25855a" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="679" y="72" width="162.8" height="24" rx="12" fill="#25855a"/>
+  <text x="690" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">Branch-1 &amp; Branch-2</text>
+  <g>
+    <rect x="685" y="124" width="250" height="76" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="686.5" y="125.5" width="247" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <rect x="695.0" y="138.0" width="30.0" height="30.0" rx="8" fill="#25855a" fill-opacity="0.14" stroke="#25855a" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(700.7,143.7) scale(0.7750)" fill="none" stroke="#25855a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#25855a"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="13" width="18" height="6" rx="1.5"/><circle cx="7" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="7" cy="16" r="1" fill="currentColor" stroke="none"/><line x1="11" y1="6" x2="17" y2="6"/><line x1="11" y1="16" x2="17" y2="16"/></g>
+    <text x="734.0" y="153.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">BR1-R1 (10.20.0.0/16)</text>
+    <text x="734.0" y="171.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">2911 · OSPF / Floating Static</text>
+    <text x="734.0" y="187.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">DHCP Relay + FlexConnect</text>
+    <circle cx="921" cy="140" r="3.6" fill="#25855a" class="led-blink"/>
+  </g>
+  <g>
+    <rect x="685" y="228" width="250" height="76" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="686.5" y="229.5" width="247" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="695.0" y="242.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(700.7,247.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="734.0" y="257.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">BR1-SW1 + Endpoints</text>
+    <text x="734.0" y="275.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">2960 · VLAN 10/20</text>
+    <text x="734.0" y="291.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">PCs, Phones &amp; Local AP</text>
+  </g>
+  <path d="M 187 157 L 202 157" fill="none" stroke="#3b6fd4" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-blue)"/>
+  <path d="M 274 194 L 274 224" fill="none" stroke="#1d8a86" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <path d="M 114 194 L 114 224" fill="none" stroke="#25855a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <path d="M 364 162 L 412 162" fill="none" stroke="#b87514" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-amber)"/>
+  <circle r="6.2" fill="#b87514" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 364 162 L 412 162"/></circle>
+  <circle r="3.2" fill="#b87514" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 364 162 L 412 162"/></circle>
+  <path d="M 617 162 L 685 162" fill="none" stroke="#25855a" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-green)"/>
+  <circle r="6.2" fill="#25855a" fill-opacity="0.22" class="packet-halo"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 617 162 L 685 162"/></circle>
+  <circle r="3.2" fill="#25855a" class="packet-dot"><animateMotion dur="2.2s" repeatCount="indefinite" path="M 617 162 L 685 162"/></circle>
+  <path d="M 810 200 L 810 228" fill="none" stroke="#1d8a86" stroke-opacity="0.90" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="flow" marker-end="url(#arr-teal)"/>
+  <rect x="24" y="378" width="932" height="28" rx="7" fill="#f5f6f8" stroke="#e1e4ea" stroke-width="1"/>
+  <text x="490.0" y="396.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#5b6475">Addressing scheme: 10.&lt;Site&gt;.&lt;VLAN&gt;.&lt;Host&gt;/24 · Loopbacks 10.254.0.x/32 · Transit 10.255.0.x/30</text>
+</svg>

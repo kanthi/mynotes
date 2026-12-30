@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420" role="img" aria-label="IPv4 magic number subnetting, VLSM allocation, and IPv6 prefix structure" color-scheme="light">
+  <style>
+    .flow { stroke-dasharray: 6 6; animation: dash-flow 1.8s linear infinite; }
+    .flow-slow { stroke-dasharray: 6 6; animation: dash-flow 2.6s linear infinite; }
+    .flow-rev { stroke-dasharray: 6 6; animation: dash-flow-rev 2.0s linear infinite; }
+    .pulse { animation: pulse-soft 3.0s ease-in-out infinite; }
+    .pulse-delay { animation: pulse-soft 3.0s ease-in-out 1.5s infinite; }
+    .led-blink { animation: led-glow 2.2s ease-in-out infinite; }
+    .led-blink-delay { animation: led-glow 2.2s ease-in-out 1.1s infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes dash-flow-rev { to { stroke-dashoffset: 24; } }
+    @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.86; } }
+    @keyframes led-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+    @media (prefers-reduced-motion: reduce) {
+      .flow, .flow-slow, .flow-rev, .pulse, .pulse-delay, .led-blink, .led-blink-delay { animation: none; }
+      .packet-dot, .packet-halo { display: none; }
+    }
+</style>
+  <defs>
+    <linearGradient id="cg-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e8f0fe" stop-opacity="0.91"/><stop offset="100%" stop-color="#e8f0fe" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#3b6fd4"/></marker>
+    <linearGradient id="cg-green" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e6f5ed" stop-opacity="0.91"/><stop offset="100%" stop-color="#e6f5ed" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#25855a"/></marker>
+    <linearGradient id="cg-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e4f4f3" stop-opacity="0.91"/><stop offset="100%" stop-color="#e4f4f3" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1d8a86"/></marker>
+    <linearGradient id="cg-purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#efeaf9" stop-opacity="0.91"/><stop offset="100%" stop-color="#efeaf9" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7a4ec4"/></marker>
+    <linearGradient id="cg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fcf2e1" stop-opacity="0.91"/><stop offset="100%" stop-color="#fcf2e1" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b87514"/></marker>
+    <linearGradient id="cg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fbeaea" stop-opacity="0.91"/><stop offset="100%" stop-color="#fbeaea" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c04a42"/></marker>
+    <linearGradient id="cg-orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fceee6" stop-opacity="0.91"/><stop offset="100%" stop-color="#fceee6" stop-opacity="0.81"/></linearGradient>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c46233"/></marker>
+    <linearGradient id="cg-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f6f8" stop-opacity="0.96"/><stop offset="100%" stop-color="#f5f6f8" stop-opacity="0.86"/></linearGradient>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#5b6475"/></marker>
+  </defs>
+  <rect x="6" y="6" width="968" height="408" rx="14" fill="none" stroke="#e1e4ea" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="490.0" y="35" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20.5" font-weight="700" letter-spacing="-0.015em" fill="#1d2330">IPv4 Magic Number Subnetting, VLSM &amp; IPv6 Hierarchy</text>
+  <text x="490.0" y="56" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.0" fill="#5b6475">Fast exam calculation workflow for IPv4 blocks and 128-bit IPv6 prefix allocation</text>
+  <rect x="24" y="84" width="450" height="275" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#3b6fd4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="38" y="72" width="314.0" height="24" rx="12" fill="#3b6fd4"/>
+  <text x="49" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">IPv4 Magic Number &amp; VLSM (Largest First)</text>
+  <g>
+    <rect x="42" y="122" width="414" height="72" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="123.5" width="411" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <text x="249.0" y="147.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">Magic Number = 256 − Interesting Octet Mask</text>
+    <text x="249.0" y="165.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#1d2330">Example: 10.10.10.77/27 → mask .224 → block = 256−224 = 32</text>
+    <text x="249.0" y="181.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.0" fill="#1d2330">Subnets: .0, .32, .64, .96 → Network .64 · Broadcast .95</text>
+  </g>
+  <g>
+    <rect x="42" y="212" width="130" height="124" rx="11" fill="url(#cg-green)" stroke="#25855a" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="43.5" y="213.5" width="127" height="3.2" rx="1.6" fill="#25855a" fill-opacity="0.82"/>
+    <text x="107.0" y="255.2" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#25855a">Sales (100)</text>
+    <text x="107.0" y="273.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">/25 (126 hosts)</text>
+    <text x="107.0" y="289.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">10.30.0.0/25</text>
+    <text x="107.0" y="305.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Block: 128</text>
+    <rect x="114.0" y="202.5" width="48.0" height="19" rx="9.5" fill="#25855a"/>
+    <text x="138.0" y="215.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">1st</text>
+  </g>
+  <g>
+    <rect x="184" y="212" width="130" height="124" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="185.5" y="213.5" width="127" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <text x="249.0" y="255.2" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">Voice (40)</text>
+    <text x="249.0" y="273.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">/26 (62 hosts)</text>
+    <text x="249.0" y="289.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">10.30.0.128/26</text>
+    <text x="249.0" y="305.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Block: 64</text>
+    <rect x="256.0" y="202.5" width="48.0" height="19" rx="9.5" fill="#1d8a86"/>
+    <text x="280.0" y="215.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">2nd</text>
+  </g>
+  <g>
+    <rect x="326" y="212" width="130" height="124" rx="11" fill="url(#cg-amber)" stroke="#b87514" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="327.5" y="213.5" width="127" height="3.2" rx="1.6" fill="#b87514" fill-opacity="0.82"/>
+    <text x="391.0" y="255.2" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#b87514">WAN Links</text>
+    <text x="391.0" y="273.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">/30 (2 hosts)</text>
+    <text x="391.0" y="289.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">10.30.0.192/30</text>
+    <text x="391.0" y="305.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Block: 4</text>
+    <rect x="398.0" y="202.5" width="48.0" height="19" rx="9.5" fill="#b87514"/>
+    <text x="422.0" y="215.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" letter-spacing="0.04em" fill="#ffffff">3rd</text>
+  </g>
+  <rect x="500" y="84" width="456" height="275" rx="12" fill="#f5f6f8" fill-opacity="0.55" stroke="#7a4ec4" stroke-opacity="0.55" stroke-width="1.25" stroke-dasharray="6 4"/>
+  <rect x="514" y="72" width="242.0" height="24" rx="12" fill="#7a4ec4"/>
+  <text x="525" y="88.5" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" font-weight="700" fill="#ffffff">IPv6 128-Bit Hierarchy &amp; SLAAC</text>
+  <g>
+    <rect x="518" y="122" width="420" height="74" rx="11" fill="url(#cg-purple)" stroke="#7a4ec4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="519.5" y="123.5" width="417" height="3.2" rx="1.6" fill="#7a4ec4" fill-opacity="0.82"/>
+    <text x="728.0" y="156.3" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#7a4ec4">Global Unicast Address (2001:db8:acad::/48)</text>
+    <text x="728.0" y="174.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#1d2330">| Global Routing Prefix (48b) | Subnet ID (16b) | Interface ID (64b) |</text>
+  </g>
+  <g>
+    <rect x="518" y="214" width="200" height="122" rx="11" fill="url(#cg-teal)" stroke="#1d8a86" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="519.5" y="215.5" width="197" height="3.2" rx="1.6" fill="#1d8a86" fill-opacity="0.82"/>
+    <rect x="528.0" y="228.0" width="30.0" height="30.0" rx="8" fill="#1d8a86" fill-opacity="0.14" stroke="#1d8a86" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(533.7,233.7) scale(0.7750)" fill="none" stroke="#1d8a86" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#1d8a86"><path d="M13 2.5L4.5 13.5H11l-1 8 9.5-11H13l0-8z"/></g>
+    <text x="567.0" y="243.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#1d8a86">SLAAC + EUI-64</text>
+    <text x="567.0" y="261.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">RA (ICMPv6 134)</text>
+    <text x="567.0" y="277.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Insert FFFE in MAC</text>
+    <text x="567.0" y="293.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Flip 7th bit (U/L)</text>
+  </g>
+  <g>
+    <rect x="738" y="214" width="200" height="122" rx="11" fill="url(#cg-blue)" stroke="#3b6fd4" stroke-opacity="0.68" stroke-width="1.4"/>
+    <rect x="739.5" y="215.5" width="197" height="3.2" rx="1.6" fill="#3b6fd4" fill-opacity="0.82"/>
+    <rect x="748.0" y="228.0" width="30.0" height="30.0" rx="8" fill="#3b6fd4" fill-opacity="0.14" stroke="#3b6fd4" stroke-opacity="0.45" stroke-width="0.9"/>
+    <g transform="translate(753.7,233.7) scale(0.7750)" fill="none" stroke="#3b6fd4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="#3b6fd4"><circle cx="12" cy="5" r="2.2"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/><path d="M10.7 6.8L6.7 16M13.3 6.8L17.3 16M7.7 18h8.6"/></g>
+    <text x="787.0" y="243.0" text-anchor="start" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14.0" font-weight="700" fill="#3b6fd4">Link-Local (fe80::/10)</text>
+    <text x="787.0" y="261.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Auto-created per port</text>
+    <text x="787.0" y="277.4" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Never routed off-link</text>
+    <text x="787.0" y="293.8" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" fill="#1d2330">Used by OSPFv3/NDP</text>
+  </g>
+  <rect x="24" y="378" width="932" height="28" rx="7" fill="#f5f6f8" stroke="#e1e4ea" stroke-width="1"/>
+  <text x="490.0" y="396.5" text-anchor="middle" font-family="'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.8" fill="#5b6475">Always allocate largest VLSM subnets first; reserve /64 for every IPv6 LAN so SLAAC works</text>
+</svg>

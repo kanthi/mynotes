@@ -488,11 +488,6 @@ book:
       - content/09-lab-workbook/68-ipv4-fragments-on-loopback.md
       - content/09-lab-workbook/69-tcp-and-udp-short-reads.md
       - content/09-lab-workbook/70-certificate-path-and-service-name.md
-    - part: Cisco Packet Tracer Labs
-      contents:
-      - content/12-cisco-packet-tracer/index.md
-      - content/12-cisco-packet-tracer/01-ccna-10-core-labs.md
-      - content/12-cisco-packet-tracer/02-packet-tracer-lab-sources-and-topic-checklist.md
     - part: Capstone Projects (C1–C4)
       contents:
       - content/09-projects/index.md
@@ -515,3 +510,72 @@ book:
     - content/10-command-reference/04-sr-linux.md
     - content/10-command-reference/05-lab-tools.md
     - content/10-command-reference/06-cisco-junos-quickref.md
+  - part: 'Volume X: Cisco — CCNA 200-301 v2.0 with Packet Tracer'
+    contents:
+    - part: 'CCNA 200-301 v2.0: Infrastructure, Addressing & Wireless (Lessons 01–16)'
+      contents:
+      - content/13-cisco-ccna-v2/index.md
+      - content/13-cisco-ccna-v2/01-ccna-v2-exam-and-course-plan.md
+      - content/13-cisco-ccna-v2/02-build-your-lab-and-master-ios-xe-cli.md
+      - content/13-cisco-ccna-v2/03-models-encapsulation-and-device-roles.md
+      - content/13-cisco-ccna-v2/04-ethernet-arp-tcp-and-udp.md
+      - content/13-cisco-ccna-v2/05-copper-and-fiber-cabling-pinouts-and-transceivers.md
+      - content/13-cisco-ccna-v2/06-diagnosing-interfaces-speed-duplex-errors-err-disabled.md
+      - content/13-cisco-ccna-v2/07-hypervisors-virtual-machines-and-containers.md
+      - content/13-cisco-ccna-v2/08-ipv4-addresses-structure-public-private-special.md
+      - content/13-cisco-ccna-v2/09-subnetting-with-the-magic-number-method.md
+      - content/13-cisco-ccna-v2/10-vlsm-summarization-and-ipv4-troubleshooting.md
+      - content/13-cisco-ccna-v2/11-ipv6-addresses-types-and-prefix-sizing.md
+      - content/13-cisco-ccna-v2/12-eui-64-slaac-dhcpv6-and-ipv6-troubleshooting.md
+      - content/13-cisco-ccna-v2/13-wireless-rf-bands-channels-and-interference.md
+      - content/13-cisco-ccna-v2/14-wlan-architecture-and-wireless-security.md
+      - content/13-cisco-ccna-v2/15-troubleshooting-wired-and-wireless-clients.md
+      - content/13-cisco-ccna-v2/16-dhcpv4-server-relay-client-and-troubleshooting.md
+    - part: 'CCNA 200-301 v2.0: Switching & Network Access (Lessons 17–26)'
+      contents:
+      - content/13-cisco-ccna-v2/17-switching-vlans-and-access-ports.md
+      - content/13-cisco-ccna-v2/18-8021q-trunks-native-vlan-and-dtp.md
+      - content/13-cisco-ccna-v2/19-etherchannel-lacp-layer2-and-layer3.md
+      - content/13-cisco-ccna-v2/20-inter-vlan-routing-svis-and-router-on-a-stick.md
+      - content/13-cisco-ccna-v2/21-edge-ports-desktops-printers-iot-ip-phones-poe.md
+      - content/13-cisco-ccna-v2/22-ports-for-access-points-virtualized-hosts-and-appliances.md
+      - content/13-cisco-ccna-v2/23-validating-network-documentation-cdp-and-lldp.md
+      - content/13-cisco-ccna-v2/24-troubleshooting-toolkit-show-logs-ping-traceroute-capture.md
+      - content/13-cisco-ccna-v2/25-spanning-tree-root-election-port-roles-and-states.md
+      - content/13-cisco-ccna-v2/26-configuring-rapid-pvst-portfast-and-stp-guards.md
+    - part: 'CCNA 200-301 v2.0: IP Routing & First-Hop Redundancy (Lessons 27–32)'
+      contents:
+      - content/13-cisco-ccna-v2/27-interpreting-the-routing-table.md
+      - content/13-cisco-ccna-v2/28-ipv4-and-ipv6-static-routing.md
+      - content/13-cisco-ccna-v2/29-ospfv2-link-state-concepts-router-id-and-adjacencies.md
+      - content/13-cisco-ccna-v2/30-ospf-network-types-dr-bdr-cost-and-troubleshooting.md
+      - content/13-cisco-ccna-v2/31-ospfv3-for-ipv6.md
+      - content/13-cisco-ccna-v2/32-first-hop-redundancy-hsrp-and-vrrp.md
+    - part: 'CCNA 200-301 v2.0: Network Services & Security (Lessons 33–41)'
+      contents:
+      - content/13-cisco-ccna-v2/33-local-users-ssh-and-aaa-tacacs-radius.md
+      - content/13-cisco-ccna-v2/34-configuration-and-software-files-scp-and-sftp.md
+      - content/13-cisco-ccna-v2/35-nat-and-pat-on-ios-xe-routers.md
+      - content/13-cisco-ccna-v2/36-dns-records-and-name-resolution.md
+      - content/13-cisco-ccna-v2/37-ipsec-site-to-site-and-remote-access-vpns.md
+      - content/13-cisco-ccna-v2/38-acl-logic-wildcard-masks-and-standard-acls.md
+      - content/13-cisco-ccna-v2/39-extended-and-named-acls-with-troubleshooting.md
+      - content/13-cisco-ccna-v2/40-port-security-dhcp-snooping-and-dai.md
+      - content/13-cisco-ccna-v2/41-storm-control-ra-guard-and-secured-access-port.md
+    - part: 'CCNA 200-301 v2.0: AI, Automation & Operations (Lessons 42–46)'
+      contents:
+      - content/13-cisco-ccna-v2/42-agentic-ai-in-network-operations.md
+      - content/13-cisco-ccna-v2/43-prompting-generative-ai-for-network-operations.md
+      - content/13-cisco-ccna-v2/44-management-approaches-and-infrastructure-as-code.md
+      - content/13-cisco-ccna-v2/45-snmp-and-syslog.md
+      - content/13-cisco-ccna-v2/46-running-commands-with-ansible.md
+    - part: 'CCNA 200-301 v2.0: Integrated Scenarios, Exam Strategy & Mock Exam (Lessons 47–49)'
+      contents:
+      - content/13-cisco-ccna-v2/47-integrated-netco-scenarios.md
+      - content/13-cisco-ccna-v2/48-exam-strategy-exhibits-traps-and-time.md
+      - content/13-cisco-ccna-v2/49-final-review-and-mock-exam.md
+    - part: CCNA Packet Tracer Labs & Resources
+      contents:
+      - content/12-cisco-packet-tracer/index.md
+      - content/12-cisco-packet-tracer/01-ccna-10-core-labs.md
+      - content/12-cisco-packet-tracer/02-packet-tracer-lab-sources-and-topic-checklist.md
