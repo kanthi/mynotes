@@ -19,3 +19,18 @@ Keep deployment ownership visible. Define who can approve production changes, wh
 ## Reduce manual drift
 
 Describe servers, containers, and cloud resources in reviewable configuration. Keep secrets out of source control and record the versions of tools that produce infrastructure. A small set of boring, documented automation is easier to trust than a large collection of scripts nobody owns.
+
+## Rehearse a failed promotion
+
+A pipeline builds artifact `r42` once. Staging passes, but the first production instance starts returning errors after a configuration change. The repository has already advanced to `r43`. What should the retry button do?
+
+| Decision | Evidence to keep | Failure this catches |
+| --- | --- | --- |
+| Select the build | Immutable artifact digest and source revision | A retry silently rebuilding the current branch |
+| Select configuration | Configuration revision and target environment | The same binary behaving differently across stages |
+| Check the canary | Requests, failures and observation interval for both versions | A healthy process that cannot complete requests |
+| Rehearse recovery | Last working artifact and compatible configuration | Rolling back the binary while retaining a bad setting |
+
+Suppose the canary fails 8 of 200 requests and the existing version fails 2 of 2,000. That is 4% versus 0.1%. If the predeclared stop rule is 1% after at least 100 comparable requests, pause promotion. Check whether the canary received a different request mix before attributing the failure to the binary.
+
+In a disposable environment, rerun the same release with the previous compatible configuration. Compare the artifact digest before and after. If both the digest and configuration changed, the experiment cannot isolate the cause. Continue with [artifact promotion](../04-delivery-and-operations/01-cicd-and-builds.md).
