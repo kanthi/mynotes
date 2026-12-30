@@ -145,5 +145,12 @@ if __name__ == "__main__":
     print(f"Median: {median_ms:.3f} ms | Achieved BW: {achieved_gb_s:.1f} GB/s")
 ```
 
-> [!TIP]
-> If `achieved_gb_s` is close to your GPU's theoretical HBM bandwidth (e.g., $\sim 2.8\text{–}3.0\text{ TB/s}$ on H100 SXM5, $\sim 85\text{–}90\%$ of $3.35\text{ TB/s}$), no micro-optimization to the add kernel can make it faster; the only path forward is fusing it with adjacent work. If it is far below both $B_{\text{peak}}$ and $P_{\text{peak}}$, suspect uncoalesced memory access, low occupancy, or launch overhead—topics we dissect in [The CUDA Programming Model & GPU Puzzles](03-cuda-programming-model.md) and [The Memory Hierarchy in Anger: Matrix Transpose](04-memory-hierarchy-and-coalescing.md).
+## Audit the bandwidth calculation
+
+The example counts two input reads and one output write. For 67,108,864 elements at four bytes each that is 805,306,368 logical bytes, or 768 MiB. A hypothetical median of 0.300 ms gives 2,684.35 GB/s. Dividing by 0.300 without converting milliseconds to seconds understates throughput by a factor of 1,000.
+
+This is **effective bandwidth**. The numerator comes from the algorithm. To estimate traffic at the memory controller, divide measured DRAM bytes by the matching execution time. If a profiler reports 600,000,000 bytes for that same interval, the measured rate is 2,000 GB/s. The two rates answer different questions.
+
+If effective bandwidth exceeds a published device limit, check cache reuse, timing units and which operations the events bracket. Repeat with a larger working set and compare measured bytes per element. Before changing the kernel, verify the output against a reference outside the timed interval.
+
+For the next investigation, see [The CUDA Programming Model & GPU Puzzles](03-cuda-programming-model.md) and [The Memory Hierarchy in Anger: Matrix Transpose](04-memory-hierarchy-and-coalescing.md).
