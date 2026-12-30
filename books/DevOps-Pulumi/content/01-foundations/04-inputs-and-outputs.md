@@ -32,19 +32,19 @@ An `Output[T]` is fundamentally different from a plain value or even a standard 
 Because `Output[T]` carries dependency URNs alongside the value, passing `vpc.id` into `Subnet(..., vpc_id=vpc.id)` automatically adds an edge from `vpc` to `subnet` in the resource graph. The engine schedules `vpc` first, waits for its `id` output to resolve, and only then invokes `Create` for `subnet`. Root resources with no shared `Output` edges run in parallel.
 
 > [!NOTE]
-> `Output[T]` is a monadic container, not a `str`, `int`, or `dict`. Calling `f"https://{bucket.bucket_domain_name}"` or `json.dumps({"id": vpc.id})` directly in Python embeds the Python object representation (`<pulumi.output.Output object at 0x...>`) instead of the resolved string. Always use `Output` combinators to transform values.
+> A Python f-string cannot unwrap a Pulumi output, and ordinary JSON encoding can raise a serialization error. Use `pulumi.Output.concat` or `pulumi.Output.json_dumps` to preserve the dependency information.
 
-## How `.apply()` works—and why it skips during `preview`
+## When does an apply callback run?
 
-To transform an `Output[T]` into an `Output[U]`, call `.apply(func)`. The callback receives the unwrapped `T` once the underlying future resolves and returns `U` (or another `Output[U]`, which Pulumi flattens automatically).
+Calling `.apply(func)` registers a transformation and returns an output. The important distinction during preview is whether the input value is known. With the default Python behavior, a known input can run the callback during preview. An unknown input defers the transformation and leaves the result unknown in that preview.
 
-Crucially, **Pulumi propagates unknown state across `.apply()`**. During `pulumi preview`, existing resources and literal inputs have known values, but computed outputs of newly created resources (such as a database endpoint, generated password, or auto-assigned ID) are **unknown**.
+| Expression | What to expect in a preview |
+| --- | --- |
+| `pulumi.Output.from_input("dev").apply(str.upper)` | The input is already available, so the result can be `DEV`. |
+| `vpc.id.apply(str.upper)` for a new provider-assigned ID | The callback cannot compute the transformed ID until the ID is known. |
+| `pulumi.Output.all("dev", vpc.id).apply(lambda pair: "-".join(pair))` | One unknown member keeps the combined result unknown. |
 
-When an `Output[T]` has `is_known == False`:
-
-1. Pulumi does **not** invoke the `.apply()` callback at all during `preview`.
-2. Instead, `.apply()` immediately returns a new `Output[U]` marked `is_known == False`.
-3. Secretness and dependency URNs still propagate to the returned `Output[U]`.
+The downstream expression still carries dependencies. Keep resource registration outside the transformation so the preview can show the intended graph. See [Pulumi’s apply guide](https://www.pulumi.com/docs/iac/concepts/inputs-outputs/apply/).
 
 ```python
 import pulumi
@@ -199,7 +199,7 @@ You can pass `["*"]` to force replacement on any property change, or target nest
 
 Because `.apply()` runs asynchronously inside the event loop—and only when inputs are known—side-effects inside `.apply()` introduce subtle bugs:
 
-- **Skipped execution on `preview`**: Writing files, calling HTTP APIs, or mutating global lists inside `.apply()` will not execute during `preview` when upstream values are unknown, causing `preview` and `up` to diverge.
+- **Preview-dependent execution**. A callback may run during preview when its inputs are known and be skipped when they are unknown. Either outcome makes it a poor place for a file write or an HTTP request.
 - **Unordered execution**: Parallel branches of the DAG resolve in nondeterministic order. Mutating shared Python state inside `.apply()` causes race conditions.
 - **No rollback or state tracking**: External API calls made inside `.apply()` are invisible to `pulumi destroy` and `pulumi refresh`.
 
