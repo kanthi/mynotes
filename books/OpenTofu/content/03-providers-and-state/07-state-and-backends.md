@@ -4,11 +4,23 @@ title: State Management and Backends
 
 # State Management and Backends
 
-OpenTofu state is the authoritative record mapping declarative resource addresses (such as `aws_vpc.main` or `module.network.aws_subnet.private["a"]`) to real remote object IDs, provider schemas, dependency edges, and a monotonically increasing `serial` and `lineage` pair. Without state, OpenTofu could not distinguish a resource that needs an in-place update from one that has never been created, nor detect when a resource was removed from configuration and must be destroyed.
+OpenTofu state maps resource addresses such as `aws_vpc.main` to remote object identities. Each snapshot has a **lineage** identifying its history and a **serial** identifying a revision within that history. The serial advances as new snapshots are written. A higher number from another lineage tells you nothing about which deployment is newer.
 
 ## Remote Backends and Native Locking
 
-Local state (`terraform.tfstate`) is unsuitable for teams or CI/CD because it lacks concurrency locking, centralized versioning, and durable access controls. Production deployments store state in a remote backend that supports atomic locking and object versioning.
+The [local backend](https://opentofu.org/docs/language/settings/backends/local/) uses operating-system locking. Two runners with separate copies of the same file can each acquire a local lock while making incompatible changes. Teams need a shared state location with appropriate access controls, locking and recovery history. Verify what the chosen backend supports.
+
+### Compare snapshots before recovery
+
+Suppose a failed job left a local snapshot and a colleague has already restarted the pipeline. Pause writers and confirm the backend and workspace before comparing metadata.
+
+| Remote | Local | Interpretation |
+| --- | --- | --- |
+| A, serial 42 | A, serial 41 | The local snapshot is older. It could discard a later update. |
+| A, serial 42 | B, serial 99 | Different histories. Check the workspace and backend selection. |
+| A, serial 42 | A, serial 43 | A candidate for investigation. Verify the failed operation and actual remote objects before deciding which snapshot to retain. |
+
+These are diagnostic examples. A serial alone never authorizes overwriting state. Read the [state push safeguards](https://opentofu.org/docs/cli/commands/state/push/) before planning recovery.
 
 ### S3 Backend with Native S3 Locking
 

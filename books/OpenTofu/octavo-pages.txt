@@ -22,6 +22,7 @@ content/05-confidence/11-testing-validation-policy.html	Testing, Validation, For
 content/05-confidence/11b-mocks-and-overrides-in-tofu-test.html	Mocks and Overrides in tofu test
 content/05-confidence/12-security-and-secrets.html	Security Best Practices and Secrets Management
 content/05-confidence/12a-ephemeral-values-and-write-only-attributes.html	Ephemeral Values and Write-Only Attributes
+content/05-confidence/12b-tofu-init-early-evaluation-and-the-symlink-bypass.html	tofu init Is an Execution Boundary: Early Evaluation and the Symlink Bypass
 content/06-enterprise/13-cicd-gitops.html	CI/CD Integration, GitOps, and Automation Workflows
 content/06-enterprise/14-enterprise-patterns.html	Enterprise-Scale Patterns and Production Operations
 content/06-enterprise/14b-custom-providers-in-go.html	Writing Custom OpenTofu Providers in Go
