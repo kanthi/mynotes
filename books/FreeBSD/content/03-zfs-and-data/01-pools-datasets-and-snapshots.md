@@ -6,7 +6,7 @@ OpenZFS releases add operational tooling as well as on-disk and performance chan
 
 The [OpenZFS 2.3 feature overview](https://despairlabs.com/blog/posts/2024-10-05-nice-things-in-openzfs-23/) is a version-specific example of the kind of changes worth checking before an upgrade.
 
-ZFS protects blocks with checksums and can detect corruption when redundant copies exist. The pool layout determines both performance and failure tolerance, so plan vdevs around the workload and the number of disks rather than choosing a RAID label by habit.
+ZFS checksums can detect a damaged block even when only one copy exists. Repair requires a valid copy or enough redundancy to reconstruct the data. The pool layout determines both performance and failure tolerance, so plan vdevs around the workload and the number of disks rather than choosing a RAID label by habit.
 
 ## Choose vdevs for the failure domain
 
@@ -21,6 +21,18 @@ Use `zpool status` to inspect health, and schedule scrubs so checksummed data is
 Datasets let you set independent mount points, quotas, reservations, compression, and snapshot policies. Separate operating-system state, jail roots, databases, and media when their lifecycle differs. For a jail, a dataset per workload can make snapshots and quotas easier to target.
 
 Snapshots are point-in-time references to blocks, not independent backups. They are fast and useful for rollback, but they share the pool's failure domain. Keep retention bounded because long-lived snapshots can pin deleted data and consume space.
+
+## Read a scrub report
+
+Use `zpool status -v` to inspect the pool without starting a new scrub. Read the scan timestamp, the device error counters and the final data-error summary separately. A scrub completed last month says little about a failure this morning.
+
+| Observation | Interpretation |
+| --- | --- |
+| A mirror reports repaired bytes and no known data errors | Redundancy supplied recoverable data. Check which device recorded errors and whether they recur. |
+| The report lists a permanent error for a file | Identify the affected data and verify a separate recovery copy before attempting replacement. |
+| The last scan is still in progress | Record the current state and revisit the completed report before drawing conclusions. |
+
+A useful drill is to ask which copy would survive losing the entire pool. A snapshot on that pool shares its fate. Follow [replication and recovery](02-replication-and-recovery.md) to test a restore, and compare your report with the [FreeBSD ZFS handbook](https://docs.freebsd.org/en/books/handbook/zfs/).
 
 ## Use properties with intent
 
