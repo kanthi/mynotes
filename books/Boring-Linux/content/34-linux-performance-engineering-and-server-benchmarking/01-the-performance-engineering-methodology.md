@@ -86,12 +86,20 @@ Performance engineering follows the scientific method. When conducting experimen
 
 ## Statistical Rigor: Variance, Outliers and Significance
 
-A single benchmark run is meaningless. Environmental noise (background interrupts, thermal throttling, cloud multi-tenancy jitter) introduces variance.
+Start with repeated baseline runs to estimate variation. Choose a change large enough to matter to users before comparing builds. Alternate the order of the baseline and candidate and keep the input, concurrency, warm-up policy and measurement interval fixed. Ten requests from one burst can share a single stall, so treating each as an independent trial can overstate the evidence.
 
-1. **Multiple Repetitions**: Always run tests at least $N = 5$ or $N = 10$ times.
-2. **Dispersion Metrics**: Calculate the median, interquartile range (IQR), and standard deviation ($\sigma$).
-3. **Statistical Hypothesis Testing**: Use the two-sample Student's t-test or Welch's t-test (for unequal variances) to determine if the observed latency reduction is statistically significant ($p < 0.01$) or merely random noise.
-4. **Outlier Filtering**: Never discard outliers blindly. In latency engineering, the "outlier" is frequently the primary bug: a lock convoy, a stop-the-world garbage collection pause, or a major page fault on a cold memory folio.
+### Compare typical latency with the slowest requests
+
+Consider these illustrative samples, sorted in milliseconds.
+
+| Version | Five observed latencies | Median | Maximum |
+| --- | --- | ---: | ---: |
+| Baseline | 9, 10, 10, 11, 12 | 10 | 12 |
+| Candidate | 7, 8, 8, 9, 80 | 8 | 80 |
+
+The median improves by 20%. With a 20 ms deadline the candidate also misses one request while the baseline misses none. Five observations cannot establish a reliable p99. Keep the 80 ms sample and correlate its timestamp with scheduling delays, major faults or a lock wait.
+
+For a follow-up, repeat independent runs and record the deadline miss fraction for each run alongside throughput and the latency distribution. Compare matched runs when the same host and workload are used in pairs. A test of mean latency alone cannot answer whether the deadline miss rate improved.
 
 ## The Diagnosis Loop: From Symptom to Root Cause
 

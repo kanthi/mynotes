@@ -39,7 +39,7 @@ content/00-linux-fundamentals/05-users-groups-and-permissions/34-access-control-
 content/00-linux-fundamentals/05-users-groups-and-permissions/35-file-links.html	Chapter 35: File Links
 content/00-linux-fundamentals/index.html	Linux Fundamentals
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists-of.html	What Linux Consists Of
-content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists.html	01-what-linux-consists
+content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/01-what-linux-consists.html	Which Layer Failed?
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/02-hardware-firmware-and-virtual-machines.html	Hardware, Firmware and Virtual Machines
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/03-cpu-memory-storage-and-network-resources.html	CPU, Memory, Storage and Network Resources
 content/01-the-linux-machine-and-the-administration-lab/01-system-foundations/04-system-paths-configuration-and-state.html	System Paths, Configuration and State
@@ -82,9 +82,11 @@ content/05-packages-software-and-updates/02-sources-selection-and-configuration/
 content/05-packages-software-and-updates/02-sources-selection-and-configuration/03-configuration-files-alternatives-and-hooks.html	Configuration Files, Alternatives and Package Hooks
 content/05-packages-software-and-updates/03-updates-and-kernel-lifecycle/01-security-updates-and-maintenance-windows.html	Security Updates and Maintenance Windows
 content/05-packages-software-and-updates/03-updates-and-kernel-lifecycle/02-kernel-updates-reboots-and-livepatch.html	Kernel Updates, Reboots and Livepatch
+content/05-packages-software-and-updates/03-updates-and-kernel-lifecycle/03-linux-7-4-what-to-check-before-upgrading.html	Linux 7.4 — What to Check Before Upgrading
 content/05-packages-software-and-updates/04-other-formats-and-software-supply/01-snaps-flatpak-and-other-formats.html	Snaps, Flatpak and Other Software Formats
 content/05-packages-software-and-updates/04-other-formats-and-software-supply/02-source-builds-local-packages-and-reproducibility.html	Source Builds, Local Packages and Reproducibility
 content/05-packages-software-and-updates/04-other-formats-and-software-supply/03-offline-repositories-mirrors-and-caches.html	Offline Repositories, Mirrors and Disconnected Installation
+content/05-packages-software-and-updates/04-other-formats-and-software-supply/04-the-anacron-backdoor-when-the-distribution-is-the-upstream.html	The anacron Backdoor: When the Distribution Is the Upstream
 content/05-packages-software-and-updates/05-transaction-recovery/01-interrupted-transactions-and-recovery.html	Interrupted Package Transactions and Recovery
 content/06-services-systemd-and-scheduled-work/01-service-supervision-and-execution/01-supervision-units-and-managers.html	Service Supervision, Units and Managers
 content/06-services-systemd-and-scheduled-work/01-service-supervision-and-execution/02-execution-environment-and-exit-status.html	Execution Environment, Identity and Exit Status
