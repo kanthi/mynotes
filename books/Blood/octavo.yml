@@ -12,6 +12,7 @@ book:
       - content/01-getting-started/01-why-blood-and-architecture.md
       - content/01-getting-started/02-installation-and-tooling.md
       - content/01-getting-started/03-packages-workspaces-and-capabilities.md
+      - content/01-getting-started/04-browser-notebook-and-repl.md
     - part: "Part 2: Language Foundations & Refinement Types"
       contents:
       - content/02-language-foundations/01-values-types-and-control-flow.md
@@ -19,6 +20,7 @@ book:
       - content/02-language-foundations/03-traits-generics-and-collections.md
       - content/02-language-foundations/04-utf8-and-byte-budgets.md
       - content/02-language-foundations/05-checked-decimal-parsing.md
+      - content/02-language-foundations/06-making-illegal-states-unrepresentable.md
     - part: "Part 3: Ownership, Views & Linear Types"
       contents:
       - content/03-ownership-and-memory/01-ownership-without-lifetimes.md
@@ -32,6 +34,9 @@ book:
       - content/11-data-structures-and-algorithms/02-trees-heaps-and-tries.md
       - content/11-data-structures-and-algorithms/03-graphs-shortest-paths-and-toposort.md
       - content/11-data-structures-and-algorithms/04-sorting-searching-and-bloom-filters.md
+      - content/11-data-structures-and-algorithms/05-computational-thinking-and-invariants.md
+      - content/11-data-structures-and-algorithms/06-wrapping-sequence-numbers.md
+      - content/11-data-structures-and-algorithms/07-exact-duplicate-window.md
   - part: "Volume III: Effects, Concurrency & Verification"
     contents:
     - part: "Typed Effects & Mock-Free Testing"
@@ -39,11 +44,14 @@ book:
       - content/04-effects-and-errors/01-typed-effects-needs-and-fails.md
       - content/04-effects-and-errors/02-testing-without-mocks.md
       - content/04-effects-and-errors/03-service-architecture-and-layer-composition.md
+      - content/04-effects-and-errors/04-capabilities-vs-algebraic-effects.md
     - part: "Structured Concurrency & Built-In Verification"
       contents:
       - content/05-concurrency-and-verification/01-structured-concurrency.md
       - content/05-concurrency-and-verification/02-property-testing-and-model-checking.md
       - content/05-concurrency-and-verification/03-deterministic-simulation-and-linearizability.md
+      - content/05-concurrency-and-verification/04-parallel-algorithms-and-shared-state.md
+      - content/05-concurrency-and-verification/05-from-testing-to-formal-proof.md
   - part: "Volume IV: Systems, Networking & Distributed Infra"
     contents:
     - part: "Systems Programming & Networking"

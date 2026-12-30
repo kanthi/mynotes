@@ -5,20 +5,25 @@
 content/01-getting-started/01-why-blood-and-architecture.html	Why Blood & Store-Backed Architecture
 content/01-getting-started/02-installation-and-tooling.html	Installation, Projects & the Blood CLI
 content/01-getting-started/03-packages-workspaces-and-capabilities.html	Packages, Workspaces & Capability Grants
+content/01-getting-started/04-browser-notebook-and-repl.html	Browser Notebooks, WebAssembly REPL & Interactive Learning
 content/02-language-foundations/01-values-types-and-control-flow.html	Values, Types & Control Flow
 content/02-language-foundations/02-refinement-types-and-contracts.html	Refinement Types & Contracts
 content/02-language-foundations/03-traits-generics-and-collections.html	Traits, Generics & Core Collections
 content/02-language-foundations/04-utf8-and-byte-budgets.html	UTF-8 & Byte Budgets
 content/02-language-foundations/05-checked-decimal-parsing.html	Checked Decimal Parsing & Error Positions
+content/02-language-foundations/06-making-illegal-states-unrepresentable.html	Making Illegal States Unrepresentable
 content/03-ownership-and-memory/01-ownership-without-lifetimes.html	Ownership Without Lifetimes
 content/03-ownership-and-memory/02-linear-types-defer-and-arenas.html	Linear Types, defer & Arenas
 content/03-ownership-and-memory/03-memory-layout-and-zero-copy-patterns.html	Memory Layout & Zero-Copy Patterns
 content/04-effects-and-errors/01-typed-effects-needs-and-fails.html	Typed Effects: needs, fails, service & provide
 content/04-effects-and-errors/02-testing-without-mocks.html	Tutorial: Testing Without Mocks & Fault Injection
 content/04-effects-and-errors/03-service-architecture-and-layer-composition.html	Service Architecture & Layer Composition
+content/04-effects-and-errors/04-capabilities-vs-algebraic-effects.html	Capabilities, Services & Algebraic Effects
 content/05-concurrency-and-verification/01-structured-concurrency.html	Structured Concurrency & Deterministic Simulation
 content/05-concurrency-and-verification/02-property-testing-and-model-checking.html	Property Testing, Model Checking & @budget
 content/05-concurrency-and-verification/03-deterministic-simulation-and-linearizability.html	Deterministic Simulation & Linearizability
+content/05-concurrency-and-verification/04-parallel-algorithms-and-shared-state.html	Shared-State Hazards & Parallel Algorithms
+content/05-concurrency-and-verification/05-from-testing-to-formal-proof.html	From Testing to Formal Proof (Blood & Lean 4)
 content/06-metaprogramming-and-batteries/01-compile-time-derive.html	Compile-Time @derive Metaprogramming
 content/06-metaprogramming-and-batteries/02-sql-http-and-cli-tutorials.html	Tutorials: SQL (bsqlite), HTTP APIs & CLI Tools
 content/06-metaprogramming-and-batteries/03-cli-tui-and-data-formats.html	CLI Tools, Terminal UIs & Data Formats
@@ -46,6 +51,9 @@ content/11-data-structures-and-algorithms/01-stacks-queues-and-ring-buffers.html
 content/11-data-structures-and-algorithms/02-trees-heaps-and-tries.html	Arena-Backed Trees, Heaps & Prefix Tries
 content/11-data-structures-and-algorithms/03-graphs-shortest-paths-and-toposort.html	Graphs, Shortest Paths & Topological Sort
 content/11-data-structures-and-algorithms/04-sorting-searching-and-bloom-filters.html	Sorting, Binary Search & Bloom Filters
+content/11-data-structures-and-algorithms/05-computational-thinking-and-invariants.html	Computational Thinking & Invariant-Driven Problem Solving
+content/11-data-structures-and-algorithms/06-wrapping-sequence-numbers.html	Compare Sequence Numbers Across Wraparound
+content/11-data-structures-and-algorithms/07-exact-duplicate-window.html	Track Recent Duplicates with a 64-Bit Window
 content/12-systems-and-networking/01-file-descriptors-safe-io-and-wal.html	File Descriptors, Safe I/O & Write-Ahead Logs
 content/12-systems-and-networking/02-tcp-udp-and-custom-wire-protocols.html	TCP, UDP & Custom Wire Protocols
 content/12-systems-and-networking/03-http-resilience-middleware-and-proxies.html	HTTP Resilience, Middleware & Reverse Proxies

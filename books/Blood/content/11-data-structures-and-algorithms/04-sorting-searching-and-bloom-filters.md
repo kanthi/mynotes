@@ -154,3 +154,7 @@ fn sort_and_lower_bound_agree(seed: u64, mut random: std.Tape) {
     std.assert_eq(xs.get(pos), target);
 }
 ```
+
+## Further Practice
+
+Compare the Bloom filter with [an exact window of recent IDs](07-exact-duplicate-window.md). First learn how to [compare IDs across wraparound](06-wrapping-sequence-numbers.md).
