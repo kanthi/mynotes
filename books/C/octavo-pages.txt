@@ -27,7 +27,7 @@ content/05-arrays-strings/01-arrays.html	Arrays
 content/05-arrays-strings/02-strings.html	Strings
 content/05-arrays-strings/02b-bounded-string-copies.html	Bounded String Copies: strncpy, strlcpy, memccpy and strscpy Compared
 content/05-arrays-strings/03-advanced-arrays.html	Advanced Arrays
-content/05-arrays-strings/04-length-prefixed-strings.html	Length-Prefixed Strings: an sds-Style String Library in Under 60 Lines
+content/05-arrays-strings/04-length-prefixed-strings.html	Length-Prefixed Strings: an SDS-Style String Library
 content/05-arrays-strings/README.html	Module 5: Arrays and Strings
 content/06-pointers/01-pointer-fundamentals.html	Pointer Fundamentals
 content/06-pointers/02-pointers-arrays.html	Pointers and Arrays
