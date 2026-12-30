@@ -189,6 +189,8 @@ content/12-socket-programming/14-production-patterns-proxies-and-load-balancers.
 content/12-socket-programming/15-testing-network-code.html	Chapter 15: Testing Network Code
 content/12-socket-programming/16-debugging-and-diagnosing-network-problems.html	Chapter 16: Debugging and Diagnosing Network Problems
 content/12-socket-programming/17-conclusion-art-of-reliable-network-programming.html	Conclusion: The Art of Reliable Network Programming
+content/12-socket-programming/18-udp-payload-limits.html	Detect Oversized UDP Messages in Go
+content/12-socket-programming/19-udp-queue-ownership.html	Hand UDP Packets to Workers Without Reusing Their Bytes
 content/13-network-systems/130-network-systems-index.html	Network Systems Overview
 content/13-network-systems/131-tcp-services-deep-dive.html	TCP Services Deep Dive
 content/13-network-systems/132-http-client-server-resilience.html	HTTP Client and Server Resilience

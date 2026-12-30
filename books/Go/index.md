@@ -174,7 +174,7 @@ Several domains span multiple parts by level of abstraction—start with the fou
 ## 12. Socket Programming & Protocols
 - **Networking Fundamentals:** Transport layers, sockets, and Go's `net` package architecture.
 - **TCP Programming:** Reliable TCP servers and clients, buffer tuning, and flow control.
-- **UDP Programming:** Connectionless protocols, multicasting, and datagram services.
+- **UDP Programming:** Connectionless protocols, multicasting, [payload limits](content/12-socket-programming/18-udp-payload-limits.md) and [bounded worker queues](content/12-socket-programming/19-udp-queue-ownership.md).
 - **Local IPC:** High-performance Unix Domain Sockets.
 - **Network Concurrency & Deadlines:** Concurrency models per connection, read/write deadlines, and context cancellation.
 - **Protocol Engineering:** Designing text-based, binary, and custom framed protocols; serialization with Protobuf and JSON.

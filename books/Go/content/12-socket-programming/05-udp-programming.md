@@ -132,21 +132,13 @@ func main() {
 
 ### 1. Truncation and Buffer Sizing
 
-In UDP, **each `ReadFrom` call consumes exactly one whole datagram**. If your buffer is smaller than the incoming datagram, the operating system kernel copies as many bytes as fit into your slice and **discards the remainder permanently** (on POSIX systems with `MSG_TRUNC`).
-
-Always ensure your receive buffer is large enough for the Maximum Transmission Unit (MTU), typically 1500 bytes for standard Ethernet:
-
-```go
-const MaxDatagramSize = 65535 // Maximum theoretical UDP payload size
-buf := make([]byte, 1500)     // Typical safe internet MTU
-```
+On ordinary Unix UDP sockets, a short receive buffer can discard the rest of a datagram. A read that fills the buffer might be an exact fit or a truncated prefix. Size the buffer for the protocol you accept. The [payload limit lab](18-udp-payload-limits.md) tests one extra byte of space and the [worker queue lab](19-udp-queue-ownership.md) shows when to copy the payload.
 
 ### 2. Fragmentation and Path MTU
 
-If a UDP datagram exceeds the link MTU (usually 1500 bytes on the Internet), the IP layer fragments it into multiple IP packets. If **any single fragment is dropped**, the entire UDP datagram is discarded by the receiver's kernel!
+A path MTU of 1,500 bytes leaves 1,472 bytes for UDP payload over IPv4 with a 20-byte IP header, or 1,452 over IPv6 with only its base header. Both calculations subtract eight bytes for UDP. Tunnels, additional headers and smaller links change the result.
 
-> [!TIP]
-> Keep UDP payloads under **1472 bytes** for IPv4 ($1500 - 20\text{ (IPv4 header)} - 8\text{ (UDP header)}$) or **1452 bytes** for IPv6 to avoid IP fragmentation entirely.
+An oversized packet can be dropped or the send can fail. IPv4 permits fragmentation when allowed by the sender. IPv6 routers do not fragment packets. If fragments are used, all required pieces must arrive for reassembly. Consult the [UDP message size guidelines](https://www.rfc-editor.org/rfc/rfc8085.html#section-3.2) when choosing a send size.
 
 ---
 
@@ -254,7 +246,7 @@ defer conn.Close()
 
 - **UDP is connectionless and datagram-oriented**, preserving message boundaries with minimal header overhead.
 - Servers use **`net.PacketConn`** and **`ReadFrom` / `WriteTo`** rather than the accept loops of TCP.
-- Payloads larger than the MTU lead to **IP fragmentation**; keep UDP packet payloads below **1472 bytes**.
+- Choose a send size that accounts for path MTU and headers. Enforce the receive limit separately.
 - A receive buffer smaller than the datagram causes **silent truncation** of data.
 - Applications requiring both low latency and reliability can build sequence numbers and ACK timeouts over UDP.
 - In the next chapter, we will explore Unix Domain Sockets for ultra-fast local inter-process communication.

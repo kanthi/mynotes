@@ -49,6 +49,10 @@ By decoupling application logic from operating system thread management, Go allo
 
 ---
 
+## Follow-up Labs
+
+Test [UDP payload limits](18-udp-payload-limits.md), then [transfer datagrams to workers](19-udp-queue-ownership.md) without sharing the read buffer.
+
 ## What Comes Next
 
 With the foundations of socket programming mastered, you are prepared to explore cutting-edge developments in network systems engineering:

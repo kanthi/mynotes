@@ -243,6 +243,8 @@ book:
       - content/12-socket-programming/15-testing-network-code.md
       - content/12-socket-programming/16-debugging-and-diagnosing-network-problems.md
       - content/12-socket-programming/17-conclusion-art-of-reliable-network-programming.md
+      - content/12-socket-programming/18-udp-payload-limits.md
+      - content/12-socket-programming/19-udp-queue-ownership.md
     - part: Resilient Network Systems
       contents:
       - content/13-network-systems/130-network-systems-index.md
