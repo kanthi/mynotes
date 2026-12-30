@@ -1,8 +1,6 @@
 # Architecture and the object model
 
-The visual-first article [Most Kubernetes Tutorials Fail](https://medium.com/@thetechfusionist/most-kubernetes-tutorials-fail-this-one-builds-real-understanding-with-visuals-b3dd649356be) uses diagrams to introduce the system-level model; the learning path in this chapter turns that model into hands-on object and debugging practice.
-
-The [zero-to-hero guide](https://medium.com/write-a-catalyst/%EF%B8%8F-understanding-kubernetes-k8s-from-zero-hero-e9298bad7bc5) offers another introduction to the resource model and control loop.
+A Deployment reports three available replicas. Its Service has no matching backends. Which object would you inspect first? Follow the controllers that keep Pods running, then check how the Service selects traffic destinations.
 
 ## Learn the control loop before the product catalog
 
@@ -19,6 +17,20 @@ Kubernetes is a control system for reconciling declared desired state with obser
 The API server authenticates and validates requests, then persists objects in etcd. The scheduler selects a node for unscheduled Pods. Controllers watch API objects and create or update related resources. Kubelets on worker nodes receive assigned Pods and ask the container runtime to run them.
 
 This separation explains many debugging symptoms. An accepted Deployment can exist while no Pod is ready; scheduling, image pulls, volume attachment, or application startup may still fail. Inspect status and events at each layer instead of assuming `kubectl apply` means the workload is running.
+
+## Separate ownership from selection
+
+A Deployment manages ReplicaSets, and a ReplicaSet manages Pods. A Service with a selector can route to Pods from different controllers. Changing a Service selector can therefore change traffic without triggering a rollout. The [ownership guide](https://kubernetes.io/docs/concepts/overview/working-with-objects/owners-dependents/) and [Service reference](https://kubernetes.io/docs/concepts/services-networking/service/) describe these relationships. The [visual introduction](https://medium.com/@thetechfusionist/most-kubernetes-tutorials-fail-this-one-builds-real-understanding-with-visuals-b3dd649356be) provides a complementary overview.
+
+For a read-only exercise, use a namespace containing a Service called `web`, or substitute an existing name. Keep all observations in the same context and namespace.
+
+```bash
+kubectl get deployment,replicaset,pod --show-labels
+kubectl get service web -o jsonpath='{.spec.selector}{"\n"}'
+kubectl get endpointslice -l kubernetes.io/service-name=web -o yaml
+```
+
+Suppose the selector requires `app=web,tier=frontend`, but the Pods carry `app=web,tier=ui`. Both entries must match. Adding replicas with the same labels leaves the mismatch in place. If the labels match, compare the endpoint addresses with Pod IPs and inspect the readiness conditions. A listed endpoint can still be unready. If a Service has no selector, first establish who manages its EndpointSlices.
 
 ## Desired state and reconciliation
 

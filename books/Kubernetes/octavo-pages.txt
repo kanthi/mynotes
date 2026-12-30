@@ -8,6 +8,7 @@ content/01-fundamentals/02-workloads-and-rollouts.html	Workloads and rollout beh
 content/02-cluster-operations/00-index.html	Cluster operations
 content/02-cluster-operations/01-cluster-bootstrap.html	Choosing and bootstrapping a cluster
 content/02-cluster-operations/02-kubectl-debugging.html	A kubectl troubleshooting workflow
+content/02-cluster-operations/03-kubernetes-v1-38-upgrade-checklist.html	Kubernetes v1.38: what graduated, what was removed, and what to check before upgrading
 content/03-networking-and-storage/00-index.html	Networking and storage
 content/03-networking-and-storage/01-services-dns-and-cni.html	Services, DNS, and the CNI
 content/03-networking-and-storage/02-ingress-and-gateway.html	Ingress and Gateway API
