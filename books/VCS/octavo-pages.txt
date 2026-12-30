@@ -20,6 +20,7 @@ content/01-git-foundations/02-install-and-config/04-ssh-vs-https.html	SSH vs HTT
 content/01-git-foundations/02-install-and-config/05-editor-pager-difftool.html	Editor, Pager, and Difftool
 content/01-git-foundations/02-install-and-config/06-aliases.html	Git aliases: short commands that stay in Git
 content/01-git-foundations/02-install-and-config/07-updating-git.html	Updating Git on Linux
+content/01-git-foundations/02-install-and-config/08-recommended-git-config.html	Recommended Modern ~/.gitconfig Baseline
 content/01-git-foundations/03-first-repository/00-theory.html	Theory
 content/01-git-foundations/03-first-repository/01-initializing.html	Initializing a Repository
 content/01-git-foundations/03-first-repository/02-add-commit-cycle.html	The Add/Commit Cycle
@@ -81,6 +82,7 @@ content/02-everyday-workflows/03-branching-and-merging/11-rerere.html	rerere: re
 content/02-everyday-workflows/03-branching-and-merging/12-git-2-56-daily-work.html	Git 2.56 for Daily Work
 content/02-everyday-workflows/03-branching-and-merging/13-git-add-resolved.html	git add --resolved for Conflict Markers
 content/02-everyday-workflows/03-branching-and-merging/14-custom-merge-drivers.html	Custom Merge Drivers: union, a Structural JSON Driver, and mergiraf
+content/02-everyday-workflows/03-branching-and-merging/15-zdiff3-conflict-markers.html	Reading diff3 and zdiff3 Conflict Markers
 content/02-everyday-workflows/04-rebasing/00-theory.html	Theory
 content/02-everyday-workflows/04-rebasing/01-why-rebase.html	Why Rebase
 content/02-everyday-workflows/04-rebasing/02-interactive-rebase.html	Interactive Rebase
@@ -156,6 +158,7 @@ content/03-power-skills/01-internals/04-internals-for-servers.html	Internals Tha
 content/03-power-skills/01-internals/05-hands-on-cat-file.html	Hands-On: git cat-file
 content/03-power-skills/01-internals/06-reftable-ref-backend.html	The reftable ref backend: measuring it against files, and migrating before Git 3.0
 content/03-power-skills/01-internals/07-git-replace-and-grafts.html	git replace: Swapping Objects and Grafting History Without Rewriting
+content/03-power-skills/01-internals/08-git-bundle-and-offline-transport.html	Offline Transport and Air-Gapped Repos with git bundle
 content/03-power-skills/02-reflog/00-theory.html	Theory
 content/03-power-skills/02-reflog/01-how-reflog-works.html	How the Reflog Works
 content/03-power-skills/02-reflog/02-recover-deleted-branches.html	Recover Deleted Branches
@@ -173,6 +176,8 @@ content/03-power-skills/04-performance-and-scale/03-performance-tuning.html	Perf
 content/03-power-skills/04-performance-and-scale/04-git-maintenance.html	git maintenance
 content/03-power-skills/04-performance-and-scale/05-agent-scale-git-infrastructure.html	Git infrastructure for agent-scale development
 content/03-power-skills/04-performance-and-scale/05-git-under-agentic-load.html	Git under agentic load: packing, refs, and worktree isolation
+content/03-power-skills/04-performance-and-scale/06-git-archive-and-export-workflows.html	Clean Source Releases with git archive and git format-patch / git am
+content/03-power-skills/04-performance-and-scale/07-git-2-98-incremental-connectivity-checks-and-the-road-to-3-0.html	Git 2.98: Incremental Connectivity Checks and the Road to 3.0
 content/03-power-skills/05-git-security/00-theory.html	Theory
 content/03-power-skills/05-git-security/01-signed-commits-and-tags.html	Signed Commits and Tags
 content/03-power-skills/05-git-security/02-secrets-in-history.html	Secrets in History

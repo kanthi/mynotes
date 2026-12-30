@@ -21,11 +21,12 @@ Git manages local state across three distinct trees: the **Working Tree** on dis
 Understanding which two trees each command compares prevents accidental data loss:
 
 ```bash
-mkdir -p /tmp/three-trees && cd /tmp/three-trees
+demo=$(mktemp -d) || exit 1
+cd "$demo" || exit 1
 git init -b main
 echo "line 1" > file.txt
 git add file.txt
-git commit -m "initial"
+git -c user.name=Demo -c user.email=demo@example.invalid commit -m "Record the first line"
 
 # Modify Working Tree
 echo "line 2" >> file.txt
@@ -44,23 +45,38 @@ git diff --staged
 git diff HEAD
 ```
 
-Inspecting the Index directly reveals that it stores **blob object IDs**, file modes, and filesystem stat metadata—not diffs:
+## Predict the next commit
+
+The second line is staged and the third exists only in the working file. Inspect the three complete versions before reading another diff.
 
 ```bash
-git ls-files --stage
+git show HEAD:file.txt
+git show :file.txt
+cat file.txt
+git status --short
 ```
 
-```text
-100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 0       file.txt
+| Command | Final line | What the result describes |
+| --- | --- | --- |
+| `git show HEAD:file.txt` | `line 1` | Current commit |
+| `git show :file.txt` | `line 2` | Staged content for an ordinary commit |
+| `cat file.txt` | `line 3` | Current working file |
+
+The short status is `MM file.txt`. The first M records the difference between HEAD and the index. The second records the difference between the index and disk. An ordinary commit at this point would leave the third line unstaged.
+
+```bash
+git ls-files --stage file.txt
+git rev-parse :file.txt
+git hash-object file.txt
 ```
 
-When you run `git add file.txt`, Git hashes the file into `.git/objects/` as a blob immediately and records that blob's hash in `.git/index`. When you run `git commit`, Git builds tree objects from `.git/index` and writes a commit object—which is why `git commit` is instantaneous even in large repositories.
+The object ID in the first command matches the second. The third computes the ID for the file with the extra line and differs in this lab. This comparison works without assuming a particular object ID or repository hash format. A normal `git add` records a blob for the staged content, so the subsequent edit does not change that staged version.
 
 ### State Transitions
 
 | Command | Direction of Change | Risk to Unsaved Work |
 | :--- | :--- | :--- |
-| `git add <path>` | Working Tree $\rightarrow$ Index | Safe (creates blob in object store) |
+| `git add <path>` | Working Tree $\rightarrow$ Index | Includes the current file, replacing any partial staging for that path |
 | `git commit` | Index $\rightarrow$ `HEAD` (new commit) | Safe |
 | `git restore --staged <path>` | `HEAD` $\rightarrow$ Index | Safe (leaves Working Tree intact) |
 | `git restore <path>` | Index $\rightarrow$ Working Tree | **Destructive** (overwrites unstaged edits) |
