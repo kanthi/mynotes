@@ -4,20 +4,15 @@ title: Reproducibility (honest view)
 
 # Reproducibility (honest view)
 
-Nix guarantees **build isolation** through input-addressed store paths and sandboxing, not automatic bit-for-bit reproducibility. Running the same derivation twice in a sandboxed Nix store prevents undeclared dependencies from leaking in, yet two builds of the same `.drv` can still emit different bytes if the compiler embeds timestamps, random seeds, unsorted filesystem listings, or host CPU instructions.
+Two builders can agree on the expected output path and still produce different bytes. To diagnose that situation, separate the derivation that describes the build from the files the builder actually wrote.
 
 ## Input-addressed vs bit-for-bit reproducibility
 
-Every standard Nix derivation is **input-addressed**: its output path `/nix/store/<hash>-<name>` is computed from the cryptographic hash of the `.drv` file (inputs, build script, environment variables, system), *before* the build runs.
+For an input-addressed output, Nix can determine its store path before running the builder. The path depends on the derivation and its inputs. A compiler that embeds the current time can produce different results under that same description.
 
-Inside the Linux sandbox (`sandbox = true`), Nix enforces strict isolation:
+On Linux, a [Nix sandbox](https://nix.dev/manual/nix/stable/command-ref/conf-file.html#conf-sandbox) restricts filesystem access to the build environment, input store paths and configured exceptions. Dependencies include transitive inputs as well as packages named directly in the recipe. Fixed-output builds can use the network. Check the builder configuration and build hooks before assuming a particular timezone, home directory or `SOURCE_DATE_EPOCH`.
 
-- Network access is disabled (except for Fixed-Output Derivations).
-- Only explicitly declared `buildInputs` and `nativeBuildInputs` are bind-mounted into `/nix/store`.
-- `HOME` is set to `/homeless-shelter`, `TZ` is `UTC`, and `SOURCE_DATE_EPOCH` defaults to `315532800` (`1980-01-01T00:00:00Z`).
-- `UID` and `GID` are mapped inside a user namespace.
-
-However, the Linux kernel, CPU instruction set, and wall-clock/filesystem state inside the build directory remain visible to the build process. If a build tool records `uname -r`, `/proc/cpuinfo`, or `readdir()` order, the output bytes will differ between two runs even though the `/nix/store/<hash>` path is identical.
+Consider two machines that both download the same cached package. Matching bytes establish that they obtained the same artifact. An independent build requires at least one machine to execute the builder again. For that comparison keep the source revision, target system and derivation fixed.
 
 ## Detecting non-determinism
 
@@ -29,13 +24,14 @@ nix build nixpkgs#hello
 nix build --rebuild --keep-failed nixpkgs#hello
 ```
 
-If the second build differs from the existing store path, Nix aborts with an error and leaves the differing output in `/nix/store/<hash>-hello.check` (when `--keep-failed` is passed). Inspect the exact binary or archive differences with `diffoscope`:
+If Nix reports a difference, record the original path and the retained output path printed by the builder. Use the actual paths from that run. For a local build with the original `result` link still in place, set `REBUILT` to the retained path before running this comparison.
 
 ```bash
-nix run nixpkgs#diffoscope -- \
-  /nix/store/<hash>-hello \
-  /nix/store/<hash>-hello.check
+original=$(readlink -f result)
+nix run nixpkgs#diffoscope -- "$original" "${REBUILT:?set REBUILT to the retained output path}"
 ```
+
+A changed manual page and identical binaries suggest a documentation generator or timestamp. A change confined to debug sections suggests embedded build paths. Rebuild after changing one suspected input and record whether the difference moves.
 
 > [!TIP]
 > The upstream NixOS reproducibility tracker (`reproducible.nixos.org` / `r13y.com`) continuously rebuilds NixOS minimal ISO closures to measure bit-for-bit reproducibility across releases. When packaging critical infrastructure software, add `--rebuild` checks to your CI pipeline on a dedicated verification job.
