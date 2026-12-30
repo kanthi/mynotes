@@ -114,3 +114,36 @@ diffoscope --html diff-report.html out-a/zlib-1.3.1.tar.zst out-b/zlib-1.3.1.tar
 | Differing gzip header bytes 4–7 | Missing `gzip -n` | Set `GZIP=-n` or patch `Makefile` |
 | Differing file order in `.tar.zst` | Unsorted `readdir()` | Add `tar --sort=name` |
 | Differing `.pyc` header bytes 8–12 | Python timestamp mismatch | Export `SOURCE_DATE_EPOCH` before `python3 -m compileall` |
+
+## Isolate an archive difference without a full rebuild
+
+Try this in a disposable directory with GNU tar or bsdtar. It produces two archives of the same bytes from two directories. Only the modification times of the input files differ. The member name stays `config` because each command changes directory before collecting it.
+
+```bash
+set -eu
+work=$(mktemp -d)
+cd "$work"
+mkdir first second
+for dir in first second; do
+    printf '%s\n' 'mode=release' > "$dir/config"
+done
+touch -t 202401010000 first/config
+touch -t 202402010000 second/config
+cmp first/config second/config
+
+for dir in first second; do
+    tar --format=ustar -cf "$dir.tar" -C "$dir" config
+    touch -t 202401010000 "$dir/config"
+    tar --format=ustar -cf "$dir.fixed.tar" -C "$dir" config
+done
+if cmp -s first.tar second.tar; then
+    printf '%s\n' 'Unexpected match. Inspect the input timestamps.'
+    exit 1
+fi
+cmp first.fixed.tar second.fixed.tar
+printf 'Compared archives in %s\n' "$work"
+```
+
+The payload comparison succeeds immediately. The first archive pair differs because tar stores a modification time alongside the data. The normalized pair should match. To challenge that explanation, make one input executable and recreate only its normalized archive. The mode is part of the header too. A timestamp policy cannot resolve a permissions difference.
+
+Use the same reasoning for a distribution build. First identify whether the mismatch is in the archive metadata or an extracted member. Then change one build input and repeat the comparison. Keep the test archives until you have explained the difference.
