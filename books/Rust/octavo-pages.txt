@@ -155,6 +155,7 @@ content/18-testing-and-deployment/05-building-and-deploying-rust-applications.ht
 content/18-testing-and-deployment/05b-msrv-rust-version-and-the-msrv-aware-resolver.html	MSRV in practice: rust-version and the MSRV-aware resolver
 content/18-testing-and-deployment/05c-build-scripts-supply-chain.html	build.rs Runs As You: Build Scripts and the Supply Chain
 content/18-testing-and-deployment/05d-cargo-min-publish-age.html	Cargo min-publish-age: dependency cooldowns against fresh crates.io publishes
+content/18-testing-and-deployment/05e-rust-1-101-per-function-optimization-trim-paths-syncview.html	Rust 1.101: Per-Function Optimization, trim-paths and SyncView
 content/18-testing-and-deployment/06-summary.html	Summary
 content/19-rust-ecosystem/01-serde-serialization-and-deserialization.html	Serde Serialization and Deserialization
 content/19-rust-ecosystem/02-clap-command-line-argument-parsing.html	clap: Command-Line Argument Parsing

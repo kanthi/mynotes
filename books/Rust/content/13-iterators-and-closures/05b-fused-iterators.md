@@ -29,7 +29,7 @@ struct OnceThenWeird {
 impl Iterator for OnceThenWeird {
     type Item = i32;
     fn next(&mut self) -> Option<i32> {
-        self.state += 1;
+        self.state = self.state.saturating_add(1);
         match self.state {
             1 => Some(10),
             2 => None,
@@ -57,23 +57,29 @@ fn main() {
 ```
 
 ```text
-first pass: [1, 2, 3]
-second pass: []
+raw: Some(10) None Some(99) None
+fused: Some(10) None None None
 ```
 
-## Trap
+## Where the adapter takes effect
 
-**Implementing `FusedIterator` for a type that can revive.** The marker is a contract; lying breaks `Flatten` / other adapters that skip re-polling exhausted inners incorrectly if the contract fails. Prefer `.fuse()` at the boundary over claiming the trait yourself unless proven.
+The raw iterator reaches state 3 on its third call. The fused iterator has already observed `None` at state 2, so the caller never sees 99. A normal `for` loop ends at the first `None` in either case. Direct calls to `next` expose the difference.
 
-## Boring rule
+There is a timing subtlety. An adapter cannot observe an earlier call made before you wrapped the iterator. Insert this inside `main` and predict the first value after wrapping.
 
-If you hand an iterator to combinators after a possible early `None`, call `.fuse()`. Implement `FusedIterator` only when your `next` is proven fused.
+```rust
+let mut late = OnceThenWeird { state: 0 };
+assert_eq!(late.next(), Some(10));
+assert_eq!(late.next(), None);
+let mut wrapped = late.fuse();
+assert_eq!(wrapped.next(), Some(99));
+assert_eq!(wrapped.next(), None);
+assert_eq!(wrapped.next(), None);
+```
 
-## Try this
+## When to use the marker trait
 
-1. Read the `Fuse` source — it stores a flag after first `None`.
-2. Check which std iterators already implement `FusedIterator`.
-3. Break `Flatten` intentionally with a zombie iterator (in a toy) to feel why fusion matters.
+Wrap the iterator before the first poll if your consumer requires permanent exhaustion. Implement `FusedIterator` only when the iterator already guarantees that behavior. A library can rely on the marker and skip extra checks. The saturating increment in this example keeps repeated calls from overflowing the demonstration counter.
 
 ## Sources
 
