@@ -6,7 +6,7 @@ Set theory provides the fundamental language for describing collections of objec
 
 A set is simply a collection of distinct objects, called elements or members. Set theory gives us precise tools for working with these collections and understanding their properties and relationships.
 
-```
+```text
 Set Theory Foundations
 ═════════════════════
 
@@ -36,7 +36,7 @@ Applications:
 
 ### Set Notation and Membership
 
-```
+```text
 Set Notation
 ═══════════
 
@@ -82,7 +82,7 @@ Special Sets:
 
 ### Set Equality and Subsets
 
-```
+```text
 Set Relationships
 ════════════════
 
@@ -128,7 +128,7 @@ Properties:
 
 ### Basic Set Operations
 
-```
+```text
 Fundamental Set Operations
 ═════════════════════════
 
@@ -181,7 +181,7 @@ Examples:
 
 ### Properties of Set Operations
 
-```
+```text
 Set Operation Properties
 ══════════════════════
 
@@ -233,7 +233,7 @@ Using distributive law:
 
 ### Venn Diagrams
 
-```
+```text
 Visual Representation of Sets
 ════════════════════════════
 
@@ -292,7 +292,7 @@ Solution using Venn diagram:
 
 ### Cartesian Products
 
-```
+```text
 Cartesian Product Definition
 ══════════════════════════
 
@@ -334,7 +334,7 @@ Applications:
 
 ### Binary Relations
 
-```
+```text
 Relations Between Sets
 ═════════════════════
 
@@ -384,7 +384,7 @@ S ∘ R = {(1, x), (3, y)}
 
 ### Properties of Relations
 
-```
+```text
 Relation Properties
 ══════════════════
 
@@ -454,7 +454,7 @@ Property Combinations:
 
 ### Equivalence Relations
 
-```
+```text
 Equivalence Relations
 ════════════════════
 
@@ -498,7 +498,7 @@ Example:
 
 ### Partitions
 
-```
+```text
 Partitions of Sets
 ═════════════════
 
@@ -549,7 +549,7 @@ Alice ~ Carol, Bob ~ Eve, etc.
 
 ### Functions Defined as Relations
 
-```
+```text
 Functions as Special Relations
 ════════════════════════════
 
@@ -613,7 +613,7 @@ f⁻¹(b) = a iff f(a) = b
 
 ### Database Relations
 
-```
+```text
 Relational Database Model
 ════════════════════════
 
@@ -660,52 +660,31 @@ Use: Students(ID, Name), Courses(CourseID, CourseName), Enrollments(ID, CourseID
 
 ### Data Structures and Algorithms
 
-```
-Sets in Programming
-══════════════════
+A hash set supports average constant-time membership under ordinary hashing assumptions. A balanced search tree trades logarithmic lookup for ordered traversal. For a small fixed universe, a bit set can represent membership with one bit per possible element.
 
-Set Data Structures:
-• Hash sets: O(1) average insertion, deletion, lookup
-• Tree sets: O(log n) operations, maintain order
-• Bit sets: efficient for small universes
-
-Set Operations in Code:
 ```python
-# Python set operations
 A = {1, 2, 3, 4}
 B = {3, 4, 5, 6}
-
-union = A | B          # {1, 2, 3, 4, 5, 6}
-intersection = A & B   # {3, 4}
-difference = A - B     # {1, 2}
-symmetric_diff = A ^ B # {1, 2, 5, 6}
+assert A | B == {1, 2, 3, 4, 5, 6}
+assert A & B == {3, 4}
+assert A - B == {1, 2}
+assert A ^ B == {1, 2, 5, 6}
+assert A ^ B == (A | B) - (A & B)
 ```
 
-Applications:
-• Removing duplicates from data
-• Membership testing
-• Set-based algorithms (graph algorithms)
-• Database query optimization
-• Caching and memoization
+### When does reachability partition a graph?
 
-Graph Theory:
-Graphs as relations on vertex sets
-• Adjacency relation: R ⊆ V × V
-• Path relation: transitive closure of adjacency
-• Equivalence classes: connected components
+Take three vertices with directed edges from 1 to 2 and from 2 to 3. Allow paths of length zero. Reachability is reflexive and transitive, but 1 reaches 3 while 3 cannot reach 1. Reachability alone therefore fails the symmetry test.
 
-Algorithm Design:
-• Union-Find data structure (disjoint sets)
-• Set cover and hitting set problems
-• Bloom filters (probabilistic set membership)
-• Set intersection algorithms
-```
+Require a path in **both** directions. Reversing the pair preserves this condition. Concatenating paths in each direction proves transitivity. The equivalence classes are the strongly connected components, initially three singletons. Adding an edge from 3 to 1 merges them into one class.
+
+For an undirected graph every path can be traversed in reverse, so ordinary reachability already gives the connected components. A disjoint-set structure can track their mergers as edges arrive. It would incorrectly merge all three vertices in the original directed example if it ignored edge direction.
 
 ## Summary and Key Concepts
 
 Sets and relations provide the fundamental language for describing mathematical structures and relationships, forming the foundation for advanced mathematics and computer science.
 
-```
+```text
 Chapter Summary
 ══════════════
 
