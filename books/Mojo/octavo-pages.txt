@@ -7,6 +7,7 @@ content/01-foundations/01-getting-started.html	Chapter 1: Getting Started with M
 content/01-foundations/02-language-fundamentals.html	Chapter 2: Language Fundamentals
 content/01-foundations/03-functions-and-modules.html	Chapter 3: Functions and Modules
 content/01-foundations/04-structs-and-traits.html	Chapter 4: Types, Structs and Traits
+content/01-foundations/04b-enums-unions-and-pattern-matching.html	Chapter 4b: Enums, Unions, and Pattern Matching (Mojo 1.3)
 content/02-memory-and-generics/05-ownership-and-borrowing.html	Chapter 5: Ownership, Borrowing and Memory Safety
 content/02-memory-and-generics/06-pointers-and-unsafe.html	Chapter 6: Pointers, Unsafe Code and Low-Level Control
 content/02-memory-and-generics/07-generics-and-metaprogramming.html	Chapter 7: Generics, Metaprogramming and Compile-Time Code

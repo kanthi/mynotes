@@ -72,7 +72,17 @@ fn parallel_scale(data: UnsafePointer[Float32], n: Int, factor: Float32):
     parallelize[worker](workers)
 ```
 
-Each worker operates on a disjoint slice `[start, end)`—avoiding locks, mutexes, and false sharing across CPU cache lines.
+Each worker writes a disjoint interval `[start, end)`. Two workers can still write different elements of the same cache line. This is called **false sharing**.
+
+### Trace a boundary by hand
+
+Take 34 Float32 elements, two workers and a buffer aligned to a 64-byte cache line. The chunk size is 17. Worker zero writes indices 0 through 16. Worker one writes 17 through 33. Indices 16 and 17 occupy bytes 64 and 68 at their starts, so both writes touch the second line. No index belongs to both workers.
+
+Try a split at 16 instead. The ranges now contain 16 and 18 elements. The boundary is aligned, but the second worker has more work. Time both versions over repeated passes on a larger array before drawing a performance conclusion. A single shared boundary may be insignificant compared with the cost of launching workers.
+
+### Check the tail before timing
+
+For a vector width of eight, test lengths 0, 1, 7, 8, 9 and 17. Initialize element `i` to `i + 1`, multiply by two and compare every output with `2 * (i + 1)`. Missing a tail leaves an original value. Processing a boundary twice produces four times the original. Repeat with more workers than elements to exercise the empty-range guard.
 
 ## Performance Profiling on the CPU
 
