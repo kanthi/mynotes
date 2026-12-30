@@ -10,12 +10,12 @@ This part covers how to find answers **on the system itself** (and in concise of
 
 | Command | Role |
 |---------|------|
-| `man` | man displays the system manual. |
-| help (shell builtin) | help shows documentation for shell builtins — commands implemented inside the shell itself (cd, export, read, [[,… |
-| `info` | info reads documentation in Info (Texinfo) format. |
-| `apropos` | apropos searches man page names and short descriptions for keywords. |
-| `whatis` | whatis prints single-line descriptions from the man-db whatis index. |
-| `tldr` | tldr displays concise, example-first cheat sheets for common CLI commands. |
+| [`man`](01-man.md) | man displays the system manual. |
+| [help (shell builtin)](02-help.md) | help shows documentation for shell builtins — commands implemented inside the shell itself (cd, export, read, [[,… |
+| [`info`](03-info.md) | info reads documentation in Info (Texinfo) format. |
+| [`apropos`](04-apropos.md) | apropos searches man page names and short descriptions for keywords. |
+| [`whatis`](05-whatis.md) | whatis prints single-line descriptions from the man-db whatis index. |
+| [`tldr`](06-tldr.md) | tldr displays concise, example-first cheat sheets for common CLI commands. |
 
 ## Which doc tool should I use?
 

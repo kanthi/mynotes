@@ -10,16 +10,16 @@ Install and maintain software across Linux distributions and runtimes: Debian/Ub
 
 | Command | Role |
 |---------|------|
-| `apt` | apt is the friendly package manager front-end on Debian and Ubuntu. |
-| `dpkg` | The dpkg (Debian Package) command is a low-level package manager for Debian-based systems. |
-| `dnf` | dnf (Dandified YUM) is the primary high-level package manager on Fedora, RHEL 8+, CentOS Stream, Rocky, AlmaLinux,… |
-| `rpm` | The rpm (RPM Package Manager) command is a low-level package manager for RPM-based Linux distributions. |
-| `yum` | yum (Yellowdog Updater Modified) is the classic RPM package manager front-end for older RHEL/CentOS/Scientific Linux… |
-| `snap` | snap installs sandboxed Snap packages from the Snap Store. |
-| `pacman` | pacman is the binary package manager for Arch Linux and its derivatives. |
-| `apk` | apk (Alpine Package Keeper) is the fast, minimal package manager for Alpine Linux and containers. |
-| `zypper` | zypper is the command-line package manager for openSUSE and SUSE Linux Enterprise. |
-| `flatpak` | flatpak installs and sandboxes Linux desktop applications across distributions (typically from Flathub). |
+| [`apt`](01-apt.md) | apt is the friendly package manager front-end on Debian and Ubuntu. |
+| [`dpkg`](02-dpkg.md) | The dpkg (Debian Package) command is a low-level package manager for Debian-based systems. |
+| [`dnf`](03-dnf.md) | dnf (Dandified YUM) is the primary high-level package manager on Fedora, RHEL 8+, CentOS Stream, Rocky, AlmaLinux,… |
+| [`rpm`](04-rpm.md) | The rpm (RPM Package Manager) command is a low-level package manager for RPM-based Linux distributions. |
+| [`yum`](05-yum.md) | yum (Yellowdog Updater Modified) is the classic RPM package manager front-end for older RHEL/CentOS/Scientific Linux… |
+| [`snap`](06-snap.md) | snap installs sandboxed Snap packages from the Snap Store. |
+| [`pacman`](07-pacman.md) | pacman is the binary package manager for Arch Linux and its derivatives. |
+| [`apk`](08-apk.md) | apk (Alpine Package Keeper) is the fast, minimal package manager for Alpine Linux and containers. |
+| [`zypper`](09-zypper.md) | zypper is the command-line package manager for openSUSE and SUSE Linux Enterprise. |
+| [`flatpak`](10-flatpak.md) | flatpak installs and sandboxes Linux desktop applications across distributions (typically from Flathub). |
 
 ## Quick Distro Cheat Sheet
 

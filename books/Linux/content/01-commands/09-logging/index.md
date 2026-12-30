@@ -10,11 +10,11 @@ Write, inspect, rotate, and audit Linux logs: kernel ring buffer (`dmesg`), sysl
 
 | Command | Role |
 |---------|------|
-| `dmesg` | dmesg prints the kernel ring buffer: hardware detection, driver messages, OOM kills, I/O errors, and other kernel events. |
-| `logger` | logger writes messages to the system log from the shell or scripts. |
-| `logrotate` | logrotate rotates, compresses, and retires log files so they do not fill disks. |
-| `lnav` | lnav is an interactive terminal log viewer that merges multiple logs chronologically, reads `.gz` archives, and supports SQL queries. |
-| `auditctl` / `ausearch` | auditctl configures kernel audit rules (`auditd`), and ausearch queries `/var/log/audit/audit.log` for file changes and syscalls. |
+| [`dmesg`](01-dmesg.md) | dmesg prints the kernel ring buffer: hardware detection, driver messages, OOM kills, I/O errors, and other kernel events. |
+| [`logger`](02-logger.md) | logger writes messages to the system log from the shell or scripts. |
+| [`logrotate`](03-logrotate.md) | logrotate rotates, compresses, and retires log files so they do not fill disks. |
+| [`lnav`](04-lnav.md) | lnav is an interactive terminal log viewer that merges multiple logs chronologically, reads `.gz` archives, and supports SQL queries. |
+| [`auditctl` / `ausearch`](05-auditctl-ausearch.md) | auditctl configures kernel audit rules (`auditd`), and ausearch queries `/var/log/audit/audit.log` for file changes and syscalls. |
 
 ## Pipeline & Triage Recipes
 

@@ -10,13 +10,14 @@ Inventory and inspect physical devices: whole-system reports, PCI devices, DMI/S
 
 | Command | Role |
 |---------|------|
-| `lshw` | lshw (list hardware) probes the system and prints a hardware tree: CPU, memory, storage, network, firmware, and buses. |
-| `lspci` | lspci lists PCI and PCI Express devices: NICs, GPUs, storage controllers, USB controllers, bridges, and more. |
-| `dmidecode` | dmidecode dumps DMI/SMBIOS tables: manufacturer, product name, serial numbers, BIOS version, memory slot population,… |
-| `hdparm` | hdparm gets and sets ATA/SATA disk parameters: identify data, power management, read-ahead, write-cache, and… |
-| `sensors` | sensors reads motherboard/CPU/GPU thermal sensors, fan RPMs, and voltages via `lm-sensors`. |
-| `nvme` | nvme inspects NVMe SSD namespaces, firmware, wear (`smart-log`), and performs secure erasures. |
-| `hwclock` | hwclock reads and sets the motherboard's battery-backed Real-Time Clock (RTC). |
+| [`lshw`](01-lshw.md) | lshw (list hardware) probes the system and prints a hardware tree: CPU, memory, storage, network, firmware, and buses. |
+| [`lspci`](02-lspci.md) | lspci lists PCI and PCI Express devices: NICs, GPUs, storage controllers, USB controllers, bridges, and more. |
+| [`dmidecode`](03-dmidecode.md) | dmidecode dumps DMI/SMBIOS tables: manufacturer, product name, serial numbers, BIOS version, memory slot population,… |
+| [`hdparm`](04-hdparm.md) | hdparm gets and sets ATA/SATA disk parameters: identify data, power management, read-ahead, write-cache, and… |
+| [NUMA topology](05-reading-numa-topology.md) | Reading NUMA Topology without numactl |
+| [`sensors`](06-sensors.md) | sensors reads motherboard/CPU/GPU thermal sensors, fan RPMs, and voltages via `lm-sensors`. |
+| [`nvme`](07-nvme.md) | nvme inspects NVMe SSD namespaces, firmware, wear (`smart-log`), and performs secure erasures. |
+| [`hwclock`](08-hwclock.md) | hwclock reads and sets the motherboard's battery-backed Real-Time Clock (RTC). |
 
 ## Quick Triage Recipes
 

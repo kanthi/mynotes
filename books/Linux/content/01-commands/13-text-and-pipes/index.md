@@ -10,28 +10,28 @@ Filter, reshape, and measure text streams — the core of shell pipelines. Line 
 
 | Command | Role |
 |---------|------|
-| `grep` | grep searches input lines for a pattern. |
-| `sed` | sed (stream editor) transforms text line by line — substitute, delete, print, and simple inserts — without opening… |
-| `awk` | awk is a pattern–action language for column-oriented text. |
-| `cut` | The cut command extracts specific columns or fields from lines of text. |
-| `sort` | sort orders lines of text (or selected fields) and can merge pre-sorted files. |
-| `uniq` | uniq reports or filters adjacent duplicate lines. |
-| `tr` | The tr (translate) command translates or deletes characters from standard input. |
-| `head` | The head command displays the first lines of files or input streams. |
-| `tail` | The tail command displays the last lines of files or input streams. |
-| `wc` | The wc (word count) command counts lines, words, characters, and bytes in files or input streams. |
-| `tee` | tee reads stdin and writes it to both standard output and one or more files. |
-| `xargs` | xargs builds and executes command lines from standard input. |
-| `diff` | The diff command compares files line by line and displays the differences. |
-| `comm` | comm compares two sorted files line by line and outputs three columns: lines only in file1, only in file2, and… |
-| `paste` | paste merges lines of files side by side, writing corresponding lines separated by tabs (or another delimiter). |
-| `column` | column formats text into aligned columns or a table. |
-| `jq` | jq is a command-line JSON processor. |
-| `pv` | pv (Pipe Viewer) shows a progress bar, throughput, and ETA for data moving through a pipeline. |
-| `yq` | yq is a command-line processor for YAML, TOML, XML, and JSON configuration files. |
-| `numfmt` | numfmt converts numbers to and from human-readable units (`Ki`, `Mi`, `Gi`) inside pipelines. |
-| `shuf` | shuf generates random permutations and samples N random lines or integers (`-n`, `-i`). |
-| `tac` / `rev` | tac prints files in reverse line order (newest-first); rev reverses characters per line. |
+| [`grep`](01-grep.md) | grep searches input lines for a pattern. |
+| [`sed`](02-sed.md) | sed (stream editor) transforms text line by line — substitute, delete, print, and simple inserts — without opening… |
+| [`awk`](03-awk.md) | awk is a pattern–action language for column-oriented text. |
+| [`cut`](04-cut.md) | The cut command extracts specific columns or fields from lines of text. |
+| [`sort`](05-sort.md) | sort orders lines of text (or selected fields) and can merge pre-sorted files. |
+| [`uniq`](06-uniq.md) | uniq reports or filters adjacent duplicate lines. |
+| [`tr`](07-tr.md) | The tr (translate) command translates or deletes characters from standard input. |
+| [`head`](08-head.md) | The head command displays the first lines of files or input streams. |
+| [`tail`](09-tail.md) | The tail command displays the last lines of files or input streams. |
+| [`wc`](10-wc.md) | The wc (word count) command counts lines, words, characters, and bytes in files or input streams. |
+| [`tee`](11-tee.md) | tee reads stdin and writes it to both standard output and one or more files. |
+| [`xargs`](12-xargs.md) | xargs builds and executes command lines from standard input. |
+| [`diff`](13-diff.md) | The diff command compares files line by line and displays the differences. |
+| [`comm`](14-comm.md) | comm compares two sorted files line by line and outputs three columns: lines only in file1, only in file2, and… |
+| [`paste`](15-paste.md) | paste merges lines of files side by side, writing corresponding lines separated by tabs (or another delimiter). |
+| [`column`](16-column.md) | column formats text into aligned columns or a table. |
+| [`jq`](17-jq.md) | jq is a command-line JSON processor. |
+| [`pv`](18-pv.md) | pv (Pipe Viewer) shows a progress bar, throughput, and ETA for data moving through a pipeline. |
+| [`yq`](19-yq.md) | yq is a command-line processor for YAML, TOML, XML, and JSON configuration files. |
+| [`numfmt`](20-numfmt.md) | numfmt converts numbers to and from human-readable units (`Ki`, `Mi`, `Gi`) inside pipelines. |
+| [`shuf`](21-shuf.md) | shuf generates random permutations and samples N random lines or integers (`-n`, `-i`). |
+| [`tac` / `rev`](22-tac-rev.md) | tac prints files in reverse line order (newest-first); rev reverses characters per line. |
 
 ## Which tool should I use?
 

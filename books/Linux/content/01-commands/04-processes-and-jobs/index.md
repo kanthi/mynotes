@@ -10,34 +10,38 @@ List, prioritize, signal, and background work. Covers classic job control in the
 
 | Command | Role |
 |---------|------|
-| `ps` | ps snapshots processes. |
-| `pstree` | pstree shows running processes as a tree, making parent/child relationships obvious — ideal for seeing what a… |
-| `top` | top is the classic interactive process monitor: CPU, memory, and a live-sorted process table. |
-| `htop` | htop is an interactive process viewer with a clearer UI than classic top: mouse support, tree view, easy… |
-| `procs` | procs is a modern replacement for ps written in Rust, with colorized output, tree views, keyword highlighting, and… |
-| `pgrep` | pgrep lists process IDs matching selection criteria (name, full command line, user, terminal, etc.). |
-| `pidof` | pidof prints the PIDs of running programs matched by name. |
-| `kill` | kill sends a signal to one or more processes by PID. |
-| `killall` | killall sends a signal to all processes matching a command name. |
-| `jobs` | jobs lists active jobs of the current shell: running background tasks, stopped jobs, and their job IDs. |
-| `fg` | fg resumes a job in the foreground, giving it the terminal again (stdin/stdout/signals). |
-| `bg` | bg resumes a stopped job in the background so it continues running without occupying the terminal. |
-| `nohup` | nohup runs a command immune to SIGHUP, so it keeps running after you log out of a terminal session. |
-| `timeout` | timeout runs a command and sends a signal if it still runs after a duration. |
-| `watch` | watch runs a command repeatedly, showing fullscreen output so you can see changes over time. |
-| `sleep` | sleep suspends execution for a specified time. |
-| `nice` | nice starts a command with a modified CPU niceness — a soft priority bias for the scheduler. |
-| `renice` | The renice command alters the scheduling priority of running processes. |
-| `ionice` | ionice sets or queries the I/O scheduling class and priority of a process (Linux CFQ/BFQ-oriented interface;… |
-| `taskset` | taskset reads and sets CPU affinity: which CPUs a process, or every one of its threads, may run on. |
-| `fuser` | fuser lists PIDs using a file, mount point, or network port. |
-| `ulimit` | ulimit is a shell builtin (bash/zsh/etc.) that shows or sets resource limits for the current shell and its child… |
-| `ipcs` | ipcs lists System V IPC objects: message queues, shared memory segments, and semaphore arrays. |
-| `ipcrm` | ipcrm removes System V IPC objects: shared memory segments, semaphore arrays, and message queues. |
-| `flock` | flock wraps a command or script section in a kernel file lock so two copies never run at once (cron overlap, deploy/backup mutual exclusion). |
-| `choom` | choom shows and sets a process's OOM-killer bias (`oom_score_adj`); the chapter explains how the kernel scores and picks an OOM victim, globally and per memory cgroup. |
-| `pidfd` | pidfds are file descriptors that name one process and survive PID reuse: signal, wait, poll for exit (even of non-children), copy fds and identify socket peers without racing a recycled PID. |
-| `signalfd` / `timerfd` / `eventfd` | Signals, timers and cross-thread wake-ups as file descriptors in one `epoll` loop: blocking first, read-to-clear, coalesced counts, and the blocked mask that leaks into children. |
+| [`ps`](01-ps.md) | ps snapshots processes. |
+| [`pstree`](02-pstree.md) | pstree shows running processes as a tree, making parent/child relationships obvious — ideal for seeing what a… |
+| [`top`](03-top.md) | top is the classic interactive process monitor: CPU, memory, and a live-sorted process table. |
+| [`htop`](04-htop.md) | htop is an interactive process viewer with a clearer UI than classic top: mouse support, tree view, easy… |
+| [`procs`](05-procs.md) | procs is a modern replacement for ps written in Rust, with colorized output, tree views, keyword highlighting, and… |
+| [`pgrep`](06-pgrep.md) | pgrep lists process IDs matching selection criteria (name, full command line, user, terminal, etc.). |
+| [`pidof`](07-pidof.md) | pidof prints the PIDs of running programs matched by name. |
+| [`kill`](08-kill.md) | kill sends a signal to one or more processes by PID. |
+| [`killall`](09-killall.md) | killall sends a signal to all processes matching a command name. |
+| [`jobs`](10-jobs.md) | jobs lists active jobs of the current shell: running background tasks, stopped jobs, and their job IDs. |
+| [`fg`](11-fg.md) | fg resumes a job in the foreground, giving it the terminal again (stdin/stdout/signals). |
+| [`bg`](12-bg.md) | bg resumes a stopped job in the background so it continues running without occupying the terminal. |
+| [`nohup`](13-nohup.md) | nohup runs a command immune to SIGHUP, so it keeps running after you log out of a terminal session. |
+| [`timeout`](14-timeout.md) | timeout runs a command and sends a signal if it still runs after a duration. |
+| [`watch`](15-watch.md) | watch runs a command repeatedly, showing fullscreen output so you can see changes over time. |
+| [`sleep`](16-sleep.md) | sleep suspends execution for a specified time. |
+| [`nice`](17-nice.md) | nice starts a command with a modified CPU niceness — a soft priority bias for the scheduler. |
+| [`renice`](18-renice.md) | The renice command alters the scheduling priority of running processes. |
+| [`ionice`](19-ionice.md) | ionice sets or queries the I/O scheduling class and priority of a process (Linux CFQ/BFQ-oriented interface;… |
+| [`fuser`](20-fuser.md) | fuser lists PIDs using a file, mount point, or network port. |
+| [`ulimit`](21-ulimit.md) | ulimit is a shell builtin (bash/zsh/etc.) that shows or sets resource limits for the current shell and its child… |
+| [`ipcs`](22-ipcs.md) | ipcs lists System V IPC objects: message queues, shared memory segments, and semaphore arrays. |
+| [`ipcrm`](23-ipcrm.md) | ipcrm removes System V IPC objects: shared memory segments, semaphore arrays, and message queues. |
+| [`flock`](24-flock.md) | flock wraps a command or script section in a kernel file lock so two copies never run at once (cron overlap, deploy/backup mutual exclusion). |
+| [`taskset`](25-taskset.md) | taskset reads and sets CPU affinity: which CPUs a process, or every one of its threads, may run on. |
+| [sched_ext](26-sched-ext-sub-schedulers.md) | sched_ext sub-schedulers: lending CPUs from a BPF root |
+| [`choom`](27-choom-oom-score.md) | choom shows and sets a process's OOM-killer bias (`oom_score_adj`); the chapter explains how the kernel scores and picks an OOM victim, globally and per memory cgroup. |
+| [`pidfd`](28-pidfd.md) | pidfds are file descriptors that name one process and survive PID reuse: signal, wait, poll for exit (even of non-children), copy fds and identify socket peers without racing a recycled PID. |
+| [strace filtering](29-strace-filtering.md) | Focused strace with -e trace Filters |
+| [`signalfd` / `timerfd` / `eventfd`](30-fd-event-loop.md) | Signals, timers and cross-thread wake-ups as file descriptors in one `epoll` loop: blocking first, read-to-clear, coalesced counts, and the blocked mask that leaks into children. |
+| [execve](31-how-programs-get-run.md) | How programs get run: execve, binfmt_elf, PT_INTERP and the auxiliary vector |
+| [clone flags](32-clone-flags-threads.md) | Threads Are Just clone() Flags: What CLONE_VM, FILES, FS and SIGHAND Share |
 
 ## Which tool should I use?
 

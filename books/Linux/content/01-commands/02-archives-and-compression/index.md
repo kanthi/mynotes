@@ -10,17 +10,17 @@ Pack, compress, and inspect archives for backup, distribution, and log history. 
 
 | Command | Role |
 |---------|------|
-| `tar` | tar packs multiple files into one archive (and extracts them). |
-| `gzip` | gzip compresses or decompresses files using the DEFLATE algorithm (.gz). |
-| `xz` | xz compresses and decompresses files in the XZ format (LZMA2), typically yielding better ratios than gzip/bzip2 at… |
-| `bzip2` | bzip2 compresses files with the Burrows–Wheeler algorithm (.bz2). |
-| `zstd` | zstd (Zstandard) is a modern compression tool offering an excellent speed vs ratio curve, levels from very fast to… |
-| `zip` | zip creates ZIP archives widely used for cross-platform interchange (Windows, macOS, Linux). |
-| `unzip` | unzip lists, tests, and extracts ZIP archives. |
-| `zcat` | zcat writes gzip-compressed files to stdout as if they were uncompressed (equivalent to gzip -dc). |
-| `zgrep` | zgrep runs grep over gzip-compressed files without manual decompression. |
-| `7z` | 7z creates and extracts high-ratio `.7z`, `.zip`, and `.iso` archives with optional AES-256 header encryption. |
-| `pigz` | pigz is a multi-core parallel implementation of gzip for fast `.gz` backups. |
+| [`tar`](01-tar.md) | tar packs multiple files into one archive (and extracts them). |
+| [`gzip`](02-gzip.md) | gzip compresses or decompresses files using the DEFLATE algorithm (.gz). |
+| [`xz`](03-xz.md) | xz compresses and decompresses files in the XZ format (LZMA2), typically yielding better ratios than gzip/bzip2 at… |
+| [`bzip2`](04-bzip2.md) | bzip2 compresses files with the Burrows–Wheeler algorithm (.bz2). |
+| [`zstd`](05-zstd.md) | zstd (Zstandard) is a modern compression tool offering an excellent speed vs ratio curve, levels from very fast to… |
+| [`zip`](06-zip.md) | zip creates ZIP archives widely used for cross-platform interchange (Windows, macOS, Linux). |
+| [`unzip`](07-unzip.md) | unzip lists, tests, and extracts ZIP archives. |
+| [`zcat`](08-zcat.md) | zcat writes gzip-compressed files to stdout as if they were uncompressed (equivalent to gzip -dc). |
+| [`zgrep`](09-zgrep.md) | zgrep runs grep over gzip-compressed files without manual decompression. |
+| [`7z`](10-7z.md) | 7z creates and extracts high-ratio `.7z`, `.zip`, and `.iso` archives with optional AES-256 header encryption. |
+| [`pigz`](11-pigz.md) | pigz is a multi-core parallel implementation of gzip for fast `.gz` backups. |
 
 ## Which tool should I use?
 

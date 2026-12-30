@@ -10,7 +10,7 @@ Long-form extras and cheatsheets that do not fit the one-command page model. Use
 
 | Command | Role |
 |---------|------|
-| Ubuntu Cheatsheet | Quick Ubuntu-oriented CLI reference |
+| [Ubuntu Cheatsheet](01-ubuntucheatsheat.md) | Quick Ubuntu-oriented CLI reference |
 
 
 ## Suggested starting points

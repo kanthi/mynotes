@@ -10,12 +10,12 @@ Keep shells alive across disconnects, split panes, share sessions, and record te
 
 | Command | Role |
 |---------|------|
-| `tmux` | tmux is a terminal multiplexer: multiple windows and panes inside detachable sessions that survive SSH disconnects. |
-| `screen` | screen is the classic terminal multiplexer: detachable sessions that survive hangups. |
-| `byobu` | The byobu command is a text-based window manager and terminal multiplexer. |
-| `tmate` | tmate is a fork of tmux focused on instant terminal sharing. |
-| `abduco` | abduco is a minimal session attach/detach tool: it runs a process under a controlling terminal session you can… |
-| `script` / `scriptreplay` | script records everything printed in a terminal session to a file; scriptreplay plays it back with timing. |
+| [`tmux`](01-tmux.md) | tmux is a terminal multiplexer: multiple windows and panes inside detachable sessions that survive SSH disconnects. |
+| [`screen`](02-screen.md) | screen is the classic terminal multiplexer: detachable sessions that survive hangups. |
+| [`byobu`](03-byobu.md) | The byobu command is a text-based window manager and terminal multiplexer. |
+| [`tmate`](04-tmate.md) | tmate is a fork of tmux focused on instant terminal sharing. |
+| [`abduco`](05-abduco.md) | abduco is a minimal session attach/detach tool: it runs a process under a controlling terminal session you can… |
+| [`script` / `scriptreplay`](06-script.md) | script records everything printed in a terminal session to a file; scriptreplay plays it back with timing. |
 
 ## Suggested starting points
 
