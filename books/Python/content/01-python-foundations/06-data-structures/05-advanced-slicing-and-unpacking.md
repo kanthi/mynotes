@@ -214,6 +214,29 @@ Processed : 'validated://system_production_cluster_alpha'
 
 ---
 
+## Does a slice share storage?
+
+A list slice creates a new outer list. A basic slice of a NumPy array can refer to the original data. You can distinguish these cases by changing an element through the result and inspecting the source.
+
+![A 3 by 4 array, its transpose, alternate columns and a broadcast row all use the same twelve integers with different byte strides.](../../../images/diagram-numpy-strides.svg)
+
+Run the following with NumPy installed. Each integer occupies eight bytes, so stepping over two columns advances sixteen bytes.
+
+```python
+import numpy as np
+
+a = np.arange(12, dtype=np.int64).reshape(3, 4)
+view = a[:, ::2]
+picked = a[:, [0, 2]]
+assert view.strides == (32, 16)
+assert np.shares_memory(a, view)
+assert not np.shares_memory(a, picked)
+view[1, 1] = 99
+assert a[1, 2] == 99 and picked[1, 1] == 6
+```
+
+Both selections initially show the same values. The integer list triggers advanced indexing and creates a copy. The stepped slice describes a view. Calculate the byte offset of the changed element both ways. In the view it is 32 + 16, and in the source it is 32 + 2 × 8. See [NumPy’s guide to copies and views](https://numpy.org/doc/stable/user/basics.copies.html).
+
 ## Pitfalls
 
 ### Pitfall 1: Assigning a Non-Iterable to a Slice
