@@ -152,14 +152,14 @@ topology:
 ```
 
 > [!TIP]
-> For Linux endpoint containers (`alpine:3.21`), `exec:` blocks are evaluated *after* Containerlab attaches `eth1`, so `ip addr add ... dev eth1` succeeds deterministically without race conditions.
+> For Linux endpoint containers (`alpine:3.21`), `exec:` blocks are evaluated *after* Containerlab attaches `eth1`, so `ip addr add ... dev eth1` succeeds deterministically without race conditions. Starting in **Containerlab v0.84.0**, you can also declare IPv4/IPv6 link addresses on `linux` nodes directly in the topology file instead of relying solely on `exec:` hooks.
 
-## Connecting Labs to External Bridges or Hosts
+## Connecting Labs to External or Managed Bridges
 
-Use `kind: bridge` when you need a shared Layer 2 broadcast domain (such as an OSPF broadcast segment or a host-connected lab network) instead of a point-to-point `veth` link:
+Use `kind: bridge` when you need a shared Layer 2 broadcast domain (such as an OSPF broadcast segment or a host-connected lab network) instead of a point-to-point `veth` link. Containerlab **v0.84.0** adds **Managed Linux Bridges**, allowing Containerlab to create and manage lab bridges automatically in addition to attaching to pre-created host bridges:
 
 ```bash
-# Create the Linux bridge on the host before deploying
+# Optional: create an external Linux bridge on the host before deploying
 sudo ip link add br-lan type bridge
 sudo ip link set br-lan up
 ```
@@ -176,12 +176,30 @@ Reference `br-lan` in `.clab.yml`:
     - endpoints: ["r3:eth3", "br-lan:eth3"]
 ```
 
+## What's New in Containerlab v0.84.0
+
+Containerlab **v0.84.0** (released December 2026) introduces major workflow, declarative topology, and NOS support improvements:
+
+- **Full-screen Terminal UI (`containerlab tui`):** Launch an interactive terminal UI to browse running topologies, inspect nodes, and operate labs directly from the CLI.
+- **Declarative link impairments (`netem`) in topology YAML:** Define latency, jitter, and packet-loss impairments directly in your `.clab.yml` link definitions (supported across both local and Clabernetes `c9s` v0.11.0 runtimes) instead of applying them manually after deployment with `tools netem`.
+- **Declarative `linux` link IPv4/IPv6 addresses:** Assign IPv4 and IPv6 addresses directly on `linux` node links in the topology definition.
+- **Managed Linux Bridges:** Let Containerlab provision and manage Linux bridges automatically alongside existing host-managed bridges.
+- **Interactive `containerlab exec --stdin --tty`:** Attach stdin and a pseudo-TTY directly through `containerlab exec` without dropping down to `docker exec -it`.
+- **Rootless non-runtime commands:** Subcommands that do not interact with the container runtime can now run without `root`/`sudo`.
+- **Expanded `inspect` and HTML graph viewer:** `containerlab inspect` adds `--containers` (per-component container rows) and displays container network namespaces; `containerlab graph` renders HTML topologies using the Containerlab topology viewer.
+- **New & updated NOS kinds:**
+  - New `rtbrick_bngblaster` kind for RtBrick BNG Blaster subscriber/access testing.
+  - Cisco 8000 `TwoHundredGigE` (`TH`) and `EightHundredGigE` (`EH`) interface support; `cisco_iol` suppresses IPv6 RAs on management; `cisco_vios` fixes default `exec-timeout` syntax.
+  - `mikrotik_chr` enables LACP, per-port speeds, veth carrier-loss propagation, and renames its management VRF to `clab-mgmt`.
+  - `nokia_srlinux` applies topology credentials passwords to the `admin` user; `ipinfusion_ocnos` mounts its config directory for `startup-config`; SR-SIM tested on `26.10.R1`.
+- **Security & lifecycle hygiene:** Generated certificates now use NIST-P384 with random X.509 serials and derived SKI/AKI; `tools` snapshot save is automation-safe; `destroy` clears the deployed topology baseline from state files and removes `netns` symlinks even if the topology file was deleted; quick-setup supports Fedora >41.
+
 ## Common Failure Modes
 
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
 | `endpoint "eth1" already exists` or `not found` | Conflicting link definitions or referencing `eth0` in `links:` | Start data-plane links at `eth1` (or `e1-1` on SR Linux) and ensure each endpoint appears once |
-| `bridge "br-lan" not found` | External `kind: bridge` node not created on host before `deploy` | Create and `ip link set <br> up` on the host (or via Netplan) prior to `containerlab deploy` |
+| `bridge "br-lan" not found` | External host bridge not created on host before `deploy` | Pre-create and `ip link set <br> up` on the host, or use a v0.84.0 managed Linux bridge |
 | FRR container starts, but `vtysh` says daemon not running | Missing or wrong-permission `/etc/frr/daemons` bind mount | Bind `daemons` with `zebra=yes` and required protocol daemons enabled |
 | `mgmt` subnet overlap error on `deploy` | Another running lab or Docker network already uses `172.20.20.0/24` | Set a unique `mgmt.network` and `mgmt.ipv4-subnet` per topology |
 | Container stuck in `Created` or `Exited` | Insufficient RAM, missing `cgroups v2`, or wrong CPU arch (`amd64` vs `arm64`) | Check `docker logs clab-<name>-<node>` and host `uname -m` |

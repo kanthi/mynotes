@@ -15,22 +15,31 @@ Run Containerlab commands from the directory containing your `*.clab.yml` file (
 sudo containerlab deploy -t topology.clab.yml
 sudo containerlab deploy -t topology.clab.yml --reconfigure
 
-# Inspect running nodes, management IPs, and container names
+# Inspect running nodes, management IPs, network namespaces, and per-component containers (v0.84.0+)
 sudo containerlab inspect -t topology.clab.yml
+sudo containerlab inspect -t topology.clab.yml --containers
 sudo containerlab inspect --all
 
-# Visualize topology in a browser or export DOT/Mermaid
-sudo containerlab graph -t topology.clab.yml
+# Launch the full-screen terminal UI (v0.84.0+)
+sudo containerlab tui
+
+# Interactive command execution with stdin/TTY (v0.84.0+)
+sudo containerlab exec -t topology.clab.yml --label clab-node-name=r1 --stdin --tty --cmd vtysh
+
+# Visualize topology with the HTML topology viewer (non-runtime commands run rootless in v0.84.0+)
+containerlab graph -t topology.clab.yml
 
 # Save running configs from supported NOS containers to lab directory
 sudo containerlab save -t topology.clab.yml
 
-# Tear down the lab (--cleanup also removes the clab-<name> directory)
+# Tear down the lab (--cleanup also removes the clab-<name> directory; v0.84.0+ cleans netns symlinks even if topo file is missing)
 sudo containerlab destroy -t topology.clab.yml
 sudo containerlab destroy -t topology.clab.yml --cleanup
 ```
 
 ### Link impairment (`tools netem`) and dynamic links (`tools veth`)
+
+In **v0.84.0+**, link impairments can also be declared directly inside `.clab.yml` (on both local and `c9s` runtimes) or toggled live with `tools netem`:
 
 ```sh
 # Inject 50ms delay, 10ms jitter, and 2% packet loss on a container interface

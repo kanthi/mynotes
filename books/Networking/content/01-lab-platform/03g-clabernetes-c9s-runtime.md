@@ -170,6 +170,14 @@ Pulling multi-gigabyte NOS images inside every DinD Pod on every restart is slow
 - **Cause**: `spec.deployment.resources` was omitted or set too low for memory-heavy NOS images (e.g., cEOS or SR Linux booting simultaneously on one worker).
 - **Fix**: Set explicit `requests` and `limits` per node kind (see [Free Image Matrix & Resources](04-free-image-matrix.md)) so the Kubernetes scheduler spreads Pods across worker nodes according to real memory availability.
 
+## Containerlab v0.84.0 & Clabernetes 0.11.0 Updates
+
+Containerlab **v0.84.0** upgrades its bundled Clabernetes integration to **v0.11.0** and closes several parity gaps between local Docker/Podman topologies and the `c9s` Kubernetes runtime:
+
+- **Declarative link impairments (`netem`) on `c9s`:** Link impairments declared in `.clab.yml` are now honored by the `c9s` runtime rather than requiring manual `tc` commands inside Pods.
+- **Magic variable and environment expansion:** Topology magic variables and environment-variable expansion now behave consistently on the `c9s` runtime as well as local runtimes.
+- **Cancelled `exec` race fix:** Fixes a data race when reading output from a cancelled `exec` call under Clabernetes.
+
 ## Related Chapters
 
 - [Containerlab Fundamentals](03-containerlab-fundamentals.md)

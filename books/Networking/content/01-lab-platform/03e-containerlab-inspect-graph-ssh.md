@@ -17,7 +17,10 @@ sudo containerlab inspect -t triangle.clab.yml
 # Inspect ALL running Containerlab topologies on the host
 sudo containerlab inspect --all
 
-# Output full JSON for scripting (pipe to jq)
+# Display per-component containers (Containerlab v0.84.0+)
+sudo containerlab inspect -t triangle.clab.yml --containers
+
+# Output full JSON for scripting (pipe to jq; v0.84.0+ also reports network namespaces)
 sudo containerlab inspect -t triangle.clab.yml --format json
 ```
 
@@ -39,6 +42,17 @@ To inspect link-level interfaces and peerings across namespaces without exec'ing
 sudo containerlab inspect interfaces -t triangle.clab.yml
 ```
 
+### Interactive Terminal UI (`containerlab tui`, v0.84.0+)
+
+Containerlab **v0.84.0** introduces a full-screen terminal UI for browsing deployed topologies, node states, and interfaces interactively without re-running `inspect` commands:
+
+```bash
+sudo containerlab tui
+```
+
+> [!NOTE]
+> Starting in **v0.84.0**, Containerlab commands that do not interact with the container runtime (such as offline validation or graph generation from a static file) can run without `root`/`sudo`.
+
 ### Scripting with `topology-data.json`
 
 Every deployed lab writes `clab-<lab-name>/topology-data.json`, which contains the exact node names, management IPs, container names, and link endpoints. Use `jq` to extract management IPs programmatically:
@@ -50,15 +64,15 @@ jq -r '.nodes | to_entries[] | "\(.key) \(.value."mgmt-ipv4-address")"' \
 
 ## Visualizing Topologies (`containerlab graph`)
 
-`containerlab graph` parses a `.clab.yml` file (or live deployed lab), starts a local HTTP server (default port `50080`), and renders an interactive topology graph in your browser showing nodes, roles, and interface labels.
+`containerlab graph` parses a `.clab.yml` file (or live deployed lab), starts a local HTTP server (default port `50080`), and renders an interactive HTML topology graph using the Containerlab topology viewer (updated in **v0.84.0**, alongside the dedicated Containerlab GUI).
 
 ```bash
 # Serve interactive topology graph on http://127.0.0.1:50080
-sudo containerlab graph -t triangle.clab.yml
+containerlab graph -t triangle.clab.yml
 
 # Bind to a custom port or render offline DOT/Draw.io output
-sudo containerlab graph -t triangle.clab.yml --srv :8080
-sudo containerlab graph -t triangle.clab.yml --dot
+containerlab graph -t triangle.clab.yml --srv :8080
+containerlab graph -t triangle.clab.yml --dot
 ```
 
 If you run Containerlab on a headless remote Linux server, forward port `50080` over SSH to your workstation (`ssh -L 50080:127.0.0.1:50080 lab-host`) and open `http://127.0.0.1:50080` locally.
@@ -74,7 +88,10 @@ Containerlab automatically appends entries to `/etc/hosts` on the lab host for e
 # Connect via SSH using the auto-generated hostname (for NOS images with sshd)
 ssh admin@clab-tri-r1
 
-# For lightweight Linux/FRR containers without sshd, attach directly via docker exec
+# Interactive exec directly via Containerlab v0.84.0+ (--stdin --tty)
+sudo containerlab exec -t triangle.clab.yml --label clab-node-name=r1 --stdin --tty --cmd vtysh
+
+# Or attach via docker exec for lightweight Linux/FRR containers without sshd
 sudo docker exec -it clab-tri-r1 vtysh
 sudo docker exec -it clab-tri-r1 sh
 ```
