@@ -13,6 +13,7 @@ book:
       - content/01-getting-started/02-installation-and-tooling.md
       - content/01-getting-started/03-packages-workspaces-and-capabilities.md
       - content/01-getting-started/04-browser-notebook-and-repl.md
+      - content/01-getting-started/05-editor-setup-and-offline-docs.md
     - part: "Part 2: Language Foundations & Refinement Types"
       contents:
       - content/02-language-foundations/01-values-types-and-control-flow.md
@@ -73,10 +74,13 @@ book:
       - content/06-metaprogramming-and-batteries/01-compile-time-derive.md
       - content/06-metaprogramming-and-batteries/02-sql-http-and-cli-tutorials.md
       - content/06-metaprogramming-and-batteries/03-cli-tui-and-data-formats.md
+      - content/06-metaprogramming-and-batteries/04-csv-excel-and-tabular-pipelines.md
+      - content/06-metaprogramming-and-batteries/05-search-bm25-and-vector-ranking.md
     - part: "Native GPU UI, WebAssembly & Production Readiness"
       contents:
       - content/07-native-ui-and-webassembly/01-native-gpu-ui.md
       - content/07-native-ui-and-webassembly/02-webassembly-and-benchmarks.md
+      - content/07-native-ui-and-webassembly/03-web-islands-and-browser-automation.md
   - part: "Volume VI: Performance, Internals & AI Workflows"
     contents:
     - part: "Performance & Compiler Internals"
@@ -84,6 +88,7 @@ book:
       - content/08-performance-and-compiler-internals/01-store-internals-and-caching.md
       - content/08-performance-and-compiler-internals/02-profiling-budgets-and-optimization.md
       - content/08-performance-and-compiler-internals/03-ai-agent-inner-loop.md
+      - content/08-performance-and-compiler-internals/04-ai-ml-and-mcp-in-blood.md
   - part: "Volume VII: Live Projects, System Design & Reference"
     contents:
     - part: "CLI & UNIX Utility Projects"
@@ -114,6 +119,8 @@ book:
       - content/10-appendices/01-syntax-and-cli-cheat-sheet.md
       - content/10-appendices/02-glossary.md
       - content/10-appendices/03-releases-and-migration-guide.md
+      - content/10-appendices/04-compiler-errors-and-fixes.md
+      - content/10-appendices/05-blood-vs-rust-decision-guide.md
 
 format:
   html:
